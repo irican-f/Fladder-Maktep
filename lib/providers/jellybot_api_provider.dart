@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:chopper/chopper.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';

@@ -472,7 +472,7 @@ class _CrawlLinkCard extends StatelessWidget {
                         width: 80,
                         height: 120,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
+                        errorBuilder: (_, _, _) => Container(
                           width: 80,
                           height: 120,
                           color: Theme.of(context).colorScheme.surfaceContainerHighest,

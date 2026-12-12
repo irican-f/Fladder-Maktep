@@ -1,5 +1,4 @@
 import 'package:collection/collection.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
@@ -49,8 +48,8 @@ TrackPreferences trackPreferences(Ref ref) {
   final audioMode = preferOriginal
       ? PreferredAudioMode.originalVersion
       : (audioLanguage?.trim().isNotEmpty ?? false)
-          ? PreferredAudioMode.language
-          : PreferredAudioMode.any;
+      ? PreferredAudioMode.language
+      : PreferredAudioMode.any;
 
   return TrackPreferences(
     audioMode: audioMode,

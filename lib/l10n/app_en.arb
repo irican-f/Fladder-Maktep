@@ -3438,5 +3438,7 @@
   "jellybotNoNotificationsDesc": "What you add with Jellybot shows up here once it's in the library",
   "@jellybotNoNotificationsDesc": {},
   "jellybotNotificationsFailed": "Couldn't load notifications",
-  "@jellybotNotificationsFailed": {}
+  "@jellybotNotificationsFailed": {},
+  "impellerRendererTitle": "Impeller renderer",
+  "impellerRendererDesc": "Use Flutter's Impeller renderer. Turn off to use Skia if gradients or effects render incorrectly on your GPU. Requires a restart."
 }

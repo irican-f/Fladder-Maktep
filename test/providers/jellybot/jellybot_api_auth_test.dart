@@ -37,26 +37,18 @@ void main() {
   Future<ProviderContainer> createContainer() async {
     SharedPreferences.setMockInitialValues({'jellybotBaseUrl': 'http://127.0.0.1:${server.port}'});
     final prefs = await SharedPreferences.getInstance();
-    final container = ProviderContainer(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-    );
+    final container = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(prefs)]);
     addTearDown(container.dispose);
     return container;
   }
 
   test('requests carry the Pangolin access-token headers when config has credentials', () async {
-    FladderConfig.fromJson(const {
-      'jellybotAccessTokenId': 'token-id',
-      'jellybotAccessToken': 'token-secret',
-    });
+    FladderConfig.fromJson(const {'jellybotAccessTokenId': 'token-id', 'jellybotAccessToken': 'token-secret'});
     final container = await createContainer();
 
     await container.read(jellybotApiProvider).apiLogsGet();
 
-    expect(receivedHeaders, {
-      'P-Access-Token-Id': 'token-id',
-      'P-Access-Token': 'token-secret',
-    });
+    expect(receivedHeaders, {'P-Access-Token-Id': 'token-id', 'P-Access-Token': 'token-secret'});
   });
 
   test('requests carry no access-token headers when config has no credentials', () async {
@@ -65,10 +57,7 @@ void main() {
 
     await container.read(jellybotApiProvider).apiLogsGet();
 
-    expect(receivedHeaders, {
-      'P-Access-Token-Id': null,
-      'P-Access-Token': null,
-    });
+    expect(receivedHeaders, {'P-Access-Token-Id': null, 'P-Access-Token': null});
   });
 
   test('requests carry no access-token headers when only one credential is set', () async {
@@ -77,25 +66,16 @@ void main() {
 
     await container.read(jellybotApiProvider).apiLogsGet();
 
-    expect(receivedHeaders, {
-      'P-Access-Token-Id': null,
-      'P-Access-Token': null,
-    });
+    expect(receivedHeaders, {'P-Access-Token-Id': null, 'P-Access-Token': null});
   });
 
   test('empty-string credentials are treated as absent', () async {
-    FladderConfig.fromJson(const {
-      'jellybotAccessTokenId': '',
-      'jellybotAccessToken': '',
-    });
+    FladderConfig.fromJson(const {'jellybotAccessTokenId': '', 'jellybotAccessToken': ''});
     final container = await createContainer();
 
     await container.read(jellybotApiProvider).apiLogsGet();
 
-    expect(receivedHeaders, {
-      'P-Access-Token-Id': null,
-      'P-Access-Token': null,
-    });
+    expect(receivedHeaders, {'P-Access-Token-Id': null, 'P-Access-Token': null});
   });
 
   test('credentials loaded after the client was built apply even when the provider is pinned alive', () async {
@@ -105,23 +85,17 @@ void main() {
     // it alive forever, so the headers must be read per request, not at build.
     FladderConfig.fromJson(const {});
     final container = await createContainer();
-    final subscription = container.listen(jellybotApiProvider, (_, __) {});
+    final subscription = container.listen(jellybotApiProvider, (_, _) {});
     addTearDown(subscription.close);
 
     final client = container.read(jellybotApiProvider);
     await client.apiLogsGet();
     expect(receivedHeaders['P-Access-Token'], isNull);
 
-    FladderConfig.fromJson(const {
-      'jellybotAccessTokenId': 'token-id',
-      'jellybotAccessToken': 'token-secret',
-    });
+    FladderConfig.fromJson(const {'jellybotAccessTokenId': 'token-id', 'jellybotAccessToken': 'token-secret'});
     // Same client instance, no rebuild — the interceptor must see the new config.
     await client.apiLogsGet();
 
-    expect(receivedHeaders, {
-      'P-Access-Token-Id': 'token-id',
-      'P-Access-Token': 'token-secret',
-    });
+    expect(receivedHeaders, {'P-Access-Token-Id': 'token-id', 'P-Access-Token': 'token-secret'});
   });
 }

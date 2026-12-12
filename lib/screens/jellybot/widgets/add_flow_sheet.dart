@@ -40,12 +40,7 @@ Future<void> showAddFlowSheet(BuildContext context, WidgetRef ref, ProviderSearc
   } else {
     await showDialog(
       context: context,
-      builder: (_) => const Dialog(
-        child: SizedBox(
-          width: 480,
-          child: AddFlowSheet(),
-        ),
-      ),
+      builder: (_) => const Dialog(child: SizedBox(width: 480, child: AddFlowSheet())),
     );
   }
   addFlow.cancel();
@@ -88,13 +83,13 @@ class AddFlowSheet extends ConsumerWidget {
                 duration: const Duration(milliseconds: 200),
                 child: switch (state.step) {
                   AddFlowStep.extracting => _ProgressStep(
-                      key: const ValueKey('extracting'),
-                      label: context.localized.jellybotAddFlowExtracting,
-                    ),
+                    key: const ValueKey('extracting'),
+                    label: context.localized.jellybotAddFlowExtracting,
+                  ),
                   AddFlowStep.committing => _ProgressStep(
-                      key: const ValueKey('committing'),
-                      label: context.localized.jellybotAddFlowCommitting,
-                    ),
+                    key: const ValueKey('committing'),
+                    label: context.localized.jellybotAddFlowCommitting,
+                  ),
                   AddFlowStep.seasonSelection => _SeasonStep(state: state),
                   AddFlowStep.duplicateCheck => _DuplicateStep(state: state),
                   AddFlowStep.confirming => _ConfirmStep(state: state),
@@ -122,10 +117,7 @@ class _FlowHeader extends StatelessWidget {
     final placeholder = Container(
       width: 48,
       height: 72,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(6),
-      ),
+      decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(6)),
       child: Icon(IconsaxPlusLinear.video_play, size: 20, color: scheme.onSurfaceVariant),
     );
     return Row(
@@ -141,7 +133,7 @@ class _FlowHeader extends StatelessWidget {
                     width: 48,
                     height: 72,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => placeholder,
+                    errorBuilder: (_, _, _) => placeholder,
                   ),
                 )
               : placeholder,
@@ -268,9 +260,7 @@ class _DuplicateStep extends ConsumerWidget {
           children: [
             Icon(IconsaxPlusLinear.warning_2, size: 18, color: theme.colorScheme.tertiary),
             const SizedBox(width: 8),
-            Expanded(
-              child: Text(context.localized.jellybotMediaExistsTitle, style: theme.textTheme.titleSmall),
-            ),
+            Expanded(child: Text(context.localized.jellybotMediaExistsTitle, style: theme.textTheme.titleSmall)),
           ],
         ),
         const SizedBox(height: 8),
@@ -367,14 +357,11 @@ class _ChoiceTile extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: primary ? scheme.onPrimaryContainer : scheme.onSurface,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        color: primary ? scheme.onPrimaryContainer : scheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
-                    Text(
-                      subtitle,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: foreground),
-                    ),
+                    Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: foreground)),
                   ],
                 ),
               ),
@@ -414,10 +401,7 @@ class _ComparisonRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline),
-              ),
+              Text(label, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.outline)),
               Text(
                 year != null ? '$title ($year)' : title,
                 style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -441,8 +425,9 @@ class _ConfirmStep extends ConsumerStatefulWidget {
 }
 
 class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
-  late final TextEditingController _nameController =
-      TextEditingController(text: widget.state.mediaTitle ?? widget.state.item.title ?? '');
+  late final TextEditingController _nameController = TextEditingController(
+    text: widget.state.mediaTitle ?? widget.state.item.title ?? '',
+  );
 
   @override
   void dispose() {
@@ -477,10 +462,7 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
           controller: _nameController,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _confirm(),
-          decoration: InputDecoration(
-            labelText: context.localized.name,
-            border: const OutlineInputBorder(),
-          ),
+          decoration: InputDecoration(labelText: context.localized.name, border: const OutlineInputBorder()),
         ),
         const SizedBox(height: 16),
         Align(
@@ -528,9 +510,9 @@ class _FailureStep extends ConsumerWidget {
       AddFlowFailure.alreadyAdded => (IconsaxPlusBold.tick_circle, context.localized.jellybotLinkAlreadyExists),
       AddFlowFailure.previewExpired => (IconsaxPlusLinear.timer_1, context.localized.jellybotAddFlowPreviewExpired),
       AddFlowFailure.extractionFailed => (
-          IconsaxPlusLinear.warning_2,
-          context.localized.jellybotAddFlowExtractionFailed
-        ),
+        IconsaxPlusLinear.warning_2,
+        context.localized.jellybotAddFlowExtractionFailed,
+      ),
       AddFlowFailure.network => (IconsaxPlusLinear.wifi_square, context.localized.jellybotErrorAddingLink),
     };
     final isInfo = failure == AddFlowFailure.alreadyAdded;

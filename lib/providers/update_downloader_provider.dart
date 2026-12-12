@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -12,15 +11,7 @@ import 'package:fladder/util/alist_sha256_verifier.dart';
 
 part 'update_downloader_provider.g.dart';
 
-enum UpdateDownloadStateKind {
-  idle,
-  downloading,
-  verifying,
-  ready,
-  installing,
-  done,
-  failed,
-}
+enum UpdateDownloadStateKind { idle, downloading, verifying, ready, installing, done, failed }
 
 enum DownloadFailure { network, cancelled, integrity, installRefused, unsupported }
 
@@ -31,13 +22,7 @@ class UpdateDownloadState {
   final DownloadFailure? failure;
   final String? message;
 
-  const UpdateDownloadState({
-    required this.kind,
-    this.progress = 0,
-    this.filePath,
-    this.failure,
-    this.message,
-  });
+  const UpdateDownloadState({required this.kind, this.progress = 0, this.filePath, this.failure, this.message});
 
   static const idle = UpdateDownloadState(kind: UpdateDownloadStateKind.idle);
 }
@@ -79,25 +64,17 @@ class UpdateDownloader extends _$UpdateDownloader {
 
     await _wipeCacheDir();
 
-    state = const UpdateDownloadState(
-      kind: UpdateDownloadStateKind.downloading,
-      progress: 0,
-    );
+    state = const UpdateDownloadState(kind: UpdateDownloadStateKind.downloading, progress: 0);
 
     _activeTaskId = version;
     final client = ref.read(alistDownloadClientProvider);
     _sub = client.download(taskId: version, url: url, filename: filename).listen((event) async {
       switch (event.kind) {
         case AlistDownloadEventKind.progress:
-          state = UpdateDownloadState(
-            kind: UpdateDownloadStateKind.downloading,
-            progress: event.progress,
-          );
+          state = UpdateDownloadState(kind: UpdateDownloadStateKind.downloading, progress: event.progress);
         case AlistDownloadEventKind.complete:
           if (expectedSha256 != null && expectedSha256.isNotEmpty) {
-            state = const UpdateDownloadState(
-              kind: UpdateDownloadStateKind.verifying,
-            );
+            state = const UpdateDownloadState(kind: UpdateDownloadStateKind.verifying);
             final ok = await verifySha256(File(event.filePath!), expectedSha256);
             if (!ok) {
               state = const UpdateDownloadState(
@@ -107,10 +84,7 @@ class UpdateDownloader extends _$UpdateDownloader {
               return;
             }
           }
-          state = UpdateDownloadState(
-            kind: UpdateDownloadStateKind.ready,
-            filePath: event.filePath,
-          );
+          state = UpdateDownloadState(kind: UpdateDownloadStateKind.ready, filePath: event.filePath);
         case AlistDownloadEventKind.failed:
           state = UpdateDownloadState(
             kind: UpdateDownloadStateKind.failed,
@@ -135,19 +109,13 @@ class UpdateDownloader extends _$UpdateDownloader {
     if (ready.kind != UpdateDownloadStateKind.ready || ready.filePath == null) {
       return;
     }
-    state = UpdateDownloadState(
-      kind: UpdateDownloadStateKind.installing,
-      filePath: ready.filePath,
-    );
+    state = UpdateDownloadState(kind: UpdateDownloadStateKind.installing, filePath: ready.filePath);
     final installer = ref.read(alistInstallerProvider);
     final ok = await installer(ready.filePath!);
     if (ok) {
       state = const UpdateDownloadState(kind: UpdateDownloadStateKind.done);
     } else {
-      state = const UpdateDownloadState(
-        kind: UpdateDownloadStateKind.failed,
-        failure: DownloadFailure.installRefused,
-      );
+      state = const UpdateDownloadState(kind: UpdateDownloadStateKind.failed, failure: DownloadFailure.installRefused);
     }
   }
 

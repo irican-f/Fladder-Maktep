@@ -17,12 +17,7 @@ class SearchResultCard extends ConsumerWidget {
   final IProvider? provider;
   final VoidCallback? onAdd;
 
-  const SearchResultCard({
-    super.key,
-    required this.item,
-    required this.provider,
-    required this.onAdd,
-  });
+  const SearchResultCard({super.key, required this.item, required this.provider, required this.onAdd});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -49,9 +44,7 @@ class SearchResultCard extends ConsumerWidget {
                   children: [
                     Text(
                       item.title ?? context.localized.unknown,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -69,10 +62,7 @@ class SearchResultCard extends ConsumerWidget {
                         if ((item.quality ?? '').isNotEmpty) QualityBadge(quality: item.quality!),
                         if ((item.language ?? '').isNotEmpty) LanguageBadge(language: item.language!),
                         if (item.year != null)
-                          JellybotMetaChip(
-                            icon: IconsaxPlusLinear.calendar_1,
-                            label: '${item.year}',
-                          ),
+                          JellybotMetaChip(icon: IconsaxPlusLinear.calendar_1, label: '${item.year}'),
                         if (item.score != null)
                           Tooltip(
                             message: context.localized.jellybotMatchScore,
@@ -92,9 +82,7 @@ class SearchResultCard extends ConsumerWidget {
                       const SizedBox(height: 6),
                       Text(
                         item.description!,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -146,16 +134,11 @@ class _Thumbnail extends StatelessWidget {
                   width: 80,
                   height: 120,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => placeholder,
+                  errorBuilder: (_, _, _) => placeholder,
                 )
               : placeholder,
         ),
-        if (isAlreadyAdded)
-          const Positioned(
-            top: 4,
-            left: 4,
-            child: AlreadyAddedBadge(),
-          ),
+        if (isAlreadyAdded) const Positioned(top: 4, left: 4, child: AlreadyAddedBadge()),
       ],
     );
   }

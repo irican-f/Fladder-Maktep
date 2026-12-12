@@ -1,6 +1,5 @@
 import 'dart:developer';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
@@ -21,16 +20,9 @@ Future<List<IProvider>> jellybotProviders(Ref ref) async {
 }
 
 @riverpod
-Future<List<ISearchFilter>> jellybotSearchFilters(
-  Ref ref,
-  String providerId,
-  MediaCategory category,
-) async {
+Future<List<ISearchFilter>> jellybotSearchFilters(Ref ref, String providerId, MediaCategory category) async {
   final api = ref.watch(jellybotApiProvider);
-  final response = await api.apiProvidersProviderIdSearchFiltersGet(
-    providerId: providerId,
-    mediaCategory: category,
-  );
+  final response = await api.apiProvidersProviderIdSearchFiltersGet(providerId: providerId, mediaCategory: category);
   if (!response.isSuccessful || response.body == null) {
     return const <ISearchFilter>[];
   }
@@ -107,20 +99,12 @@ class JellybotSearchController extends _$JellybotSearchController {
   Future<PaginatedResponseOfProviderSearchItemDto?> build() async => null;
 
   void setProvider(IProvider? provider) {
-    _state = _state.copyWith(
-      provider: provider,
-      page: 0,
-      selectedFilters: const {},
-    );
+    _state = _state.copyWith(provider: provider, page: 0, selectedFilters: const {});
     _maybeAutoSearch();
   }
 
   void setCategory(MediaCategory category) {
-    _state = _state.copyWith(
-      category: category,
-      page: 0,
-      selectedFilters: const {},
-    );
+    _state = _state.copyWith(category: category, page: 0, selectedFilters: const {});
     _maybeAutoSearch();
   }
 
@@ -178,10 +162,7 @@ class JellybotSearchController extends _$JellybotSearchController {
       if (providerId == null) {
         throw StateError('Selected provider has no id');
       }
-      final response = await api.apiProvidersProviderIdSearchPost(
-        providerId: providerId,
-        body: _state.toRequest(),
-      );
+      final response = await api.apiProvidersProviderIdSearchPost(providerId: providerId, body: _state.toRequest());
       if (!response.isSuccessful) {
         throw StateError('Search failed (${response.statusCode})');
       }
