@@ -192,6 +192,18 @@ Future<void> _webdavPutJson(Uri url, Object json, _Auth auth) async {
   }
 }
 
+/// Where a release artifact is built and the name it is uploaded under.
+typedef ReleaseArtifact = ({String path, String filename});
+
+/// Manifest download key -> artifact. The app's updater only reads `android` and `windows_installer`; the TV
+/// packages are listed for manual install (TV developer mode).
+Map<String, ReleaseArtifact> releaseArtifacts(String version) => {
+  'android': (path: 'build/app/outputs/flutter-apk/app-production-release.apk', filename: 'CineMaktep-Android.apk'),
+  'windows_installer': (path: r'windows\Output\cinemaktep_setup.exe', filename: 'CineMaktep-Windows-Setup.exe'),
+  'tizen': (path: 'build/tv/CineMaktep.wgt', filename: 'CineMaktep-Tizen.wgt'),
+  'webos': (path: 'build/tv/com.maktep.cine_${version}_all.ipk', filename: 'CineMaktep-webOS.ipk'),
+};
+
 const _changelogDir = 'tools/changelogs';
 const _defaultConfigPath = 'tools/release_manager.config.local.json';
 const _dockerImageRepo = 'docker.maktep.fr/cine-maktep';
@@ -381,18 +393,32 @@ Future<void> main(List<String> args) async {
       ]);
       if (dbCode != 0) exit(dbCode);
     }
+    if (platforms.contains('tv')) {
+      // Own web output so the Docker image's build\web keeps its dart-defines. No UPDATE_SOURCE: a TV can't
+      // install an update from inside the app, so the packages carry no updater.
+      final tcode = await runProcess('pwsh', [
+        '-NoProfile',
+        '-File',
+        r'scripts\build_tv.ps1',
+        '-WebDir',
+        r'build\web-tv',
+        '-OutDir',
+        r'build\tv',
+      ]);
+      if (tcode != 0) exit(tcode);
+    }
   }
 
+  final artifacts = releaseArtifacts(version);
   final platformKeys = <String>{
     if (platforms.contains('android')) 'android',
     if (platforms.contains('windows')) 'windows_installer',
+    if (platforms.contains('tv')) ...['tizen', 'webos'],
   };
 
-  String filenameFor(String key) => key == 'android' ? 'CineMaktep-Android.apk' : 'CineMaktep-Windows-Setup.exe';
+  String filenameFor(String key) => artifacts[key]!.filename;
 
-  File artifactFor(String key) => key == 'android'
-      ? File('build/app/outputs/flutter-apk/app-production-release.apk')
-      : File(r'windows\Output\cinemaktep_setup.exe');
+  File artifactFor(String key) => File(artifacts[key]!.path);
 
   final downloadsByKey = <String, String>{};
   final hashesByKey = <String, String>{};
