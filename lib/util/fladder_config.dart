@@ -3,6 +3,8 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/services.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 class FladderConfig {
   static FladderConfig _instance = FladderConfig._();
   FladderConfig._();
@@ -37,6 +39,38 @@ class FladderConfig {
     final local = await _loadJsonAsset('config/config.local.json');
     if (base != null || local != null) {
       fromJson({...?base, ...?local});
+    }
+    await _applySavedJellybotToken();
+  }
+
+  static const jellybotAccessTokenIdKey = 'jellybotAccessTokenId';
+  static const jellybotAccessTokenKey = 'jellybotAccessToken';
+
+  /// A JellyBot token saved in the app's settings wins over the bundled one: TV builds bundle none.
+  static Future<void> _applySavedJellybotToken() async {
+    final prefs = await SharedPreferences.getInstance();
+    final tokenId = prefs.getString(jellybotAccessTokenIdKey);
+    final token = prefs.getString(jellybotAccessTokenKey);
+    if (tokenId != null) {
+      jellybotAccessTokenId = tokenId.isEmpty ? null : tokenId;
+    }
+    if (token != null) {
+      jellybotAccessToken = token.isEmpty ? null : token;
+    }
+  }
+
+  /// Saves a JellyBot token value from the settings and applies it right away; empty clears it.
+  static Future<void> saveJellybotToken(SharedPreferences prefs, {required String key, required String value}) async {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, trimmed);
+    }
+    if (key == jellybotAccessTokenIdKey) {
+      jellybotAccessTokenId = trimmed.isEmpty ? null : trimmed;
+    } else {
+      jellybotAccessToken = trimmed.isEmpty ? null : trimmed;
     }
   }
 

@@ -2868,5 +2868,10 @@
     "jellybotMyAddsUnreachable": "JellyBot ne répond pas.",
     "homeJellybotAdditions": "En cours d'ajout",
     "clearCache": "Vider le cache",
-    "@clearCache": {}
+    "@clearCache": {},
+    "jellybotAccessTokenId": "ID du jeton d'accès JellyBot",
+    "jellybotAccessToken": "Jeton d'accès JellyBot",
+    "jellybotSettingsDescription": "Laissez vide si vous n'utilisez pas JellyBot.",
+    "notConfigured": "Non configuré",
+    "configured": "Configuré"
 }

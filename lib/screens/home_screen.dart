@@ -7,8 +7,10 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
+import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -178,13 +180,17 @@ class HomeScreen extends ConsumerWidget {
                 );
               }
             case HomeTabs.jellybot:
-              return DestinationModel(
-                label: context.localized.jellybot,
-                icon: _JellybotTabIcon(e.icon),
-                selectedIcon: _JellybotTabIcon(e.selectedIcon),
-                route: const JellybotRoute(),
-                action: () => e.navigate(context),
-              );
+              // Builds without a JellyBot address (the TV packages) show it once one is set in the settings.
+              ref.watch(jellybotBaseUrlProvider);
+              if (configuredJellybotBaseUrl(ref.watch(sharedPreferencesProvider)) != null) {
+                return DestinationModel(
+                  label: context.localized.jellybot,
+                  icon: _JellybotTabIcon(e.icon),
+                  selectedIcon: _JellybotTabIcon(e.selectedIcon),
+                  route: const JellybotRoute(),
+                  action: () => e.navigate(context),
+                );
+              }
             case HomeTabs.jellybotLiveTv:
               // Only show Live TV if channels are available
               final hasChannels = ref.watch(hasJellybotLiveTvChannelsProvider);

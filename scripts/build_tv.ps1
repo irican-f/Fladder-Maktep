@@ -22,7 +22,8 @@ if (-not $SkipBuild) {
     Pop-Location
 }
 
-Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
+# Must fail when the folder is locked (e.g. the webOS Simulator running it): a leftover would nest the build inside.
+if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 
 foreach ($target in 'webos', 'tizen') {
     $app = Join-Path $out $target
@@ -40,6 +41,12 @@ foreach ($target in 'webos', 'tizen') {
         Set-Content $index -NoNewline
     Copy-Item (Join-Path $root 'tv\tv.js') $app
     Copy-Item (Join-Path $root "tv\$target\*") $app
+    # TV packages bundle no server, Seerr or JellyBot, and never config.local.json (private tokens): the user
+    # sets them in the app, which also lets the same package go to the stores.
+    $config = Join-Path $app 'assets\config'
+    Remove-Item (Join-Path $config 'config.local.json') -ErrorAction SilentlyContinue
+    '{"baseUrl":null,"seerrBaseUrl":null,"seerrHeader":null,"jellybotBaseUrl":null,"jellybotAccessTokenId":null,"jellybotAccessToken":null}' |
+        Set-Content (Join-Path $config 'config.json') -NoNewline
 }
 
 $appinfo = Join-Path $out 'webos\appinfo.json'
