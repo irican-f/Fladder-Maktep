@@ -15,6 +15,7 @@ import 'package:fladder/screens/video_player/components/video_player_guide_wrapp
 import 'package:fladder/screens/video_player/components/video_player_next_wrapper.dart';
 import 'package:fladder/screens/video_player/video_player_controls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/shared/ambient_blur.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
@@ -28,8 +29,6 @@ class VideoPlayer extends ConsumerStatefulWidget {
 
 class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingObserver {
   double lastScale = 0.0;
-
-  bool errorPlaying = false;
 
   late PlaybackModel? currentPlaybackModel = ref.read(playBackModel);
 
@@ -110,7 +109,6 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
       if (previous.runtimeType != next.runtimeType) {
         setState(() {
           currentPlaybackModel = next;
-          errorPlaying = false;
         });
       }
     });
@@ -123,6 +121,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
     });
 
     final playerState = ref.watch(mediaPlaybackProvider.select((v) => v.state));
+    final errorPlaying = ref.watch(mediaPlaybackProvider.select((v) => v.errorPlaying));
 
     final player = playerState == VideoPlayerState.disposed
         ? const SizedBox.shrink()
@@ -184,20 +183,50 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   }
 }
 
-class _VideoErrorWidget extends StatelessWidget {
+class _VideoErrorWidget extends ConsumerWidget {
   const _VideoErrorWidget();
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.error_rounded, size: 46, color: Theme.of(context).colorScheme.error),
-          const SizedBox(width: 8),
-          Text("Error playing file", style: Theme.of(context).textTheme.headlineMedium),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final canRetry = ref.watch(playBackModel.select((value) => value != null));
+    return ColoredBox(
+      color: Colors.black54,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: [
+              Icon(Icons.error_rounded, size: 46, color: Theme.of(context).colorScheme.error),
+              Text(
+                context.localized.playbackErrorTitle,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  if (canRetry)
+                    FilledButton(
+                      autofocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                      onPressed: () => ref.read(playbackModelHelper).retryCurrentItem(),
+                      child: Text(context.localized.retry),
+                    ),
+                  FilledButton.tonal(
+                    autofocus: !canRetry && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                    // A pop request goes through the controls' PopScope, i.e. the normal exit: overlay
+                    // cleanup (fullscreen off), stop playback (halting a SyncPlay group), then the route pops.
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    child: Text(context.localized.goBack),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

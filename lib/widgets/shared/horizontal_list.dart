@@ -193,11 +193,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
   }
 
   void _scrollToStart() {
-    _scrollController.animateTo(
-      0,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.fastOutSlowIn,
-    );
+    _scrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.fastOutSlowIn);
   }
 
   Future<void> _scrollToEnd() async {
@@ -223,9 +219,12 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
     final currentNode = primary != parentNode && nodesOnSameRow.contains(primary)
         ? primary
         : nodesOnSameRow.contains(lastFocused)
-            ? lastFocused
-            : _firstFullyVisibleNode(
-                context, _listViewKey.currentContext?.findRenderObject() as RenderBox?, nodesOnSameRow);
+        ? lastFocused
+        : _firstFullyVisibleNode(
+            context,
+            _listViewKey.currentContext?.findRenderObject() as RenderBox?,
+            nodesOnSameRow,
+          );
     if (currentNode == null) return;
 
     lastFocused = currentNode;
@@ -286,27 +285,44 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                if (widget.label != null)
-                  Flexible(
-                    child: ExcludeFocus(
-                      child: StickyHeaderText(
-                        label: widget.label ?? "",
-                        onClick: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? null : widget.onLabelClick,
-                      ),
-                    ),
-                  ),
-                if (widget.subtext != null)
-                  Flexible(
-                    child: ExcludeFocus(
-                      child: Text(
-                        widget.subtext!,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
+                // Title and hint share a baseline, 12 px apart; the hint is smaller and muted.
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      if (widget.label != null)
+                        Flexible(
+                          child: ExcludeFocus(
+                            child: StickyHeaderText(
+                              label: widget.label ?? "",
+                              onClick: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
+                                  ? null
+                                  : widget.onLabelClick,
                             ),
-                      ),
-                    ),
+                          ),
+                        ),
+                      if (widget.subtext != null)
+                        Flexible(
+                          child: Padding(
+                            padding: EdgeInsets.only(left: widget.label != null ? 12 : 0),
+                            child: ExcludeFocus(
+                              child: Text(
+                                widget.subtext!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ...widget.titleActions
+                ),
+                ...widget.titleActions,
               ],
             ),
           ),
@@ -322,39 +338,35 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                       GestureDetector(
                         onLongPress: () => _scrollToStart(),
                         child: IconButton(
-                            onPressed: () {
-                              _scrollController.animateTo(
-                                  _scrollController.offset + -(MediaQuery.of(context).size.width / 1.75),
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeInOut);
-                            },
-                            icon: const Icon(
-                              IconsaxPlusLinear.arrow_left_1,
-                              size: 20,
-                            )),
+                          onPressed: () {
+                            _scrollController.animateTo(
+                              _scrollController.offset + -(MediaQuery.of(context).size.width / 1.75),
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          icon: const Icon(IconsaxPlusLinear.arrow_left_1, size: 20),
+                        ),
                       ),
                     if (widget.startIndex != null)
                       IconButton(
-                          tooltip: "Scroll to current",
-                          onPressed: () => _scrollToPosition(widget.startIndex!),
-                          icon: const Icon(
-                            Icons.circle,
-                            size: 16,
-                          )),
+                        tooltip: "Scroll to current",
+                        onPressed: () => _scrollToPosition(widget.startIndex!),
+                        icon: const Icon(Icons.circle, size: 16),
+                      ),
                     if (hasPointer)
                       GestureDetector(
                         onLongPress: () => _scrollToEnd(),
                         child: IconButton(
-                            onPressed: () {
-                              _scrollController.animateTo(
-                                  _scrollController.offset + (MediaQuery.of(context).size.width / 1.75),
-                                  duration: const Duration(milliseconds: 250),
-                                  curve: Curves.easeInOut);
-                            },
-                            icon: const Icon(
-                              IconsaxPlusLinear.arrow_right_3,
-                              size: 20,
-                            )),
+                          onPressed: () {
+                            _scrollController.animateTo(
+                              _scrollController.offset + (MediaQuery.of(context).size.width / 1.75),
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          icon: const Icon(IconsaxPlusLinear.arrow_right_3, size: 20),
+                        ),
                       ),
                   ],
                 ),
@@ -391,7 +403,8 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
               descendantsAreTraversable: !isDpad,
               onFocusChange: _onRailFocusChange,
               child: SizedBox(
-                height: widget.height ??
+                height:
+                    widget.height ??
                     ((AdaptiveLayout.poster(context).size *
                                 ref.watch(clientSettingsProvider.select((value) => value.posterSize))) /
                             math.pow((widget.dominantRatio ?? 1.0), 0.55)) *
@@ -430,11 +443,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
   int _getCorrectIndexForNode(FocusNode node) => node.context?.findAncestorWidgetOfExactType<_RailItem>()?.index ?? -1;
 }
 
-FocusNode? _firstFullyVisibleNode(
-  BuildContext context,
-  RenderBox? viewportBox,
-  List<FocusNode> nodes,
-) {
+FocusNode? _firstFullyVisibleNode(BuildContext context, RenderBox? viewportBox, List<FocusNode> nodes) {
   if (nodes.isEmpty) return null;
   final isRtl = Directionality.of(context) == TextDirection.rtl;
   if (viewportBox == null || !viewportBox.attached) return isRtl ? nodes.lastOrNull : nodes.firstOrNull;
@@ -514,11 +523,8 @@ class HorizontalRailFocus extends WidgetOrderTraversalPolicy {
   static DateTime? _lastMoveTime;
   static TraversalDirection? _lastDirection;
 
-  HorizontalRailFocus({
-    required this.parentNode,
-    required this.onFocused,
-    required this.focusPreviousOffscreen,
-  }) : super(requestFocusCallback: railAwareRequestFocus);
+  HorizontalRailFocus({required this.parentNode, required this.onFocused, required this.focusPreviousOffscreen})
+    : super(requestFocusCallback: railAwareRequestFocus);
 
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {

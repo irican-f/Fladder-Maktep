@@ -25,7 +25,9 @@ import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class JellybotProviderSearchPage extends ConsumerStatefulWidget {
-  const JellybotProviderSearchPage({super.key});
+  /// Opens on "Tous les fournisseurs" and runs this search (the library's "Demander « X »").
+  final String? query;
+  const JellybotProviderSearchPage({@QueryParam('query') this.query, super.key});
 
   @override
   ConsumerState<JellybotProviderSearchPage> createState() => _JellybotProviderSearchPageState();
@@ -36,6 +38,36 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
   final _scrollController = ScrollController();
   final _refreshKey = GlobalKey<RefreshIndicatorState>();
   bool _showAdvanced = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchAllProviders(widget.query);
+  }
+
+  @override
+  void didUpdateWidget(covariant JellybotProviderSearchPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.query != oldWidget.query) {
+      _searchAllProviders(widget.query);
+    }
+  }
+
+  void _searchAllProviders(String? query) {
+    if (query == null || query.trim().isEmpty) {
+      return;
+    }
+    _searchController.text = query;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      ref.read(jellybotSearchControllerProvider.notifier)
+        ..setQuery(query)
+        ..setAllProviders(true);
+      setState(() {});
+    });
+  }
 
   @override
   void dispose() {
@@ -70,8 +102,9 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
         : ref.watch(jellybotSearchFiltersProvider(controllerState.provider!.id!, controllerState.category));
 
     return NestedScaffold(
+      // The rail's fade overlay is wider than sideBarWidth; adaptivePadding adds the gap other routed pages keep.
       body: Padding(
-        padding: EdgeInsets.only(left: AdaptiveLayout.of(context).sideBarWidth),
+        padding: AdaptiveLayout.adaptivePadding(context),
         child: Scaffold(
           backgroundColor: null,
           body: FladderScrollbar(
@@ -88,8 +121,9 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   _buildAppBar(context, floatingAppBar, surfaceColor, providersAsync, filtersAsync),
-                  if (_showAdvanced) const SliverToBoxAdapter(child: SearchAdvancedControls()),
-                  ..._buildResultsSlivers(searchState, controllerState),
+                  if (_showAdvanced && !controllerState.allProviders)
+                    const SliverToBoxAdapter(child: SearchAdvancedControls()),
+                  ..._buildResultsSlivers(searchState, controllerState, providersAsync.value ?? const []),
                   SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 80)),
                 ],
               ),
@@ -103,8 +137,21 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
   List<Widget> _buildResultsSlivers(
     AsyncValue<PaginatedResponseOfProviderSearchItemDto?> searchState,
     JellybotSearchState controllerState,
+    List<IProvider> providers,
   ) {
+    final allProvidersResult = ref.read(jellybotSearchControllerProvider.notifier).allProvidersResult;
     return [
+      // Above every result branch, the empty one included: a partial failure is never a bare "no results".
+      if (allProvidersResult != null && allProvidersResult.failed > 0)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          sliver: SliverToBoxAdapter(
+            child: Text(
+              context.localized.providersFailed(allProvidersResult.failed, allProvidersResult.total),
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ),
       searchState.when(
         data: (response) {
           if (response == null) {
@@ -132,6 +179,9 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
               AdaptiveResultsView(
                 items: items,
                 provider: controllerState.provider,
+                itemProviders: allProvidersResult?.hits
+                    .map((hit) => providers.where((provider) => provider.id == hit.providerId).firstOrNull)
+                    .toList(),
                 onAdd: (item) => showAddFlowSheet(context, ref, item),
               ),
               if ((response.totalPages ?? 0) > 1)
@@ -169,32 +219,37 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
       floating: !floatingAppBar,
       collapsedHeight: 80,
       automaticallyImplyLeading: false,
-      leading: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
-          ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.router.maybePop())
-          : null,
       pinned: floatingAppBar,
-      elevation: 5,
-      surfaceTintColor: null,
+      // Like the library search header: no slab. Clear at the top; once scrolled, a translucent surface fading out
+      // at the bottom.
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      surfaceTintColor: Colors.transparent,
       shadowColor: Colors.transparent,
-      backgroundColor: null,
+      backgroundColor: Colors.transparent,
       titleSpacing: 4,
-      flexibleSpace: AdaptiveLayout.layoutModeOf(context) != LayoutMode.dual
-          ? Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    surfaceColor.withValues(alpha: 0.8),
-                    surfaceColor.withValues(alpha: 0.75),
-                    surfaceColor.withValues(alpha: 0.5),
-                    surfaceColor.withValues(alpha: 0),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
+      flexibleSpace: ListenableBuilder(
+        listenable: _scrollController,
+        builder: (context, _) => AnimatedOpacity(
+          duration: const Duration(milliseconds: 200),
+          opacity: _scrollController.hasClients && _scrollController.offset > 0 ? 1 : 0,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  surfaceColor.withValues(alpha: 0.85),
+                  surfaceColor.withValues(alpha: 0.85),
+                  surfaceColor.withValues(alpha: 0),
+                ],
+                stops: const [0, 0.75, 1],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
               ),
-            )
-          : null,
-      title: _buildSearchBar(context),
+            ),
+          ),
+        ),
+      ),
+      title: _buildTitle(context),
       bottom: PreferredSize(
         preferredSize: const Size(0, 50),
         child: Transform.translate(
@@ -205,6 +260,37 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
             child: _buildFilterChips(context, providersAsync, filtersAsync),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Back button (like the library search header's) when pushed over another route, e.g. by "Demander « X »".
+  /// In the single-pane JellyBot tab it also leads back to the JellyBot list, as the old leading arrow did.
+  Widget _buildTitle(BuildContext context) {
+    final showBack = context.router.canPop() || AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
+    if (!showBack) {
+      return _buildSearchBar(context);
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Card(
+              elevation: 2,
+              shadowColor: Colors.transparent,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(borderRadius: FladderTheme.smallShape.borderRadius),
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => context.router.maybePop(),
+                icon: const BackButtonIcon(),
+              ),
+            ),
+          ),
+          Expanded(child: _buildSearchBar(context)),
+        ],
       ),
     );
   }
@@ -261,7 +347,7 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
     final providers = providersAsync.value ?? const <IProvider>[];
     final filters = filtersAsync.value ?? const <ISearchFilter>[];
 
-    if (state.provider == null && providers.isNotEmpty) {
+    if (state.provider == null && !state.allProviders && providers.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         ctrl.setProvider(providers.first);
@@ -276,12 +362,16 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
           PositionProvider(
             position: PositionContext.first,
             child: ExpressiveButton(
-              isSelected: state.provider != null,
+              isSelected: state.provider != null || state.allProviders,
               icon: const Icon(IconsaxPlusLinear.global),
               label: Row(
                 spacing: 6,
                 children: [
-                  Text(state.provider?.displayName ?? state.provider?.name ?? context.localized.jellybotProvider),
+                  Text(
+                    state.allProviders
+                        ? context.localized.allProviders
+                        : state.provider?.displayName ?? state.provider?.name ?? context.localized.jellybotProvider,
+                  ),
                   const Icon(IconsaxPlusLinear.arrow_down, size: 16),
                 ],
               ),
@@ -289,23 +379,24 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
             ),
           ),
         ..._buildCategoryChips(context, providers.isEmpty),
-        ...filters.map((filter) => _buildFilterChip(context, filter)),
-        PositionProvider(
-          position: PositionContext.last,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              ExpressiveButton(
-                isSelected: _showAdvanced || state.activeFilterCount > 0,
-                icon: const Icon(IconsaxPlusLinear.setting_4),
-                label: Text(context.localized.jellybotAdvancedSearch),
-                onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
-              ),
-              if (state.activeFilterCount > 0)
-                Positioned(right: -4, top: -4, child: _CountBadge(count: state.activeFilterCount)),
-            ],
+        if (!state.allProviders) ...filters.map((filter) => _buildFilterChip(context, filter)),
+        if (!state.allProviders)
+          PositionProvider(
+            position: PositionContext.last,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ExpressiveButton(
+                  isSelected: _showAdvanced || state.activeFilterCount > 0,
+                  icon: const Icon(IconsaxPlusLinear.setting_4),
+                  label: Text(context.localized.jellybotAdvancedSearch),
+                  onPressed: () => setState(() => _showAdvanced = !_showAdvanced),
+                ),
+                if (state.activeFilterCount > 0)
+                  Positioned(right: -4, top: -4, child: _CountBadge(count: state.activeFilterCount)),
+              ],
+            ),
           ),
-        ),
       ],
     );
   }
@@ -322,7 +413,11 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
       final i = e.key;
       final (category, label, selectedIcon) = e.value;
       final isSelected = state.category == category;
-      final position = noProviders && i == 0 ? PositionContext.first : PositionContext.middle;
+      final position = noProviders && i == 0
+          ? PositionContext.first
+          : state.allProviders && i == defs.length - 1
+          ? PositionContext.last
+          : PositionContext.middle;
       return PositionProvider(
         position: position,
         child: ExpressiveButton(
@@ -375,10 +470,24 @@ class _JellybotProviderSearchPageState extends ConsumerState<JellybotProviderSea
           width: 300,
           child: ListView.builder(
             shrinkWrap: true,
-            itemCount: providers.length,
+            itemCount: providers.length + 1,
             itemBuilder: (context, index) {
-              final provider = providers[index];
-              final isSelected = state.provider?.id == provider.id;
+              if (index == 0) {
+                return ListTile(
+                  leading: state.allProviders
+                      ? Icon(IconsaxPlusBold.tick_circle, color: Theme.of(context).colorScheme.primary)
+                      : const Icon(IconsaxPlusLinear.global),
+                  title: Text(context.localized.allProviders),
+                  selected: state.allProviders,
+                  onTap: () {
+                    Navigator.pop(context);
+                    ctrl.setAllProviders(true);
+                    setState(() {});
+                  },
+                );
+              }
+              final provider = providers[index - 1];
+              final isSelected = !state.allProviders && state.provider?.id == provider.id;
               return ListTile(
                 leading: isSelected
                     ? Icon(IconsaxPlusBold.tick_circle, color: Theme.of(context).colorScheme.primary)

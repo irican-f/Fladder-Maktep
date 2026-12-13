@@ -12,6 +12,9 @@ abstract class JellybotSearchState with _$JellybotSearchState {
     @Default('') String query,
     @Default(MediaCategory.movie) MediaCategory category,
     IProvider? provider,
+
+    /// "Tous les fournisseurs": search every provider at once, without filters.
+    @Default(false) bool allProviders,
     @Default(<String, String>{}) Map<String, String> selectedFilters,
     @Default(false) bool exactMatch,
     double? minScore,
@@ -19,9 +22,13 @@ abstract class JellybotSearchState with _$JellybotSearchState {
     @Default(20) int pageSize,
   }) = _JellybotSearchState;
 
-  int get activeFilterCount => selectedFilters.length + (exactMatch ? 1 : 0) + (minScore != null ? 1 : 0);
+  int get activeFilterCount =>
+      allProviders ? 0 : selectedFilters.length + (exactMatch ? 1 : 0) + (minScore != null ? 1 : 0);
 
   ApiMediaSearchRequest toRequest() {
+    if (allProviders) {
+      return ApiMediaSearchRequest(query: query, category: category, page: 0, pageSize: pageSize, filters: const []);
+    }
     return ApiMediaSearchRequest(
       query: query,
       category: category,

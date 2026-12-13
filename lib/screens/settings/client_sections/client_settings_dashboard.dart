@@ -13,77 +13,33 @@ import 'package:fladder/widgets/shared/item_actions.dart';
 
 List<Widget> buildClientSettingsDashboard(BuildContext context, WidgetRef ref) {
   final clientSettings = ref.watch(clientSettingsProvider);
-  return settingsListGroup(
-    context,
-    SettingsLabelDivider(label: context.localized.dashboard),
-    [
-      SettingsListTileEnum(
-        label: Text(context.localized.settingsHomeBannerTitle),
-        subLabel: Text(context.localized.settingsHomeBannerDescription),
-        current: ref.watch(
-          homeSettingsProvider.select(
-            (value) => value.homeBanner.label(context),
-          ),
-        ),
-        itemBuilder: (context) => HomeBanner.values
-            .map(
-              (entry) => ItemActionButton(
-                label: Text(entry.label(context)),
-                action: () =>
-                    ref.read(homeSettingsProvider.notifier).update((context) => context.copyWith(homeBanner: entry)),
-              ),
-            )
-            .toList(),
-      ),
-      if (ref.watch(homeSettingsProvider.select((value) => value.homeBanner)) != HomeBanner.hide)
-        SettingsListTileEnum(
-          label: Text(context.localized.settingsHomeBannerInformationTitle),
-          subLabel: Text(context.localized.settingsHomeBannerInformationDesc),
-          current: ref.watch(
-            homeSettingsProvider.select((value) => value.carouselSettings.label(context)),
-          ),
-          itemBuilder: (context) => HomeCarouselSettings.values
-              .map(
-                (entry) => ItemActionButton(
-                  label: Text(entry.label(context)),
-                  action: () => ref
-                      .read(homeSettingsProvider.notifier)
-                      .update((context) => context.copyWith(carouselSettings: entry)),
-                ),
-              )
-              .toList(),
-        ),
-      SettingsListTileEnum(
-        label: Text(context.localized.settingsHomeNextUpTitle),
-        subLabel: Text(context.localized.settingsHomeNextUpDesc),
-        current: ref.watch(
-          homeSettingsProvider.select(
-            (value) => value.nextUp.label(context),
-          ),
-        ),
-        itemBuilder: (context) => HomeNextUp.values
-            .map(
-              (entry) => ItemActionButton(
-                label: Text(entry.label(context)),
-                action: () =>
-                    ref.read(homeSettingsProvider.notifier).update((context) => context.copyWith(nextUp: entry)),
-              ),
-            )
-            .toList(),
-      ),
-      SettingsListTile(
-        label: Text(context.localized.clientSettingsShowAllCollectionsTitle),
-        subLabel: Text(context.localized.clientSettingsShowAllCollectionsDesc),
-        onTap: () => ref
+  return settingsListGroup(context, SettingsLabelDivider(label: context.localized.dashboard), [
+    SettingsListTileEnum(
+      label: Text(context.localized.settingsHomeBannerTitle),
+      subLabel: Text(context.localized.settingsHomeBannerDescription),
+      current: ref.watch(homeSettingsProvider.select((value) => value.homeBanner.label(context))),
+      itemBuilder: (context) => HomeBanner.values
+          .map(
+            (entry) => ItemActionButton(
+              label: Text(entry.label(context)),
+              action: () =>
+                  ref.read(homeSettingsProvider.notifier).update((context) => context.copyWith(homeBanner: entry)),
+            ),
+          )
+          .toList(),
+    ),
+    SettingsListTile(
+      label: Text(context.localized.clientSettingsShowAllCollectionsTitle),
+      subLabel: Text(context.localized.clientSettingsShowAllCollectionsDesc),
+      onTap: () => ref
+          .read(clientSettingsProvider.notifier)
+          .update((current) => current.copyWith(showAllCollectionTypes: !current.showAllCollectionTypes)),
+      trailing: Switch(
+        value: clientSettings.showAllCollectionTypes,
+        onChanged: (value) => ref
             .read(clientSettingsProvider.notifier)
-            .update((current) => current.copyWith(showAllCollectionTypes: !current.showAllCollectionTypes)),
-        trailing: Switch(
-          value: clientSettings.showAllCollectionTypes,
-          onChanged: (value) => ref
-              .read(clientSettingsProvider.notifier)
-              .update((current) => current.copyWith(showAllCollectionTypes: value)),
-        ),
+            .update((current) => current.copyWith(showAllCollectionTypes: value)),
       ),
-    ],
-  );
+    ),
+  ]);
 }

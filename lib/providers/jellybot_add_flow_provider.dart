@@ -13,6 +13,7 @@ import 'package:fladder/providers/jellybot_search_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/services/notification_service.dart';
+import 'package:fladder/util/html_entities.dart';
 
 part 'jellybot_add_flow_provider.g.dart';
 
@@ -232,7 +233,14 @@ class JellybotAddFlow extends _$JellybotAddFlow {
       originalUrl: body.originalUrl ?? s.originalUrl ?? s.item.url,
       previewLink: preview,
       existingMedia: existing,
-      mediaTitle: keepTitle ?? preview?.name ?? body.mediaTitle ?? s.item.title,
+      // Provider titles can carry HTML entities (l&#039;…); the confirm field and the request name get them decoded.
+      mediaTitle:
+          keepTitle ??
+          preview?.name ??
+          switch (body.mediaTitle ?? s.item.title) {
+            final String title => decodeHtmlEntities(title),
+            null => null,
+          },
     );
   }
 

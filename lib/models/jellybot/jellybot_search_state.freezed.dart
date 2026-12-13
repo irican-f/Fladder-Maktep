@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$JellybotSearchState {
 
- String get query; MediaCategory get category; IProvider? get provider; Map<String, String> get selectedFilters; bool get exactMatch; double? get minScore; int get page; int get pageSize;
+ String get query; MediaCategory get category; IProvider? get provider;/// "Tous les fournisseurs": search every provider at once, without filters.
+ bool get allProviders; Map<String, String> get selectedFilters; bool get exactMatch; double? get minScore; int get page; int get pageSize;
 /// Create a copy of JellybotSearchState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -29,7 +30,7 @@ $JellybotSearchStateCopyWith<JellybotSearchState> get copyWith => _$JellybotSear
 @override
 String toString() {
   final _this = this as JellybotSearchState;
-  return 'JellybotSearchState(query: ${_this.query}, category: ${_this.category}, provider: ${_this.provider}, selectedFilters: ${_this.selectedFilters}, exactMatch: ${_this.exactMatch}, minScore: ${_this.minScore}, page: ${_this.page}, pageSize: ${_this.pageSize})';
+  return 'JellybotSearchState(query: ${_this.query}, category: ${_this.category}, provider: ${_this.provider}, allProviders: ${_this.allProviders}, selectedFilters: ${_this.selectedFilters}, exactMatch: ${_this.exactMatch}, minScore: ${_this.minScore}, page: ${_this.page}, pageSize: ${_this.pageSize})';
 }
 
 
@@ -40,7 +41,7 @@ abstract mixin class $JellybotSearchStateCopyWith<$Res>  {
   factory $JellybotSearchStateCopyWith(JellybotSearchState value, $Res Function(JellybotSearchState) _then) = _$JellybotSearchStateCopyWithImpl;
 @useResult
 $Res call({
- String query, MediaCategory category, IProvider? provider, Map<String, String> selectedFilters, bool exactMatch, double? minScore, int page, int pageSize
+ String query, MediaCategory category, IProvider? provider, bool allProviders, Map<String, String> selectedFilters, bool exactMatch, double? minScore, int page, int pageSize
 });
 
 
@@ -57,12 +58,13 @@ class _$JellybotSearchStateCopyWithImpl<$Res>
 
 /// Create a copy of JellybotSearchState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? query = null,Object? category = null,Object? provider = freezed,Object? selectedFilters = null,Object? exactMatch = null,Object? minScore = freezed,Object? page = null,Object? pageSize = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? query = null,Object? category = null,Object? provider = freezed,Object? allProviders = null,Object? selectedFilters = null,Object? exactMatch = null,Object? minScore = freezed,Object? page = null,Object? pageSize = null,}) {
   return _then(JellybotSearchState(
 query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
 as MediaCategory,provider: freezed == provider ? _self.provider : provider // ignore: cast_nullable_to_non_nullable
-as IProvider?,selectedFilters: null == selectedFilters ? _self.selectedFilters : selectedFilters // ignore: cast_nullable_to_non_nullable
+as IProvider?,allProviders: null == allProviders ? _self.allProviders : allProviders // ignore: cast_nullable_to_non_nullable
+as bool,selectedFilters: null == selectedFilters ? _self.selectedFilters : selectedFilters // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,exactMatch: null == exactMatch ? _self.exactMatch : exactMatch // ignore: cast_nullable_to_non_nullable
 as bool,minScore: freezed == minScore ? _self.minScore : minScore // ignore: cast_nullable_to_non_nullable
 as double?,page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable
@@ -152,10 +154,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String query,  MediaCategory category,  IProvider? provider,  Map<String, String> selectedFilters,  bool exactMatch,  double? minScore,  int page,  int pageSize)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String query,  MediaCategory category,  IProvider? provider,  bool allProviders,  Map<String, String> selectedFilters,  bool exactMatch,  double? minScore,  int page,  int pageSize)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _JellybotSearchState() when $default != null:
-return $default(_that.query,_that.category,_that.provider,_that.selectedFilters,_that.exactMatch,_that.minScore,_that.page,_that.pageSize);case _:
+return $default(_that.query,_that.category,_that.provider,_that.allProviders,_that.selectedFilters,_that.exactMatch,_that.minScore,_that.page,_that.pageSize);case _:
   return orElse();
 
 }
@@ -173,10 +175,10 @@ return $default(_that.query,_that.category,_that.provider,_that.selectedFilters,
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String query,  MediaCategory category,  IProvider? provider,  Map<String, String> selectedFilters,  bool exactMatch,  double? minScore,  int page,  int pageSize)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String query,  MediaCategory category,  IProvider? provider,  bool allProviders,  Map<String, String> selectedFilters,  bool exactMatch,  double? minScore,  int page,  int pageSize)  $default,) {final _that = this;
 switch (_that) {
 case _JellybotSearchState():
-return $default(_that.query,_that.category,_that.provider,_that.selectedFilters,_that.exactMatch,_that.minScore,_that.page,_that.pageSize);case _:
+return $default(_that.query,_that.category,_that.provider,_that.allProviders,_that.selectedFilters,_that.exactMatch,_that.minScore,_that.page,_that.pageSize);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -193,10 +195,10 @@ return $default(_that.query,_that.category,_that.provider,_that.selectedFilters,
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String query,  MediaCategory category,  IProvider? provider,  Map<String, String> selectedFilters,  bool exactMatch,  double? minScore,  int page,  int pageSize)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String query,  MediaCategory category,  IProvider? provider,  bool allProviders,  Map<String, String> selectedFilters,  bool exactMatch,  double? minScore,  int page,  int pageSize)?  $default,) {final _that = this;
 switch (_that) {
 case _JellybotSearchState() when $default != null:
-return $default(_that.query,_that.category,_that.provider,_that.selectedFilters,_that.exactMatch,_that.minScore,_that.page,_that.pageSize);case _:
+return $default(_that.query,_that.category,_that.provider,_that.allProviders,_that.selectedFilters,_that.exactMatch,_that.minScore,_that.page,_that.pageSize);case _:
   return null;
 
 }
@@ -208,12 +210,14 @@ return $default(_that.query,_that.category,_that.provider,_that.selectedFilters,
 
 
 class _JellybotSearchState extends JellybotSearchState {
-  const _JellybotSearchState({this.query = '', this.category = MediaCategory.movie, this.provider,  Map<String, String> selectedFilters = const <String, String>{}, this.exactMatch = false, this.minScore, this.page = 0, this.pageSize = 20}): _selectedFilters = selectedFilters,super._();
+  const _JellybotSearchState({this.query = '', this.category = MediaCategory.movie, this.provider, this.allProviders = false,  Map<String, String> selectedFilters = const <String, String>{}, this.exactMatch = false, this.minScore, this.page = 0, this.pageSize = 20}): _selectedFilters = selectedFilters,super._();
   
 
 @override@JsonKey() final  String query;
 @override@JsonKey() final  MediaCategory category;
 @override final  IProvider? provider;
+/// "Tous les fournisseurs": search every provider at once, without filters.
+@override@JsonKey() final  bool allProviders;
  final  Map<String, String> _selectedFilters;
 @override@JsonKey() Map<String, String> get selectedFilters {
   if (_selectedFilters is EqualUnmodifiableMapView) return _selectedFilters;
@@ -238,7 +242,7 @@ _$JellybotSearchStateCopyWith<_JellybotSearchState> get copyWith => __$JellybotS
 
 @override
 String toString() {
-    return 'JellybotSearchState(query: $query, category: $category, provider: $provider, selectedFilters: $selectedFilters, exactMatch: $exactMatch, minScore: $minScore, page: $page, pageSize: $pageSize)';
+    return 'JellybotSearchState(query: $query, category: $category, provider: $provider, allProviders: $allProviders, selectedFilters: $selectedFilters, exactMatch: $exactMatch, minScore: $minScore, page: $page, pageSize: $pageSize)';
 }
 
 
@@ -249,7 +253,7 @@ abstract mixin class _$JellybotSearchStateCopyWith<$Res> implements $JellybotSea
   factory _$JellybotSearchStateCopyWith(_JellybotSearchState value, $Res Function(_JellybotSearchState) _then) = __$JellybotSearchStateCopyWithImpl;
 @override @useResult
 $Res call({
- String query, MediaCategory category, IProvider? provider, Map<String, String> selectedFilters, bool exactMatch, double? minScore, int page, int pageSize
+ String query, MediaCategory category, IProvider? provider, bool allProviders, Map<String, String> selectedFilters, bool exactMatch, double? minScore, int page, int pageSize
 });
 
 
@@ -266,12 +270,13 @@ class __$JellybotSearchStateCopyWithImpl<$Res>
 
 /// Create a copy of JellybotSearchState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? query = null,Object? category = null,Object? provider = freezed,Object? selectedFilters = null,Object? exactMatch = null,Object? minScore = freezed,Object? page = null,Object? pageSize = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? query = null,Object? category = null,Object? provider = freezed,Object? allProviders = null,Object? selectedFilters = null,Object? exactMatch = null,Object? minScore = freezed,Object? page = null,Object? pageSize = null,}) {
   return _then(_JellybotSearchState(
 query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
 as MediaCategory,provider: freezed == provider ? _self.provider : provider // ignore: cast_nullable_to_non_nullable
-as IProvider?,selectedFilters: null == selectedFilters ? _self._selectedFilters : selectedFilters // ignore: cast_nullable_to_non_nullable
+as IProvider?,allProviders: null == allProviders ? _self.allProviders : allProviders // ignore: cast_nullable_to_non_nullable
+as bool,selectedFilters: null == selectedFilters ? _self._selectedFilters : selectedFilters // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,exactMatch: null == exactMatch ? _self.exactMatch : exactMatch // ignore: cast_nullable_to_non_nullable
 as bool,minScore: freezed == minScore ? _self.minScore : minScore // ignore: cast_nullable_to_non_nullable
 as double?,page: null == page ? _self.page : page // ignore: cast_nullable_to_non_nullable

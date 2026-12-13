@@ -102,8 +102,9 @@ class User extends _$User {
 
     final normalizedLanguage = language?.trim().toLowerCase();
     final updated = currentUserConfiguration.copyWithWrapped(
-      subtitleLanguagePreference:
-          Wrapped<String?>.value((normalizedLanguage?.isEmpty ?? true) ? null : normalizedLanguage),
+      subtitleLanguagePreference: Wrapped<String?>.value(
+        (normalizedLanguage?.isEmpty ?? true) ? null : normalizedLanguage,
+      ),
     );
     final newUserConfiguration = await api.updateUserConfiguration(updated);
     if (newUserConfiguration != null) {
@@ -128,8 +129,9 @@ class User extends _$User {
 
     final normalizedLanguage = language?.trim().toLowerCase();
     final updated = currentUserConfiguration.copyWithWrapped(
-      audioLanguagePreference:
-          Wrapped<String?>.value((normalizedLanguage?.isEmpty ?? true) ? null : normalizedLanguage),
+      audioLanguagePreference: Wrapped<String?>.value(
+        (normalizedLanguage?.isEmpty ?? true) ? null : normalizedLanguage,
+      ),
     );
     final newUserConfiguration = await api.updateUserConfiguration(updated);
     if (newUserConfiguration != null) {
@@ -224,13 +226,8 @@ class User extends _$User {
 
   Future<Response<UserData>?> markAsPlayed(bool enable, String itemId) async {
     final response = await (enable
-        ? api.usersUserIdPlayedItemsItemIdPost(
-            itemId: itemId,
-            datePlayed: DateTime.now(),
-          )
-        : api.usersUserIdPlayedItemsItemIdDelete(
-            itemId: itemId,
-          ));
+        ? api.usersUserIdPlayedItemsItemIdPost(itemId: itemId, datePlayed: DateTime.now())
+        : api.usersUserIdPlayedItemsItemIdDelete(itemId: itemId));
     return Response(response.base, UserData.fromDto(response.body));
   }
 
@@ -252,37 +249,28 @@ class User extends _$User {
   void setLocalURL(String? value) {
     final user = state;
     if (user == null) return;
-    state = user.copyWith(
-      credentials: user.credentials.copyWith(localUrl: value?.isEmpty == true ? null : value),
-    );
+    state = user.copyWith(credentials: user.credentials.copyWith(localUrl: value?.isEmpty == true ? null : value));
     userState = state;
   }
 
   void setSeerrServerUrl(String? value) {
     final user = state;
     if (user == null) return;
-    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
-      serverUrl: value?.trim() ?? "",
-    );
+    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(serverUrl: value?.trim() ?? "");
     userState = user.copyWith(seerrCredentials: updated);
   }
 
   void logoutSeerr() {
     final user = state;
     if (user == null) return;
-    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
-      apiKey: "",
-      sessionCookie: "",
-    );
+    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(apiKey: "", sessionCookie: "");
     userState = user.copyWith(seerrCredentials: updated);
   }
 
   void setSeerrApiKey(String? value) {
     final user = state;
     if (user == null) return;
-    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
-      apiKey: value?.trim() ?? "",
-    );
+    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(apiKey: value?.trim() ?? "");
     userState = user.copyWith(seerrCredentials: updated);
   }
 
@@ -298,18 +286,14 @@ class User extends _$User {
   void setSeerrCustomHeaders(Map<String, String> headers) {
     final user = state;
     if (user == null) return;
-    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
-      customHeaders: headers,
-    );
+    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(customHeaders: headers);
     userState = user.copyWith(seerrCredentials: updated);
   }
 
   void clearSeerrCustomHeaders() {
     final user = state;
     if (user == null) return;
-    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(
-      customHeaders: {},
-    );
+    final updated = (user.seerrCredentials ?? const SeerrCredentialsModel()).copyWith(customHeaders: {});
     userState = user.copyWith(seerrCredentials: updated);
   }
 
@@ -380,8 +364,9 @@ class User extends _$User {
     final currentList = (state?.userSettings?.libraryFilters ?? []).toList(growable: true);
     final index = currentList.indexWhere((value) => value.id == model.id);
     if (index != -1) {
-      final updatedModel =
-          model.copyWith(sortKeys: model.sortKeys.setKey(FilterSortKey.sideBar, false, addIfNotExists: true));
+      final updatedModel = model.copyWith(
+        sortKeys: model.sortKeys.setKey(FilterSortKey.sideBar, false, addIfNotExists: true),
+      );
       currentList[index] = updatedModel;
       final userSettings = state?.userSettings?.copyWith(libraryFilters: currentList);
       if (userSettings != null) {
@@ -402,17 +387,11 @@ class User extends _$User {
     required bool enableAllFolders,
     required List<String> enabledFolders,
   }) async {
-    final newUser = (await api.createNewUser(
-      CreateUserByName(name: userName, password: password),
-    ))
-        .body;
+    final newUser = (await api.createNewUser(CreateUserByName(name: userName, password: password))).body;
     if (newUser == null) return;
     await api.setUserPolicy(
       id: newUser.id ?? "",
-      policy: newUser.policy?.copyWith(
-        enableAllFolders: enableAllFolders,
-        enabledFolders: enabledFolders,
-      ),
+      policy: newUser.policy?.copyWith(enableAllFolders: enableAllFolders, enabledFolders: enabledFolders),
     );
   }
 
@@ -429,21 +408,6 @@ class User extends _$User {
     final userSettings = state?.userSettings?.copyWith(filterSortOrder: updatedSortOrder);
     if (userSettings != null) {
       updateCustomConfig(userSettings);
-    }
-  }
-
-  void setDashboardSorting(List<DashboardSorting> items) {
-    final currentSorting = state?.userSettings?.dashboardSorting ?? {};
-
-    final updatedSorting = <DashboardSorting, bool>{
-      for (final item in items) item: currentSorting[item] ?? true,
-    };
-
-    final newUserSettings = state?.userSettings?.copyWith(pDashboardSorting: updatedSorting);
-
-    if (newUserSettings != null) {
-      state = state?.copyWith(userSettings: newUserSettings);
-      updateCustomConfig(newUserSettings);
     }
   }
 

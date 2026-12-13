@@ -6,6 +6,7 @@ import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_search_state.dart';
 import 'package:fladder/models/jellybot/jellybot_url_matcher.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/util/jellybot_search_merge.dart';
 
 part 'jellybot_search_provider.g.dart';
 
@@ -95,11 +96,21 @@ class JellybotSearchController extends _$JellybotSearchController {
 
   JellybotSearchState get searchState => _state;
 
+  /// Hits with their provider, and how many of how many providers failed, for the last
+  /// "Tous les fournisseurs" search; null otherwise.
+  ({List<ProviderSearchHit> hits, int failed, int total})? allProvidersResult;
+
   @override
   Future<PaginatedResponseOfProviderSearchItemDto?> build() async => null;
 
   void setProvider(IProvider? provider) {
-    _state = _state.copyWith(provider: provider, page: 0, selectedFilters: const {});
+    _state = _state.copyWith(provider: provider, allProviders: false, page: 0, selectedFilters: const {});
+    _maybeAutoSearch();
+  }
+
+  /// "Tous les fournisseurs": searches every search-enabled provider, without filters.
+  void setAllProviders(bool value) {
+    _state = _state.copyWith(allProviders: value, page: 0, selectedFilters: const {});
     _maybeAutoSearch();
   }
 
@@ -143,21 +154,29 @@ class JellybotSearchController extends _$JellybotSearchController {
   /// initial mount (when `setProvider` is called from the page's
   /// post-frame callback) and on category/filter pre-selection.
   void _maybeAutoSearch() {
-    if (_state.provider == null) return;
-    if (_state.query.trim().isEmpty) return;
+    if (_state.provider == null && !_state.allProviders) {
+      return;
+    }
+    if (_state.query.trim().isEmpty) {
+      return;
+    }
     search();
   }
 
   Future<void> search({int? page}) async {
-    if (_state.provider == null || _state.query.trim().isEmpty) {
+    if ((_state.provider == null && !_state.allProviders) || _state.query.trim().isEmpty) {
       return;
     }
     if (page != null) {
       _state = _state.copyWith(page: page);
     }
+    allProvidersResult = null;
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final api = ref.read(jellybotApiProvider);
+      if (_state.allProviders) {
+        return _searchAllProviders(api);
+      }
       final providerId = _state.provider!.id;
       if (providerId == null) {
         throw StateError('Selected provider has no id');
@@ -168,5 +187,37 @@ class JellybotSearchController extends _$JellybotSearchController {
       }
       return response.body;
     });
+  }
+
+  /// Same as the JellyBot web UI: every provider in parallel, merged first pages, failures counted.
+  Future<PaginatedResponseOfProviderSearchItemDto> _searchAllProviders(Jellybot api) async {
+    final providerIds = (await ref.read(
+      jellybotProvidersProvider.future,
+    )).map((provider) => provider.id).whereType<String>().toList();
+    final request = _state.toRequest();
+    final responses = await Future.wait(
+      providerIds.map((providerId) async {
+        try {
+          final response = await api.apiProvidersProviderIdSearchPost(providerId: providerId, body: request);
+          final items = response.isSuccessful ? response.body?.items ?? const <ProviderSearchItemDto>[] : null;
+          return (providerId: providerId, items: items);
+        } catch (e) {
+          log('Provider $providerId search failed', error: e);
+          return (providerId: providerId, items: null);
+        }
+      }),
+    );
+    final merged = mergeProviderResults(responses);
+    if (responses.isNotEmpty && merged.failed == responses.length) {
+      // Same as the web UI: nobody answered is an error (Réessayer), not "no results".
+      throw StateError('No provider responded (${merged.failed}/${responses.length})');
+    }
+    allProvidersResult = (hits: merged.hits, failed: merged.failed, total: responses.length);
+    return PaginatedResponseOfProviderSearchItemDto(
+      currentPage: 0,
+      totalPages: 1,
+      totalCount: merged.hits.length,
+      items: merged.hits.map((hit) => hit.item).toList(),
+    );
   }
 }

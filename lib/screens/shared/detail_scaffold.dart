@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -72,6 +74,8 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
   List<ImageData>? lastImages;
   ImageData? backgroundImage;
   Color? dominantColor;
+  // Set once a refresh has finished; with no content to show, the page then renders the load error.
+  bool _loadFinished = false;
   final ScrollController _scrollController = ScrollController();
 
   ImageProvider? _lastRequestedImage;
@@ -185,9 +189,14 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
       child: (context) => PullToRefresh(
         serverUpdateItemId: widget.item?.id,
         onRefresh: () async {
-          await widget.onRefresh?.call();
+          try {
+            await widget.onRefresh?.call();
+          } catch (e, s) {
+            log('Failed to load details', error: e, stackTrace: s);
+          }
           if (mounted) {
             setState(() {
+              _loadFinished = true;
               if (widget.backDrops?.backDrop?.contains(backgroundImage) == true) {
                 backgroundImage = widget.backDrops?.randomBackDrop;
               }
@@ -211,19 +220,13 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                     SizedBox(
                       height: maxHeight,
                       width: size.width,
-                      child: FladderImage(
-                        image: backgroundImage,
-                        blurOnly: !widget.posterFillsContent,
-                      ),
+                      child: FladderImage(image: backgroundImage, blurOnly: !widget.posterFillsContent),
                     ),
                     if (backgroundImage != null && !widget.posterFillsContent)
                       Align(
                         alignment: Alignment.topCenter,
                         child: Padding(
-                          padding: EdgeInsetsDirectional.only(
-                            start: sideBarPadding / 1.5,
-                            top: topBarPadding / 1.5,
-                          ),
+                          padding: EdgeInsetsDirectional.only(start: sideBarPadding / 1.5, top: topBarPadding / 1.5),
                           child: RepaintBoundary(
                             child: ConstrainedBox(
                               constraints: BoxConstraints(
@@ -270,28 +273,38 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                         ),
                       ),
                     ),
-                    Container(
-                      height: size.height,
-                      width: size.width,
-                      color: widget.backgroundColor,
-                    ),
+                    Container(height: size.height, width: size.width, color: widget.backgroundColor),
                   ],
                 ),
               ),
               FocusScope(
                 autofocus: true,
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  scrollCacheExtent: ScrollCacheExtent.pixels(size.height),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.only(bottom: 64),
-                      sliver: SliverList.list(
-                        children: widget.content(context, contentPadding).map(_KeepAlive.new).toList(),
-                      ),
-                    ),
-                  ],
+                child: Builder(
+                  builder: (context) {
+                    final children = widget.content(context, contentPadding);
+                    if (!_loadFinished && children.isEmpty) {
+                      return _DetailSkeletonHeader(padding: contentPadding);
+                    }
+                    if (_loadFinished && children.isEmpty) {
+                      return _DetailLoadError(
+                        onRetry: () {
+                          setState(() => _loadFinished = false);
+                          context.refreshData();
+                        },
+                      );
+                    }
+                    return CustomScrollView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      scrollCacheExtent: ScrollCacheExtent.pixels(size.height),
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.only(bottom: 64),
+                          sliver: SliverList.list(children: children.map(_KeepAlive.new).toList()),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               //Top row buttons
@@ -303,13 +316,12 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                     child: Row(
                       children: [
                         IconButton.filledTonal(
-                          style: IconButton.styleFrom(
-                            backgroundColor: backGroundColor,
-                          ),
+                          style: IconButton.styleFrom(backgroundColor: backGroundColor),
                           onPressed: () => context.router.popBack(),
                           icon: Padding(
-                            padding:
-                                EdgeInsets.all(AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer ? 0 : 4),
+                            padding: EdgeInsets.all(
+                              AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer ? 0 : 4,
+                            ),
                             child: const BackButtonIcon(),
                           ),
                         ),
@@ -318,25 +330,25 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                           duration: const Duration(milliseconds: 250),
                           child: Container(
                             decoration: BoxDecoration(
-                                color: backGroundColor, borderRadius: FladderTheme.defaultShape.borderRadius),
+                              color: backGroundColor,
+                              borderRadius: FladderTheme.defaultShape.borderRadius,
+                            ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (item != null) ...[
-                                  ref.watch(syncedItemProvider(item)).when(
+                                  ref
+                                      .watch(syncedItemProvider(item))
+                                      .when(
                                         error: (error, stackTrace) => const SizedBox.shrink(),
                                         data: (syncedItem) {
                                           if (syncedItem == null &&
-                                              ref.read(userProvider.select(
-                                                (value) => value?.canDownload ?? false,
-                                              )) &&
+                                              ref.read(userProvider.select((value) => value?.canDownload ?? false)) &&
                                               item?.syncAble == true) {
                                             return IconButton(
                                               onPressed: () =>
                                                   ref.read(syncProvider.notifier).addSyncItem(context, item!),
-                                              icon: const Icon(
-                                                IconsaxPlusLinear.arrow_down_2,
-                                              ),
+                                              icon: const Icon(IconsaxPlusLinear.arrow_down_2),
                                             );
                                           } else if (syncedItem != null) {
                                             return IconButton(
@@ -355,10 +367,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                         return PopupMenuButton(
                                           tooltip: context.localized.moreOptions,
                                           enabled: newActions?.isNotEmpty == true,
-                                          icon: Icon(
-                                            item!.type.icon,
-                                            color: Theme.of(context).colorScheme.onSurface,
-                                          ),
+                                          icon: Icon(item!.type.icon, color: Theme.of(context).colorScheme.onSurface),
                                           itemBuilder: (context) => newActions?.popupMenuItems(useIcons: true) ?? [],
                                         );
                                       } else {
@@ -371,9 +380,7 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                               children: newActions?.listTileItems(context, useIcons: true) ?? [],
                                             ),
                                           ),
-                                          icon: Icon(
-                                            item!.type.icon,
-                                          ),
+                                          icon: Icon(item!.type.icon),
                                         );
                                       }
                                     },
@@ -391,19 +398,16 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                     AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
                                   Container(
                                     margin: const EdgeInsets.symmetric(horizontal: 6),
-                                    child: const SizedBox(
-                                      height: 30,
-                                      width: 30,
-                                      child: SettingsUserIcon(),
-                                    ),
+                                    child: const SizedBox(height: 30, width: 30, child: SettingsUserIcon()),
                                   ),
                                 if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
                                   Tooltip(
-                                      message: context.localized.home,
-                                      child: IconButton(
-                                        onPressed: () => context.navigateTo(const DashboardRoute()),
-                                        icon: const Icon(IconsaxPlusLinear.home),
-                                      )),
+                                    message: context.localized.home,
+                                    child: IconButton(
+                                      onPressed: () => context.navigateTo(const DashboardRoute()),
+                                      icon: const Icon(IconsaxPlusLinear.home),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
@@ -414,6 +418,77 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Placeholder header shown while a details page loads with nothing to show yet.
+class _DetailSkeletonHeader extends StatelessWidget {
+  final EdgeInsets padding;
+  const _DetailSkeletonHeader({required this.padding});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.6);
+    Widget block(double width, double height, {double radius = 8}) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius)),
+    );
+    return ExcludeSemantics(
+      child: Padding(
+        padding: padding.copyWith(top: MediaQuery.sizeOf(context).height / 3),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            block(320, 40),
+            Row(spacing: 8, children: [block(60, 20), block(80, 20), block(50, 20)]),
+            Row(
+              spacing: 8,
+              children: [block(160, 48, radius: 24), block(48, 48, radius: 24), block(48, 48, radius: 24)],
+            ),
+            block(480, 16),
+            block(400, 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DetailLoadError extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _DetailLoadError({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            Icon(IconsaxPlusLinear.warning_2, size: 48, color: Theme.of(context).colorScheme.error),
+            Text(
+              context.localized.itemLoadError,
+              style: Theme.of(context).textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                FilledButton(autofocus: dPad, onPressed: onRetry, child: Text(context.localized.retry)),
+                OutlinedButton(onPressed: () => context.router.popBack(), child: Text(context.localized.goBack)),
+              ],
+            ),
+          ],
         ),
       ),
     );

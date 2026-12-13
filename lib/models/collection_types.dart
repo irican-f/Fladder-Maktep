@@ -76,12 +76,7 @@ extension CollectionTypeExtension on CollectionType? {
       case CollectionType.tvshows:
         return {FladderItemType.series};
       case CollectionType.homevideos:
-        return {
-          FladderItemType.photoAlbum,
-          FladderItemType.folder,
-          FladderItemType.photo,
-          FladderItemType.video,
-        };
+        return {FladderItemType.photoAlbum, FladderItemType.folder, FladderItemType.photo, FladderItemType.video};
       case CollectionType.livetv:
         return {FladderItemType.tvchannel};
       case CollectionType.folders:
@@ -98,9 +93,9 @@ extension CollectionTypeExtension on CollectionType? {
       case CollectionType.music:
         return outlined ? IconsaxPlusLinear.music_square : IconsaxPlusBold.music_square;
       case CollectionType.movies:
-        return outlined ? IconsaxPlusLinear.video_horizontal : IconsaxPlusBold.video_horizontal;
+        return outlined ? IconsaxPlusLinear.video_play : IconsaxPlusBold.video_play;
       case CollectionType.tvshows:
-        return outlined ? IconsaxPlusLinear.video_vertical : IconsaxPlusBold.video_vertical;
+        return outlined ? IconsaxPlusLinear.monitor : IconsaxPlusBold.monitor;
       case CollectionType.boxsets:
         return outlined ? IconsaxPlusLinear.box : IconsaxPlusBold.box;
       case CollectionType.folders:
@@ -119,33 +114,22 @@ extension CollectionTypeExtension on CollectionType? {
   }
 
   LibraryFilterModel get defaultFilters => switch (this) {
-        CollectionType.music => const LibraryFilterModel(
-            recursive: true,
-          ),
-        CollectionType.movies => const LibraryFilterModel(
-            recursive: true,
-          ),
-        CollectionType.tvshows => const LibraryFilterModel(
-            recursive: true,
-          ),
-        CollectionType.books => const LibraryFilterModel(),
-        CollectionType.livetv => const LibraryFilterModel(),
-        _ => const LibraryFilterModel(),
-      }
-          .copyWith(
-        types: {for (var item in itemKinds) item: true},
-        isDefault: true,
-      );
+    CollectionType.music => const LibraryFilterModel(recursive: true),
+    CollectionType.movies => const LibraryFilterModel(recursive: true),
+    CollectionType.tvshows => const LibraryFilterModel(recursive: true),
+    CollectionType.books => const LibraryFilterModel(),
+    CollectionType.livetv => const LibraryFilterModel(),
+    _ => const LibraryFilterModel(),
+  }.copyWith(types: {for (var item in itemKinds) item: true}, isDefault: true);
 
   double? get aspectRatio => switch (this) {
-        CollectionType.music ||
-        CollectionType.homevideos ||
-        CollectionType.boxsets ||
-        CollectionType.photos ||
-        CollectionType.livetv ||
-        CollectionType.playlists =>
-          0.8,
-        CollectionType.folders => 1.3,
-        _ => null,
-      };
+    CollectionType.music ||
+    CollectionType.homevideos ||
+    CollectionType.boxsets ||
+    CollectionType.photos ||
+    CollectionType.livetv ||
+    CollectionType.playlists => 0.8,
+    CollectionType.folders => 1.3,
+    _ => null,
+  };
 }

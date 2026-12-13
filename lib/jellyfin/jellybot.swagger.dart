@@ -1326,6 +1326,38 @@ passing the addToken from that response.''',
       deprecated: false,
     ),
   });
+
+  ///Most watched movies and series on the server by minutes, with how many people watched them.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token, validated against the JellyBot Jellyfin server.
+  ///@param days
+  ///@param limit
+  Future<chopper.Response<List<TopTitleDto>>> apiDiscoverPopularGet({String? xJellyfinToken, int? days, int? limit}) {
+    generatedMapping.putIfAbsent(TopTitleDto, () => TopTitleDto.fromJsonFactory);
+
+    return _apiDiscoverPopularGet(xJellyfinToken: xJellyfinToken?.toString(), days: days, limit: limit);
+  }
+
+  ///Most watched movies and series on the server by minutes, with how many people watched them.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token, validated against the JellyBot Jellyfin server.
+  ///@param days
+  ///@param limit
+  @GET(path: '/api/discover/popular')
+  Future<chopper.Response<List<TopTitleDto>>> _apiDiscoverPopularGet({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @Query('days') int? days,
+    @Query('limit') int? limit,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: 'Most watched movies and series on the server by minutes, with how many people watched them.',
+      operationId: 'Discover_GetPopular',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Discover"],
+      deprecated: false,
+    ),
+  });
 }
 
 @JsonSerializable(explicitToJson: true)
@@ -6134,6 +6166,80 @@ extension $MarkNotificationsReadRequestExtension on MarkNotificationsReadRequest
 
   MarkNotificationsReadRequest copyWithWrapped({Wrapped<int?>? lastReadId}) {
     return MarkNotificationsReadRequest(lastReadId: (lastReadId != null ? lastReadId.value : this.lastReadId));
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class TopTitleDto {
+  const TopTitleDto({this.itemId, this.title, this.minutes, this.viewers, this.posterUrl});
+
+  factory TopTitleDto.fromJson(Map<String, dynamic> json) => _$TopTitleDtoFromJson(json);
+
+  static const toJsonFactory = _$TopTitleDtoToJson;
+  Map<String, dynamic> toJson() => _$TopTitleDtoToJson(this);
+
+  @JsonKey(name: 'itemId', includeIfNull: false)
+  final String? itemId;
+  @JsonKey(name: 'title', includeIfNull: false)
+  final String? title;
+  @JsonKey(name: 'minutes', includeIfNull: false)
+  final int? minutes;
+  @JsonKey(name: 'viewers', includeIfNull: false)
+  final int? viewers;
+  @JsonKey(name: 'posterUrl', includeIfNull: false)
+  final String? posterUrl;
+  static const fromJsonFactory = _$TopTitleDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is TopTitleDto &&
+            (identical(other.itemId, itemId) || const DeepCollectionEquality().equals(other.itemId, itemId)) &&
+            (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.minutes, minutes) || const DeepCollectionEquality().equals(other.minutes, minutes)) &&
+            (identical(other.viewers, viewers) || const DeepCollectionEquality().equals(other.viewers, viewers)) &&
+            (identical(other.posterUrl, posterUrl) ||
+                const DeepCollectionEquality().equals(other.posterUrl, posterUrl)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(itemId) ^
+      const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(minutes) ^
+      const DeepCollectionEquality().hash(viewers) ^
+      const DeepCollectionEquality().hash(posterUrl) ^
+      runtimeType.hashCode;
+}
+
+extension $TopTitleDtoExtension on TopTitleDto {
+  TopTitleDto copyWith({String? itemId, String? title, int? minutes, int? viewers, String? posterUrl}) {
+    return TopTitleDto(
+      itemId: itemId ?? this.itemId,
+      title: title ?? this.title,
+      minutes: minutes ?? this.minutes,
+      viewers: viewers ?? this.viewers,
+      posterUrl: posterUrl ?? this.posterUrl,
+    );
+  }
+
+  TopTitleDto copyWithWrapped({
+    Wrapped<String?>? itemId,
+    Wrapped<String?>? title,
+    Wrapped<int?>? minutes,
+    Wrapped<int?>? viewers,
+    Wrapped<String?>? posterUrl,
+  }) {
+    return TopTitleDto(
+      itemId: (itemId != null ? itemId.value : this.itemId),
+      title: (title != null ? title.value : this.title),
+      minutes: (minutes != null ? minutes.value : this.minutes),
+      viewers: (viewers != null ? viewers.value : this.viewers),
+      posterUrl: (posterUrl != null ? posterUrl.value : this.posterUrl),
+    );
   }
 }
 

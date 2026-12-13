@@ -10,6 +10,7 @@ import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
+import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -22,11 +23,10 @@ import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/navigation_scaffold.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
-import 'package:fladder/widgets/syncplay/dashboard_fabs.dart';
+import 'package:fladder/widgets/syncplay/syncplay_utils.dart';
 
 enum HomeTabs {
   dashboard,
-  library,
   favorites,
   sync,
   jellybot,
@@ -36,7 +36,6 @@ enum HomeTabs {
 
   IconData get icon => switch (this) {
     HomeTabs.dashboard => IconsaxPlusLinear.home_1,
-    HomeTabs.library => IconsaxPlusLinear.book,
     HomeTabs.favorites => IconsaxPlusLinear.heart,
     HomeTabs.sync => IconsaxPlusLinear.cloud,
     HomeTabs.jellybot => IconsaxPlusLinear.import_3,
@@ -45,22 +44,22 @@ enum HomeTabs {
 
   IconData get selectedIcon => switch (this) {
     HomeTabs.dashboard => IconsaxPlusBold.home_1,
-    HomeTabs.library => IconsaxPlusBold.book,
     HomeTabs.favorites => IconsaxPlusBold.heart,
     HomeTabs.sync => IconsaxPlusBold.cloud,
     HomeTabs.jellybot => IconsaxPlusBold.import_3,
     HomeTabs.jellybotLiveTv => IconsaxPlusBold.monitor,
   };
 
+  PageRouteInfo get route => switch (this) {
+    HomeTabs.dashboard => const DashboardRoute(),
+    HomeTabs.favorites => const FavouritesRoute(),
+    HomeTabs.sync => const SyncedRoute(),
+    HomeTabs.jellybot => const JellybotRoute(),
+    HomeTabs.jellybotLiveTv => const JellybotLiveTvChannelsRoute(),
+  };
+
   Future navigate(BuildContext context) {
-    final route = switch (this) {
-      HomeTabs.dashboard => const DashboardRoute(),
-      HomeTabs.library => const LibraryRoute(),
-      HomeTabs.favorites => const FavouritesRoute(),
-      HomeTabs.sync => const SyncedRoute(),
-      HomeTabs.jellybot => const JellybotRoute(),
-      HomeTabs.jellybotLiveTv => const JellybotLiveTvChannelsRoute(),
-    };
+    final route = this.route;
     context.router
         .innerRouterOf<StackRouter>(HomeRoute.name)
         ?.popUntil((page) => page.settings.name == DashboardRoute.name || page.settings.name == route.routeName);
@@ -69,7 +68,6 @@ enum HomeTabs {
 
   String label(BuildContext context) => switch (this) {
     HomeTabs.dashboard => context.localized.dashboard,
-    HomeTabs.library => context.localized.library(0),
     HomeTabs.favorites => context.localized.favorites,
     HomeTabs.sync => context.localized.sync,
     HomeTabs.jellybot => context.localized.jellybot,
@@ -138,7 +136,13 @@ class HomeScreen extends ConsumerWidget {
                 action: () => e.navigate(context),
                 onLongPress: () => _showDashboardSwitcher(context, ref),
                 onSecondaryTapDown: (_) => _showDashboardSwitcher(context, ref),
-                customFab: const DashboardFabs(),
+                floatingActionButton: AdaptiveFab(
+                  context: context,
+                  title: context.localized.search,
+                  key: const Key('Search'),
+                  onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                  child: const Icon(IconsaxPlusLinear.search_normal_1),
+                ),
               );
             case HomeTabs.favorites:
               return DestinationModel(
@@ -173,23 +177,6 @@ class HomeScreen extends ConsumerWidget {
                   action: () => e.navigate(context),
                 );
               }
-            case HomeTabs.library:
-              if (!isMusicDashboardMode) {
-                return DestinationModel(
-                  label: context.localized.library(0),
-                  icon: Icon(e.icon),
-                  selectedIcon: Icon(e.selectedIcon),
-                  route: const LibraryRoute(),
-                  action: () => e.navigate(context),
-                  floatingActionButton: AdaptiveFab(
-                    context: context,
-                    title: context.localized.search,
-                    key: Key(e.name.capitalize()),
-                    onPressed: () => context.router.navigate(LibrarySearchRoute()),
-                    child: const Icon(IconsaxPlusLinear.search_status),
-                  ),
-                );
-              }
             case HomeTabs.jellybot:
               return DestinationModel(
                 label: context.localized.jellybot,
@@ -214,6 +201,18 @@ class HomeScreen extends ConsumerWidget {
         })
         .nonNulls
         .toList();
+    // "Regarder ensemble" sits right under Accueil on every route: a plain rail item (no route), not a FAB.
+    final syncPlayGroupName = ref.watch(isSyncPlayActiveProvider) ? ref.watch(syncPlayGroupNameProvider) : null;
+    destinations.insert(
+      1,
+      DestinationModel(
+        label: syncPlayGroupName ?? context.localized.watchTogether,
+        tooltip: context.localized.watchTogether,
+        icon: const _WatchTogetherIcon(IconsaxPlusLinear.people),
+        selectedIcon: const _WatchTogetherIcon(IconsaxPlusBold.people),
+        action: () => showSyncPlaySheet(context),
+      ),
+    );
     return NotificationManagerInitializer(
       child: GlobalHotkeys(
         enabledHotkeys: GlobalHotKeys.values.toSet(),
@@ -223,7 +222,7 @@ class HomeScreen extends ConsumerWidget {
             builder: (context, child) {
               return CustomKeyboardWrapper(
                 child: NavigationScaffold(
-                  destinations: destinations.nonNulls.toList(),
+                  destinations: destinations,
                   currentRouteName: context.router.current.name,
                   nestedChild: child,
                 ),
@@ -246,5 +245,17 @@ class _JellybotTabIcon extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasUnread = ref.watch(jellybotUnreadNotificationsProvider.select((value) => (value.value ?? 0) > 0));
     return Badge(isLabelVisible: hasUnread, child: Icon(icon));
+  }
+}
+
+/// "Regarder ensemble" icon with a dot while the user is in a SyncPlay group.
+class _WatchTogetherIcon extends ConsumerWidget {
+  const _WatchTogetherIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Badge(isLabelVisible: ref.watch(isSyncPlayActiveProvider), child: Icon(icon));
   }
 }

@@ -21,12 +21,7 @@ class CarouselBanner extends ConsumerStatefulWidget {
   final PageController? controller;
   final List<ItemBaseModel> items;
   final double maxHeight;
-  const CarouselBanner({
-    this.controller,
-    required this.items,
-    this.maxHeight = 250,
-    super.key,
-  });
+  const CarouselBanner({this.controller, required this.items, this.maxHeight = 250, super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _CarouselBannerState();
@@ -35,6 +30,15 @@ class CarouselBanner extends ConsumerStatefulWidget {
 class _CarouselBannerState extends ConsumerState<CarouselBanner> {
   final carouselController = CarouselController();
   bool showControls = false;
+
+  /// Item 0's play button autofocuses (D-pad) only on the first frame, so rebuilding it later never steals focus.
+  bool _autoFocusPlay = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _autoFocusPlay = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,118 +74,119 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                         (index, item) => LayoutBuilder(
                           builder: (context, constraints) {
                             final opacity = (constraints.maxWidth / maxExtent);
-                            return FocusButton(
-                              onTap: () => widget.items[index].navigateTo(context),
-                              borderRadius: border,
-                              onFocusChanged: (focused) {
-                                if (focused) {
-                                  parentContext.ensureVisible();
-                                }
-                              },
-                              onLongPress: AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
-                                  ? null
-                                  : () {
-                                      final poster = widget.items[index];
-                                      showBottomSheetPill(
-                                        context: context,
-                                        item: poster,
-                                        content: (scrollContext, scrollController) => ListView(
-                                          shrinkWrap: true,
-                                          controller: scrollController,
-                                          children: poster
-                                              .generateActions(context, ref)
-                                              .listTileItems(scrollContext, useIcons: true),
-                                        ),
-                                      );
-                                    },
-                              onSecondaryTapDown: AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch
-                                  ? null
-                                  : (details) async {
-                                      Offset localPosition = details.globalPosition;
-                                      RelativeRect position = RelativeRect.fromLTRB(
-                                          localPosition.dx, localPosition.dy, localPosition.dx, localPosition.dy);
-                                      final poster = widget.items[index];
-
-                                      await showMenu(
-                                        context: context,
-                                        position: position,
-                                        items: poster.generateActions(context, ref).popupMenuItems(useIcons: true),
-                                      );
-                                    },
-                              child: Stack(
-                                children: [
-                                  FladderImage(image: item.bannerImage),
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.bottomLeft,
-                                        end: Alignment.topCenter,
-                                        colors: [
-                                          ThemesData.of(context)
-                                              .dark
-                                              .colorScheme
-                                              .primaryContainer
-                                              .withValues(alpha: opacity.clamp(0, 1)),
-                                          Colors.transparent,
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Align(
-                                    alignment: Alignment.bottomLeft,
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(16.0).copyWith(right: constraints.maxWidth * 0.2),
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            item.title,
-                                            maxLines: 2,
-                                            softWrap: item.title.length > 25,
-                                            overflow: TextOverflow.fade,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .headlineMedium
-                                                ?.copyWith(color: Colors.white),
-                                          ),
-                                          if (item.label(context.localized) != null || item.subText != null)
-                                            Text(
-                                              item.label(context.localized) ?? item.subText ?? "",
-                                              maxLines: 2,
-                                              softWrap: false,
-                                              overflow: TextOverflow.fade,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(color: Colors.white),
+                            // The buttons sit outside the card's FocusButton: it excludes its overlays from focus.
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                FocusButton(
+                                  onTap: () => widget.items[index].navigateTo(context),
+                                  borderRadius: border,
+                                  onFocusChanged: (focused) {
+                                    if (focused) {
+                                      parentContext.ensureVisible();
+                                    }
+                                  },
+                                  onLongPress: AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
+                                      ? null
+                                      : () {
+                                          final poster = widget.items[index];
+                                          showBottomSheetPill(
+                                            context: context,
+                                            item: poster,
+                                            content: (scrollContext, scrollController) => ListView(
+                                              shrinkWrap: true,
+                                              controller: scrollController,
+                                              children: poster
+                                                  .generateActions(context, ref)
+                                                  .listTileItems(scrollContext, useIcons: true),
                                             ),
-                                        ].addInBetween(const SizedBox(height: 4)),
-                                      ),
-                                    ),
-                                  ),
-                                  IgnorePointer(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                          color: Colors.white.withValues(alpha: 0.1),
-                                          width: 1.0,
+                                          );
+                                        },
+                                  onSecondaryTapDown: AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch
+                                      ? null
+                                      : (details) async {
+                                          Offset localPosition = details.globalPosition;
+                                          RelativeRect position = RelativeRect.fromLTRB(
+                                            localPosition.dx,
+                                            localPosition.dy,
+                                            localPosition.dx,
+                                            localPosition.dy,
+                                          );
+                                          final poster = widget.items[index];
+
+                                          await showMenu(
+                                            context: context,
+                                            position: position,
+                                            items: poster.generateActions(context, ref).popupMenuItems(useIcons: true),
+                                          );
+                                        },
+                                  child: Stack(
+                                    children: [
+                                      FladderImage(image: item.bannerImage),
+                                      Container(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.bottomLeft,
+                                            end: Alignment.topCenter,
+                                            colors: [
+                                              ThemesData.of(context).dark.colorScheme.primaryContainer.withValues(
+                                                alpha: opacity.clamp(0, 1),
+                                              ),
+                                              Colors.transparent,
+                                            ],
+                                          ),
                                         ),
-                                        borderRadius: border,
                                       ),
-                                    ),
+                                      Align(
+                                        alignment: Alignment.bottomLeft,
+                                        child: Padding(
+                                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 72),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.title,
+                                                maxLines: 2,
+                                                softWrap: item.title.length > 25,
+                                                overflow: TextOverflow.fade,
+                                                style: Theme.of(
+                                                  context,
+                                                ).textTheme.headlineMedium?.copyWith(color: Colors.white),
+                                              ),
+                                              if (item.label(context.localized) != null || item.subText != null)
+                                                Text(
+                                                  item.label(context.localized) ?? item.subText ?? "",
+                                                  maxLines: 2,
+                                                  softWrap: false,
+                                                  overflow: TextOverflow.fade,
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.titleMedium?.copyWith(color: Colors.white),
+                                                ),
+                                            ].addInBetween(const SizedBox(height: 4)),
+                                          ),
+                                        ),
+                                      ),
+                                      IgnorePointer(
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1.0),
+                                            borderRadius: border,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                              overlays: [
-                                ExcludeFocus(
-                                  child: BannerPlayButton(item: widget.items[index]),
                                 ),
+                                // Only on the item at (near) full extent: shrunk items scrolling by have no room.
+                                if (constraints.maxWidth >= maxExtent * 0.9)
+                                  BannerPlayButton(item: widget.items[index], autoFocus: index == 0 && _autoFocusPlay),
                               ],
                             );
                           },
                         ),
-                      )
+                      ),
                     ],
                   ),
                   if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer)
@@ -202,16 +207,22 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                                   IconButton.filledTonal(
                                     onPressed: () {
                                       final currentPos = carouselController.position;
-                                      carouselController.animateTo(currentPos.pixels - itemExtent,
-                                          curve: Curves.easeInOutCubic, duration: const Duration(milliseconds: 250));
+                                      carouselController.animateTo(
+                                        currentPos.pixels - itemExtent,
+                                        curve: Curves.easeInOutCubic,
+                                        duration: const Duration(milliseconds: 250),
+                                      );
                                     },
                                     icon: const Icon(IconsaxPlusLinear.arrow_left_1),
                                   ),
                                   IconButton.filledTonal(
                                     onPressed: () {
                                       final currentPos = carouselController.position;
-                                      carouselController.animateTo(currentPos.pixels + itemExtent,
-                                          curve: Curves.easeInOutCubic, duration: const Duration(milliseconds: 250));
+                                      carouselController.animateTo(
+                                        currentPos.pixels + itemExtent,
+                                        curve: Curves.easeInOutCubic,
+                                        duration: const Duration(milliseconds: 250),
+                                      );
                                     },
                                     icon: const Icon(IconsaxPlusLinear.arrow_right_3),
                                   ),

@@ -512,18 +512,56 @@ class JellybotNotificationsRoute extends _i42.PageRouteInfo<void> {
 
 /// generated route for
 /// [_i23.JellybotProviderSearchPage]
-class JellybotProviderSearchRoute extends _i42.PageRouteInfo<void> {
-  const JellybotProviderSearchRoute({List<_i42.PageRouteInfo>? children})
-    : super(JellybotProviderSearchRoute.name, initialChildren: children);
+class JellybotProviderSearchRoute
+    extends _i42.PageRouteInfo<JellybotProviderSearchRouteArgs> {
+  JellybotProviderSearchRoute({
+    String? query,
+    _i43.Key? key,
+    List<_i42.PageRouteInfo>? children,
+  }) : super(
+         JellybotProviderSearchRoute.name,
+         args: JellybotProviderSearchRouteArgs(query: query, key: key),
+         rawQueryParams: {'query': query},
+         initialChildren: children,
+       );
 
   static const String name = 'JellybotProviderSearchRoute';
 
   static _i42.PageInfo page = _i42.PageInfo(
     name,
     builder: (data) {
-      return const _i23.JellybotProviderSearchPage();
+      final queryParams = data.queryParams;
+      final args = data.argsAs<JellybotProviderSearchRouteArgs>(
+        orElse: () => JellybotProviderSearchRouteArgs(
+          query: queryParams.optString('query'),
+        ),
+      );
+      return _i23.JellybotProviderSearchPage(query: args.query, key: args.key);
     },
   );
+}
+
+class JellybotProviderSearchRouteArgs {
+  const JellybotProviderSearchRouteArgs({this.query, this.key});
+
+  final String? query;
+
+  final _i43.Key? key;
+
+  @override
+  String toString() {
+    return 'JellybotProviderSearchRouteArgs{query: $query, key: $key}';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! JellybotProviderSearchRouteArgs) return false;
+    return query == other.query && key == other.key;
+  }
+
+  @override
+  int get hashCode => query.hashCode ^ key.hashCode;
 }
 
 /// generated route for
@@ -1122,12 +1160,18 @@ class SeerrSearchRoute extends _i42.PageRouteInfo<SeerrSearchRouteArgs> {
   SeerrSearchRoute({
     _i53.SeerrSearchMode? mode,
     int? yearGte,
+    String? query,
     _i43.Key? key,
     List<_i42.PageRouteInfo>? children,
   }) : super(
          SeerrSearchRoute.name,
-         args: SeerrSearchRouteArgs(mode: mode, yearGte: yearGte, key: key),
-         rawQueryParams: {'mode': mode, 'yearGte': yearGte},
+         args: SeerrSearchRouteArgs(
+           mode: mode,
+           yearGte: yearGte,
+           query: query,
+           key: key,
+         ),
+         rawQueryParams: {'mode': mode, 'yearGte': yearGte, 'query': query},
          initialChildren: children,
        );
 
@@ -1141,11 +1185,13 @@ class SeerrSearchRoute extends _i42.PageRouteInfo<SeerrSearchRouteArgs> {
         orElse: () => SeerrSearchRouteArgs(
           mode: queryParams.get('mode'),
           yearGte: queryParams.optInt('yearGte'),
+          query: queryParams.optString('query'),
         ),
       );
       return _i37.SeerrSearchScreen(
         mode: args.mode,
         yearGte: args.yearGte,
+        query: args.query,
         key: args.key,
       );
     },
@@ -1153,28 +1199,34 @@ class SeerrSearchRoute extends _i42.PageRouteInfo<SeerrSearchRouteArgs> {
 }
 
 class SeerrSearchRouteArgs {
-  const SeerrSearchRouteArgs({this.mode, this.yearGte, this.key});
+  const SeerrSearchRouteArgs({this.mode, this.yearGte, this.query, this.key});
 
   final _i53.SeerrSearchMode? mode;
 
   final int? yearGte;
 
+  final String? query;
+
   final _i43.Key? key;
 
   @override
   String toString() {
-    return 'SeerrSearchRouteArgs{mode: $mode, yearGte: $yearGte, key: $key}';
+    return 'SeerrSearchRouteArgs{mode: $mode, yearGte: $yearGte, query: $query, key: $key}';
   }
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     if (other is! SeerrSearchRouteArgs) return false;
-    return mode == other.mode && yearGte == other.yearGte && key == other.key;
+    return mode == other.mode &&
+        yearGte == other.yearGte &&
+        query == other.query &&
+        key == other.key;
   }
 
   @override
-  int get hashCode => mode.hashCode ^ yearGte.hashCode ^ key.hashCode;
+  int get hashCode =>
+      mode.hashCode ^ yearGte.hashCode ^ query.hashCode ^ key.hashCode;
 }
 
 /// generated route for

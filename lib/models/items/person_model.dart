@@ -43,6 +43,10 @@ class PersonModel extends ItemBaseModel with PersonModelMappable {
     super.jellyType,
   });
 
+  // ItemBaseModel.type has no PersonModel case, so people fell back to baseType (search grouped them under "Autre").
+  @override
+  FladderItemType get type => FladderItemType.person;
+
   static PersonModel fromBaseDto(BaseItemDto item, Ref? ref) {
     return PersonModel(
       name: item.name ?? "",

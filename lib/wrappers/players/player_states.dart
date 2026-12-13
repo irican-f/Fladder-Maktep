@@ -10,6 +10,9 @@ class PlayerState {
   bool buffering;
   Duration buffer;
 
+  /// The backend reported an error it did not recover from; cleared when the next video loads.
+  bool error;
+
   /// Set when state came from native player (for SyncPlay: infer user actions from stream).
   PlaybackChangeSource? changeSource;
 
@@ -22,6 +25,7 @@ class PlayerState {
     this.rate = 1.0,
     this.buffering = true,
     this.buffer = Duration.zero,
+    this.error = false,
     this.changeSource,
   });
 
@@ -34,6 +38,7 @@ class PlayerState {
     double? volume,
     double? rate,
     Duration? buffer,
+    bool? error,
     PlaybackChangeSource? changeSource,
     bool updateChangeSource = false,
   }) {
@@ -45,6 +50,7 @@ class PlayerState {
     if (volume != null) this.volume = volume;
     if (rate != null) this.rate = rate;
     if (buffer != null) this.buffer = buffer;
+    if (error != null) this.error = error;
     if (updateChangeSource) this.changeSource = changeSource;
     return this;
   }

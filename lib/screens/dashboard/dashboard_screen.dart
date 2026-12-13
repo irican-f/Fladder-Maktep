@@ -25,6 +25,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/dashboard/dashboard_states.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/home_screen.dart';
@@ -33,19 +34,17 @@ import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/home_rows.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
-import 'package:fladder/widgets/shared/poster_size_slider.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({
-    super.key,
-  });
+  const DashboardScreen({super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _DashboardScreenState();
@@ -132,54 +131,149 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     });
 
     final padding = AdaptiveLayout.adaptivePadding(context);
+    final l10n = context.localized;
     final bannerType = ref.watch(homeSettingsProvider.select((value) => value.homeBanner));
     final dashboardData = ref.watch(dashboardProvider);
     final views = ref.watch(viewsProvider);
-    final homeSettings = ref.watch(homeSettingsProvider);
-    final homeBanner = ref.watch(homeSettingsProvider.select((value) => value.homeBanner)) != HomeBanner.hide;
-    final resumeVideo = dashboardData.resumeVideo;
-    final resumeAudio = dashboardData.resumeAudio;
-    final resumeBooks = dashboardData.resumeBooks;
+    final homeBanner = bannerType != HomeBanner.hide;
     final tvChannels = dashboardData.activePrograms;
 
-    final dashboardSorting = ref.watch(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
+    final dashboardSorting =
+        ref.watch(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
         DashboardSorting.defaultSorting;
 
-    final allResume = [...resumeVideo, ...resumeAudio, ...resumeBooks].toList();
+    final allResume = [...dashboardData.resumeVideo, ...dashboardData.resumeAudio, ...dashboardData.resumeBooks];
 
-    final homeCarouselItems = switch (homeSettings.carouselSettings) {
-      HomeCarouselSettings.nextUp => dashboardData.nextUp,
-      HomeCarouselSettings.combined => [...allResume, ...dashboardData.nextUp],
-      HomeCarouselSettings.cont => allResume,
-    };
+    // The banner holds the "Reprendre" items, or the "À suivre" ones when nothing is in progress; without a banner
+    // they get rows of their own. "À suivre" skips whatever the banner shows.
+    final banner = homeBanner ? bannerItems(allResume, dashboardData.nextUp) : <ItemBaseModel>[];
+    final showsBanner = banner.isNotEmpty;
+    final upNext = withoutIds(dashboardData.nextUp, {
+      for (final item in showsBanner ? banner : allResume) item.id,
+    }, (item) => item.id);
 
-    final showsBanner = homeBanner && homeCarouselItems.isNotEmpty;
-
+    // Fixed display order (enum order); a row shows once it and every visible row above it has loaded.
     final loadedSections = dashboardData.loadedSections;
     final visibleSections = homeBanner && !loadedSections.contains(DashboardSorting.nextUp)
         ? <DashboardSorting>[]
-        : dashboardSorting.entries
-            .where((entry) => entry.value)
-            .map((entry) => entry.key)
-            .takeWhile(loadedSections.contains)
-            .toList();
-
-    final viewSize = AdaptiveLayout.viewSizeOf(context);
+        : DashboardSorting.values
+              .where((section) => dashboardSorting[section] ?? true)
+              .takeWhile(loadedSections.contains)
+              .toList();
 
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+    final viewSize = AdaptiveLayout.viewSizeOf(context);
+
+    PosterRow row(
+      String label,
+      List<ItemBaseModel> posters, {
+      String? subtext,
+      double? aspectRatio,
+      Function()? onLabelClick,
+      String? Function(int index)? posterSubtitle,
+    }) => PosterRow(
+      tvMode: useTVExpandedLayout,
+      contentPadding: padding,
+      label: label,
+      subtext: subtext,
+      collectionAspectRatio: aspectRatio,
+      onLabelClick: onLabelClick,
+      posterSubtitle: posterSubtitle,
+      posters: posters,
+    );
+
+    final rows = <Widget>[
+      for (final section in visibleSections)
+        ...switch (section) {
+          DashboardSorting.nextUp => [
+            if (!showsBanner && allResume.isNotEmpty) row(l10n.resumeSection, allResume),
+            if (upNext.isNotEmpty) row(l10n.upNext, upNext),
+          ],
+          DashboardSorting.recommendations => [
+            for (final recommendation in dashboardData.recommendations)
+              if (recommendation.posters.isNotEmpty)
+                row(l10n.becauseYouWatched(recommendation.name.label(l10n)), recommendation.posters),
+          ],
+          DashboardSorting.popular => [
+            if (dashboardData.popular.isNotEmpty)
+              row(
+                l10n.dashboardPopular,
+                dashboardData.popular,
+                posterSubtitle: (index) {
+                  final viewers = dashboardData.popularViewers[dashboardData.popular[index].id] ?? 0;
+                  return viewers > 0 ? '${index + 1} · ${l10n.viewersCount(viewers)}' : null;
+                },
+              ),
+          ],
+          DashboardSorting.recentlyAdded => [
+            ...views.dashboardViews
+                .where((view) => view.recentlyAdded.isNotEmpty && view.collectionType != CollectionType.livetv)
+                .map(
+                  (view) => row(
+                    l10n.recentlyAddedIn(view.name),
+                    view.recentlyAdded,
+                    aspectRatio: view.collectionType.aspectRatio,
+                    onLabelClick: () => context.router.push(
+                      LibrarySearchRoute(
+                        parentId: [view.id],
+                        types: switch (view.collectionType) {
+                          CollectionType.tvshows => {FladderItemType.episode: true},
+                          _ => {},
+                        },
+                        sortingOptions: switch (view.collectionType) {
+                          CollectionType.books ||
+                          CollectionType.boxsets ||
+                          CollectionType.folders ||
+                          CollectionType.music => SortingOptions.dateLastContentAdded,
+                          _ => SortingOptions.dateAdded,
+                        },
+                        sortOrder: SortingOrder.descending,
+                        recursive: true,
+                      ),
+                    ),
+                  ),
+                ),
+          ],
+          DashboardSorting.genres => [
+            for (final genre in dashboardData.genreRows)
+              if (genre.posters.isNotEmpty) row(genre.name.label(l10n), genre.posters, subtext: l10n.dashboardGenres),
+          ],
+          DashboardSorting.topRated => [
+            if (dashboardData.topRated.isNotEmpty) row(l10n.dashboardTopRated, dashboardData.topRated),
+          ],
+          DashboardSorting.filters => [
+            ...dashboardData.dashboardFilters
+                .where((dashboardFilter) => dashboardFilter.items.isNotEmpty)
+                .map(
+                  (dashboardFilter) => row(
+                    dashboardFilter.filter.name,
+                    dashboardFilter.items,
+                    onLabelClick: () => dashboardFilter.filter.navigateTo(context),
+                  ),
+                ),
+          ],
+          DashboardSorting.liveTV => [
+            if (tvChannels.isNotEmpty)
+              row(
+                l10n.activeTvChannels,
+                tvChannels,
+                aspectRatio: 0.55,
+                onLabelClick: () => LiveTvRoute().navigate(context),
+              ),
+          ],
+        },
+    ];
+
+    final hasContent = showsBanner || rows.isNotEmpty;
+    final firstLoad = dashboardData.loadedSections.isEmpty && dashboardData.error == null;
+    final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
 
     return NestedScaffold(
       background: ValueListenableBuilder<ItemBaseModel?>(
         valueListenable: selectedPoster,
         builder: (_, value, _) {
           return BackgroundImage(
-            images: (value != null
-                    ? [value]
-                    : [
-                        ...homeCarouselItems,
-                        ...dashboardData.nextUp,
-                        ...allResume,
-                      ])
+            images: (value != null ? [value] : [...allResume, ...dashboardData.nextUp])
                 .map((e) => e.images)
                 .nonNulls
                 .toList(),
@@ -198,163 +292,48 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
-              if (viewSize == ViewSize.phone)
-                NestedSliverAppBar(
-                  route: LibrarySearchRoute(),
-                  parent: context,
-                ),
-              if (showsBanner) ...{
+              if (viewSize == ViewSize.phone) NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
+              if (showsBanner)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: AdaptiveLayout.adaptivePadding(
-                      context,
-                      horizontalPadding: 0,
-                    ),
-                    child: HomeBannerWidget(
-                      posters: homeCarouselItems,
-                      onSelect: (poster) => selectedPoster.value = poster,
-                    ),
+                    padding: AdaptiveLayout.adaptivePadding(context, horizontalPadding: 0),
+                    child: HomeBannerWidget(posters: banner, onSelect: (poster) => selectedPoster.value = poster),
                   ),
                 ),
-              },
-              if (AdaptiveLayout.of(context).isDesktop)
-                const SliverToBoxAdapter(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      PosterSizeWidget(),
+              if (!hasContent)
+                if (dashboardData.loading || firstLoad)
+                  DashboardSkeletonSliver(padding: padding)
+                else if (dashboardData.error != null)
+                  DashboardMessageSliver(
+                    text: l10n.serverUnreachable,
+                    actions: [
+                      FilledButton(
+                        autofocus: dPad,
+                        onPressed: () => ref.read(dashboardProvider.notifier).refreshDashboard(),
+                        child: Text(l10n.retry),
+                      ),
+                    ],
+                  )
+                else
+                  DashboardMessageSliver(
+                    text: l10n.nothingInProgress,
+                    actions: [
+                      for (final (index, view) in views.views.indexed)
+                        FilledButton.tonal(
+                          autofocus: dPad && index == 0,
+                          onPressed: () => view.navigateToView(context),
+                          child: Text(view.name),
+                        ),
                     ],
                   ),
-                ),
-              ...[
-                for (final section in visibleSections)
-                  ...switch (section) {
-                    DashboardSorting.liveTV => [
-                        if (tvChannels.isNotEmpty)
-                          PosterRow(
-                            contentPadding: padding,
-                            tvMode: useTVExpandedLayout,
-                            label: context.localized.activeTvChannels,
-                            collectionAspectRatio: 0.55,
-                            onLabelClick: () {
-                              return LiveTvRoute().navigate(context);
-                            },
-                            posters: tvChannels,
-                          ),
-                      ],
-                    DashboardSorting.nextUp => [
-                        if (resumeVideo.isNotEmpty &&
-                            (homeSettings.nextUp == HomeNextUp.cont || homeSettings.nextUp == HomeNextUp.separate))
-                          PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            label: context.localized.dashboardContinueWatching,
-                            posters: resumeVideo,
-                          ),
-                        if (resumeAudio.isNotEmpty &&
-                            (homeSettings.nextUp == HomeNextUp.cont || homeSettings.nextUp == HomeNextUp.separate))
-                          PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            label: context.localized.dashboardContinueListening,
-                            posters: resumeAudio,
-                          ),
-                        if (resumeBooks.isNotEmpty &&
-                            (homeSettings.nextUp == HomeNextUp.cont || homeSettings.nextUp == HomeNextUp.separate))
-                          PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            label: context.localized.dashboardContinueReading,
-                            posters: resumeBooks,
-                          ),
-                        if (dashboardData.nextUp.isNotEmpty &&
-                            (homeSettings.nextUp == HomeNextUp.nextUp || homeSettings.nextUp == HomeNextUp.separate))
-                          PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            label: context.localized.nextUp,
-                            posters: dashboardData.nextUp,
-                          ),
-                        if ([...allResume, ...dashboardData.nextUp].isNotEmpty &&
-                            homeSettings.nextUp == HomeNextUp.combined)
-                          PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            label: context.localized.dashboardContinue,
-                            posters: [...allResume, ...dashboardData.nextUp],
-                          ),
-                      ],
-                    DashboardSorting.recentlyAdded => [
-                        ...views.dashboardViews
-                            .where(
-                              (element) =>
-                                  element.recentlyAdded.isNotEmpty && element.collectionType != CollectionType.livetv,
-                            )
-                            .map(
-                              (view) => PosterRow(
-                                tvMode: useTVExpandedLayout,
-                                contentPadding: padding,
-                                label: context.localized.dashboardRecentlyAdded(view.name),
-                                collectionAspectRatio: view.collectionType.aspectRatio,
-                                onLabelClick: () {
-                                  if (view.collectionType == CollectionType.livetv) {
-                                    return LiveTvRoute().navigate(context);
-                                  }
-                                  return context.router.push(
-                                    LibrarySearchRoute(
-                                      parentId: [view.id],
-                                      types: switch (view.collectionType) {
-                                        CollectionType.tvshows => {
-                                            FladderItemType.episode: true,
-                                          },
-                                        _ => {},
-                                      },
-                                      sortingOptions: switch (view.collectionType) {
-                                        CollectionType.books ||
-                                        CollectionType.boxsets ||
-                                        CollectionType.folders ||
-                                        CollectionType.music =>
-                                          SortingOptions.dateLastContentAdded,
-                                        _ => SortingOptions.dateAdded,
-                                      },
-                                      sortOrder: SortingOrder.descending,
-                                      recursive: true,
-                                    ),
-                                  );
-                                },
-                                posters: view.recentlyAdded,
-                              ),
-                            ),
-                      ],
-                    DashboardSorting.filters => [
-                        ...dashboardData.dashboardFilters.map(
-                          (dashboardFilter) => PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            label: dashboardFilter.filter.name,
-                            onLabelClick: () => dashboardFilter.filter.navigateTo(context),
-                            posters: dashboardFilter.items,
-                          ),
-                        ),
-                      ],
-                  },
-              ]
-                  .nonNulls
-                  .toList()
+              ...rows
                   .mapIndexed(
                     (index, child) => SliverToBoxAdapter(
-                      child: FocusProvider(
-                        autoFocus: !showsBanner && index == 0,
-                        child: child,
-                      ),
+                      child: FocusProvider(autoFocus: !showsBanner && index == 0, child: child),
                     ),
                   )
                   .toList()
-                  .addInBetween(
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: 16),
-                    ),
-                  ),
+                  .addInBetween(const SliverToBoxAdapter(child: SizedBox(height: 16))),
               const DefaultSliverBottomPadding(),
             ],
           ),

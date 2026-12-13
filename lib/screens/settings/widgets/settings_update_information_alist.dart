@@ -10,6 +10,7 @@ import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/update_downloader_provider.dart';
 import 'package:fladder/providers/update_provider_alist.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/theme_extensions.dart';
@@ -111,15 +112,14 @@ class _AlistReleaseTile extends ConsumerWidget {
       childrenPadding: const EdgeInsets.all(16),
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: MarkdownWidget(
-              data: release.changelog,
-              shrinkWrap: true,
+        // On TV the changelog pushes the download button far down the D-pad path; hide it there.
+        if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: MarkdownWidget(data: release.changelog, shrinkWrap: true),
             ),
           ),
-        ),
         if (platformUrl != null)
           _DownloadButton(
             version: release.version,
@@ -156,33 +156,22 @@ class _DownloadButton extends ConsumerWidget {
         return FilledButton.icon(
           icon: const Icon(Icons.download),
           label: const Text('Download'),
-          onPressed: () => notifier.start(
-            version: version,
-            url: url,
-            filename: filename,
-            expectedSha256: expectedSha256,
-          ),
+          onPressed: () =>
+              notifier.start(version: version, url: url, filename: filename, expectedSha256: expectedSha256),
         );
       case UpdateDownloadStateKind.downloading:
         return Column(
           children: [
             LinearProgressIndicator(value: state.progress),
             const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => notifier.cancel(),
-              child: Text(context.localized.cancel),
-            ),
+            TextButton(onPressed: () => notifier.cancel(), child: Text(context.localized.cancel)),
           ],
         );
       case UpdateDownloadStateKind.verifying:
         return const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
+            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
             SizedBox(width: 8),
             Text('Verifying…'),
           ],
@@ -201,7 +190,8 @@ class _DownloadButton extends ConsumerWidget {
           children: [
             SelectableText.rich(
               TextSpan(
-                text: 'Update failed: ${state.failure?.name ?? 'unknown'}'
+                text:
+                    'Update failed: ${state.failure?.name ?? 'unknown'}'
                     '${state.message != null ? ' (${state.message})' : ''}',
                 style: TextStyle(color: context.colors.error),
               ),
@@ -210,12 +200,8 @@ class _DownloadButton extends ConsumerWidget {
             FilledButton.icon(
               icon: const Icon(Icons.refresh),
               label: const Text('Retry'),
-              onPressed: () => notifier.start(
-                version: version,
-                url: url,
-                filename: filename,
-                expectedSha256: expectedSha256,
-              ),
+              onPressed: () =>
+                  notifier.start(version: version, url: url, filename: filename, expectedSha256: expectedSha256),
             ),
           ],
         );

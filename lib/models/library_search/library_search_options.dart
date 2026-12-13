@@ -25,19 +25,19 @@ enum SortingOptions {
   List<ItemSortBy> get toSortBy => [...value, ItemSortBy.sortname, ItemSortBy.name];
 
   String label(BuildContext context) => switch (this) {
-        sortName => context.localized.name,
-        communityRating => context.localized.communityRating,
-        parentalRating => context.localized.parentalRating,
-        dateAdded => context.localized.dateAdded,
-        dateLastContentAdded => context.localized.dateLastContentAdded,
-        favorite => context.localized.favorite,
-        datePlayed => context.localized.datePlayed,
-        folders => context.localized.folders,
-        playCount => context.localized.playCount,
-        releaseDate => context.localized.releaseDate,
-        runTime => context.localized.runTime,
-        random => context.localized.random,
-      };
+    sortName => context.localized.name,
+    communityRating => context.localized.communityRating,
+    parentalRating => context.localized.parentalRating,
+    dateAdded => context.localized.dateAdded,
+    dateLastContentAdded => context.localized.dateLastContentAdded,
+    favorite => context.localized.favorite,
+    datePlayed => context.localized.datePlayed,
+    folders => context.localized.sortFoldersFirst,
+    playCount => context.localized.playCount,
+    releaseDate => context.localized.releaseDate,
+    runTime => context.localized.runTime,
+    random => context.localized.random,
+  };
 }
 
 enum GroupBy {
@@ -51,15 +51,15 @@ enum GroupBy {
   type;
 
   String value(BuildContext context) => switch (this) {
-        GroupBy.none => context.localized.none,
-        GroupBy.name => context.localized.name,
-        GroupBy.genres => context.localized.genre(1),
-        GroupBy.dateAdded => context.localized.dateAdded,
-        GroupBy.tags => context.localized.tag(1),
-        GroupBy.releaseDate => context.localized.releaseDate,
-        GroupBy.rating => context.localized.rating(1),
-        GroupBy.type => context.localized.type(1),
-      };
+    GroupBy.none => context.localized.none,
+    GroupBy.name => context.localized.name,
+    GroupBy.genres => context.localized.genre(1),
+    GroupBy.dateAdded => context.localized.dateAdded,
+    GroupBy.tags => context.localized.tag(1),
+    GroupBy.releaseDate => context.localized.releaseDate,
+    GroupBy.rating => context.localized.rating(1),
+    GroupBy.type => context.localized.type(1),
+  };
 }
 
 enum SortingOrder {
@@ -67,14 +67,14 @@ enum SortingOrder {
   descending;
 
   SortOrder get sortOrder => switch (this) {
-        ascending => SortOrder.ascending,
-        descending => SortOrder.descending,
-      };
+    ascending => SortOrder.ascending,
+    descending => SortOrder.descending,
+  };
 
   String label(BuildContext context) => switch (this) {
-        ascending => context.localized.ascending,
-        descending => context.localized.descending,
-      };
+    ascending => context.localized.ascending,
+    descending => context.localized.descending,
+  };
 }
 
 extension ItemFilterExtension on ItemFilter {
@@ -99,8 +99,8 @@ int sortItems(ItemBaseModel a, ItemBaseModel b, SortingOptions sortingOption, So
         comparison = a.userData.isFavourite == b.userData.isFavourite
             ? 0
             : a.userData.isFavourite
-                ? 1
-                : -1;
+            ? 1
+            : -1;
         break;
       case ItemSortBy.dateplayed:
         comparison = (a.userData.lastPlayed ?? DateTime(0)).compareTo(b.userData.lastPlayed ?? DateTime(0));

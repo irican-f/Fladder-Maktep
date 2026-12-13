@@ -15,6 +15,9 @@ class MediaPlayButton extends ConsumerWidget {
   final ItemBaseModel? item;
   final bool forceFocusOutline;
   final bool showRestartOption;
+
+  /// Autofocus on D-pad; set false where several play buttons are built at once.
+  final bool autoFocus;
   final Function(bool restart)? onPressed;
   final Function(bool restart)? onLongPressed;
 
@@ -22,6 +25,7 @@ class MediaPlayButton extends ConsumerWidget {
     required this.item,
     this.forceFocusOutline = false,
     this.showRestartOption = true,
+    this.autoFocus = true,
     this.onPressed,
     this.onLongPressed,
     super.key,
@@ -47,17 +51,11 @@ class MediaPlayButton extends ConsumerWidget {
                 item?.playButtonLabel(context.localized) ?? "",
                 maxLines: 1,
                 overflow: TextOverflow.fade,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: contentColor,
-                ),
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: contentColor),
               ),
             ),
             const SizedBox(width: 4),
-            Icon(
-              IconsaxPlusBold.play,
-              color: contentColor,
-            ),
+            Icon(IconsaxPlusBold.play, color: contentColor),
           ],
         ),
       );
@@ -78,7 +76,7 @@ class MediaPlayButton extends ConsumerWidget {
                     child: _PlayButton(
                       onPressed: onPressed,
                       onLongPressed: onLongPressed,
-                      autoFocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                      autoFocus: autoFocus && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
                       forceFocusOutline: forceFocusOutline,
                       progress: progress,
                       buttonTitle: buttonTitle,
@@ -153,10 +151,7 @@ class _PlayButton extends StatelessWidget {
           // Progress background
           Positioned.fill(
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: borderRadius,
-              ),
+              decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: borderRadius),
             ),
           ),
           // Button content
@@ -165,10 +160,7 @@ class _PlayButton extends StatelessWidget {
             child: ClipRect(
               clipper: _ProgressClipper(progress),
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary,
-                  borderRadius: borderRadius,
-                ),
+                decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: borderRadius),
                 child: buttonTitle(theme.colorScheme.onPrimary),
               ),
             ),
@@ -211,23 +203,14 @@ class _RestartButton extends StatelessWidget {
       forceFocusOutline: forceFocusOutline,
       onFocusChanged: (value) {
         if (value) {
-          context.ensureVisible(
-            alignment: 1.0,
-          );
+          context.ensureVisible(alignment: 1.0);
         }
       },
       child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer,
-          borderRadius: borderRadius,
-        ),
+        decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, borderRadius: borderRadius),
         child: Padding(
           padding: const EdgeInsets.all(7.5),
-          child: Icon(
-            IconsaxPlusBold.refresh,
-            size: 29,
-            color: theme.colorScheme.onPrimaryContainer,
-          ),
+          child: Icon(IconsaxPlusBold.refresh, size: 29, color: theme.colorScheme.onPrimaryContainer),
         ),
       ),
     );

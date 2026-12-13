@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
+import 'package:fladder/models/library_search/library_search_status.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/util/list_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -26,11 +28,80 @@ abstract class LibrarySearchModel with _$LibrarySearchModel {
     @Default(<String, int>{}) Map<String, int> lastIndices,
     @Default(<String, int>{}) Map<String, int> libraryItemCounts,
     @Default(false) bool fetchingItems,
+    @Default(null) Object? error,
+    @Default(SearchTypeTab.all) SearchTypeTab typeTab,
+
+    /// Global search: the video library (view id) each loaded poster came from, by item id.
+    @Default(<String, String>{}) Map<String, String> libraryOf,
+
+    /// The filters (query and tab included) of the last completed load; null before the first one.
+    @Default(null) LibraryFilterModel? loadedFilters,
+
+    /// The filters the screen started from (the library's own defaults); [hasActiveFilters] compares against them.
+    @Default(LibraryFilterModel()) LibraryFilterModel baseFilters,
   }) = _LibrarySearchModel;
 }
 
 extension LibrarySearchModelX on LibrarySearchModel {
-  bool get hasActiveFilters => filters.hasActiveFilters;
+  /// Filters differ from the screen's own defaults ([baseFilters]); the query and the type tab are not filters (spec §6).
+  /// The current filters, query and tab have finished loading at least once.
+  bool get hasLoadedCurrent => loadedFilters == filters;
+
+  /// The name(s) of the library or folders this screen searches in.
+  String get libraryName =>
+      (folderOverwrite.isNotEmpty ? folderOverwrite.included.map((e) => e.name) : views.included.map((e) => e.name))
+          .join(", ");
+
+  bool get hasActiveFilters => activeFilterCount > 0;
+
+  /// The movie and series libraries, in the user's view order: the global search's library tabs.
+  List<ViewModel> get videoLibraries => views.keys
+      .where((view) => const {CollectionType.movies, CollectionType.tvshows}.contains(view.collectionType))
+      .toList();
+
+  /// The "Filtres · n" count: one per panel filter kind that differs from [baseFilters]. The query, the type tab and
+  /// the sort (a strip control) are not filters.
+  int get activeFilterCount {
+    final f = filters;
+    final b = baseFilters;
+    bool differs<T>(Map<T, bool> a, Map<T, bool> c) =>
+        !const SetEquality().equals(a.included.toSet(), c.included.toSet());
+    final kinds = [
+      f.favourites != b.favourites || differs(f.itemFilters, b.itemFilters),
+      differs(f.genres, b.genres),
+      differs(f.years, b.years),
+      differs(f.studios, b.studios),
+      differs(f.tags, b.tags),
+      differs(f.officialRatings, b.officialRatings),
+      differs(f.types.setKeys(typeTab.itemTypes, false), b.types.setKeys(typeTab.itemTypes, false)),
+      f.recursive != b.recursive || f.hideEmptyShows != b.hideEmptyShows || f.groupBy != b.groupBy,
+    ];
+    return kinds.where((changed) => changed).length;
+  }
+
+  /// A load that ran with [loadedWith] must run again: the filters, query or tab changed while it was running.
+  bool needsReload(LibraryFilterModel? loadedWith) => loadedWith != null && loadedWith != filters;
+
+  /// Selects [tab]: `filters.types` becomes exactly the tab's types, or the base types for Tout and library tabs.
+  LibrarySearchModel withTypeTab(SearchTypeTab tab) => copyWith(
+    typeTab: tab,
+    filters: filters.copyWith(types: _tabTypes(filters.types, tab)),
+  );
+
+  /// Resets the filters to [baseFilters], keeping the search query and the current type tab.
+  LibrarySearchModel clearFiltersKeepTab() {
+    final cleared = filters.clear().loadModel(baseFilters);
+    return copyWith(
+      filters: cleared.copyWith(searchQuery: filters.searchQuery, types: _tabTypes(cleared.types, typeTab)),
+    );
+  }
+
+  Map<FladderItemType, bool> _tabTypes(Map<FladderItemType, bool> types, SearchTypeTab tab) {
+    if (tab.itemTypes.isEmpty) {
+      return types.replaceMap(baseFilters.types);
+    }
+    return {for (final type in types.keys) type: false, for (final type in tab.itemTypes) type: true};
+  }
 
   int get totalItemCount {
     if (libraryItemCounts.isEmpty) return posters.length;
@@ -57,14 +128,25 @@ extension LibrarySearchModelX on LibrarySearchModel {
 
   String searchBarTitle(BuildContext context) {
     if (folderOverwrite.isNotEmpty) {
-      return "${context.localized.search} ${folderOverwrite.included.map((e) => e.name).join(",")}...";
+      return context.localized.searchInLibraryHint(folderOverwrite.included.map((e) => e.name).join(", "));
     }
     return views.included.length == 1
-        ? "${context.localized.search} ${views.included.first.name}..."
-        : "${context.localized.search} ${context.localized.library(2)}...";
+        ? context.localized.searchInLibraryHint(views.included.first.name)
+        : context.localized.searchEverythingHint;
   }
 
   List<ItemBaseModel> get activePosters => selectedPosters.isNotEmpty ? selectedPosters : posters;
+
+  /// Play all (⋯ menu) is offered only in music and photo / home-video libraries.
+  bool get canPlayAll =>
+      views.included.isNotEmpty &&
+      views.included.every(
+        (view) => const {
+          CollectionType.music,
+          CollectionType.homevideos,
+          CollectionType.photos,
+        }.contains(view.collectionType),
+      );
 
   bool get showOpenMultiple {
     if (totalItemCount == 0) return false;
@@ -91,9 +173,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
       );
     }
     return filters.types.included.isEmpty ||
-        filters.types.included.containsAny(
-          {...FladderItemType.playable, FladderItemType.folder},
-        );
+        filters.types.included.containsAny({...FladderItemType.playable, FladderItemType.folder});
   }
 
   bool get showGalleryButtons {
@@ -105,9 +185,11 @@ extension LibrarySearchModelX on LibrarySearchModel {
       );
     }
     return filters.types.included.isEmpty ||
-        filters.types.included.containsAny(
-          {...FladderItemType.galleryItem, FladderItemType.photoAlbum, FladderItemType.folder},
-        );
+        filters.types.included.containsAny({
+          ...FladderItemType.galleryItem,
+          FladderItemType.photoAlbum,
+          FladderItemType.folder,
+        });
   }
 
   bool get showMusicButtons {
@@ -118,32 +200,19 @@ extension LibrarySearchModelX on LibrarySearchModel {
       );
     }
     return filters.types.included.isEmpty ||
-        filters.types.included.containsAny(
-          {...FladderItemType.musicPlayable, FladderItemType.folder},
-        );
+        filters.types.included.containsAny({...FladderItemType.musicPlayable, FladderItemType.folder});
   }
 
   LibrarySearchModel resetLazyLoad() {
-    return copyWith(
-      selectedPosters: [],
-      lastIndices: const {},
-      libraryItemCounts: const {},
-    );
+    return copyWith(selectedPosters: [], lastIndices: const {}, libraryItemCounts: const {});
   }
 
   LibrarySearchModel fullReset() {
-    return copyWith(
-      posters: [],
-      selectedPosters: [],
-      lastIndices: const {},
-      libraryItemCounts: const {},
-    );
+    return copyWith(posters: [], selectedPosters: [], lastIndices: const {}, libraryItemCounts: const {});
   }
 
   LibrarySearchModel setFiltersToDefault() {
-    return copyWith(
-      filters: const LibraryFilterModel(),
-    );
+    return copyWith(filters: const LibraryFilterModel());
   }
 
   (int? min, int? max) get yearRange {
@@ -151,7 +220,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
     if (years.isEmpty) return (null, null);
     return (
       years.reduce((value, element) => value < element ? value : element),
-      years.reduce((value, element) => value > element ? value : element)
+      years.reduce((value, element) => value > element ? value : element),
     );
   }
 
@@ -160,7 +229,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
     if (years.isEmpty) return (DateTime.now().year - 100, DateTime.now().year + 10);
     return (
       years.reduce((value, element) => value < element ? value : element),
-      years.reduce((value, element) => value > element ? value : element)
+      years.reduce((value, element) => value > element ? value : element),
     );
   }
 

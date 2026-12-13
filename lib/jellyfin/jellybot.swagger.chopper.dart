@@ -1318,4 +1318,40 @@ passing the addToken from that response.''',
     );
     return client.send<dynamic, dynamic>($request);
   }
+
+  @override
+  Future<Response<List<TopTitleDto>>> _apiDiscoverPopularGet({
+    String? xJellyfinToken,
+    int? days,
+    int? limit,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          'Most watched movies and series on the server by minutes, with how many people watched them.',
+      operationId: 'Discover_GetPopular',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Discover"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/discover/popular');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'days': days,
+      'limit': limit,
+    };
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<List<TopTitleDto>, TopTitleDto>($request);
+  }
 }

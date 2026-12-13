@@ -46,6 +46,8 @@ class LibMPV extends BasePlayer {
   final Duration _currentRetryDuration = const Duration(seconds: 5);
   Completer<void>? _loadCompleter;
   final List<StreamSubscription> _playerStreamSubs = [];
+  Timer? _errorCheckTimer;
+  Duration? _positionAtError;
   double _preferredVolume = 100;
   int _crossfadeGeneration = 0;
   Timer? _fadeTimer;
@@ -86,9 +88,7 @@ class LibMPV extends BasePlayer {
     _player = player;
     _controller = VideoController(
       player,
-      configuration: VideoControllerConfiguration(
-        enableHardwareAcceleration: settings.hardwareAccel,
-      ),
+      configuration: VideoControllerConfiguration(enableHardwareAcceleration: settings.hardwareAccel),
     );
     _setupPlayerStreams(player);
 
@@ -158,14 +158,13 @@ class LibMPV extends BasePlayer {
   }
 
   void setState(PlayerState state) {
-    final newState = state.update(
-      playing: _musicPlaybackMode ? !_musicPaused : state.playing,
-    );
+    final newState = state.update(playing: _musicPlaybackMode ? !_musicPaused : state.playing);
     lastState = newState;
     _stateController.add(newState);
   }
 
   void _cancelPlayerStreams() {
+    _errorCheckTimer?.cancel();
     for (final sub in _playerStreamSubs) {
       sub.cancel();
     }
@@ -178,7 +177,11 @@ class LibMPV extends BasePlayer {
         setState(lastState.update(playing: value));
       }),
       player.stream.buffering.listen((value) => setState(lastState.update(buffering: value))),
-      player.stream.position.listen((value) => setState(lastState.update(position: value))),
+      player.stream.position.listen((value) {
+        // Progress after a fatal error means the player recovered (its own reload retry, a seek, a late start).
+        final recovered = lastState.error && value != _positionAtError;
+        setState(lastState.update(position: value, error: recovered ? false : null));
+      }),
       player.stream.duration.listen((value) => setState(lastState.update(duration: value))),
       player.stream.volume.listen((value) {
         setState(lastState.update(volume: value));
@@ -187,7 +190,25 @@ class LibMPV extends BasePlayer {
       player.stream.buffer.listen((value) => setState(lastState.update(buffer: value))),
       player.stream.completed.listen((value) => setState(lastState.update(completed: value))),
       player.stream.playlist.listen((value) => _playlistIndexController.add(value.index)),
+      player.stream.error.listen((message) => _onPlayerError(player, message)),
     ]);
+  }
+
+  /// media-kit forwards every mpv/browser error, many of them recoverable (a bad frame, an interrupted
+  /// `play()`). Only one that leaves playback stuck - meant to play, yet no progress shortly after - is fatal.
+  /// A buffering player gets longer (a transcode can take seconds to start), but a dead stream also just
+  /// buffers, so buffering alone can't rule an error out. The flag clears itself once the position moves.
+  void _onPlayerError(mpv.Player player, String message) {
+    log('Player error: $message');
+    final positionAtError = player.state.position;
+    final grace = player.state.buffering ? const Duration(seconds: 10) : const Duration(seconds: 3);
+    _errorCheckTimer?.cancel();
+    _errorCheckTimer = Timer(grace, () {
+      if (_player == player && player.state.playing && player.state.position == positionAtError) {
+        _positionAtError = positionAtError;
+        setState(lastState.update(error: true));
+      }
+    });
   }
 
   Future<void> crossfadeToUrl(String url, Duration startPosition, {double? replayGainDb}) async {
@@ -260,22 +281,30 @@ class LibMPV extends BasePlayer {
       await incomingPlayer.setVolume(_preferredVolume);
     }
 
-    setState(lastState.update(
-      playing: incomingPlayer.state.playing,
-      buffering: incomingPlayer.state.buffering,
-      position: incomingPlayer.state.position,
-      duration: incomingPlayer.state.duration,
-      volume: _preferredVolume,
-      buffer: incomingPlayer.state.buffer,
-      completed: false,
-    ));
+    setState(
+      lastState.update(
+        playing: incomingPlayer.state.playing,
+        buffering: incomingPlayer.state.buffering,
+        position: incomingPlayer.state.position,
+        duration: incomingPlayer.state.duration,
+        volume: _preferredVolume,
+        buffer: incomingPlayer.state.buffer,
+        completed: false,
+      ),
+    );
   }
 
   @override
-  Future<void> loadVideo(String url, bool play,
-      {Duration startPosition = Duration.zero, bool isLiveStream = false}) async {
+  Future<void> loadVideo(
+    String url,
+    bool play, {
+    Duration startPosition = Duration.zero,
+    bool isLiveStream = false,
+  }) async {
     _loadCompleter = Completer<void>();
     _firstLoadAttempt = DateTime.now();
+    _errorCheckTimer?.cancel();
+    lastState.update(error: false);
 
     await setStartPosition(startPosition);
 
@@ -291,22 +320,19 @@ class LibMPV extends BasePlayer {
     // already handles segment fetching internally — no manual reload is
     // useful for live content.
     if (!isLiveStream) {
-      _retryTimer = RestartableTimer(
-        _currentRetryDuration,
-        () async {
-          await Future.delayed(const Duration(milliseconds: 150));
-          if (DateTime.now().isAfter(_firstLoadAttempt.add(_maxRetryDuration))) {
-            log("Max retry duration reached, stopping retries.");
-            _retryTimer?.cancel();
-            _retryTimer = null;
-          } else {
-            log("Retrying to load video $url");
-            await setStartPosition(startPosition);
-            await _player?.open(mpv.Media(url), play: play);
-            _retryTimer?.reset();
-          }
-        },
-      );
+      _retryTimer = RestartableTimer(_currentRetryDuration, () async {
+        await Future.delayed(const Duration(milliseconds: 150));
+        if (DateTime.now().isAfter(_firstLoadAttempt.add(_maxRetryDuration))) {
+          log("Max retry duration reached, stopping retries.");
+          _retryTimer?.cancel();
+          _retryTimer = null;
+        } else {
+          log("Retrying to load video $url");
+          await setStartPosition(startPosition);
+          await _player?.open(mpv.Media(url), play: play);
+          _retryTimer?.reset();
+        }
+      });
     }
 
     // Wait for the player to be ready
@@ -334,14 +360,12 @@ class LibMPV extends BasePlayer {
       });
     }
 
-    _loadCompleter?.future.then(
-      (value) async {
-        // Backup seek in case property didn't work
-        if (startPosition != Duration.zero && (_player?.state.position.inSeconds ?? 0) < startPosition.inSeconds - 5) {
-          await _player?.seek(startPosition);
-        }
-      },
-    );
+    _loadCompleter?.future.then((value) async {
+      // Backup seek in case property didn't work
+      if (startPosition != Duration.zero && (_player?.state.position.inSeconds ?? 0) < startPosition.inSeconds - 5) {
+        await _player?.seek(startPosition);
+      }
+    });
     return setState(lastState.update(buffering: true));
   }
 
@@ -400,10 +424,7 @@ class LibMPV extends BasePlayer {
 
   Future<void> setStartPosition(Duration position) async {
     if (_player?.platform is mpv.NativePlayer) {
-      await (_player?.platform as dynamic).setProperty(
-        'start',
-        '${position.inMilliseconds / 1000}',
-      );
+      await (_player?.platform as dynamic).setProperty('start', '${position.inMilliseconds / 1000}');
     }
   }
 
@@ -663,6 +684,8 @@ class LibMPV extends BasePlayer {
 
   @override
   Future<void> stop() async {
+    _errorCheckTimer?.cancel();
+    lastState.update(error: false);
     unawaited(_audioSession?.setActive(false));
     return _player?.stop();
   }
@@ -673,35 +696,27 @@ class LibMPV extends BasePlayer {
   }
 
   @override
-  Widget? videoWidget(
-    Key key,
-    BoxFit fit,
-  ) =>
-      _controller == null
-          ? null
-          : Video(
-              key: key,
-              controller: _controller!,
-              wakelock: false,
-              fill: Colors.transparent,
-              fit: fit,
-              subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
-              controls: NoVideoControls,
-            );
+  Widget? videoWidget(Key key, BoxFit fit) => _controller == null
+      ? null
+      : Video(
+          key: key,
+          controller: _controller!,
+          wakelock: false,
+          fill: Colors.transparent,
+          fit: fit,
+          subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+          controls: NoVideoControls,
+        );
 
   @override
-  Widget? subtitles(
-    bool showOverlay, {
-    GlobalKey? controlsKey,
-  }) =>
-      _controller != null
-          ? _VideoSubtitles(
-              controller: _controller!,
-              showOverlay: showOverlay,
-              controlsKey: controlsKey,
-              internalRenderer: _internalSubtitleRenderer,
-            )
-          : null;
+  Widget? subtitles(bool showOverlay, {GlobalKey? controlsKey}) => _controller != null
+      ? _VideoSubtitles(
+          controller: _controller!,
+          showOverlay: showOverlay,
+          controlsKey: controlsKey,
+          internalRenderer: _internalSubtitleRenderer,
+        )
+      : null;
 
   static bool _needsInternalRenderer(String codec) {
     final value = codec.toLowerCase();
@@ -806,12 +821,7 @@ class _VideoSubtitlesState extends ConsumerState<_VideoSubtitles> {
       menuHeight: _cachedMenuHeight,
     );
 
-    return SubtitleText(
-      subModel: settings,
-      padding: padding,
-      offset: offset,
-      text: text,
-    );
+    return SubtitleText(subModel: settings, padding: padding, offset: offset, text: text);
   }
 
   void _measureMenuHeight() {

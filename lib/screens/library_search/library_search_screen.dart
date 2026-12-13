@@ -15,19 +15,25 @@ import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/models/library_search/library_search_status.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/collections/add_to_collection.dart';
-import 'package:fladder/screens/library_search/widgets/library_filter_chips.dart';
+import 'package:fladder/screens/library_search/widgets/library_control_strip.dart';
 import 'package:fladder/screens/library_search/widgets/library_play_options_.dart';
 import 'package:fladder/screens/library_search/widgets/library_saved_filters.dart';
-import 'package:fladder/screens/library_search/widgets/library_sort_dialogue.dart';
+import 'package:fladder/screens/library_search/widgets/library_search_states.dart';
 import 'package:fladder/screens/library_search/widgets/library_views.dart';
 import 'package:fladder/screens/library_search/widgets/suggestion_search_bar.dart';
 import 'package:fladder/screens/playlists/add_to_playlists.dart';
+import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
+import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/debouncer.dart';
@@ -40,7 +46,6 @@ import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
-import 'package:fladder/widgets/shared/bottom_menu_bar.dart';
 import 'package:fladder/widgets/shared/fladder_scrollbar.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
@@ -94,9 +99,24 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
   bool loadOnStart = false;
 
+  /// Results wrapper; after a D-pad search its first focusable descendant (the first poster) gets focus.
+  final FocusNode resultsFocus = FocusNode();
+  bool focusFirstResultPending = false;
+
+  /// Runs [query] as the search; on D-pad the first result takes focus once the results arrive (spec §6, TV).
+  void runSearch(String query) {
+    focusFirstResultPending = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    libraryProvider.setSearch(query);
+  }
+
+  @override
+  void dispose() {
+    resultsFocus.dispose();
+    super.dispose();
+  }
+
   Key get uniqueKey => Key(widget.parentId?.join(',').toString() ?? "EmptySearch");
-  StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey =>
-      librarySearchProvider(uniqueKey);
+  StateNotifierProvider<LibrarySearchNotifier, LibrarySearchModel> get providerKey => librarySearchProvider(uniqueKey);
   LibrarySearchNotifier get libraryProvider => ref.read(librarySearchProvider(uniqueKey).notifier);
 
   @override
@@ -117,10 +137,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
   Future<void> initLibrary() async {
     await refreshKey.currentState?.show();
-    SystemChrome.setEnabledSystemUIMode(
-      SystemUiMode.edgeToEdge,
-      overlays: [],
-    );
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
     scrollController.addListener(() {
       scrollPosition();
     });
@@ -148,31 +165,42 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
 
     final toolbarHeight = 55.0;
 
-    ref.listen(
-      providerKey,
-      (previous, next) {
-        if (previous?.shouldRefresh(next) == true) {
-          refreshSearch();
-        }
-      },
+    ref.listen(providerKey, (previous, next) {
+      if (previous?.shouldRefresh(next) == true) {
+        refreshSearch();
+      }
+      if (focusFirstResultPending && previous?.loading == true && !next.loading) {
+        focusFirstResultPending = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          resultsFocus.traversalDescendants.firstOrNull?.requestFocus();
+        });
+      }
+    });
+
+    final status = libraryStatus(
+      loading: librarySearchResults.loading,
+      hasLoaded: librarySearchResults.hasLoadedCurrent,
+      error: librarySearchResults.error,
+      query: librarySearchResults.filters.searchQuery,
+      hasActiveFilters: librarySearchResults.hasActiveFilters,
+      resultCount: postersList.length,
+      isGlobal: isEmptySearchScreen,
     );
 
     final adaptiveLayout = AdaptiveLayout.of(context);
 
     final mediaQuery = MediaQuery.of(context);
 
-    final useBlurredBackground = ref.watch(clientSettingsProvider.select(
-      (value) => value.backgroundImage == BackgroundType.blurred && value.enableBlurEffects,
-    ));
+    final useBlurredBackground = ref.watch(
+      clientSettingsProvider.select(
+        (value) => value.backgroundImage == BackgroundType.blurred && value.enableBlurEffects,
+      ),
+    );
 
     List<ItemAction>? itemActions = librarySearchResults.folderOverwrite.included.firstOrNull?.generateActions(
       context,
       ref,
-      exclude: {
-        ItemActions.details,
-        ItemActions.markPlayed,
-        ItemActions.markUnplayed,
-      },
+      exclude: {ItemActions.details, ItemActions.markPlayed, ItemActions.markUnplayed},
       onItemUpdated: (item) {
         libraryProvider.updateParentItem(item);
       },
@@ -180,81 +208,6 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
         libraryProvider.updateUserDataMain(userData);
       },
     );
-
-    List<ItemAction> menuActions = [
-      ItemActionButton(
-        label: Text(context.localized.itemCount(librarySearchResults.totalItemCount)),
-        icon: const Icon(IconsaxPlusBold.document_1),
-      ),
-      ItemActionButton(
-        label: Text(context.localized.forceRefresh),
-        action: () => refreshKey.currentState?.show(),
-        icon: const Icon(IconsaxPlusLinear.refresh),
-      ),
-      ItemActionButton(
-        label: Text(context.localized.filter(2)),
-        action: () => showSavedFilters(context, uniqueKey),
-        icon: const Icon(IconsaxPlusLinear.filter_edit),
-      ),
-      ItemActionButton(
-        label: Text(context.localized.selectViewType),
-        icon: Icon(libraryViewType.icon),
-        action: () {
-          showAdaptiveDialog(
-            context: context,
-            barrierDismissible: true,
-            builder: (context) => AlertDialog(
-              content: Consumer(
-                builder: (context, ref, child) {
-                  final currentType = ref.watch(libraryViewTypeProvider);
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(context.localized.selectViewType, style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 12),
-                      ...LibraryViewTypes.values
-                          .map(
-                            (e) => FilledButton.tonal(
-                              style: FilledButtonTheme.of(context).style?.copyWith(
-                                    padding: const WidgetStatePropertyAll(
-                                        EdgeInsets.symmetric(horizontal: 12, vertical: 24)),
-                                    backgroundColor: WidgetStateProperty.resolveWith(
-                                      (states) {
-                                        if (e != currentType) {
-                                          return Colors.transparent;
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                  ),
-                              onPressed: () {
-                                ref.read(libraryViewTypeProvider.notifier).state = e;
-                              },
-                              child: Row(
-                                children: [
-                                  Icon(e.icon),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    e.label(context),
-                                  )
-                                ],
-                              ),
-                            ),
-                          )
-                          .toList()
-                          .addInBetween(const SizedBox(height: 12)),
-                    ],
-                  );
-                },
-              ),
-            ),
-          );
-        },
-      ),
-      if (itemActions?.isNotEmpty == true) ItemActionDivider(),
-      ...?itemActions,
-    ];
 
     Future<void> playLibrary(bool shuffle) async {
       if (librarySearchResults.showGalleryButtons &&
@@ -289,225 +242,246 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
       );
     }
 
-    List<ItemAction> generateQuickActions(
-      bool inlinedPlayButtons,
-    ) {
-      final isSelectMode = librarySearchResults.selecteMode;
-      final selectedCount = librarySearchResults.selectedPosters.length;
-      void disableFilters(LibrarySearchModel librarySearchResults, LibrarySearchNotifier libraryProvider) {
-        libraryProvider.clearAllFilters();
-        refreshKey.currentState?.show();
-      }
+    final seerrConfigured = ref.watch(userProvider.select((user) => user?.seerrCredentials?.isConfigured ?? false));
+    final jellybotConfigured = configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) != null;
 
-      final playButton = ItemActionButton(
+    List<ItemAction> menuActions = [
+      ItemActionButton(
+        label: Text(context.localized.savedFilters),
+        action: () => showSavedFilters(context, uniqueKey),
+        icon: const Icon(IconsaxPlusLinear.filter_edit),
+      ),
+      ItemActionButton(
+        label: Text(context.localized.select),
+        action: () => libraryProvider.toggleSelectMode(),
+        icon: const Icon(IconsaxPlusLinear.category_2),
+      ),
+      ItemActionButton(
+        label: Text(context.localized.displayType),
+        icon: Icon(libraryViewType.icon),
+        action: () {
+          showAdaptiveDialog(
+            context: context,
+            barrierDismissible: true,
+            builder: (context) => AlertDialog(
+              content: Consumer(
+                builder: (context, ref, child) {
+                  final currentType = ref.watch(libraryViewTypeProvider);
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(context.localized.selectViewType, style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 12),
+                      ...LibraryViewTypes.values
+                          .map(
+                            (e) => FilledButton.tonal(
+                              style: FilledButtonTheme.of(context).style?.copyWith(
+                                padding: const WidgetStatePropertyAll(
+                                  EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+                                ),
+                                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                                  if (e != currentType) {
+                                    return Colors.transparent;
+                                  }
+                                  return null;
+                                }),
+                              ),
+                              onPressed: () {
+                                ref.read(libraryViewTypeProvider.notifier).state = e;
+                              },
+                              child: Row(children: [Icon(e.icon), const SizedBox(width: 12), Text(e.label(context))]),
+                            ),
+                          )
+                          .toList()
+                          .addInBetween(const SizedBox(height: 12)),
+                    ],
+                  );
+                },
+              ),
+            ),
+          );
+        },
+      ),
+      ItemActionButton(
+        label: Text(context.localized.refresh),
+        action: () => refreshKey.currentState?.show(),
+        icon: const Icon(IconsaxPlusLinear.refresh),
+      ),
+      ItemActionDivider(),
+      // Play all only makes sense for music and photo / home-video libraries; never for films, series or search.
+      if (librarySearchResults.canPlayAll) ...[
+        ItemActionButton(
+          action: () => playLibrary(false),
+          label: Text(context.localized.libraryPlayItems),
+          icon: const Icon(IconsaxPlusBold.play),
+        ),
+        ItemActionButton(
+          action: () => playLibrary(true),
+          label: Text(context.localized.libraryShuffleAndPlayItems),
+          icon: const Icon(IconsaxPlusBold.shuffle),
+        ),
+      ],
+      if (librarySearchResults.activePosters.isNotEmpty)
+        ItemActionButton(
+          action: () => libraryProvider.openRandom(context),
+          label: Text(context.localized.selectRandom),
+          icon: const Icon(IconsaxPlusBold.slider_vertical),
+        ),
+      if (seerrConfigured)
+        ItemActionButton(
+          action: () => context.pushRoute(SeerrSearchRoute(mode: SeerrSearchMode.search)),
+          label: Text(context.localized.discover),
+          icon: const Icon(IconsaxPlusBold.discover),
+        ),
+      if (itemActions?.isNotEmpty == true) ItemActionDivider(),
+      ...?itemActions,
+    ];
+
+    final selectedCount = librarySearchResults.selectedPosters.length;
+    final hasSelection = librarySearchResults.selectedPosters.isNotEmpty;
+    final selectedPostersId = librarySearchResults.selectedPosters.map((e) => e.id).toList();
+
+    // Shown by the control strip in selection mode (spec §6); these were the old bottom bar's selection actions.
+    final List<ItemAction> selectionActions = [
+      ItemActionButton(
         action: () => playLibrary(false),
         label: Text(context.localized.libraryPlayItems),
         icon: const Icon(IconsaxPlusBold.play),
-      );
-      final shuffleButton = ItemActionButton(
+      ),
+      ItemActionButton(
         action: () => playLibrary(true),
         label: Text(context.localized.libraryShuffleAndPlayItems),
         icon: const Icon(IconsaxPlusBold.shuffle),
-      );
-
-      final hasSelection = librarySearchResults.selectedPosters.isNotEmpty;
-
-      final selectedPostersId = librarySearchResults.selectedPosters.map((e) => e.id).toList();
-
-      if (isSelectMode) {
-        return [
-          if (inlinedPlayButtons) playButton,
-          shuffleButton,
-          if (librarySearchResults.showOpenMultiple)
-            ItemActionButton(
-              action: () {
-                LibrarySearchRoute(
-                  parentId: selectedPostersId,
-                  key: Key(selectedPostersId.join(',')),
-                ).push(context);
-              },
-              label: Text(context.localized.openSelected),
-              icon: const Icon(IconsaxPlusLinear.folder_open),
-            ),
-          ItemActionDivider(),
-          ItemActionButton(
-            action: () {
-              libraryProvider.toggleSelectMode();
-            },
-            label: Text(context.localized.stopSelection(selectedCount)),
-            icon: selectedCount != 0
-                ? Badge(
-                    backgroundColor: Theme.of(context).colorScheme.primary,
-                    label: Text(
-                      selectedCount.toString(),
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelMedium
-                          ?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
-                    ),
-                    child: const Icon(IconsaxPlusLinear.category_2),
-                  )
-                : const Icon(IconsaxPlusLinear.category_2),
-          ),
-          ItemActionDivider(),
-          ItemActionButton(
-            action: () => libraryProvider.selectAll(true),
-            label: Text(context.localized.selectAll),
-            icon: const Icon(IconsaxPlusLinear.tick_square),
-          ),
-          ItemActionButton(
-            action: () => libraryProvider.selectAll(false),
-            label: Text(context.localized.clearSelection),
-            icon: const Icon(IconsaxPlusLinear.minus_square),
-          ),
-          ItemActionDivider(),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsFavorite(true);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.addAsFavorite),
-            icon: const Icon(IconsaxPlusLinear.heart_add),
-          ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsFavorite(false);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.removeAsFavorite),
-            icon: const Icon(IconsaxPlusLinear.heart_remove),
-          ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsWatched(true);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.markAsWatched),
-            icon: const Icon(IconsaxPlusLinear.eye),
-          ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await libraryProvider.setSelectedAsWatched(false);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.markAsUnwatched),
-            icon: const Icon(IconsaxPlusLinear.eye_slash),
-          ),
-          if (librarySearchResults.folderOverwrite.included.firstOrNull is BoxSetModel)
-            ItemActionButton(
-                action: hasSelection
-                    ? () async {
-                        await libraryProvider.removeSelectedFromCollection();
-                        if (context.mounted) context.refreshData();
-                      }
-                    : null,
-                label: Text(context.localized.removeFromCollection),
-                icon: Container(
-                  decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.onPrimary, borderRadius: BorderRadius.circular(6)),
-                  child: const Padding(
-                    padding: EdgeInsets.all(3.0),
-                    child: Icon(IconsaxPlusLinear.save_remove, size: 20),
-                  ),
-                )),
-          if (librarySearchResults.folderOverwrite.included.firstOrNull is PlaylistModel)
-            ItemActionButton(
-              action: hasSelection
-                  ? () async {
-                      await libraryProvider.removeSelectedFromPlaylist();
-                      if (context.mounted) context.refreshData();
-                    }
-                  : null,
-              label: Text(context.localized.removeFromPlaylist),
-              icon: const Icon(IconsaxPlusLinear.save_remove),
-            ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await addItemToCollection(context, librarySearchResults.selectedPosters);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.addToCollection),
-            icon: const Icon(
-              IconsaxPlusLinear.save_add,
-              size: 20,
-            ),
-          ),
-          ItemActionButton(
-            action: hasSelection
-                ? () async {
-                    await addItemToPlaylist(context, librarySearchResults.selectedPosters);
-                    if (context.mounted) context.refreshData();
-                  }
-                : null,
-            label: Text(context.localized.addToPlaylist),
-            icon: const Icon(IconsaxPlusLinear.save_add),
-          ),
-        ];
-      } else {
-        return [
-          if (inlinedPlayButtons) playButton,
-          shuffleButton,
-          ItemActionDivider(),
-          ItemActionButton(
-            action: () {
-              libraryProvider.toggleSelectMode();
-            },
-            label: Text(context.localized.select),
-            icon: const Icon(IconsaxPlusLinear.category_2),
-          ),
-          ItemActionDivider(),
-          ItemActionButton(
-            action: () async {
-              final newOptions = await openSortByDialogue(
-                context,
-                libraryProvider: libraryProvider,
-                uniqueKey: uniqueKey,
-                options: (librarySearchResults.filters.sortingOption, librarySearchResults.filters.sortOrder),
-              );
-              if (newOptions != null) {
-                if (newOptions.$1 != null) {
-                  libraryProvider.setSortBy(newOptions.$1!);
-                }
-                if (newOptions.$2 != null) {
-                  libraryProvider.setSortOrder(newOptions.$2!);
-                }
-              }
-            },
-            label: Text(context.localized.sortBy),
-            icon: const Icon(IconsaxPlusLinear.sort),
-          ),
-          if (librarySearchResults.hasActiveFilters) ...{
-            ItemActionButton(
-              action: () {
-                disableFilters(librarySearchResults, libraryProvider);
-              },
-              label: Text(context.localized.disableFilters),
-              icon: const Icon(IconsaxPlusLinear.filter_remove),
-            ),
+      ),
+      if (librarySearchResults.showOpenMultiple)
+        ItemActionButton(
+          action: () {
+            LibrarySearchRoute(parentId: selectedPostersId, key: Key(selectedPostersId.join(','))).push(context);
           },
-          if (librarySearchResults.activePosters.isNotEmpty)
-            ItemActionButton(
-              action: () {
-                return libraryProvider.openRandom(context);
-              },
-              label: Text(context.localized.selectRandom),
-              icon: const Icon(
-                IconsaxPlusBold.slider_vertical,
-              ),
+          label: Text(context.localized.openSelected),
+          icon: const Icon(IconsaxPlusLinear.folder_open),
+        ),
+      ItemActionDivider(),
+      ItemActionButton(
+        action: () {
+          libraryProvider.toggleSelectMode();
+        },
+        label: Text(context.localized.stopSelection(selectedCount)),
+        icon: selectedCount != 0
+            ? Badge(
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                label: Text(
+                  selectedCount.toString(),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.onPrimary),
+                ),
+                child: const Icon(IconsaxPlusLinear.category_2),
+              )
+            : const Icon(IconsaxPlusLinear.category_2),
+      ),
+      ItemActionDivider(),
+      ItemActionButton(
+        action: () => libraryProvider.selectAll(true),
+        label: Text(context.localized.selectAll),
+        icon: const Icon(IconsaxPlusLinear.tick_square),
+      ),
+      ItemActionButton(
+        action: () => libraryProvider.selectAll(false),
+        label: Text(context.localized.clearSelection),
+        icon: const Icon(IconsaxPlusLinear.minus_square),
+      ),
+      ItemActionDivider(),
+      ItemActionButton(
+        action: hasSelection
+            ? () async {
+                await libraryProvider.setSelectedAsFavorite(true);
+                if (context.mounted) context.refreshData();
+              }
+            : null,
+        label: Text(context.localized.addAsFavorite),
+        icon: const Icon(IconsaxPlusLinear.heart_add),
+      ),
+      ItemActionButton(
+        action: hasSelection
+            ? () async {
+                await libraryProvider.setSelectedAsFavorite(false);
+                if (context.mounted) context.refreshData();
+              }
+            : null,
+        label: Text(context.localized.removeAsFavorite),
+        icon: const Icon(IconsaxPlusLinear.heart_remove),
+      ),
+      ItemActionButton(
+        action: hasSelection
+            ? () async {
+                await libraryProvider.setSelectedAsWatched(true);
+                if (context.mounted) context.refreshData();
+              }
+            : null,
+        label: Text(context.localized.markAsWatched),
+        icon: const Icon(IconsaxPlusLinear.eye),
+      ),
+      ItemActionButton(
+        action: hasSelection
+            ? () async {
+                await libraryProvider.setSelectedAsWatched(false);
+                if (context.mounted) context.refreshData();
+              }
+            : null,
+        label: Text(context.localized.markAsUnwatched),
+        icon: const Icon(IconsaxPlusLinear.eye_slash),
+      ),
+      if (librarySearchResults.folderOverwrite.included.firstOrNull is BoxSetModel)
+        ItemActionButton(
+          action: hasSelection
+              ? () async {
+                  await libraryProvider.removeSelectedFromCollection();
+                  if (context.mounted) context.refreshData();
+                }
+              : null,
+          label: Text(context.localized.removeFromCollection),
+          icon: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.onPrimary,
+              borderRadius: BorderRadius.circular(6),
             ),
-        ];
-      }
-    }
+            child: const Padding(padding: EdgeInsets.all(3.0), child: Icon(IconsaxPlusLinear.save_remove, size: 20)),
+          ),
+        ),
+      if (librarySearchResults.folderOverwrite.included.firstOrNull is PlaylistModel)
+        ItemActionButton(
+          action: hasSelection
+              ? () async {
+                  await libraryProvider.removeSelectedFromPlaylist();
+                  if (context.mounted) context.refreshData();
+                }
+              : null,
+          label: Text(context.localized.removeFromPlaylist),
+          icon: const Icon(IconsaxPlusLinear.save_remove),
+        ),
+      ItemActionButton(
+        action: hasSelection
+            ? () async {
+                await addItemToCollection(context, librarySearchResults.selectedPosters);
+                if (context.mounted) context.refreshData();
+              }
+            : null,
+        label: Text(context.localized.addToCollection),
+        icon: const Icon(IconsaxPlusLinear.save_add, size: 20),
+      ),
+      ItemActionButton(
+        action: hasSelection
+            ? () async {
+                await addItemToPlaylist(context, librarySearchResults.selectedPosters);
+                if (context.mounted) context.refreshData();
+              }
+            : null,
+        label: Text(context.localized.addToPlaylist),
+        icon: const Icon(IconsaxPlusLinear.save_add),
+      ),
+    ];
 
     LibraryFilterModel? incomingFilter() {
       if (widget.favourites != null ||
@@ -561,22 +535,6 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             extendBody: true,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
-            bottomNavigationBar: AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
-                ? HideOnScroll(
-                    controller: scrollController,
-                    visibleBuilder: (visible) => BottomMenuBar(
-                      actions: generateQuickActions(false),
-                      combined: true,
-                      extended: visible,
-                      sticky: librarySearchResults.selecteMode,
-                      fabAction: FloatingActionButton(
-                        onPressed: () => playLibrary(false),
-                        tooltip: context.localized.libraryPlayItems,
-                        child: const Icon(IconsaxPlusBold.play),
-                      ),
-                    ),
-                  )
-                : null,
             body: PinchPosterZoom(
               scaleDifference: (difference) => ref.read(clientSettingsProvider.notifier).addPosterSize(difference),
               child: FladderScrollbar(
@@ -592,6 +550,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                       return libraryProvider.initRefresh(
                         parentIds: widget.parentId ?? [],
                         filters: filter,
+                        browseCatalogue: widget.parentId == null && widget.favourites == null,
                       );
                     }
                   },
@@ -625,13 +584,8 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                             return LinearGradient(
                                               begin: Alignment.topCenter,
                                               end: Alignment.bottomCenter,
-                                              colors: [
-                                                Colors.white.withAlpha(255),
-                                                Colors.white.withAlpha(0),
-                                              ],
-                                            ).createShader(
-                                              Rect.fromLTRB(0, 10, bounds.width, bounds.height),
-                                            );
+                                              colors: [Colors.white.withAlpha(255), Colors.white.withAlpha(0)],
+                                            ).createShader(Rect.fromLTRB(0, 10, bounds.width, bounds.height));
                                           },
                                           blendMode: BlendMode.dstIn,
                                           child: const BackgroundImage(),
@@ -645,48 +599,86 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     toolbarHeight: toolbarHeight,
                                     menuActions: menuActions,
                                     librarySearchResults: librarySearchResults,
-                                    quickActions: generateQuickActions(true),
+                                    controlStrip: LibraryControlStrip(
+                                      uniqueKey: uniqueKey,
+                                      isGlobalSearch: isEmptySearchScreen,
+                                      selectionActions: selectionActions,
+                                    ),
                                     isEmptySearchScreen: isEmptySearchScreen,
+                                    onSearchSubmitted: () => focusFirstResultPending =
+                                        AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
                                     refreshKey: refreshKey,
                                     uniqueKey: uniqueKey,
                                     libraryProvider: libraryProvider,
                                     scrollController: scrollController,
                                   ),
-                                )
+                                ),
                               ],
                             ),
                           ),
                         ),
                         if (AdaptiveLayout.of(context).isDesktop)
                           const SliverToBoxAdapter(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                PosterSizeWidget(),
-                              ],
+                            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [PosterSizeWidget()]),
+                          ),
+                        SliverPadding(
+                          padding: EdgeInsets.only(
+                            left: mediaQuery.padding.left,
+                            right: mediaQuery.padding.right,
+                          ).add(EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth)),
+                          sliver: Focus(
+                            focusNode: resultsFocus,
+                            canRequestFocus: false,
+                            skipTraversal: true,
+                            includeSemantics: false,
+                            child: status != LibrarySearchStatus.results
+                                ? LibrarySearchStateSliver(
+                                    status: status,
+                                    query: librarySearchResults.filters.searchQuery,
+                                    libraryName: librarySearchResults.libraryName,
+                                    onSearch: runSearch,
+                                    onClearFilters: libraryProvider.clearAllFilters,
+                                    onRetry: () => refreshKey.currentState?.show(),
+                                    onRequest: jellybotConfigured
+                                        ? (query) => context.pushRoute(JellybotProviderSearchRoute(query: query))
+                                        : null,
+                                  )
+                                : isEmptySearchScreen &&
+                                      librarySearchResults.typeTab == SearchTypeTab.all &&
+                                      !librarySearchResults.selecteMode
+                                ? SliverMainAxisGroup(
+                                    slivers: [
+                                      // Nothing typed: the catalogue's rows, under the recent searches.
+                                      if (librarySearchResults.filters.searchQuery.isEmpty)
+                                        SliverToBoxAdapter(child: RecentSearches(onSearch: runSearch)),
+                                      _GroupedResults(
+                                        items: postersList,
+                                        model: librarySearchResults,
+                                        onShowAll: libraryProvider.setTypeTab,
+                                      ),
+                                    ],
+                                  )
+                                : LibraryViews(
+                                    key: uniqueKey,
+                                    items: postersList,
+                                    groupByType: librarySearchResults.filters.groupBy,
+                                  ),
+                          ),
+                        ),
+                        if (status == LibrarySearchStatus.results &&
+                            isEmptySearchScreen &&
+                            jellybotConfigured &&
+                            librarySearchResults.filters.searchQuery.isNotEmpty)
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth),
+                              child: SearchRequestFooter(
+                                query: librarySearchResults.filters.searchQuery,
+                                onRequest: (query) => context.pushRoute(JellybotProviderSearchRoute(query: query)),
+                              ),
                             ),
                           ),
-                        if (postersList.isNotEmpty)
-                          SliverPadding(
-                            padding: EdgeInsets.only(
-                              left: mediaQuery.padding.left,
-                              right: mediaQuery.padding.right,
-                            ).add(
-                              EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth),
-                            ),
-                            sliver: LibraryViews(
-                              key: uniqueKey,
-                              items: postersList,
-                              groupByType: librarySearchResults.filters.groupBy,
-                            ),
-                          )
-                        else
-                          SliverFillRemaining(
-                            child: Center(
-                              child: Text(context.localized.noItemsToShow),
-                            ),
-                          ),
-                        SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).height * 0.20))
+                        SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.sizeOf(context).height * 0.20)),
                       ],
                     );
                   },
@@ -704,8 +696,9 @@ class LibraryAppBar extends ConsumerWidget {
   final double toolbarHeight;
   final List<ItemAction> menuActions;
   final LibrarySearchModel librarySearchResults;
-  final List<ItemAction> quickActions;
+  final Widget controlStrip;
   final bool isEmptySearchScreen;
+  final VoidCallback onSearchSubmitted;
   final GlobalKey<RefreshIndicatorState> refreshKey;
   final Key uniqueKey;
   final LibrarySearchNotifier libraryProvider;
@@ -715,8 +708,9 @@ class LibraryAppBar extends ConsumerWidget {
     required this.toolbarHeight,
     required this.menuActions,
     required this.librarySearchResults,
-    this.quickActions = const [],
+    required this.controlStrip,
     required this.isEmptySearchScreen,
+    required this.onSearchSubmitted,
     required this.refreshKey,
     required this.uniqueKey,
     required this.libraryProvider,
@@ -736,9 +730,7 @@ class LibraryAppBar extends ConsumerWidget {
         children: [
           IntrinsicHeight(
             child: Padding(
-              padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
-              ),
+              padding: EdgeInsets.only(right: AdaptiveLayout.adaptivePadding(context).right),
               child: Row(
                 spacing: 4,
                 children: [
@@ -747,9 +739,7 @@ class LibraryAppBar extends ConsumerWidget {
                       dimension: toolbarHeight,
                       child: PositionRoundedClip(
                         child: Container(
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainerLow,
-                          ),
+                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow),
                           child: context.router.backButton(),
                         ),
                       ),
@@ -767,6 +757,7 @@ class LibraryAppBar extends ConsumerWidget {
                         },
                         onSubmited: (value) async {
                           if (librarySearchResults.filters.searchQuery != value) {
+                            onSearchSubmitted();
                             libraryProvider.setSearch(value);
                             refreshKey.currentState?.show();
                           }
@@ -778,18 +769,13 @@ class LibraryAppBar extends ConsumerWidget {
                     dimension: toolbarHeight,
                     child: PositionRoundedClip(
                       child: Container(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerLow,
-                        ),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow),
                         child: Tooltip(
-                          message: librarySearchResults.folderOverwrite.included.firstOrNull?.type
-                                  .label(context.localized) ??
-                              context.localized.library(1),
+                          message: context.localized.moreOptions,
                           child: AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
                               ? PopupMenuButton(
-                                  tooltip: context.localized.library(1),
-                                  icon: Icon(librarySearchResults.folderOverwrite.included.firstOrNull?.type.icon ??
-                                      IconsaxPlusLinear.document),
+                                  tooltip: context.localized.moreOptions,
+                                  icon: const Icon(IconsaxPlusLinear.more),
                                   itemBuilder: (context) => menuActions.toList().popupMenuItems(useIcons: true),
                                 )
                               : IconButton(
@@ -800,25 +786,12 @@ class LibraryAppBar extends ConsumerWidget {
                                         shrinkWrap: true,
                                         controller: scrollController,
                                         children: menuActions
-                                            .map(
-                                              (e) => e.toListItem(context, useIcons: true, shouldPop: true),
-                                            )
+                                            .map((e) => e.toListItem(context, useIcons: true, shouldPop: true))
                                             .toList(),
                                       ),
                                     );
                                   },
-                                  icon: Padding(
-                                    padding: const EdgeInsets.all(6),
-                                    child: Icon(
-                                      librarySearchResults.folderOverwrite.included.firstOrNull?.type.icon ??
-                                          IconsaxPlusLinear.document,
-                                      color: librarySearchResults
-                                                  .folderOverwrite.included.firstOrNull?.userData.isFavourite ==
-                                              true
-                                          ? Theme.of(context).colorScheme.primary
-                                          : null,
-                                    ),
-                                  ),
+                                  icon: const Padding(padding: EdgeInsets.all(6), child: Icon(IconsaxPlusLinear.more)),
                                 ),
                         ),
                       ),
@@ -827,9 +800,7 @@ class LibraryAppBar extends ConsumerWidget {
                   if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
                     SizedBox.square(
                       dimension: toolbarHeight,
-                      child: const PositionRoundedClip(
-                        child: SettingsUserIcon(),
-                      ),
+                      child: const PositionRoundedClip(child: SettingsUserIcon()),
                     ),
                 ].withPositionProvider(),
               ),
@@ -846,41 +817,62 @@ class LibraryAppBar extends ConsumerWidget {
                         ? Tooltip(
                             message: context.localized.scrollToTop,
                             child: IconButton.filled(
-                              onPressed: () => scrollController.animateTo(0,
-                                  duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic),
-                              icon: const Icon(
-                                IconsaxPlusLinear.arrow_up,
+                              onPressed: () => scrollController.animateTo(
+                                0,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOutCubic,
                               ),
+                              icon: const Icon(IconsaxPlusLinear.arrow_up),
                             ),
                           )
                         : const SizedBox.shrink(),
                   ),
                 ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8).add(EdgeInsets.only(
-                    right: AdaptiveLayout.adaptivePadding(context).right,
-                  )),
-                  scrollDirection: Axis.horizontal,
-                  child: LibraryFilterChips(
-                    key: uniqueKey,
-                  ),
+              Expanded(
+                child: Padding(
+                  // Left edge = the back button's, right edge = the ⋯ button's (spec §6 header).
+                  padding: EdgeInsets.only(top: 8, right: AdaptiveLayout.adaptivePadding(context).right),
+                  child: FocusTraversalGroup(child: controlStrip),
                 ),
               ),
             ],
           ),
-          if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
-            Container(
-              padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
-              ),
-              child: Row(
-                spacing: 4,
-                children: quickActions.map((e) => e.toButton()).toList(),
-              ),
-            )
         ],
       ),
+    );
+  }
+}
+
+/// The "Tout" tab of the global search (spec §6): one poster row per video library, then episodes, people last.
+/// A row's label (and on D-pad its trailing tile) is "Tout voir": it switches to that row's tab.
+class _GroupedResults extends StatelessWidget {
+  final List<ItemBaseModel> items;
+  final LibrarySearchModel model;
+  final ValueChanged<SearchTypeTab> onShowAll;
+  const _GroupedResults({required this.items, required this.model, required this.onShowAll});
+
+  @override
+  Widget build(BuildContext context) {
+    final libraries = model.videoLibraries;
+    final groups = groupSearchResults(
+      items,
+      libraryIds: libraries.map((view) => view.id).toList(),
+      typeOf: (item) => item.type,
+      libraryOf: (item) => model.libraryOf[item.id],
+    );
+    return SliverList.list(
+      children: groups.entries.map((group) {
+        final tab = group.key;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: PosterRow(
+            key: ValueKey(tab),
+            label: tab == null ? context.localized.other : searchTabLabel(context, tab, libraries),
+            posters: group.value,
+            onLabelClick: tab == null ? null : () => onShowAll(tab),
+          ),
+        );
+      }).toList(),
     );
   }
 }

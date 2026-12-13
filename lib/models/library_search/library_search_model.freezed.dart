@@ -15,7 +15,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LibrarySearchModel implements DiagnosticableTreeMixin {
 
- bool get loading; bool get selecteMode; Map<ItemBaseModel, bool> get folderOverwrite; Map<ViewModel, bool> get views; List<ItemBaseModel> get posters; List<ItemBaseModel> get selectedPosters; LibraryFilterModel get filters; Map<String, int> get lastIndices; Map<String, int> get libraryItemCounts; bool get fetchingItems;
+ bool get loading; bool get selecteMode; Map<ItemBaseModel, bool> get folderOverwrite; Map<ViewModel, bool> get views; List<ItemBaseModel> get posters; List<ItemBaseModel> get selectedPosters; LibraryFilterModel get filters; Map<String, int> get lastIndices; Map<String, int> get libraryItemCounts; bool get fetchingItems; Object? get error; SearchTypeTab get typeTab;/// Global search: the video library (view id) each loaded poster came from, by item id.
+ Map<String, String> get libraryOf;/// The filters (query and tab included) of the last completed load; null before the first one.
+ LibraryFilterModel? get loadedFilters;/// The filters the screen started from (the library's own defaults); [hasActiveFilters] compares against them.
+ LibraryFilterModel get baseFilters;
 /// Create a copy of LibrarySearchModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,7 +31,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
   final _this = this as LibrarySearchModel;
   properties
     ..add(DiagnosticsProperty('type', 'LibrarySearchModel'))
-    ..add(DiagnosticsProperty('loading', _this.loading))..add(DiagnosticsProperty('selecteMode', _this.selecteMode))..add(DiagnosticsProperty('folderOverwrite', _this.folderOverwrite))..add(DiagnosticsProperty('views', _this.views))..add(DiagnosticsProperty('posters', _this.posters))..add(DiagnosticsProperty('selectedPosters', _this.selectedPosters))..add(DiagnosticsProperty('filters', _this.filters))..add(DiagnosticsProperty('lastIndices', _this.lastIndices))..add(DiagnosticsProperty('libraryItemCounts', _this.libraryItemCounts))..add(DiagnosticsProperty('fetchingItems', _this.fetchingItems));
+    ..add(DiagnosticsProperty('loading', _this.loading))..add(DiagnosticsProperty('selecteMode', _this.selecteMode))..add(DiagnosticsProperty('folderOverwrite', _this.folderOverwrite))..add(DiagnosticsProperty('views', _this.views))..add(DiagnosticsProperty('posters', _this.posters))..add(DiagnosticsProperty('selectedPosters', _this.selectedPosters))..add(DiagnosticsProperty('filters', _this.filters))..add(DiagnosticsProperty('lastIndices', _this.lastIndices))..add(DiagnosticsProperty('libraryItemCounts', _this.libraryItemCounts))..add(DiagnosticsProperty('fetchingItems', _this.fetchingItems))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('typeTab', _this.typeTab))..add(DiagnosticsProperty('libraryOf', _this.libraryOf))..add(DiagnosticsProperty('loadedFilters', _this.loadedFilters))..add(DiagnosticsProperty('baseFilters', _this.baseFilters));
 }
 
 
@@ -36,7 +39,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as LibrarySearchModel;
-  return 'LibrarySearchModel(loading: ${_this.loading}, selecteMode: ${_this.selecteMode}, folderOverwrite: ${_this.folderOverwrite}, views: ${_this.views}, posters: ${_this.posters}, selectedPosters: ${_this.selectedPosters}, filters: ${_this.filters}, lastIndices: ${_this.lastIndices}, libraryItemCounts: ${_this.libraryItemCounts}, fetchingItems: ${_this.fetchingItems})';
+  return 'LibrarySearchModel(loading: ${_this.loading}, selecteMode: ${_this.selecteMode}, folderOverwrite: ${_this.folderOverwrite}, views: ${_this.views}, posters: ${_this.posters}, selectedPosters: ${_this.selectedPosters}, filters: ${_this.filters}, lastIndices: ${_this.lastIndices}, libraryItemCounts: ${_this.libraryItemCounts}, fetchingItems: ${_this.fetchingItems}, error: ${_this.error}, typeTab: ${_this.typeTab}, libraryOf: ${_this.libraryOf}, loadedFilters: ${_this.loadedFilters}, baseFilters: ${_this.baseFilters})';
 }
 
 
@@ -47,11 +50,11 @@ abstract mixin class $LibrarySearchModelCopyWith<$Res>  {
   factory $LibrarySearchModelCopyWith(LibrarySearchModel value, $Res Function(LibrarySearchModel) _then) = _$LibrarySearchModelCopyWithImpl;
 @useResult
 $Res call({
- bool loading, bool selecteMode, Map<ItemBaseModel, bool> folderOverwrite, Map<ViewModel, bool> views, List<ItemBaseModel> posters, List<ItemBaseModel> selectedPosters, LibraryFilterModel filters, Map<String, int> lastIndices, Map<String, int> libraryItemCounts, bool fetchingItems
+ bool loading, bool selecteMode, Map<ItemBaseModel, bool> folderOverwrite, Map<ViewModel, bool> views, List<ItemBaseModel> posters, List<ItemBaseModel> selectedPosters, LibraryFilterModel filters, Map<String, int> lastIndices, Map<String, int> libraryItemCounts, bool fetchingItems, Object? error, SearchTypeTab typeTab, Map<String, String> libraryOf, LibraryFilterModel? loadedFilters, LibraryFilterModel baseFilters
 });
 
 
-$LibraryFilterModelCopyWith<$Res> get filters;
+$LibraryFilterModelCopyWith<$Res> get filters;$LibraryFilterModelCopyWith<$Res>? get loadedFilters;$LibraryFilterModelCopyWith<$Res> get baseFilters;
 
 }
 /// @nodoc
@@ -64,7 +67,7 @@ class _$LibrarySearchModelCopyWithImpl<$Res>
 
 /// Create a copy of LibrarySearchModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? loading = null,Object? selecteMode = null,Object? folderOverwrite = null,Object? views = null,Object? posters = null,Object? selectedPosters = null,Object? filters = null,Object? lastIndices = null,Object? libraryItemCounts = null,Object? fetchingItems = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? loading = null,Object? selecteMode = null,Object? folderOverwrite = null,Object? views = null,Object? posters = null,Object? selectedPosters = null,Object? filters = null,Object? lastIndices = null,Object? libraryItemCounts = null,Object? fetchingItems = null,Object? error = freezed,Object? typeTab = null,Object? libraryOf = null,Object? loadedFilters = freezed,Object? baseFilters = null,}) {
   return _then(LibrarySearchModel(
 loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,selecteMode: null == selecteMode ? _self.selecteMode : selecteMode // ignore: cast_nullable_to_non_nullable
@@ -76,7 +79,11 @@ as List<ItemBaseModel>,filters: null == filters ? _self.filters : filters // ign
 as LibraryFilterModel,lastIndices: null == lastIndices ? _self.lastIndices : lastIndices // ignore: cast_nullable_to_non_nullable
 as Map<String, int>,libraryItemCounts: null == libraryItemCounts ? _self.libraryItemCounts : libraryItemCounts // ignore: cast_nullable_to_non_nullable
 as Map<String, int>,fetchingItems: null == fetchingItems ? _self.fetchingItems : fetchingItems // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,error: freezed == error ? _self.error : error ,typeTab: null == typeTab ? _self.typeTab : typeTab // ignore: cast_nullable_to_non_nullable
+as SearchTypeTab,libraryOf: null == libraryOf ? _self.libraryOf : libraryOf // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,loadedFilters: freezed == loadedFilters ? _self.loadedFilters : loadedFilters // ignore: cast_nullable_to_non_nullable
+as LibraryFilterModel?,baseFilters: null == baseFilters ? _self.baseFilters : baseFilters // ignore: cast_nullable_to_non_nullable
+as LibraryFilterModel,
   ));
 }
 /// Create a copy of LibrarySearchModel
@@ -87,6 +94,27 @@ $LibraryFilterModelCopyWith<$Res> get filters {
   
   return $LibraryFilterModelCopyWith<$Res>(_self.filters, (value) {
     return _then(_self.copyWith(filters: value));
+  });
+}/// Create a copy of LibrarySearchModel
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LibraryFilterModelCopyWith<$Res>? get loadedFilters {
+    if (_self.loadedFilters == null) {
+    return null;
+  }
+
+  return $LibraryFilterModelCopyWith<$Res>(_self.loadedFilters!, (value) {
+    return _then(_self.copyWith(loadedFilters: value));
+  });
+}/// Create a copy of LibrarySearchModel
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LibraryFilterModelCopyWith<$Res> get baseFilters {
+  
+  return $LibraryFilterModelCopyWith<$Res>(_self.baseFilters, (value) {
+    return _then(_self.copyWith(baseFilters: value));
   });
 }
 }
@@ -170,10 +198,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool selecteMode,  Map<ItemBaseModel, bool> folderOverwrite,  Map<ViewModel, bool> views,  List<ItemBaseModel> posters,  List<ItemBaseModel> selectedPosters,  LibraryFilterModel filters,  Map<String, int> lastIndices,  Map<String, int> libraryItemCounts,  bool fetchingItems)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool selecteMode,  Map<ItemBaseModel, bool> folderOverwrite,  Map<ViewModel, bool> views,  List<ItemBaseModel> posters,  List<ItemBaseModel> selectedPosters,  LibraryFilterModel filters,  Map<String, int> lastIndices,  Map<String, int> libraryItemCounts,  bool fetchingItems,  Object? error,  SearchTypeTab typeTab,  Map<String, String> libraryOf,  LibraryFilterModel? loadedFilters,  LibraryFilterModel baseFilters)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LibrarySearchModel() when $default != null:
-return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.views,_that.posters,_that.selectedPosters,_that.filters,_that.lastIndices,_that.libraryItemCounts,_that.fetchingItems);case _:
+return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.views,_that.posters,_that.selectedPosters,_that.filters,_that.lastIndices,_that.libraryItemCounts,_that.fetchingItems,_that.error,_that.typeTab,_that.libraryOf,_that.loadedFilters,_that.baseFilters);case _:
   return orElse();
 
 }
@@ -191,10 +219,10 @@ return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.view
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool selecteMode,  Map<ItemBaseModel, bool> folderOverwrite,  Map<ViewModel, bool> views,  List<ItemBaseModel> posters,  List<ItemBaseModel> selectedPosters,  LibraryFilterModel filters,  Map<String, int> lastIndices,  Map<String, int> libraryItemCounts,  bool fetchingItems)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool selecteMode,  Map<ItemBaseModel, bool> folderOverwrite,  Map<ViewModel, bool> views,  List<ItemBaseModel> posters,  List<ItemBaseModel> selectedPosters,  LibraryFilterModel filters,  Map<String, int> lastIndices,  Map<String, int> libraryItemCounts,  bool fetchingItems,  Object? error,  SearchTypeTab typeTab,  Map<String, String> libraryOf,  LibraryFilterModel? loadedFilters,  LibraryFilterModel baseFilters)  $default,) {final _that = this;
 switch (_that) {
 case _LibrarySearchModel():
-return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.views,_that.posters,_that.selectedPosters,_that.filters,_that.lastIndices,_that.libraryItemCounts,_that.fetchingItems);case _:
+return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.views,_that.posters,_that.selectedPosters,_that.filters,_that.lastIndices,_that.libraryItemCounts,_that.fetchingItems,_that.error,_that.typeTab,_that.libraryOf,_that.loadedFilters,_that.baseFilters);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +239,10 @@ return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.view
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool selecteMode,  Map<ItemBaseModel, bool> folderOverwrite,  Map<ViewModel, bool> views,  List<ItemBaseModel> posters,  List<ItemBaseModel> selectedPosters,  LibraryFilterModel filters,  Map<String, int> lastIndices,  Map<String, int> libraryItemCounts,  bool fetchingItems)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool selecteMode,  Map<ItemBaseModel, bool> folderOverwrite,  Map<ViewModel, bool> views,  List<ItemBaseModel> posters,  List<ItemBaseModel> selectedPosters,  LibraryFilterModel filters,  Map<String, int> lastIndices,  Map<String, int> libraryItemCounts,  bool fetchingItems,  Object? error,  SearchTypeTab typeTab,  Map<String, String> libraryOf,  LibraryFilterModel? loadedFilters,  LibraryFilterModel baseFilters)?  $default,) {final _that = this;
 switch (_that) {
 case _LibrarySearchModel() when $default != null:
-return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.views,_that.posters,_that.selectedPosters,_that.filters,_that.lastIndices,_that.libraryItemCounts,_that.fetchingItems);case _:
+return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.views,_that.posters,_that.selectedPosters,_that.filters,_that.lastIndices,_that.libraryItemCounts,_that.fetchingItems,_that.error,_that.typeTab,_that.libraryOf,_that.loadedFilters,_that.baseFilters);case _:
   return null;
 
 }
@@ -226,7 +254,7 @@ return $default(_that.loading,_that.selecteMode,_that.folderOverwrite,_that.view
 
 
 class _LibrarySearchModel with DiagnosticableTreeMixin implements LibrarySearchModel {
-  const _LibrarySearchModel({this.loading = false, this.selecteMode = false,  Map<ItemBaseModel, bool> folderOverwrite = const <ItemBaseModel, bool>{},  Map<ViewModel, bool> views = const <ViewModel, bool>{},  List<ItemBaseModel> posters = const <ItemBaseModel>[],  List<ItemBaseModel> selectedPosters = const <ItemBaseModel>[], this.filters = const LibraryFilterModel(),  Map<String, int> lastIndices = const <String, int>{},  Map<String, int> libraryItemCounts = const <String, int>{}, this.fetchingItems = false}): _folderOverwrite = folderOverwrite,_views = views,_posters = posters,_selectedPosters = selectedPosters,_lastIndices = lastIndices,_libraryItemCounts = libraryItemCounts;
+  const _LibrarySearchModel({this.loading = false, this.selecteMode = false,  Map<ItemBaseModel, bool> folderOverwrite = const <ItemBaseModel, bool>{},  Map<ViewModel, bool> views = const <ViewModel, bool>{},  List<ItemBaseModel> posters = const <ItemBaseModel>[],  List<ItemBaseModel> selectedPosters = const <ItemBaseModel>[], this.filters = const LibraryFilterModel(),  Map<String, int> lastIndices = const <String, int>{},  Map<String, int> libraryItemCounts = const <String, int>{}, this.fetchingItems = false, this.error = null, this.typeTab = SearchTypeTab.all,  Map<String, String> libraryOf = const <String, String>{}, this.loadedFilters = null, this.baseFilters = const LibraryFilterModel()}): _folderOverwrite = folderOverwrite,_views = views,_posters = posters,_selectedPosters = selectedPosters,_lastIndices = lastIndices,_libraryItemCounts = libraryItemCounts,_libraryOf = libraryOf;
   
 
 @override@JsonKey() final  bool loading;
@@ -275,6 +303,21 @@ class _LibrarySearchModel with DiagnosticableTreeMixin implements LibrarySearchM
 }
 
 @override@JsonKey() final  bool fetchingItems;
+@override@JsonKey() final  Object? error;
+@override@JsonKey() final  SearchTypeTab typeTab;
+/// Global search: the video library (view id) each loaded poster came from, by item id.
+ final  Map<String, String> _libraryOf;
+/// Global search: the video library (view id) each loaded poster came from, by item id.
+@override@JsonKey() Map<String, String> get libraryOf {
+  if (_libraryOf is EqualUnmodifiableMapView) return _libraryOf;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_libraryOf);
+}
+
+/// The filters (query and tab included) of the last completed load; null before the first one.
+@override@JsonKey() final  LibraryFilterModel? loadedFilters;
+/// The filters the screen started from (the library's own defaults); [hasActiveFilters] compares against them.
+@override@JsonKey() final  LibraryFilterModel baseFilters;
 
 /// Create a copy of LibrarySearchModel
 /// with the given fields replaced by the non-null parameter values.
@@ -287,14 +330,14 @@ _$LibrarySearchModelCopyWith<_LibrarySearchModel> get copyWith => __$LibrarySear
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     properties
     ..add(DiagnosticsProperty('type', 'LibrarySearchModel'))
-    ..add(DiagnosticsProperty('loading', loading))..add(DiagnosticsProperty('selecteMode', selecteMode))..add(DiagnosticsProperty('folderOverwrite', folderOverwrite))..add(DiagnosticsProperty('views', views))..add(DiagnosticsProperty('posters', posters))..add(DiagnosticsProperty('selectedPosters', selectedPosters))..add(DiagnosticsProperty('filters', filters))..add(DiagnosticsProperty('lastIndices', lastIndices))..add(DiagnosticsProperty('libraryItemCounts', libraryItemCounts))..add(DiagnosticsProperty('fetchingItems', fetchingItems));
+    ..add(DiagnosticsProperty('loading', loading))..add(DiagnosticsProperty('selecteMode', selecteMode))..add(DiagnosticsProperty('folderOverwrite', folderOverwrite))..add(DiagnosticsProperty('views', views))..add(DiagnosticsProperty('posters', posters))..add(DiagnosticsProperty('selectedPosters', selectedPosters))..add(DiagnosticsProperty('filters', filters))..add(DiagnosticsProperty('lastIndices', lastIndices))..add(DiagnosticsProperty('libraryItemCounts', libraryItemCounts))..add(DiagnosticsProperty('fetchingItems', fetchingItems))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('typeTab', typeTab))..add(DiagnosticsProperty('libraryOf', libraryOf))..add(DiagnosticsProperty('loadedFilters', loadedFilters))..add(DiagnosticsProperty('baseFilters', baseFilters));
 }
 
 
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-    return 'LibrarySearchModel(loading: $loading, selecteMode: $selecteMode, folderOverwrite: $folderOverwrite, views: $views, posters: $posters, selectedPosters: $selectedPosters, filters: $filters, lastIndices: $lastIndices, libraryItemCounts: $libraryItemCounts, fetchingItems: $fetchingItems)';
+    return 'LibrarySearchModel(loading: $loading, selecteMode: $selecteMode, folderOverwrite: $folderOverwrite, views: $views, posters: $posters, selectedPosters: $selectedPosters, filters: $filters, lastIndices: $lastIndices, libraryItemCounts: $libraryItemCounts, fetchingItems: $fetchingItems, error: $error, typeTab: $typeTab, libraryOf: $libraryOf, loadedFilters: $loadedFilters, baseFilters: $baseFilters)';
 }
 
 
@@ -305,11 +348,11 @@ abstract mixin class _$LibrarySearchModelCopyWith<$Res> implements $LibrarySearc
   factory _$LibrarySearchModelCopyWith(_LibrarySearchModel value, $Res Function(_LibrarySearchModel) _then) = __$LibrarySearchModelCopyWithImpl;
 @override @useResult
 $Res call({
- bool loading, bool selecteMode, Map<ItemBaseModel, bool> folderOverwrite, Map<ViewModel, bool> views, List<ItemBaseModel> posters, List<ItemBaseModel> selectedPosters, LibraryFilterModel filters, Map<String, int> lastIndices, Map<String, int> libraryItemCounts, bool fetchingItems
+ bool loading, bool selecteMode, Map<ItemBaseModel, bool> folderOverwrite, Map<ViewModel, bool> views, List<ItemBaseModel> posters, List<ItemBaseModel> selectedPosters, LibraryFilterModel filters, Map<String, int> lastIndices, Map<String, int> libraryItemCounts, bool fetchingItems, Object? error, SearchTypeTab typeTab, Map<String, String> libraryOf, LibraryFilterModel? loadedFilters, LibraryFilterModel baseFilters
 });
 
 
-@override $LibraryFilterModelCopyWith<$Res> get filters;
+@override $LibraryFilterModelCopyWith<$Res> get filters;@override $LibraryFilterModelCopyWith<$Res>? get loadedFilters;@override $LibraryFilterModelCopyWith<$Res> get baseFilters;
 
 }
 /// @nodoc
@@ -322,7 +365,7 @@ class __$LibrarySearchModelCopyWithImpl<$Res>
 
 /// Create a copy of LibrarySearchModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? loading = null,Object? selecteMode = null,Object? folderOverwrite = null,Object? views = null,Object? posters = null,Object? selectedPosters = null,Object? filters = null,Object? lastIndices = null,Object? libraryItemCounts = null,Object? fetchingItems = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? loading = null,Object? selecteMode = null,Object? folderOverwrite = null,Object? views = null,Object? posters = null,Object? selectedPosters = null,Object? filters = null,Object? lastIndices = null,Object? libraryItemCounts = null,Object? fetchingItems = null,Object? error = freezed,Object? typeTab = null,Object? libraryOf = null,Object? loadedFilters = freezed,Object? baseFilters = null,}) {
   return _then(_LibrarySearchModel(
 loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,selecteMode: null == selecteMode ? _self.selecteMode : selecteMode // ignore: cast_nullable_to_non_nullable
@@ -334,7 +377,11 @@ as List<ItemBaseModel>,filters: null == filters ? _self.filters : filters // ign
 as LibraryFilterModel,lastIndices: null == lastIndices ? _self._lastIndices : lastIndices // ignore: cast_nullable_to_non_nullable
 as Map<String, int>,libraryItemCounts: null == libraryItemCounts ? _self._libraryItemCounts : libraryItemCounts // ignore: cast_nullable_to_non_nullable
 as Map<String, int>,fetchingItems: null == fetchingItems ? _self.fetchingItems : fetchingItems // ignore: cast_nullable_to_non_nullable
-as bool,
+as bool,error: freezed == error ? _self.error : error ,typeTab: null == typeTab ? _self.typeTab : typeTab // ignore: cast_nullable_to_non_nullable
+as SearchTypeTab,libraryOf: null == libraryOf ? _self._libraryOf : libraryOf // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,loadedFilters: freezed == loadedFilters ? _self.loadedFilters : loadedFilters // ignore: cast_nullable_to_non_nullable
+as LibraryFilterModel?,baseFilters: null == baseFilters ? _self.baseFilters : baseFilters // ignore: cast_nullable_to_non_nullable
+as LibraryFilterModel,
   ));
 }
 
@@ -346,6 +393,27 @@ $LibraryFilterModelCopyWith<$Res> get filters {
   
   return $LibraryFilterModelCopyWith<$Res>(_self.filters, (value) {
     return _then(_self.copyWith(filters: value));
+  });
+}/// Create a copy of LibrarySearchModel
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LibraryFilterModelCopyWith<$Res>? get loadedFilters {
+    if (_self.loadedFilters == null) {
+    return null;
+  }
+
+  return $LibraryFilterModelCopyWith<$Res>(_self.loadedFilters!, (value) {
+    return _then(_self.copyWith(loadedFilters: value));
+  });
+}/// Create a copy of LibrarySearchModel
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$LibraryFilterModelCopyWith<$Res> get baseFilters {
+  
+  return $LibraryFilterModelCopyWith<$Res>(_self.baseFilters, (value) {
+    return _then(_self.copyWith(baseFilters: value));
   });
 }
 }

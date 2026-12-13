@@ -240,7 +240,7 @@ final class JellybotSearchControllerProvider
 }
 
 String _$jellybotSearchControllerHash() =>
-    r'6c37dfef0e60a5a2899bb5b460903b1567a1f9e7';
+    r'ed14c6c80eba69c415fc355c3c13db74aaa3b6a1';
 
 /// Notifier holding the current search-request params (in `_state`) and the
 /// search response in its `AsyncValue<PaginatedResponseOfProviderSearchItemDto?>`.

@@ -22,6 +22,7 @@ import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_filters_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/models/library_search/library_search_status.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/api_provider.dart';
@@ -32,19 +33,24 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/util/guarded_loading.dart';
 import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/list_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/map_bool_helper.dart';
 
-final librarySearchProvider =
-    StateNotifierProvider.family.autoDispose<LibrarySearchNotifier, LibrarySearchModel, Key>((ref, id) {
+final librarySearchProvider = StateNotifierProvider.family.autoDispose<LibrarySearchNotifier, LibrarySearchModel, Key>((
+  ref,
+  id,
+) {
   return LibrarySearchNotifier(ref);
 });
 
 const _libraryMusicInitialQueueLimit = 5;
 const _libraryMusicRefillLimit = 100;
 const _libraryPhotoFetchLimit = 100;
+
+typedef _LoadSource = ({String key, ViewModel? view, Set<FladderItemType>? types});
 
 class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   LibrarySearchNotifier(this.ref) : super(const LibrarySearchModel());
@@ -59,16 +65,46 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   set loading(bool loading) => state = state.copyWith(loading: loading);
 
+  void _setLoadingIfMounted(bool value) {
+    if (mounted) {
+      loading = value;
+    }
+  }
+
   bool loadedFilters = false;
   bool wasInitialized = false;
 
   bool get loading => state.loading;
 
+  /// Global search: with nothing typed, page through the movie and series libraries instead of showing nothing.
+  bool browseCatalogue = false;
+
   Future<void> initRefresh({
     required List<String> parentIds,
     LibraryFilterModel? filters,
+    bool browseCatalogue = false,
   }) async {
-    loading = true;
+    if (!mounted) return;
+    this.browseCatalogue = browseCatalogue;
+    state = state.copyWith(error: null);
+    Object? error;
+    do {
+      _loadingFilters = null;
+      error = await runGuarded(
+        () => _initRefresh(parentIds: parentIds, filters: filters),
+        setLoading: _setLoadingIfMounted,
+      );
+      // A query or tab change during the load could not start its own refresh (show() is a no-op while one runs).
+    } while (mounted && error == null && state.needsReload(_loadingFilters));
+    if (mounted) {
+      state = state.copyWith(error: error, loadedFilters: _loadingFilters ?? state.filters);
+    }
+  }
+
+  /// The filters the running load fetches with, set just before it fetches.
+  LibraryFilterModel? _loadingFilters;
+
+  Future<void> _initRefresh({required List<String> parentIds, LibraryFilterModel? filters}) async {
     state = state.resetLazyLoad();
 
     final views = await loadViews(parentIds);
@@ -89,8 +125,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     final findFavouriteFilter = ref.read(filterProvider).firstWhereOrNull((element) => element.isFavourite);
 
-    final defaultOrFavourite =
-        filters?.isDefault == true && findFavouriteFilter != null ? findFavouriteFilter.filter : filters;
+    final defaultOrFavourite = filters?.isDefault == true && findFavouriteFilter != null
+        ? findFavouriteFilter.filter
+        : filters;
     final activeFilter = defaultOrFavourite ?? firstView?.collectionType.defaultFilters ?? const LibraryFilterModel();
 
     if (firstView != null && state.views.isNotEmpty) {
@@ -100,47 +137,65 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     if (!wasInitialized) {
       wasInitialized = true;
+      final baseFilter = firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel();
       state = state.copyWith(
         filters: state.filters.loadModel(activeFilter),
+        baseFilters: state.filters.loadModel(baseFilter),
       );
     }
 
+    _loadingFilters = state.filters;
     await loadMore(init: true);
-
-    loading = false;
   }
 
   Future<void> loadMore({bool? init}) async {
     if (!mounted || (loading && init != true) || state.allDoneFetching) return;
-    loading = true;
+    // The global "Tout" rows only show the first page of each library and type.
+    if (init != true && browseCatalogue && state.typeTab == SearchTypeTab.all) {
+      return;
+    }
+    final error = await runGuarded(_loadMore, setLoading: _setLoadingIfMounted);
+    if (mounted) {
+      state = state.copyWith(error: error);
+    }
+  }
 
+  Future<void> _loadMore() async {
     final newLastIndices = Map<String, int>.from(state.lastIndices);
     final newLibraryItemCounts = Map<String, int>.from(state.libraryItemCounts);
     final isEmpty = newLastIndices.isEmpty;
 
-    Future<void> handleViewLoading() async {
+    /// Pages through each source; a source without a view pages through the whole server (people are in no library).
+    Future<void> handleViewLoading(List<_LoadSource> sources, {bool? recursive}) async {
+      final newLibraryOf = isEmpty ? <String, String>{} : Map<String, String>.from(state.libraryOf);
       final results = await Future.wait(
-        state.views.included.map((viewModel) async {
-          final lastIndices = newLastIndices[viewModel.id];
-          final libraryTotalCount = newLibraryItemCounts[viewModel.id];
+        sources.map((source) async {
+          final (:key, view: viewModel, :types) = source;
+          final lastIndices = newLastIndices[key];
+          final libraryTotalCount = newLibraryItemCounts[key];
           if (libraryTotalCount != null && lastIndices != null && libraryTotalCount <= lastIndices) return null;
 
           final libraryItems = await _loadLibrary(
             viewModel: viewModel,
             startIndex: lastIndices,
-            limit: pageSize ~/ state.views.included.length,
+            limit: pageSize ~/ sources.length,
+            recursive: recursive,
+            types: types,
           );
 
           if (libraryItems != null) {
-            newLibraryItemCounts[viewModel.id] = libraryItems.totalRecordCount ?? 0;
-            newLastIndices[viewModel.id] = (lastIndices ?? 0) + libraryItems.items.length;
+            newLibraryItemCounts[key] = libraryItems.totalRecordCount ?? 0;
+            newLastIndices[key] = (lastIndices ?? 0) + libraryItems.items.length;
+            if (viewModel != null) {
+              newLibraryOf.addAll({for (final item in libraryItems.items) item.id: viewModel.id});
+            }
           }
           return libraryItems;
         }).nonNulls,
       );
 
       List<ItemBaseModel> newPosters = results.nonNulls.expand((element) => element.items).toList();
-      if (state.views.included.length > 1) {
+      if (sources.length > 1) {
         if (state.filters.sortingOption == SortingOptions.random) {
           newPosters = newPosters.random();
         } else {
@@ -153,6 +208,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         posters: isEmpty ? newPosters : [...state.posters, ...newPosters],
         lastIndices: newLastIndices,
         libraryItemCounts: newLibraryItemCounts,
+        libraryOf: newLibraryOf,
       );
     }
 
@@ -194,8 +250,12 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       );
     }
 
+    final libraries = browseCatalogue ? state.videoLibraries : const <ViewModel>[];
+
     if (state.folderOverwrite.isNotEmpty) {
       await handleFolderLoading();
+    } else if (!state.views.hasEnabled && libraries.isNotEmpty) {
+      await handleViewLoading(_globalSources(libraries), recursive: true);
     } else if (!state.views.hasEnabled) {
       if (state.filters.searchQuery.isEmpty && state.filters.favourites != true) {
         state = state.copyWith(posters: []);
@@ -204,21 +264,39 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         state = state.copyWith(posters: response?.items ?? []);
       }
     } else {
-      await handleViewLoading();
+      await handleViewLoading([for (final view in state.views.included) (key: view.id, view: view, types: null)]);
     }
-
-    loading = false;
   }
 
-  Future<Map<ViewModel, bool>> loadViews(
-    List<String>? viewModelId,
-  ) async {
+  /// Global search with video libraries, typed or not: a library tab pages through that library, Épisodes and
+  /// Personnes through the server; Tout takes the first page of each library, plus episodes and people once typed.
+  List<_LoadSource> _globalSources(List<ViewModel> libraries) {
+    const videoTypes = {FladderItemType.movie, FladderItemType.series};
+    const episodes = (key: '_episodes', view: null, types: {FladderItemType.episode});
+    const people = (key: '_people', view: null, types: {FladderItemType.person});
+    final tab = state.typeTab;
+    return switch (tab.kind) {
+      SearchTabKind.library => [
+        for (final view in libraries)
+          if (view.id == tab.libraryId) (key: view.id, view: view, types: videoTypes),
+      ],
+      SearchTabKind.episodes => [episodes],
+      SearchTabKind.people => [people],
+      SearchTabKind.all => [
+        for (final view in libraries) (key: view.id, view: view, types: videoTypes),
+        if (state.filters.searchQuery.isNotEmpty) ...[episodes, people],
+      ],
+    };
+  }
+
+  Future<Map<ViewModel, bool>> loadViews(List<String>? viewModelId) async {
     try {
       final response = await api.usersUserIdViewsGet(includeHidden: false);
       final createdViews = response.body?.items?.map((e) => ViewModel.fromBodyDto(e, ref));
 
-      Map<ViewModel, bool> mappedModels =
-          createdViews?.isNotEmpty ?? false ? {for (var element in createdViews!) element: false} : {};
+      Map<ViewModel, bool> mappedModels = createdViews?.isNotEmpty ?? false
+          ? {for (var element in createdViews!) element: false}
+          : {};
 
       final selectedModels = mappedModels.keys.where((element) => viewModelId?.contains(element.id) ?? false).toList();
 
@@ -236,10 +314,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       ids: folderId ?? state.folderOverwrite.keys.map((e) => e.id).toList(),
       sortBy: state.filters.sortingOption.toSortBy,
       sortOrder: [state.filters.sortOrder.sortOrder],
-      fields: [
-        ItemFields.parentid,
-        ItemFields.primaryimageaspectratio,
-      ],
+      fields: [ItemFields.parentid, ItemFields.primaryimageaspectratio],
     );
 
     state = state.copyWith(
@@ -251,11 +326,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (loadedFilters == true) return;
     loadedFilters = true;
 
-    final disabledYearTypes = {
-      FladderItemType.photo,
-      FladderItemType.photoAlbum,
-      FladderItemType.video,
-    };
+    final disabledYearTypes = {FladderItemType.photo, FladderItemType.photoAlbum, FladderItemType.video};
 
     final itemIds = state.currentIds;
 
@@ -266,8 +337,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final mappedListFuture = Future.wait(itemIds.map((id) => _loadFilters(id)));
     final studiosFuture = Future.wait(itemIds.map((id) => _loadStudios(id)));
     final genresFuture = Future.wait(itemIds.map((id) => _loadGenres(id)));
-    final yearsFuture =
-        disableYearFetching ? Future.value(<List<int>>[]) : Future.wait(itemIds.map((id) => _loadYears(id)));
+    final yearsFuture = disableYearFetching
+        ? Future.value(<List<int>>[])
+        : Future.wait(itemIds.map((id) => _loadYears(id)));
 
     final mappedList = await mappedListFuture;
     final studiosRaw = await studiosFuture;
@@ -294,12 +366,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         genres: {for (var element in genres) element.name: false}.replaceMap(filters.genres),
         studios: {for (var element in studios) element: false}.replaceMap(filters.studios),
         itemFilters: {
-          for (var element in {
-            ItemFilter.isplayed,
-            ItemFilter.isunplayed,
-            ItemFilter.isresumable,
-          })
-            element: false
+          for (var element in {ItemFilter.isplayed, ItemFilter.isunplayed, ItemFilter.isresumable}) element: false,
         }.replaceMap(filters.itemFilters),
         years: {for (var element in years) element: false}.replaceMap(filters.years),
         tags: {for (var element in tags) element: false}.replaceMap(filters.tags),
@@ -325,20 +392,20 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   Future<List<int>> _loadYears(String id) async {
-    final response = await api.yearsGet(
-      parentId: id,
-    );
+    final response = await api.yearsGet(parentId: id);
     return response.body?.items?.map((e) => int.tryParse(e.name.toString())).whereType<int>().toList() ?? [];
   }
 
-  Future<ServerQueryResult?> _loadLibrary(
-      {ViewModel? viewModel,
-      bool? recursive,
-      bool? shuffle,
-      String? id,
-      int? limit,
-      int? startIndex,
-      String? searchTerm}) async {
+  Future<ServerQueryResult?> _loadLibrary({
+    ViewModel? viewModel,
+    bool? recursive,
+    bool? shuffle,
+    String? id,
+    int? limit,
+    int? startIndex,
+    String? searchTerm,
+    Set<FladderItemType>? types,
+  }) async {
     final searchString = searchTerm ?? (state.filters.searchQuery.isNotEmpty ? state.filters.searchQuery : null);
     final response = await api.itemsGet(
       parentId: viewModel?.id ?? id,
@@ -369,8 +436,11 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       }.toList(),
       isFavorite: state.filters.favourites,
       filters: state.filters.itemFilters.included,
-      includeItemTypes: state.filters.types.included.map((e) => e.dtoKind).expand((e) => e).toList(),
+      includeItemTypes: (types ?? state.filters.types.included).map((e) => e.dtoKind).expand((e) => e).toList(),
     );
+    if (!response.isSuccessful) {
+      throw Exception('Library request failed (${response.statusCode}): ${response.error}');
+    }
     return response.body;
   }
 
@@ -395,10 +465,23 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     return response.body;
   }
 
+  /// Suggestions are best effort: a failed request yields no suggestions instead of an error.
   Future<List<ItemBaseModel>> fetchSuggestions(String searchTerm, {int limit = 25}) async {
+    try {
+      return await _fetchSuggestions(searchTerm, limit: limit);
+    } catch (e, st) {
+      log('fetchSuggestions failed', error: e, stackTrace: st);
+      return [];
+    }
+  }
+
+  Future<List<ItemBaseModel>> _fetchSuggestions(String searchTerm, {required int limit}) async {
     if (state.folderOverwrite.isNotEmpty) {
-      final mappedList = await Future.wait(state.folderOverwrite.included
-          .map((folder) => _loadLibrary(id: folder.id, limit: limit, searchTerm: searchTerm)));
+      final mappedList = await Future.wait(
+        state.folderOverwrite.included.map(
+          (folder) => _loadLibrary(id: folder.id, limit: limit, searchTerm: searchTerm),
+        ),
+      );
       return mappedList
           .expand((innerList) => innerList?.items ?? [])
           .where((item) => item != null)
@@ -406,8 +489,11 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           .toList();
     } else {
       if (state.views.hasEnabled) {
-        final mappedList = await Future.wait(state.views.included
-            .map((viewModel) => _loadLibrary(viewModel: viewModel, limit: limit, searchTerm: searchTerm)));
+        final mappedList = await Future.wait(
+          state.views.included.map(
+            (viewModel) => _loadLibrary(viewModel: viewModel, limit: limit, searchTerm: searchTerm),
+          ),
+        );
         return mappedList
             .expand((innerList) => innerList?.items ?? [])
             .where((item) => item != null)
@@ -442,7 +528,8 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   void toggleTag(String tag) =>
       state = state.copyWith(filters: state.filters.copyWith(tags: state.filters.tags.toggleKey(tag)));
   void toggleRatings(String officialRatings) => state = state.copyWith(
-      filters: state.filters.copyWith(officialRatings: state.filters.officialRatings.toggleKey(officialRatings)));
+    filters: state.filters.copyWith(officialRatings: state.filters.officialRatings.toggleKey(officialRatings)),
+  );
   void toggleYears(int year) =>
       state = state.copyWith(filters: state.filters.copyWith(years: state.filters.years.toggleKey(year)));
   void toggleFilters(ItemFilter filter) =>
@@ -457,6 +544,10 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   void setStudios(Map<Studio, bool> studios) =>
       state = state.copyWith(filters: state.filters.copyWith(studios: studios));
   void setTags(Map<String, bool> tags) => state = state.copyWith(filters: state.filters.copyWith(tags: tags));
+
+  /// Selects a global-search type tab; the screen's shouldRefresh listener reloads on the filter change.
+  void setTypeTab(SearchTypeTab tab) => state = state.withTypeTab(tab);
+
   void setTypes(Map<FladderItemType, bool> types) =>
       state = state.copyWith(filters: state.filters.copyWith(types: types));
   void setRatings(Map<String, bool> officialRatings) =>
@@ -469,14 +560,17 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   void setSortOrder(SortingOrder e) => state = state.copyWith(filters: state.filters.copyWith(sortOrder: e));
 
+  /// Sets option and order in one state change, so the screen refreshes once.
+  void setSorting(SortingOptions option, SortingOrder order) => state = state.copyWith(
+    filters: state.filters.copyWith(sortingOption: option, sortOrder: order),
+  );
+
   void toggleEmptyShows() =>
       state = state.copyWith(filters: state.filters.copyWith(hideEmptyShows: !state.filters.hideEmptyShows));
   void setGroupBy(GroupBy groupBy) => state = state.copyWith(filters: state.filters.copyWith(groupBy: groupBy));
 
   void clearAllFilters() {
-    state = state.copyWith(
-      filters: state.filters.clear(),
-    );
+    state = state.clearFiltersKeepTab();
   }
 
   void toggleSelectMode() =>
@@ -522,8 +616,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<Response> removeSelectedFromCollection() async {
     final response = await api.collectionsCollectionIdItemsDelete(
-        collectionId: state.folderOverwrite.included.firstOrNull?.id,
-        ids: state.selectedPosters.map((e) => e.id).toList());
+      collectionId: state.folderOverwrite.included.firstOrNull?.id,
+      ids: state.selectedPosters.map((e) => e.id).toList(),
+    );
     if (response.isSuccessful) {
       removeFromPosters([state.folderOverwrite.included.firstOrNull?.id].nonNulls.toList());
     }
@@ -532,8 +627,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<Response> removeSelectedFromPlaylist() async {
     final response = await api.playlistsPlaylistIdItemsDelete(
-        playlistId: state.folderOverwrite.included.firstOrNull?.id,
-        entryIds: state.selectedPosters.map((e) => e.playlistId).nonNulls.toList());
+      playlistId: state.folderOverwrite.included.firstOrNull?.id,
+      entryIds: state.selectedPosters.map((e) => e.playlistId).nonNulls.toList(),
+    );
     if (response.isSuccessful) {
       removeFromPosters([state.folderOverwrite.included.firstOrNull?.id].nonNulls.toList());
     }
@@ -542,7 +638,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<Response> removeFromCollection({required List<ItemBaseModel> items}) async {
     final response = await api.collectionsCollectionIdItemsDelete(
-        collectionId: state.folderOverwrite.included.firstOrNull?.id, ids: items.map((e) => e.id).toList());
+      collectionId: state.folderOverwrite.included.firstOrNull?.id,
+      ids: items.map((e) => e.id).toList(),
+    );
     if (response.isSuccessful) {
       removeFromPosters(items.map((e) => e.id).toList());
     }
@@ -551,8 +649,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<Response> removeFromPlaylist({required List<ItemBaseModel> items}) async {
     final response = await api.playlistsPlaylistIdItemsDelete(
-        playlistId: state.folderOverwrite.included.firstOrNull?.id,
-        entryIds: items.map((e) => e.playlistId).nonNulls.toList());
+      playlistId: state.folderOverwrite.included.firstOrNull?.id,
+      entryIds: items.map((e) => e.playlistId).nonNulls.toList(),
+    );
     if (response.isSuccessful) {
       removeFromPosters(items.map((e) => e.id).toList());
     }
@@ -588,12 +687,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   void updateParentItem(ItemBaseModel item) {
-    state = state.copyWith(folderOverwrite: state.folderOverwrite.map((key, value) {
-      if (value == true) {
-        return MapEntry(item, value);
-      }
-      return MapEntry(key, value);
-    }));
+    state = state.copyWith(
+      folderOverwrite: state.folderOverwrite.map((key, value) {
+        if (value == true) {
+          return MapEntry(item, value);
+        }
+        return MapEntry(key, value);
+      }),
+    );
   }
 
   void removeFromPosters(List<String> ids) {
@@ -611,8 +712,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     List<ItemBaseModel> itemsToPlay = [];
 
     Future<void> handleItemLoading(String itemId, ItemBaseModel currentModel) async {
-      final result =
-          currentModel is PlaylistModel ? await _loadPlaylistItems(id: itemId) : await _loadLibrary(id: itemId);
+      final result = currentModel is PlaylistModel
+          ? await _loadPlaylistItems(id: itemId)
+          : await _loadLibrary(id: itemId);
 
       itemsToPlay = result?.items ?? [];
     }
@@ -620,11 +722,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     Future<void> handleViewLoading() async {
       final results = await Future.wait(
         state.views.included.map((viewModel) async {
-          final libraryItems = await _loadLibrary(
-            shuffle: shuffle,
-            viewModel: viewModel,
-            limit: limit,
-          );
+          final libraryItems = await _loadLibrary(shuffle: shuffle, viewModel: viewModel, limit: limit);
           return libraryItems;
         }).nonNulls,
       );
@@ -665,7 +763,11 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (state.selectedPosters.isNotEmpty) {
       itemsToPlay = shuffle ? state.selectedPosters.random() : state.selectedPosters;
     } else {
-      itemsToPlay = await showLoadingOverlay(context, callBack: _loadAllItems(shuffle: shuffle));
+      try {
+        itemsToPlay = await showLoadingOverlay(context, callBack: _loadAllItems(shuffle: shuffle));
+      } catch (e, st) {
+        log('playLibraryItems failed to load items', error: e, stackTrace: st);
+      }
     }
 
     //Only try to load video items
@@ -695,7 +797,11 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       if (state.selectedPosters.isNotEmpty) {
         itemsToPlay = shuffle ? state.selectedPosters.random() : state.selectedPosters;
       } else {
-        itemsToPlay = await showLoadingOverlay(context, callBack: _loadAllItems(shuffle: shuffle));
+        try {
+          itemsToPlay = await showLoadingOverlay(context, callBack: _loadAllItems(shuffle: shuffle));
+        } catch (e, st) {
+          log('playMusicItems failed to load items', error: e, stackTrace: st);
+        }
       }
 
       itemsToPlay = itemsToPlay.where((element) => FladderItemType.musicPlayable.contains(element.type)).toList();
@@ -712,11 +818,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (state.folderOverwrite.isNotEmpty) {
       final currentItem = state.folderOverwrite.keys.last;
       if (currentItem is PlaylistModel) {
-        return PlaylistAudioQueueSource(
-          playlistId: currentItem.id,
-          limit: _libraryMusicRefillLimit,
-          shuffle: shuffle,
-        );
+        return PlaylistAudioQueueSource(playlistId: currentItem.id, limit: _libraryMusicRefillLimit, shuffle: shuffle);
       }
 
       return _buildLibraryMusicQueueSource(
@@ -734,11 +836,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       );
     }
 
-    return _buildLibraryMusicQueueSource(
-      parentId: [],
-      recursive: true,
-      shuffle: shuffle,
-    );
+    return _buildLibraryMusicQueueSource(parentId: [], recursive: true, shuffle: shuffle);
   }
 
   LibraryMusicQueueSource _buildLibraryMusicQueueSource({
@@ -778,11 +876,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       return null;
     }
 
-    return _buildPhotoQueueSource(
-      parentId: null,
-      recursive: true,
-      shuffle: shuffle,
-    );
+    return _buildPhotoQueueSource(parentId: null, recursive: true, shuffle: shuffle);
   }
 
   PhotoQueueSource _buildPhotoQueueSource({
@@ -799,11 +893,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     );
   }
 
-  Future<bool> _playMusicFromQueueSource(
-    BuildContext context,
-    WidgetRef ref,
-    PlaybackQueueSource queueSource,
-  ) async {
+  Future<bool> _playMusicFromQueueSource(BuildContext context, WidgetRef ref, PlaybackQueueSource queueSource) async {
     await ref.read(videoPlayerProvider.notifier).init();
 
     final result = await showLoadingOverlay(
@@ -817,7 +907,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
         if (initialQueue.isEmpty) return null;
 
-        final model = await ref.read(playbackModelHelper).createPlaybackModel(
+        final model = await ref
+            .read(playbackModelHelper)
+            .createPlaybackModel(
               context,
               initialQueue.firstOrNull,
               libraryQueue: initialQueue,
@@ -838,12 +930,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final currentIndex = queue.indexWhere((element) => element.id == model.item.id).clamp(0, queue.length - 1);
     final actualStartPosition = await model.startDuration() ?? Duration.zero;
 
-    await ref.read(videoPlayerProvider.notifier).loadAudioPlaybackItem(
-          model,
-          queue,
-          currentIndex,
-          actualStartPosition,
-        );
+    await ref.read(videoPlayerProvider.notifier).loadAudioPlaybackItem(model, queue, currentIndex, actualStartPosition);
     return true;
   }
 
@@ -861,9 +948,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
       if (!state.filters.types.included.containsAny([FladderItemType.video, FladderItemType.photo]) &&
           state.filters.recursive == true) {
-        for (var album in itemsToPlay.where(
-          (element) => element is PhotoAlbumModel || element is FolderModel,
-        )) {
+        for (var album in itemsToPlay.where((element) => element is PhotoAlbumModel || element is FolderModel)) {
           try {
             final fetchedAlbumContent = await api.itemsGet(
               parentId: album.id,
@@ -913,21 +998,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       final photoSource = state.selectedPosters.isEmpty ? createPhotoQueueSource(shuffle: shuffle) : null;
       final loadPhotos = shuffle ? (await photoSource?.fetchPhotos(ref.read))?.items : newItemList;
       await context.pushRoute(
-        PhotoViewerRoute(
-          items: loadPhotos,
-          selected: selected?.id,
-          photoQueueSource: photoSource,
-        ),
+        PhotoViewerRoute(items: loadPhotos, selected: selected?.id, photoQueueSource: photoSource),
       );
     } else {
       FladderSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
     }
   }
 
-  Future<T> showLoadingOverlay<T>(
-    BuildContext context, {
-    required Future<T> callBack,
-  }) async {
+  Future<T> showLoadingOverlay<T>(BuildContext context, {required Future<T> callBack}) async {
     state = state.copyWith(fetchingItems: true);
     BuildContext? dialogContext;
     var cancelAble = CancelableOperation<T>.fromFuture(callBack);
@@ -956,7 +1034,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
                       context.pop();
                     },
                     icon: const Icon(IconsaxPlusLinear.close_square),
-                  )
+                  ),
                 ],
               ),
             ),
@@ -976,7 +1054,16 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   Future<void> openRandom(BuildContext context) async {
-    final items = await _loadAllItems(shuffle: true, limit: 1);
+    final List<ItemBaseModel> items;
+    try {
+      items = await _loadAllItems(shuffle: true, limit: 1);
+    } catch (e, st) {
+      log('openRandom failed to load an item', error: e, stackTrace: st);
+      if (context.mounted) {
+        FladderSnack.show(context.localized.libraryFetchNoItemsFound, context: context);
+      }
+      return;
+    }
     if (items.isNotEmpty) {
       items.firstOrNull?.navigateTo(context);
     }
@@ -987,12 +1074,12 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   void loadModel(LibraryFiltersModel model) {
-    state = state.copyWith(
-      filters: state.filters.loadModel(model.filter),
-    );
+    state = state.copyWith(filters: state.filters.loadModel(model.filter));
   }
 
-  void saveFilter(LibraryFiltersModel model) => ref.read(filterProvider.notifier).saveFilter(
+  void saveFilter(LibraryFiltersModel model) => ref
+      .read(filterProvider.notifier)
+      .saveFilter(
         model.copyWith(
           viewNames: state.folderOverwrite.isNotEmpty
               ? state.folderOverwrite.included.map((e) => e.name).toList()
@@ -1000,19 +1087,17 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         ),
       );
 
-  void saveFiltersNew(String newName) => ref.read(filterProvider.notifier).saveFilter(
-        LibraryFiltersModel.fromLibrarySearch(
-          newName,
-          state,
-        ),
-      );
+  void saveFiltersNew(String newName) =>
+      ref.read(filterProvider.notifier).saveFilter(LibraryFiltersModel.fromLibrarySearch(newName, state));
 
   void updateFilterName(LibraryFiltersModel model) {
     ref.read(filterProvider.notifier).saveFilter(model);
   }
 
   void updateFilter(LibraryFiltersModel model) {
-    ref.read(filterProvider.notifier).saveFilter(
+    ref
+        .read(filterProvider.notifier)
+        .saveFilter(
           model.copyWith(
             name: model.name,
             filter: state.filters,
@@ -1028,9 +1113,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   void setYearsRange(int? first, int? last) {
     state = state.copyWith(
       filters: state.filters.copyWith(
-        years: state.filters.years.replaceMap(
-          {for (var i = first ?? 0; i <= (last ?? 0); i++) i: true},
-        ),
+        years: state.filters.years.replaceMap({for (var i = first ?? 0; i <= (last ?? 0); i++) i: true}),
       ),
     );
   }

@@ -92,9 +92,9 @@ class _JellybotScreenState extends ConsumerState<JellybotScreen> {
             SettingsListTile(
               label: Text(context.localized.jellybotProviderSearch),
               subLabel: Text(context.localized.jellybotProviderSearchDesc),
-              selected: containsRoute(const JellybotProviderSearchRoute()),
+              selected: containsRoute(JellybotProviderSearchRoute()),
               icon: IconsaxPlusLinear.search_normal,
-              onTap: () => navigateTo(const JellybotProviderSearchRoute()),
+              onTap: () => navigateTo(JellybotProviderSearchRoute()),
             ),
             SettingsListTile(
               label: Text(context.localized.jellybotCrawlLinks),

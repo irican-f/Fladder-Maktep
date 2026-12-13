@@ -974,6 +974,22 @@ Map<String, dynamic> _$MarkNotificationsReadRequestToJson(MarkNotificationsReadR
   'lastReadId': ?instance.lastReadId,
 };
 
+TopTitleDto _$TopTitleDtoFromJson(Map<String, dynamic> json) => TopTitleDto(
+  itemId: json['itemId'] as String?,
+  title: json['title'] as String?,
+  minutes: (json['minutes'] as num?)?.toInt(),
+  viewers: (json['viewers'] as num?)?.toInt(),
+  posterUrl: json['posterUrl'] as String?,
+);
+
+Map<String, dynamic> _$TopTitleDtoToJson(TopTitleDto instance) => <String, dynamic>{
+  'itemId': ?instance.itemId,
+  'title': ?instance.title,
+  'minutes': ?instance.minutes,
+  'viewers': ?instance.viewers,
+  'posterUrl': ?instance.posterUrl,
+};
+
 ApiTorrentsUploadPost$RequestBody _$ApiTorrentsUploadPost$RequestBodyFromJson(Map<String, dynamic> json) =>
     ApiTorrentsUploadPost$RequestBody(
       file: json['file'] as String?,

@@ -16,12 +16,7 @@ class EpisodeDetailModel {
   final List<EpisodeModel> episodes;
   final EpisodeModel? episode;
   final List<Person> guestActors;
-  EpisodeDetailModel({
-    this.series,
-    this.episodes = const [],
-    this.episode,
-    this.guestActors = const [],
-  });
+  EpisodeDetailModel({this.series, this.episodes = const [], this.episode, this.guestActors = const []});
 
   EpisodeDetailModel copyWith({
     SeriesModel? series,
@@ -38,10 +33,10 @@ class EpisodeDetailModel {
   }
 }
 
-final episodeDetailsProvider =
-    StateNotifierProvider.autoDispose.family<EpisodeDetailsProvider, EpisodeDetailModel, String>((ref, id) {
-  return EpisodeDetailsProvider(ref);
-});
+final episodeDetailsProvider = StateNotifierProvider.autoDispose
+    .family<EpisodeDetailsProvider, EpisodeDetailModel, String>((ref, id) {
+      return EpisodeDetailsProvider(ref);
+    });
 
 class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
   EpisodeDetailsProvider(this.ref) : super(EpisodeDetailModel());
@@ -68,7 +63,7 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
 
       return seriesResponse;
     } catch (e) {
-      _tryToCreateOfflineState(item);
+      await _tryToCreateOfflineState(item);
       return null;
     }
   }
@@ -81,10 +76,9 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
     if (seriesSyncedItem == null) return;
     final seriesModel = seriesSyncedItem.itemModel as SeriesModel?;
     if (seriesModel == null) return;
-    final episodes = (await syncNotifier.getNestedChildren(seriesSyncedItem))
-        .map((e) => e.itemModel)
-        .whereType<EpisodeModel>()
-        .toList();
+    final episodes = (await syncNotifier.getNestedChildren(
+      seriesSyncedItem,
+    )).map((e) => e.itemModel).whereType<EpisodeModel>().toList();
     state = state.copyWith(
       series: seriesModel,
       episode: episodes.firstWhereOrNull((element) => element.id == item.id),

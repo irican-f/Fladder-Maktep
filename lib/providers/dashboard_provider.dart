@@ -1,23 +1,32 @@
 import 'dart:async';
+import 'dart:developer';
+import 'dart:math' show Random;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
+import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/home_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/channel_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/library_filters_model.dart';
+import 'package:fladder/models/recommended_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/dashboard_filters_mixin.dart';
+import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/util/guarded_loading.dart';
+import 'package:fladder/util/home_data_fetch.dart';
+import 'package:fladder/util/home_rows.dart';
 import 'package:fladder/util/list_extensions.dart';
 
 final dashboardProvider = StateNotifierProvider<DashboardNotifier, HomeModel>((ref) {
@@ -39,6 +48,20 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
 
   Timer? _userDataTimer;
 
+  /// Picked once per app opening so the genre rows rotate between openings but not during one.
+  final int _genreSeed = Random().nextInt(1 << 30);
+
+  /// Discovery sections whose last attempt failed: shown as empty rows, fetched again on the next refresh.
+  final Set<DashboardSorting> _failedDiscoverySections = {};
+
+  /// Discovery rows load once per app opening: not refreshed by [refreshLoadedSections] or a later refresh.
+  static const _discoverySections = {
+    DashboardSorting.recommendations,
+    DashboardSorting.popular,
+    DashboardSorting.genres,
+    DashboardSorting.topRated,
+  };
+
   @override
   FilterSortKey get filterSortKey => FilterSortKey.dashboard;
 
@@ -54,9 +77,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
         if (!event.isForUser(ref.read(userProvider)?.id)) return;
         final userData = event.userDataByItemId;
         requests.invalidate(userData.keys);
-        _updateDashboardItems(
-          (item) => userData[item.id] == null ? item : item.copyWith(userData: userData[item.id]!),
-        );
+        _updateDashboardItems((item) => userData[item.id] == null ? item : item.copyWith(userData: userData[item.id]!));
         _userDataTimer?.cancel();
         _userDataTimer = Timer(const Duration(seconds: 1), () {
           refreshNextUpAndResume();
@@ -81,17 +102,23 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
   }
 
   List<ItemBaseModel> _dashboardItems() => [
-        ...state.resumeVideo,
-        ...state.resumeAudio,
-        ...state.resumeBooks,
-        ...state.activePrograms,
-        ...state.nextUp,
-        ...state.dashboardFilters.expand((filter) => filter.items),
-        ...ref.read(viewsProvider).dashboardViews.expand((view) => view.recentlyAdded),
-      ];
+    ...state.resumeVideo,
+    ...state.resumeAudio,
+    ...state.resumeBooks,
+    ...state.activePrograms,
+    ...state.nextUp,
+    ...state.dashboardFilters.expand((filter) => filter.items),
+    ...state.recommendations.expand((row) => row.posters),
+    ...state.popular,
+    ...state.genreRows.expand((row) => row.posters),
+    ...state.topRated,
+    ...ref.read(viewsProvider).dashboardViews.expand((view) => view.recentlyAdded),
+  ];
 
   void _updateDashboardItems(ItemBaseModel Function(ItemBaseModel) update) {
     List<ItemBaseModel> updateList(List<ItemBaseModel> items) => items.map(update).toList();
+    List<RecommendedModel> updateRows(List<RecommendedModel> rows) =>
+        rows.map((row) => row.copyWith(posters: updateList(row.posters))).toList();
 
     state = state.copyWith(
       resumeVideo: updateList(state.resumeVideo),
@@ -102,6 +129,10 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       dashboardFilters: state.dashboardFilters
           .map((filter) => DashboardFilterModel(filter: filter.filter, items: updateList(filter.items)))
           .toList(),
+      recommendations: updateRows(state.recommendations),
+      popular: updateList(state.popular),
+      genreRows: updateRows(state.genreRows),
+      topRated: updateList(state.topRated),
     );
     ref.read(viewsProvider.notifier).updateRecentlyAddedItems(update);
   }
@@ -109,7 +140,9 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
   void _removeDashboardItems(Set<String> ids) {
     if (ids.isEmpty) return;
     requests.invalidate(ids);
-    List<ItemBaseModel> removeFrom(List<ItemBaseModel> items) => items.where((item) => !ids.contains(item.id)).toList();
+    List<ItemBaseModel> removeFrom(List<ItemBaseModel> items) => withoutIds(items, ids, (item) => item.id);
+    List<RecommendedModel> removeFromRows(List<RecommendedModel> rows) =>
+        rows.map((row) => row.copyWith(posters: removeFrom(row.posters))).toList();
 
     state = state.copyWith(
       resumeVideo: removeFrom(state.resumeVideo),
@@ -120,6 +153,10 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       dashboardFilters: state.dashboardFilters
           .map((filter) => DashboardFilterModel(filter: filter.filter, items: removeFrom(filter.items)))
           .toList(),
+      recommendations: removeFromRows(state.recommendations),
+      popular: removeFrom(state.popular),
+      genreRows: removeFromRows(state.genreRows),
+      topRated: removeFrom(state.topRated),
     );
     ref.read(viewsProvider.notifier).removeRecentlyAddedItems(ids);
   }
@@ -161,36 +198,59 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       _refreshRequested = true;
       return;
     }
-    state = state.copyWith(loading: true);
+    state = state.copyWith(clearError: true);
 
-    await ref.read(viewsProvider.notifier).fetchViews();
+    final error = await runGuarded(() async {
+      await ref.read(viewsProvider.notifier).fetchViews();
 
-    final dashboardSorting = ref.read(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
-        DashboardSorting.defaultSorting;
-    final showBanner = ref.read(homeSettingsProvider.select((value) => value.homeBanner)) != HomeBanner.hide;
+      final dashboardSorting =
+          ref.read(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
+          DashboardSorting.defaultSorting;
 
-    // Load sections in the order they're shown, the banner (next-up/resume) first, hidden sections last
-    final sections = {
-      if (showBanner) DashboardSorting.nextUp,
-      ...dashboardSorting.entries.where((e) => e.value).map((e) => e.key),
-      ...DashboardSorting.values,
-    };
+      // Load sections in the order they're shown, hidden sections last. Next-up/resume always comes first: the banner
+      // shows it and the recommendations need the latest episode from it, even when its row is hidden.
+      final sections = {
+        DashboardSorting.nextUp,
+        ...dashboardSorting.entries.where((e) => e.value).map((e) => e.key),
+        ...DashboardSorting.values,
+      };
 
-    for (final section in sections) {
-      switch (section) {
-        case DashboardSorting.liveTV:
-          await _fetchLiveTV();
-        case DashboardSorting.nextUp:
-          await _fetchNextUpAndResume();
-        case DashboardSorting.recentlyAdded:
-          await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
-        case DashboardSorting.filters:
-          await fetchDashboardFilters();
+      for (final section in sections) {
+        if (_discoverySections.contains(section)) {
+          if (!state.loadedSections.contains(section) || _failedDiscoverySections.contains(section)) {
+            if (await _loadDiscoverySection(section)) {
+              _failedDiscoverySections.remove(section);
+            } else {
+              _failedDiscoverySections.add(section);
+            }
+            // Loaded even when it failed (empty row): the Accueil shows rows up to the first unloaded one.
+            state = state.copyWith(loadedSections: {...state.loadedSections, section});
+          }
+          continue;
+        }
+        switch (section) {
+          case DashboardSorting.liveTV:
+            await _fetchLiveTV();
+          case DashboardSorting.nextUp:
+            await _fetchNextUpAndResume();
+          case DashboardSorting.recentlyAdded:
+            await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
+          case DashboardSorting.filters:
+            await fetchDashboardFilters();
+          case DashboardSorting.recommendations ||
+              DashboardSorting.popular ||
+              DashboardSorting.genres ||
+              DashboardSorting.topRated:
+            break;
+        }
+        state = state.copyWith(loadedSections: {...state.loadedSections, section});
       }
-      state = state.copyWith(loadedSections: {...state.loadedSections, section});
-    }
+    }, setLoading: (loading) => state = state.copyWith(loading: loading));
 
-    state = state.copyWith(loading: false);
+    if (error != null) {
+      log('Dashboard refresh failed', error: error);
+      state = state.copyWith(error: error);
+    }
 
     if (_refreshRequested) {
       _refreshRequested = false;
@@ -235,22 +295,17 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       return;
     }
 
-    List<ChannelModel> channels = (await api.liveTvChannelsGet(limit: _limit))
-            .body
-            ?.items
-            ?.map((e) => ChannelModel.fromBaseDto(e, ref))
-            .toList() ??
+    List<ChannelModel> channels =
+        (await api.liveTvChannelsGet(
+          limit: _limit,
+        )).body?.items?.map((e) => ChannelModel.fromBaseDto(e, ref)).toList() ??
         [];
 
     channels = await Future.wait(
-      channels.map(
-        (e) async {
-          final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(e);
-          return e.copyChannelWith(
-            programs: programs,
-          );
-        },
-      ),
+      channels.map((e) async {
+        final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(e);
+        return e.copyChannelWith(programs: programs);
+      }),
     );
 
     state = state.copyWith(activePrograms: channels);
@@ -282,33 +337,163 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
 
     final nextResponse = await api.showsNextUpGet(
       nextUpDateCutoff: DateTime.now().subtract(
-          ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28)))),
+        ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28))),
+      ),
       fields: _fieldsToFetch,
       enableImageTypes: _imagesToFetch,
       imageTypeLimit: 1,
       limit: _limit,
     );
 
-    final next = nextResponse.body?.items
-            ?.map(
-              (e) => ItemBaseModel.fromBaseDto(e, ref),
-            )
-            .toList() ??
-        [];
+    final next = nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
 
     if (!requests.isLatest(DashboardSorting.nextUp, revision)) return;
 
+    state = state.copyWith(resumeVideo: resumeVideo, resumeAudio: resumeAudio, resumeBooks: resumeBooks, nextUp: next);
+  }
+
+  /// Loads one discovery row in isolation: a failure is logged and leaves that row empty, without flagging the
+  /// dashboard as failed or stopping the sections after it. Returns false on failure.
+  Future<bool> _loadDiscoverySection(DashboardSorting section) async {
+    try {
+      switch (section) {
+        case DashboardSorting.recommendations:
+          await _fetchRecommendations();
+        case DashboardSorting.popular:
+          await _fetchPopular();
+        case DashboardSorting.genres:
+          await _fetchGenreRows();
+        case DashboardSorting.topRated:
+          await _fetchTopRated();
+        default:
+          break;
+      }
+      return true;
+    } catch (e, stack) {
+      log('Dashboard section ${section.name} failed', error: e, stackTrace: stack);
+      state = switch (section) {
+        DashboardSorting.recommendations => state.copyWith(recommendations: []),
+        DashboardSorting.popular => state.copyWith(popular: [], popularViewers: {}),
+        DashboardSorting.genres => state.copyWith(genreRows: []),
+        DashboardSorting.topRated => state.copyWith(topRated: []),
+        _ => state,
+      };
+      return false;
+    }
+  }
+
+  /// Up to two "because you watched" rows: movies similar to recently played (`/Movies/Recommendations`) and
+  /// titles similar to the series of the latest resume/next-up episode.
+  Future<void> _fetchRecommendations() async {
+    final lastEpisode = [...state.resumeVideo, ...state.nextUp].whereType<EpisodeModel>().firstOrNull;
+    final seriesId = lastEpisode?.parentId;
+    final (movieRows, similar) = await (
+      _viewTypes.contains(CollectionType.movies)
+          ? fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit)
+          : Future.value(<RecommendedModel>[]),
+      seriesId != null ? api.itemsItemIdSimilarGet(itemId: seriesId, limit: _limit) : Future.value(null),
+    ).wait;
+
+    final similarMovies = movieRows
+        .where((row) => row.type == RecommendationType.similartorecentlyplayed && row.posters.isNotEmpty)
+        .toList();
+    final similarPosters = similar?.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+    final seriesRow = similarPosters.isEmpty
+        ? null
+        : RecommendedModel(
+            name: Other(lastEpisode?.seriesName ?? ''),
+            posters: similarPosters,
+            type: RecommendationType.similartorecentlyplayed,
+          );
+
     state = state.copyWith(
-      resumeVideo: resumeVideo,
-      resumeAudio: resumeAudio,
-      resumeBooks: resumeBooks,
-      nextUp: next,
+      recommendations: [...similarMovies.take(1), ?seriesRow, ...similarMovies.skip(1)].take(2).toList(),
     );
+  }
+
+  /// JellyBot's most watched titles over 30 days, resolved through Jellyfin with the viewer's own session so items
+  /// they cannot see drop out. A refused request (401, 404, not configured) leaves the row empty.
+  Future<void> _fetchPopular() async {
+    state = state.copyWith(popular: [], popularViewers: {});
+    final account = ref.read(userProvider);
+    if (account == null || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+      return;
+    }
+    final response = await ref
+        .read(jellybotApiProvider)
+        .apiDiscoverPopularGet(xJellyfinToken: account.credentials.token, days: 30, limit: 20);
+    final titles = response.isSuccessful ? response.body ?? <TopTitleDto>[] : <TopTitleDto>[];
+    final ids = titles.map((title) => title.itemId).nonNulls.toList();
+    if (ids.isEmpty) {
+      return;
+    }
+    final items = await api.itemsGet(
+      ids: ids,
+      fields: _fieldsToFetch,
+      enableImageTypes: _imagesToFetch,
+      imageTypeLimit: 1,
+      enableTotalRecordCount: false,
+    );
+    final byId = {for (final item in items.body?.items ?? <ItemBaseModel>[]) item.id: item};
+    state = state.copyWith(
+      popular: ids.map((id) => byId[id]).nonNulls.toList(),
+      popularViewers: {
+        for (final title in titles)
+          if (title.itemId != null) title.itemId!: title.viewers ?? 0,
+      },
+    );
+  }
+
+  /// Rows for a few genres from the last 50 played items, rotating per app opening.
+  Future<void> _fetchGenreRows() async {
+    final played = await api.itemsGet(
+      isPlayed: true,
+      sortBy: [ItemSortBy.dateplayed],
+      sortOrder: [SortOrder.descending],
+      includeItemTypes: [BaseItemKind.movie, BaseItemKind.series, BaseItemKind.episode],
+      recursive: true,
+      limit: 50,
+      fields: [ItemFields.genres],
+      enableTotalRecordCount: false,
+    );
+    final counts = <String, int>{};
+    for (final genre in (played.body?.items ?? []).expand((item) => item.overview.genres)) {
+      counts[genre] = (counts[genre] ?? 0) + 1;
+    }
+    final rows = await Future.wait(
+      pickGenres(counts, count: 3, seed: _genreSeed).map(
+        (genre) => fetchGenreRow(
+          api,
+          name: genre,
+          includeItemTypes: [BaseItemKind.movie, BaseItemKind.series],
+          limit: _limit,
+          isPlayed: false,
+        ),
+      ),
+    );
+    state = state.copyWith(genreRows: rows.nonNulls.toList());
+  }
+
+  Future<void> _fetchTopRated() async {
+    final response = await api.itemsGet(
+      sortBy: [ItemSortBy.communityrating],
+      sortOrder: [SortOrder.descending],
+      isPlayed: false,
+      includeItemTypes: [BaseItemKind.movie, BaseItemKind.series],
+      recursive: true,
+      limit: _limit,
+      fields: _fieldsToFetch,
+      enableImageTypes: _imagesToFetch,
+      imageTypeLimit: 1,
+      enableTotalRecordCount: false,
+    );
+    state = state.copyWith(topRated: response.body?.items ?? []);
   }
 
   void clear() {
     _userDataTimer?.cancel();
     requests.clear();
+    _failedDiscoverySections.clear();
     state = HomeModel();
   }
 

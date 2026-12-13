@@ -68,9 +68,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Expanded(
                       flex: 3,
                       child: Padding(
-                        padding: EdgeInsets.only(
-                          left: MediaQuery.paddingOf(context).left,
-                        ),
+                        padding: EdgeInsets.only(left: MediaQuery.paddingOf(context).left),
                         child: content,
                       ),
                     ),
@@ -113,8 +111,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     bool containsRoute(PageRouteInfo route) =>
         AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual && context.tabsRouter.current.name == route.routeName;
 
-    final quickConnectAvailable =
-        ref.watch(userProvider.select((value) => value?.serverConfiguration?.quickConnectAvailable ?? false));
+    final quickConnectAvailable = ref.watch(
+      userProvider.select((value) => value?.serverConfiguration?.quickConnectAvailable ?? false),
+    );
 
     final newRelease = ref.watch(latestReleaseRoutedProvider);
 
@@ -137,9 +136,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 color: context.colors.secondaryContainer,
                 child: SettingsListTile(
                   label: Text(context.localized.newReleaseFoundTitle(newRelease.version)),
-                  subLabel: Text(kUpdateSource == 'alist'
-                      ? context.localized.newUpdateAvailable
-                      : context.localized.newUpdateFoundOnGithub),
+                  subLabel: Text(
+                    kUpdateSource == 'alist'
+                        ? context.localized.newUpdateAvailable
+                        : context.localized.newUpdateFoundOnGithub,
+                  ),
                   icon: IconsaxPlusLinear.information,
                   onTap: () => navigateTo(const AboutSettingsRoute()),
                 ),
@@ -177,22 +178,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onTap: () => navigateTo(const PlayerSettingsRoute()),
             ),
             SettingsListTile(
+              label: Text(context.localized.library(2)),
+              icon: IconsaxPlusLinear.book,
+              onTap: () => const LibraryRoute().navigate(context),
+            ),
+            SettingsListTile(
               label: Text(context.localized.about),
               subLabel: Text("Cine Maktep, ${context.localized.latestReleases}"),
               selected: containsRoute(const AboutSettingsRoute()),
               leading: Opacity(
                 opacity: 1,
-                child: FladderIconOutlined(
-                  size: 24,
-                  color: context.colors.onSurfaceVariant,
-                ),
+                child: FladderIconOutlined(size: 24, color: context.colors.onSurfaceVariant),
               ),
               onTap: () => navigateTo(const AboutSettingsRoute()),
             ),
-            const FractionallySizedBox(
-              widthFactor: 0.25,
-              child: Divider(),
-            ),
+            const FractionallySizedBox(widthFactor: 0.25, child: Divider()),
             if (quickConnectAvailable)
               SettingsListTile(
                 label: Text(context.localized.settingsQuickConnectTitle),
@@ -245,10 +245,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       context.localized.logoutUserPopupContent(user?.name ?? "", user?.credentials.url ?? ""),
                     ),
                     actions: [
-                      ElevatedButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: Text(context.localized.cancel),
-                      ),
+                      ElevatedButton(onPressed: () => Navigator.pop(context), child: Text(context.localized.cancel)),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom().copyWith(
                           iconColor: WidgetStatePropertyAll(Theme.of(context).colorScheme.onErrorContainer),

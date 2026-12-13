@@ -8,6 +8,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/text_edit_helpers.dart';
 import 'package:fladder/widgets/keyboard/alpha_numeric_keyboard.dart';
 
 ValueNotifier<bool> isKeyboardOpen = ValueNotifier<bool>(false);
@@ -16,10 +17,7 @@ double keyboardWidthFactor = 0.25;
 
 class CustomKeyboardWrapper extends StatelessWidget {
   final Widget child;
-  const CustomKeyboardWrapper({
-    required this.child,
-    super.key,
-  });
+  const CustomKeyboardWrapper({required this.child, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +58,7 @@ Future<T?> openKeyboard<T>(
     fullscreenDialog: true,
     transitionBuilder: (context, animation, secondaryAnimation, child) {
       return SlideTransition(
-        position: Tween(begin: const Offset(-1, 0), end: const Offset(0, 0)).animate(
-          animation,
-        ),
+        position: Tween(begin: const Offset(-1, 0), end: const Offset(0, 0)).animate(animation),
         child: child,
       );
     },
@@ -244,10 +240,8 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
                   focusNode: keyboardOpenFocusNode,
                   onPressed: () => internalTextField.requestFocus(),
                   tooltip: context.localized.openImeKeyboard,
-                  icon: const Icon(
-                    IconsaxPlusBold.keyboard_open,
-                  ),
-                )
+                  icon: const Icon(IconsaxPlusBold.keyboard_open),
+                ),
               ],
             ),
             if (widget.searchQuery != null)
@@ -272,7 +266,7 @@ class _CustomKeyboardViewState extends State<_CustomKeyboardView> {
                 keyboardActionType: widget.keyboardActionType ?? TextInputAction.done,
                 onBackspace: () {
                   setState(() {
-                    widget.controller.text = widget.controller.text.substring(0, widget.controller.text.length - 1);
+                    widget.controller.text = removeLastCharacter(widget.controller.text);
                     widget.onChanged();
                   });
                   startUpdate(widget.controller.text);
@@ -292,11 +286,7 @@ class _SearchResults extends StatelessWidget {
   final List<String> results;
   final String query;
   final Function(String value) onTap;
-  const _SearchResults({
-    required this.results,
-    required this.query,
-    required this.onTap,
-  });
+  const _SearchResults({required this.results, required this.query, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -345,10 +335,7 @@ class _SearchResults extends StatelessWidget {
                 spacing: 8,
                 children: [
                   const Icon(IconsaxPlusLinear.search_status_1),
-                  Text(
-                    context.localized.noResults,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  Text(context.localized.noResults, style: Theme.of(context).textTheme.titleLarge),
                 ],
               ),
             ),

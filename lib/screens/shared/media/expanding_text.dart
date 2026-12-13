@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/screens/shared/flat_button.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/text_edit_helpers.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
 
 class ExpandingText extends ConsumerStatefulWidget {
@@ -46,9 +47,10 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
       onTap: canExpand && useFlatButton
           ? toggleState
           : isDpad
-              ? () {}
-              : null,
-      onFocusChange: widget.onFocusChange ??
+          ? () {}
+          : null,
+      onFocusChange:
+          widget.onFocusChange ??
           (value) {
             if (value) {
               context.ensureVisible();
@@ -61,14 +63,9 @@ class _ExpandingTextState extends ConsumerState<ExpandingText> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (widget.showTitle)
-              Text(
-                context.localized.overview,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+            if (widget.showTitle) Text(context.localized.overview, style: Theme.of(context).textTheme.titleLarge),
             HtmlWidget(
-              widget.text.substring(0, !expanded ? maxLength.clamp(0, widget.text.length) : widget.text.length - 1) +
-                  (!expanded && canExpand ? ' ....' : ''),
+              truncatedBody(widget.text, expanded: expanded || !canExpand, maxLength: maxLength),
               textStyle: Theme.of(context).textTheme.bodyLarge,
             ),
             if (canExpand && !useFlatButton)

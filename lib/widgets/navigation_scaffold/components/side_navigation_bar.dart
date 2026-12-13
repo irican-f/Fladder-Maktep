@@ -75,7 +75,8 @@ class SideNavigationRail extends ConsumerWidget {
         ) &&
         !topBarNoBlurRoutes.contains(context.router.current.name);
 
-    final blurWidth = (shouldExpand ? expandedWidth : collapsedWidth) + 25;
+    // The fade ends at the rail's edge so it never covers page content laid out from sideBarWidth.
+    final blurWidth = shouldExpand ? expandedWidth : collapsedWidth;
 
     final surfaceColor = Theme.of(context).colorScheme.surface;
 
@@ -149,7 +150,7 @@ class SideNavigationRail extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             child: CollapseButton(
-                              label: shouldExpand ? Expanded(child: Text(context.localized.navigation)) : null,
+                              label: null,
                               keepVisible: !(largeBar && expandedSideBar),
                               icon: Icon(
                                 largeBar && expandedSideBar ? IconsaxPlusLinear.sidebar_left : IconsaxPlusLinear.menu,
@@ -228,19 +229,8 @@ class SideNavigationRail extends ConsumerWidget {
         );
   }
 
+  // The rail's only FAB (AGENTS.md rule 4): SyncPlay is the "Regarder ensemble" rail item instead.
   Widget actionButtonWidget(BuildContext context, bool expanded) {
-    final destination = (currentIndex >= 0 && currentIndex < destinations.length) ? destinations[currentIndex] : null;
-
-    // If there's a custom FAB widget, use it (DashboardFabs already
-    // includes SyncPlay for the dashboard route).
-    if (destination?.customFab != null) {
-      return destination!.customFab!;
-    }
-
-    // For non-dashboard rails: show only the route's primary action FAB.
-    // SyncPlay access comes from the dashboard FAB and the SyncPlayBadge
-    // (a non-FAB indicator that opens the same sheet) — stacking two FABs
-    // here violates AGENTS.md rule 4.
     final fab = actionButton(context);
     return expanded ? fab.extended : fab.normal;
   }

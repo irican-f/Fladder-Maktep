@@ -37,9 +37,13 @@ import 'package:fladder/widgets/shared/scroll_position.dart';
 class SeerrSearchScreen extends ConsumerStatefulWidget {
   final SeerrSearchMode? mode;
   final int? yearGte;
+
+  /// Prefills the search field and runs the search.
+  final String? query;
   const SeerrSearchScreen({
     @QueryParam("mode") this.mode,
     @QueryParam("yearGte") this.yearGte,
+    @QueryParam("query") this.query,
     super.key,
   });
 
@@ -48,7 +52,7 @@ class SeerrSearchScreen extends ConsumerStatefulWidget {
 }
 
 class _SeerrSearchScreenState extends ConsumerState<SeerrSearchScreen> {
-  late final TextEditingController controller = TextEditingController();
+  late final TextEditingController controller = TextEditingController(text: widget.query);
   final GlobalKey<RefreshIndicatorState> refreshKey = GlobalKey<RefreshIndicatorState>();
   final ScrollController scrollController = ScrollController();
   bool _forceSubmitOnRefresh = false;
@@ -71,6 +75,11 @@ class _SeerrSearchScreenState extends ConsumerState<SeerrSearchScreen> {
       }
       scrollController.addListener(_onScroll);
 
+      final query = widget.query;
+      if (query != null && query.trim().isNotEmpty) {
+        _triggerSubmitViaRefresh(value: query);
+        return;
+      }
       _maybeTriggerLoadMore();
     });
   }
@@ -148,14 +157,11 @@ class _SeerrSearchScreenState extends ConsumerState<SeerrSearchScreen> {
   Widget build(BuildContext context) {
     final searchState = ref.watch(seerrSearchProvider);
 
-    ref.listen(
-      seerrSearchProvider.select((value) => value.query),
-      (previous, next) {
-        if (controller.text != next) {
-          controller.text = next;
-        }
-      },
-    );
+    ref.listen(seerrSearchProvider.select((value) => value.query), (previous, next) {
+      if (controller.text != next) {
+        controller.text = next;
+      }
+    });
 
     final searchResults = searchState.results;
 
@@ -200,9 +206,7 @@ class _SeerrSearchScreenState extends ConsumerState<SeerrSearchScreen> {
                   canHide: !floatingAppBar,
                   child: IgnorePointer(
                     ignoring: searchState.isLoading,
-                    child: _SeerrSearchBottomBar(
-                      actions: additonalActions,
-                    ),
+                    child: _SeerrSearchBottomBar(actions: additonalActions),
                   ),
                 )
               : null,
@@ -245,24 +249,20 @@ class _SeerrSearchScreenState extends ConsumerState<SeerrSearchScreen> {
                               ),
                             ),
                           ),
-                        )
+                        ),
                       ],
                     ),
                   ),
                 ),
                 if (searchResults.isEmpty && !searchState.isLoading)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(
-                      child: Text(context.localized.noResults),
-                    ),
-                  )
+                  SliverFillRemaining(hasScrollBody: false, child: Center(child: Text(context.localized.noResults)))
                 else ...[
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: Builder(
                       builder: (context) {
-                        final posterSize = MediaQuery.sizeOf(context).width /
+                        final posterSize =
+                            MediaQuery.sizeOf(context).width /
                             (AdaptiveLayout.poster(context).gridRatio *
                                 ref.watch(clientSettingsProvider.select((value) => value.posterSize)));
                         final width = MediaQuery.of(context).size.width;
@@ -309,28 +309,18 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
   final List<ItemAction> menuActions;
   final ScrollController scrollController;
   final Widget searchBar;
-  const _SeerSearchScreenAppBar({
-    required this.menuActions,
-    required this.scrollController,
-    required this.searchBar,
-  });
+  const _SeerSearchScreenAppBar({required this.menuActions, required this.scrollController, required this.searchBar});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(
-        top: MediaQuery.paddingOf(context).top,
-        left: 16,
-        bottom: 16,
-      ),
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, left: 16, bottom: 16),
       child: Column(
         mainAxisSize: MainAxisSize.max,
         children: [
           IntrinsicHeight(
             child: Padding(
-              padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
-              ),
+              padding: EdgeInsets.only(right: AdaptiveLayout.adaptivePadding(context).right),
               child: Row(
                 spacing: 4,
                 children: [
@@ -339,9 +329,7 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
                       child: Container(
                         height: 55,
                         width: 55,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surfaceContainerLow,
-                        ),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow),
                         child: context.router.backButton(),
                       ),
                     ),
@@ -349,21 +337,12 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
                     child: PositionRoundedClip(
                       child: Card(
                         elevation: 6,
-                        child: Row(
-                          spacing: 8,
-                          children: [
-                            Expanded(
-                              child: searchBar,
-                            ),
-                          ],
-                        ),
+                        child: Row(spacing: 8, children: [Expanded(child: searchBar)]),
                       ),
                     ),
                   ),
                   if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single)
-                    const PositionRoundedClip(
-                      child: SettingsUserIcon(),
-                    ),
+                    const PositionRoundedClip(child: SettingsUserIcon()),
                 ].withPositionProvider(),
               ),
             ),
@@ -379,11 +358,12 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
                         ? Tooltip(
                             message: context.localized.scrollToTop,
                             child: IconButton.filled(
-                              onPressed: () => scrollController.animateTo(0,
-                                  duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic),
-                              icon: const Icon(
-                                IconsaxPlusLinear.arrow_up,
+                              onPressed: () => scrollController.animateTo(
+                                0,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOutCubic,
                               ),
+                              icon: const Icon(IconsaxPlusLinear.arrow_up),
                             ),
                           )
                         : const SizedBox.shrink(),
@@ -391,9 +371,9 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
                 ),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 8).add(EdgeInsets.only(
-                    right: AdaptiveLayout.adaptivePadding(context).right,
-                  )),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                  ).add(EdgeInsets.only(right: AdaptiveLayout.adaptivePadding(context).right)),
                   scrollDirection: Axis.horizontal,
                   child: const SeerrFilterChips(),
                 ),
@@ -402,14 +382,9 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
           ),
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
             Container(
-              padding: EdgeInsets.only(
-                right: AdaptiveLayout.adaptivePadding(context).right,
-              ),
-              child: Row(
-                spacing: 4,
-                children: menuActions.map((e) => e.toButton()).toList(),
-              ),
-            )
+              padding: EdgeInsets.only(right: AdaptiveLayout.adaptivePadding(context).right),
+              child: Row(spacing: 4, children: menuActions.map((e) => e.toButton()).toList()),
+            ),
         ],
       ),
     );
@@ -418,14 +393,10 @@ class _SeerSearchScreenAppBar extends StatelessWidget {
 
 class _SeerrSearchBottomBar extends StatelessWidget {
   final List<ItemAction> actions;
-  const _SeerrSearchBottomBar({
-    required this.actions,
-  });
+  const _SeerrSearchBottomBar({required this.actions});
 
   @override
   Widget build(BuildContext context) {
-    return BottomMenuBar(
-      actions: actions,
-    );
+    return BottomMenuBar(actions: actions);
   }
 }

@@ -125,11 +125,7 @@ class FilterSortOrderConverter implements JsonConverter<Map<FilterSortKey, List<
 
   @override
   Object toJson(Map<FilterSortKey, List<String>> value) {
-    return jsonEncode(
-      value.map(
-        (key, value) => MapEntry(key.name, value),
-      ),
-    );
+    return jsonEncode(value.map((key, value) => MapEntry(key.name, value)));
   }
 }
 
@@ -165,11 +161,7 @@ class DashboardSortingConverter implements JsonConverter<Map<DashboardSorting, b
 
   @override
   Object toJson(Map<DashboardSorting, bool> value) {
-    return jsonEncode(
-      value.map(
-        (key, value) => MapEntry(key.name, value),
-      ),
-    );
+    return jsonEncode(value.map((key, value) => MapEntry(key.name, value)));
   }
 }
 
@@ -195,13 +187,10 @@ abstract class UserSettings with _$UserSettings {
     @DashboardSortingConverter() @Default({}) Map<DashboardSorting, bool> pDashboardSorting,
   }) = _UserSettings;
 
-  Map<DashboardSorting, bool> get dashboardSorting {
-    return {
-      ...pDashboardSorting,
-      for (final sorting in DashboardSorting.values)
-        if (!pDashboardSorting.containsKey(sorting)) sorting: true,
-    };
-  }
+  /// Fixed enum order; stored order is ignored, missing sections default to enabled.
+  Map<DashboardSorting, bool> get dashboardSorting => {
+    for (final sorting in DashboardSorting.values) sorting: pDashboardSorting[sorting] ?? true,
+  };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) => _$UserSettingsFromJson(json);
 
@@ -236,12 +225,12 @@ enum Authentication {
   static Set<Authentication> get secureOptions => Authentication.values.where((element) => element.shouldLock).toSet();
 
   bool get shouldLock => switch (this) {
-        Authentication.autoLogin => false,
-        Authentication.biometrics => true,
-        Authentication.passcode => true,
-        Authentication.pattern => true,
-        Authentication.none => false,
-      };
+    Authentication.autoLogin => false,
+    Authentication.biometrics => true,
+    Authentication.passcode => true,
+    Authentication.pattern => true,
+    Authentication.none => false,
+  };
 
   static Future<Set<Authentication>> available() async {
     final localAuthentication = LocalAuthentication();

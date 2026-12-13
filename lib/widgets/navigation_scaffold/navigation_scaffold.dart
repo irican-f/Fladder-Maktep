@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' hide ConnectionState;
 
 import 'package:auto_route/auto_route.dart';
@@ -12,9 +13,12 @@ import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/animated_fade_size.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/nested_bottom_appbar.dart';
 import 'package:fladder/screens/video_player/audio_player_full_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/back_press_gate.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart';
@@ -47,6 +51,7 @@ class NavigationScaffold extends ConsumerStatefulWidget {
 
 class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
   final GlobalKey<ScaffoldState> _key = GlobalKey();
+  final BackPressGate _backPressGate = BackPressGate();
 
   int get currentIndex =>
       widget.destinations.indexWhere((element) => element.route?.routeName == widget.currentRouteName);
@@ -100,8 +105,10 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         ? floatingPlayerHeight(context) + bottomViewPadding
         : bottomViewPadding;
 
-    final currentTab =
-        HomeTabs.values.elementAtOrNull(currentIndex.clamp(0, HomeTabs.values.length - 1)) ?? HomeTabs.dashboard;
+    final currentTab = HomeTabs.values.firstWhere(
+      (tab) => tab.route.routeName == widget.currentRouteName,
+      orElse: () => HomeTabs.dashboard,
+    );
 
     final fullScreenChildRoute = fullScreenRoutes.contains(context.router.current.name);
 
@@ -148,7 +155,9 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
+                        // Route-less items ("Regarder ensemble") live in the drawer on phones.
                         children: widget.destinations
+                            .where((destination) => destination.route != null)
                             .map(
                               (destination) => destination.toNavigationButton(
                                 widget.currentRouteName == destination.route?.routeName,
@@ -192,8 +201,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         ? const AudioPlayerFullScreen(key: ValueKey("audio_full_screen"))
         : const SizedBox.shrink();
 
+    // Back-to-exit only where Back closes the app; web and desktop keep the plain pop on Accueil.
+    final backToExit = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
     return PopScope(
-      canPop: !showAudioOverlay && currentIndex == 0,
+      canPop: !backToExit && !showAudioOverlay && currentIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
         if (showAudioOverlay) {
@@ -201,6 +213,15 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         }
         if (currentIndex != 0) {
           widget.destinations.first.action!();
+          return;
+        }
+        if (!backToExit) {
+          return;
+        }
+        if (_backPressGate.shouldExit(DateTime.now())) {
+          SystemNavigator.pop();
+        } else {
+          FladderSnack.show(context.localized.pressBackAgainToExit, context: context);
         }
       },
       child: Stack(

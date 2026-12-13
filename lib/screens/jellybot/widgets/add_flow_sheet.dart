@@ -15,6 +15,7 @@ import 'package:fladder/screens/jellybot/widgets/language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/quality_badge.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/html_entities.dart';
 
 /// Opens the unified add flow for [item]: starts the controller immediately
 /// (so extraction begins before the sheet has even rendered) and presents an
@@ -143,7 +144,7 @@ class _FlowHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                state.mediaTitle ?? item.title ?? context.localized.unknown,
+                state.mediaTitle ?? decodeHtmlEntities(item.title ?? context.localized.unknown),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -290,7 +291,7 @@ class _DuplicateStep extends ConsumerWidget {
                     icon: IconsaxPlusLinear.link_21,
                     iconColor: theme.colorScheme.primary,
                     label: context.localized.jellybotAddedLinkTitle,
-                    title: state.mediaTitle ?? state.item.title ?? '',
+                    title: state.mediaTitle ?? decodeHtmlEntities(state.item.title ?? ''),
                     year: state.item.year ?? state.previewLink?.productionYear,
                   ),
                 ],
@@ -426,7 +427,7 @@ class _ConfirmStep extends ConsumerStatefulWidget {
 
 class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
   late final TextEditingController _nameController = TextEditingController(
-    text: widget.state.mediaTitle ?? widget.state.item.title ?? '',
+    text: widget.state.mediaTitle ?? decodeHtmlEntities(widget.state.item.title ?? ''),
   );
 
   @override

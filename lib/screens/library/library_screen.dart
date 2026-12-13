@@ -13,8 +13,8 @@ import 'package:fladder/models/recommended_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/library_screen_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/metadata/refresh_metadata.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
@@ -33,9 +33,7 @@ import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
 @RoutePage()
 class LibraryScreen extends ConsumerStatefulWidget {
-  const LibraryScreen({
-    super.key,
-  });
+  const LibraryScreen({super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _LibraryScreenState();
@@ -63,14 +61,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
     final padding = AdaptiveLayout.adaptivePadding(context);
 
     final useTVExpandedLayout = ref.watch(clientSettingsProvider.select((value) => value.useTVExpandedLayout));
+    final isAdmin = ref.watch(userProvider.select((value) => value?.policy?.isAdministrator ?? false));
 
     return NestedScaffold(
-      background: BackgroundImage(
-        items: [
-          ...recommendations.expand((e) => e.posters),
-          ...favourites,
-        ],
-      ),
+      background: BackgroundImage(items: [...recommendations.expand((e) => e.posters), ...favourites]),
       body: PullToRefresh(
         refreshOnStart: true,
         contextRefresh: false,
@@ -91,15 +85,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
           duration: const Duration(milliseconds: 175),
           child: SizedBox.expand(
             child: CustomScrollView(
-              controller: AdaptiveLayout.scrollOf(context, HomeTabs.library),
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 const DefaultSliverTopBadding(),
                 if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
-                  NestedSliverAppBar(
-                    route: LibrarySearchRoute(),
-                    parent: context,
-                  ),
+                  NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
                 if (views.isNotEmpty)
                   SliverToBoxAdapter(
                     child: LibraryRow(
@@ -129,64 +119,56 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                               label: Text("${context.localized.search} ${selectedView.name}..."),
                               icon: const Icon(IconsaxPlusLinear.search_normal),
                             ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 4.0),
-                              child: VerticalDivider(),
-                            ),
+                            const Padding(padding: EdgeInsets.symmetric(horizontal: 4.0), child: VerticalDivider()),
                             ExpressiveButtonGroup(
                               multiSelection: true,
                               options: LibraryViewType.values
-                                  .map((element) => ButtonGroupOption(
+                                  .map(
+                                    (element) => ButtonGroupOption(
                                       value: element,
                                       icon: Icon(element.icon),
                                       selected: Icon(element.iconSelected),
-                                      child: Text(
-                                        element.label(context),
-                                      )))
+                                      child: Text(element.label(context)),
+                                    ),
+                                  )
                                   .toList(),
                               selectedValues: viewTypes,
                               onSelected: (value) => ref.read(libraryScreenProvider.notifier).setViewType(value),
                             ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 4.0),
-                              child: VerticalDivider(),
-                            ),
-                            ElevatedButton.icon(
-                              onPressed: () => showRefreshPopup(context, selectedView.id, selectedView.name),
-                              label: Text(context.localized.scanLibrary),
-                              icon: const Icon(IconsaxPlusLinear.refresh),
-                            ),
+                            if (isAdmin) ...[
+                              const Padding(padding: EdgeInsets.symmetric(horizontal: 4.0), child: VerticalDivider()),
+                              ElevatedButton.icon(
+                                onPressed: () => showRefreshPopup(context, selectedView.id, selectedView.name),
+                                label: Text(context.localized.scanLibrary),
+                                icon: const Icon(IconsaxPlusLinear.refresh),
+                              ),
+                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
-                if (viewTypes.isEmpty)
-                  SliverFillRemaining(
-                    child: Center(child: Text(context.localized.noResults)),
-                  ),
+                if (viewTypes.isEmpty) SliverFillRemaining(child: Center(child: Text(context.localized.noResults))),
                 if (viewTypes.contains(LibraryViewType.recommended) && recommendations.isNotEmpty) ...[
-                  ...recommendations.where((element) => element.posters.isNotEmpty).map(
-                    (element) {
-                      return SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                          child: PosterRow(
-                            tvMode: useTVExpandedLayout,
-                            contentPadding: padding,
-                            posters: element.posters,
-                            collectionAspectRatio: element.name is Continue ? 1.2 : null,
-                            imagePriority: element.name is Continue
-                                ? const [jelly.ImageType.thumb, jelly.ImageType.backdrop, jelly.ImageType.primary]
-                                : null,
-                            label: element.type != null
-                                ? "${element.type?.label(context.localized)} - ${element.name.label(context.localized)}"
-                                : element.name.label(context.localized),
-                          ),
+                  ...recommendations.where((element) => element.posters.isNotEmpty).map((element) {
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: PosterRow(
+                          tvMode: useTVExpandedLayout,
+                          contentPadding: padding,
+                          posters: element.posters,
+                          collectionAspectRatio: element.name is Continue ? 1.2 : null,
+                          imagePriority: element.name is Continue
+                              ? const [jelly.ImageType.thumb, jelly.ImageType.backdrop, jelly.ImageType.primary]
+                              : null,
+                          label: element.type != null
+                              ? "${element.type?.label(context.localized)} - ${element.name.label(context.localized)}"
+                              : element.name.label(context.localized),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  }),
                 ],
                 if (viewTypes.contains(LibraryViewType.favourites) && favourites.isNotEmpty)
                   SliverToBoxAdapter(
@@ -198,12 +180,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                         onLabelClick: () => context.pushRoute(
                           LibrarySearchRoute(
                             parentId: [libraryScreenState.selectedViewModel?.id ?? ""],
-                          ).withFilter(
-                            const LibraryFilterModel(
-                              favourites: true,
-                              recursive: true,
-                            ),
-                          ),
+                          ).withFilter(const LibraryFilterModel(favourites: true, recursive: true)),
                         ),
                         posters: favourites,
                         label: context.localized.favorites,
@@ -211,7 +188,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                     ),
                   ),
                 if (viewTypes.contains(LibraryViewType.genres) && genres.isNotEmpty) ...[
-                  ...genres.where((element) => element.posters.isNotEmpty).map(
+                  ...genres
+                      .where((element) => element.posters.isNotEmpty)
+                      .map(
                         (element) => SliverToBoxAdapter(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8.0),
@@ -235,7 +214,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                             ),
                           ),
                         ),
-                      )
+                      ),
                 ],
                 const DefaultSliverBottomPadding(),
               ],
@@ -285,11 +264,12 @@ class LibraryRow extends ConsumerWidget {
             icon: const Icon(IconsaxPlusLinear.search_normal),
             action: () => context.pushRoute(LibrarySearchRoute(parentId: [view.id])),
           ),
-          ItemActionButton(
-            label: Text(context.localized.scanLibrary),
-            icon: const Icon(IconsaxPlusLinear.refresh),
-            action: () => showRefreshPopup(context, view.id, view.name),
-          ),
+          if (ref.watch(userProvider.select((value) => value?.policy?.isAdministrator ?? false)))
+            ItemActionButton(
+              label: Text(context.localized.scanLibrary),
+              icon: const Icon(IconsaxPlusLinear.refresh),
+              action: () => showRefreshPopup(context, view.id, view.name),
+            ),
           ...?viewActions?.call(view),
         ];
         return Column(
@@ -305,8 +285,12 @@ class LibraryRow extends ConsumerWidget {
                   : () => context.pushRoute(LibrarySearchRoute(parentId: [view.id])),
               onSecondaryTapDown: (details) async {
                 Offset localPosition = details.globalPosition;
-                RelativeRect position =
-                    RelativeRect.fromLTRB(localPosition.dx, localPosition.dy, localPosition.dx, localPosition.dy);
+                RelativeRect position = RelativeRect.fromLTRB(
+                  localPosition.dx,
+                  localPosition.dy,
+                  localPosition.dx,
+                  localPosition.dy,
+                );
                 await showMenu(
                   context: context,
                   position: position,
@@ -362,10 +346,7 @@ class LibraryRow extends ConsumerWidget {
                   Container(
                     height: 12,
                     width: 12,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: Theme.of(context).colorScheme.primary),
                   ),
                 Text(
                   view.name,
@@ -373,9 +354,9 @@ class LibraryRow extends ConsumerWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.start,
-                )
+                ),
               ],
-            )
+            ),
           ],
         );
       },

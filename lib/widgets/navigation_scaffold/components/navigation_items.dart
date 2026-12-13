@@ -39,16 +39,13 @@ class MusicLibraryItem {
     required this.onTap,
   });
 
-  static List<MusicLibraryItem> fromViews(
-    BuildContext context,
-    List<ViewModel> views,
-    bool expanded,
-    WidgetRef ref,
-  ) {
+  static List<MusicLibraryItem> fromViews(BuildContext context, List<ViewModel> views, bool expanded, WidgetRef ref) {
     final musicViews = views.where((view) => view.collectionType == CollectionType.music).map((e) => e.id).toList();
 
-    final collectionView =
-        views.where((view) => view.collectionType == CollectionType.boxsets).map((e) => e.id).toList();
+    final collectionView = views
+        .where((view) => view.collectionType == CollectionType.boxsets)
+        .map((e) => e.id)
+        .toList();
 
     if (musicViews.isEmpty && collectionView.isEmpty) {
       return [];
@@ -66,14 +63,7 @@ class MusicLibraryItem {
             LibrarySearchRoute(
               parentId: [...musicViews, "albums"],
               key: const Key("albums-nav-item"),
-            ).withFilter(
-              const LibraryFilterModel(
-                types: {
-                  FladderItemType.musicAlbum: true,
-                },
-                recursive: true,
-              ),
-            ),
+            ).withFilter(const LibraryFilterModel(types: {FladderItemType.musicAlbum: true}, recursive: true)),
           );
         },
       ),
@@ -88,14 +78,7 @@ class MusicLibraryItem {
             LibrarySearchRoute(
               parentId: [...musicViews, "tracks"],
               key: const Key("tracks-nav-item"),
-            ).withFilter(
-              const LibraryFilterModel(
-                types: {
-                  FladderItemType.audio: true,
-                },
-                recursive: true,
-              ),
-            ),
+            ).withFilter(const LibraryFilterModel(types: {FladderItemType.audio: true}, recursive: true)),
           );
         },
       ),
@@ -110,13 +93,7 @@ class MusicLibraryItem {
             LibrarySearchRoute(
               parentId: [...musicViews, "artists"],
               key: const Key("artists-nav-item"),
-            ).withFilter(
-              const LibraryFilterModel(
-                types: {
-                  FladderItemType.person: true,
-                },
-              ),
-            ),
+            ).withFilter(const LibraryFilterModel(types: {FladderItemType.person: true})),
           );
         },
       ),
@@ -129,10 +106,7 @@ class MusicLibraryItem {
           onTap: () {
             ref.read(libraryViewTypeProvider.notifier).state = LibraryViewTypes.grid;
             context.pushRoute(
-              LibrarySearchRoute(
-                parentId: [...collectionView, "collections"],
-                key: const Key("collections-nav-item"),
-              ),
+              LibrarySearchRoute(parentId: [...collectionView, "collections"], key: const Key("collections-nav-item")),
             );
           },
         ),
@@ -162,40 +136,30 @@ List<Widget> buildMusicDashboardNavItems(
         onTap: item.onTap,
       ),
     ),
-    if (playLists.isNotEmpty)
-      LabelDivider(
-        label: context.localized.mediaTypePlaylist(2),
-        shouldExpand: expanded,
-      ),
-    ...playLists.entries.map(
-      (entry) {
-        final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
-        final backgroundColor = derivePosterColor
-            ? entry.key.name.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
-            : Theme.of(context).colorScheme.surface;
+    if (playLists.isNotEmpty) LabelDivider(label: context.localized.mediaTypePlaylist(2), shouldExpand: expanded),
+    ...playLists.entries.map((entry) {
+      final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
+      final backgroundColor = derivePosterColor
+          ? entry.key.name.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
+          : Theme.of(context).colorScheme.surface;
 
-        return CombinedViewNavigationItem(
-          label: entry.key.name,
-          expandedSideBar: expanded,
-          usePostersForLibrary: usePostersForLibrary,
-          shouldExpand: expanded,
-          pathKey: entry.key.id,
-          selectedIcon: Icon(FladderItemType.playlist.selectedicon),
-          icon: Icon(FladderItemType.playlist.icon),
-          customIcon: usePostersForLibrary
-              ? entry.key.iconWidget(
-                  context,
-                  usePoster: usePostersForLibrary,
-                  backgroundColor: backgroundColor,
-                )
-              : null,
-          onTap: () {
-            ref.read(libraryViewTypeProvider.notifier).state = LibraryViewTypes.list;
-            entry.key.navigateTo(context);
-          },
-        );
-      },
-    )
+      return CombinedViewNavigationItem(
+        label: entry.key.name,
+        expandedSideBar: expanded,
+        usePostersForLibrary: usePostersForLibrary,
+        shouldExpand: expanded,
+        pathKey: entry.key.id,
+        selectedIcon: Icon(FladderItemType.playlist.selectedicon),
+        icon: Icon(FladderItemType.playlist.icon),
+        customIcon: usePostersForLibrary
+            ? entry.key.iconWidget(context, usePoster: usePostersForLibrary, backgroundColor: backgroundColor)
+            : null,
+        onTap: () {
+          ref.read(libraryViewTypeProvider.notifier).state = LibraryViewTypes.list;
+          entry.key.navigateTo(context);
+        },
+      );
+    }),
   ];
 }
 
@@ -235,10 +199,7 @@ class CombinedViewNavigationItem extends ConsumerWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                child: Text(label, style: Theme.of(context).textTheme.titleSmall),
               ),
             ),
       position: TooltipPosition.right,
@@ -275,8 +236,9 @@ class FilterNavigationItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final createdViews =
-        views.isNotEmpty ? views : filter.ids.map((e) => ViewModel.createEmpty(e, CollectionType.folders));
+    final createdViews = views.isNotEmpty
+        ? views
+        : filter.ids.map((e) => ViewModel.createEmpty(e, CollectionType.folders));
 
     final selected = context.router.currentUrl.contains(filter.navKey.toString());
 
@@ -287,7 +249,7 @@ class FilterNavigationItem extends ConsumerWidget {
         label: Text(context.localized.hideInSideBar),
         icon: const Icon(IconsaxPlusLinear.eye_slash),
         action: () => ref.read(userProvider.notifier).hideFilterFromSideBar(filter),
-      )
+      ),
     ];
 
     return CustomTooltip(
@@ -300,15 +262,8 @@ class FilterNavigationItem extends ConsumerWidget {
           padding: const EdgeInsets.all(12),
           child: Column(
             children: [
-              Text(
-                filter.name,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              if (viewNames.isNotEmpty)
-                Text(
-                  viewNames,
-                  style: Theme.of(context).textTheme.bodySmall,
-                )
+              Text(filter.name, style: Theme.of(context).textTheme.titleSmall),
+              if (viewNames.isNotEmpty) Text(viewNames, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),
@@ -320,12 +275,7 @@ class FilterNavigationItem extends ConsumerWidget {
         shouldExpand,
         label: filter.name,
         () => filter.navigateTo(context),
-        onSecondaryTapDown: (details) => showItemContextMenu(
-          context,
-          ref,
-          details.globalPosition,
-          actions,
-        ),
+        onSecondaryTapDown: (details) => showItemContextMenu(context, ref, details.globalPosition, actions),
         onLongPress: () => showBottomSheetPill(
           context: context,
           content: (context, scrollController) => ListView(
@@ -351,12 +301,14 @@ class FilterNavigationItem extends ConsumerWidget {
 
 class ViewNavigationItem extends ConsumerWidget {
   final ViewModel view;
+  final String? badge;
   final bool expandedSideBar;
   final bool usePostersForLibrary;
   final bool shouldExpand;
   final TooltipPosition toolTipPosition;
   const ViewNavigationItem({
     required this.view,
+    this.badge,
     required this.expandedSideBar,
     required this.usePostersForLibrary,
     required this.shouldExpand,
@@ -374,7 +326,7 @@ class ViewNavigationItem extends ConsumerWidget {
         label: Text(context.localized.scanLibrary),
         icon: const Icon(IconsaxPlusLinear.refresh),
         action: () => showRefreshPopup(context, view.id, view.name),
-      )
+      ),
     ];
     return CustomTooltip(
       tooltipContent: expandedSideBar
@@ -386,10 +338,7 @@ class ViewNavigationItem extends ConsumerWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text(
-                  view.name,
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
+                child: Text(view.name, style: Theme.of(context).textTheme.titleSmall),
               ),
             ),
       position: toolTipPosition,
@@ -398,12 +347,7 @@ class ViewNavigationItem extends ConsumerWidget {
         true,
         shouldExpand,
         () => view.navigateToView(context),
-        onSecondaryTapDown: (details) => showItemContextMenu(
-          context,
-          ref,
-          details.globalPosition,
-          actions,
-        ),
+        onSecondaryTapDown: (details) => showItemContextMenu(context, ref, details.globalPosition, actions),
         onLongPress: () => showBottomSheetPill(
           context: context,
           content: (context, scrollController) => ListView(
@@ -414,6 +358,7 @@ class ViewNavigationItem extends ConsumerWidget {
         ),
         customIcon: usePostersForLibrary ? view.createIcon(context, selected: selected) : null,
         trailing: actions,
+        badge: badge,
       ),
     );
   }

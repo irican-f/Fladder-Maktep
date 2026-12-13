@@ -35,10 +35,8 @@ import 'package:fladder/services/battery_optimization.dart';
 import 'package:fladder/services/notification_service.dart';
 import 'package:fladder/util/jellyfin_extension.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/map_bool_helper.dart';
 import 'package:fladder/util/simple_duration_picker.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
-import 'package:fladder/widgets/shared/sortable_item_list.dart';
 
 @RoutePage()
 class ProfileSettingsPage extends ConsumerStatefulWidget {
@@ -101,6 +99,14 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
     super.dispose();
   }
 
+  void _toggleDashboardSection(Map<DashboardSorting, bool>? sorting, DashboardSorting section) {
+    final current = sorting ?? DashboardSorting.defaultSorting;
+    ref.read(userProvider.notifier).setDashboardEnabled([
+      for (final entry in current.entries)
+        if (entry.key == section ? !entry.value : entry.value) entry.key,
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
@@ -120,13 +126,15 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
       label: context.localized.settingsProfileTitle,
       items: [
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.general), [
-          SortableItemList(
-            items: user?.userSettings?.dashboardSorting.keys.toList() ?? DashboardSorting.values,
-            included: user?.userSettings?.dashboardSorting.included ?? <DashboardSorting>[],
-            itemBuilder: (filter) => Padding(padding: const EdgeInsets.all(8.0), child: Text(filter.label(context))),
-            onReorder: (reordered) => ref.read(userProvider.notifier).setDashboardSorting(reordered),
-            onIncludeChange: (items) => ref.read(userProvider.notifier).setDashboardEnabled(items),
-          ),
+          for (final section in DashboardSorting.values)
+            SettingsListTile(
+              label: Text(section.label(context)),
+              onTap: () => _toggleDashboardSection(user?.userSettings?.dashboardSorting, section),
+              trailing: Switch(
+                value: user?.userSettings?.dashboardSorting[section] ?? true,
+                onChanged: (_) => _toggleDashboardSection(user?.userSettings?.dashboardSorting, section),
+              ),
+            ),
           SettingsListTile(
             label: Text(context.localized.libraryFilters),
             subLabel: Text(context.localized.editYourLibraryFilters),

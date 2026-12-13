@@ -190,6 +190,7 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
           Positioned.fill(child: widget.video),
           // The card sits on top of the controls instead of replacing them, so they stay usable.
           Positioned.fill(child: widget.controlsBuilder(false)),
+          ...widget.overlays.map((overlay) => Positioned.fill(child: overlay)),
           Positioned.fill(
             child: AnimatedSwitcher(
               duration: _animSpeed,

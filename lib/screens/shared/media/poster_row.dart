@@ -22,6 +22,12 @@ class PosterRow extends ConsumerWidget {
   final bool tvMode;
   final bool showSyncStatus;
   final double revealAlignment;
+
+  /// Hint shown next to the row title.
+  final String? subtext;
+
+  /// Line under a poster's title, by index (not shown in [tvMode]).
+  final String? Function(int index)? posterSubtitle;
   const PosterRow({
     required this.posters,
     this.contentPadding = const EdgeInsets.symmetric(horizontal: 16),
@@ -33,6 +39,8 @@ class PosterRow extends ConsumerWidget {
     this.tvMode = false,
     this.showSyncStatus = false,
     this.revealAlignment = 0.5,
+    this.subtext,
+    this.posterSubtitle,
     super.key,
   });
 
@@ -53,6 +61,7 @@ class PosterRow extends ConsumerWidget {
     return HorizontalList(
       contentPadding: contentPadding,
       label: label,
+      subtext: subtext,
       autoFocus: ref.read(argumentsStateProvider).htpcMode ? FocusProvider.autoFocusOf(context) : false,
       onLabelClick: onLabelClick,
       dominantRatio: dominantRatio,
@@ -61,9 +70,18 @@ class PosterRow extends ConsumerWidget {
       onFocused: (index) => onFocused?.call(posters[index]),
       itemBuilder: (context, index) {
         final poster = posters[index];
+        final subtitle = posterSubtitle?.call(index);
         return PosterWidget(
           key: Key(poster.id),
           poster: poster,
+          subTitle: subtitle == null
+              ? null
+              : Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
           aspectRatio: dominantRatio,
           showSyncStatus: showSyncStatus,
           imagePriority: imagePriority,

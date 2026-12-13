@@ -11,6 +11,7 @@ import 'package:fladder/screens/jellybot/widgets/language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/quality_badge.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/html_entities.dart';
 
 class SearchResultCard extends ConsumerWidget {
   final ProviderSearchItemDto item;
@@ -36,14 +37,14 @@ class SearchResultCard extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Thumbnail(item: item, isAlreadyAdded: isAlreadyAdded),
+              _Thumbnail(item: item),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.title ?? context.localized.unknown,
+                      decodeHtmlEntities(item.title ?? context.localized.unknown),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -54,6 +55,8 @@ class SearchResultCard extends ConsumerWidget {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
+                        // Full chip in the tag row: over the 80 px thumbnail it was cut to "Dans votr".
+                        if (isAlreadyAdded) const AlreadyAddedBadge(),
                         if (item.season != null)
                           JellybotMetaChip(
                             icon: IconsaxPlusLinear.video_play,
@@ -81,7 +84,7 @@ class SearchResultCard extends ConsumerWidget {
                     if ((item.description ?? '').isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
-                        item.description!,
+                        decodeHtmlEntities(item.description!),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
@@ -113,8 +116,7 @@ class SearchResultCard extends ConsumerWidget {
 
 class _Thumbnail extends StatelessWidget {
   final ProviderSearchItemDto item;
-  final bool isAlreadyAdded;
-  const _Thumbnail({required this.item, required this.isAlreadyAdded});
+  const _Thumbnail({required this.item});
 
   @override
   Widget build(BuildContext context) {
@@ -124,22 +126,17 @@ class _Thumbnail extends StatelessWidget {
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: const Icon(IconsaxPlusLinear.video_play, size: 32),
     );
-    return Stack(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: (item.thumbnailUrl ?? '').isNotEmpty
-              ? Image.network(
-                  item.thumbnailUrl!,
-                  width: 80,
-                  height: 120,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => placeholder,
-                )
-              : placeholder,
-        ),
-        if (isAlreadyAdded) const Positioned(top: 4, left: 4, child: AlreadyAddedBadge()),
-      ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: (item.thumbnailUrl ?? '').isNotEmpty
+          ? Image.network(
+              item.thumbnailUrl!,
+              width: 80,
+              height: 120,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => placeholder,
+            )
+          : placeholder,
     );
   }
 }

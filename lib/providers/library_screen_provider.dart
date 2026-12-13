@@ -18,6 +18,7 @@ import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
+import 'package:fladder/util/home_data_fetch.dart';
 import 'package:fladder/util/localization_helper.dart';
 
 part 'library_screen_provider.freezed.dart';
@@ -31,22 +32,22 @@ enum LibraryViewType {
   const LibraryViewType();
 
   String label(BuildContext context) => switch (this) {
-        LibraryViewType.recommended => context.localized.recommended,
-        LibraryViewType.favourites => context.localized.favorites,
-        LibraryViewType.genres => context.localized.genre(2),
-      };
+    LibraryViewType.recommended => context.localized.recommended,
+    LibraryViewType.favourites => context.localized.favorites,
+    LibraryViewType.genres => context.localized.genre(2),
+  };
 
   IconData get icon => switch (this) {
-        LibraryViewType.recommended => IconsaxPlusLinear.star,
-        LibraryViewType.favourites => IconsaxPlusLinear.heart,
-        LibraryViewType.genres => IconsaxPlusLinear.hierarchy_3,
-      };
+    LibraryViewType.recommended => IconsaxPlusLinear.star,
+    LibraryViewType.favourites => IconsaxPlusLinear.heart,
+    LibraryViewType.genres => IconsaxPlusLinear.hierarchy_3,
+  };
 
   IconData get iconSelected => switch (this) {
-        LibraryViewType.recommended => IconsaxPlusBold.star,
-        LibraryViewType.favourites => IconsaxPlusBold.heart,
-        LibraryViewType.genres => IconsaxPlusBold.hierarchy_3,
-      };
+    LibraryViewType.recommended => IconsaxPlusBold.star,
+    LibraryViewType.favourites => IconsaxPlusBold.heart,
+    LibraryViewType.genres => IconsaxPlusBold.hierarchy_3,
+  };
 }
 
 @Freezed(fromJson: false, toJson: false, copyWith: true)
@@ -91,9 +92,7 @@ class LibraryScreen extends _$LibraryScreen {
 
   Future<void> fetchAllLibraries() async {
     final views = await ref.read(viewsProvider.notifier).fetchViews();
-    state = state.copyWith(
-      views: views?.views.toList() ?? [],
-    );
+    state = state.copyWith(views: views?.views.toList() ?? []);
     if (state.views.isEmpty) return;
     final viewModel = state.selectedViewModel ?? state.views.firstOrNull;
     if (viewModel == null) return;
@@ -134,15 +133,8 @@ class LibraryScreen extends _$LibraryScreen {
       parentId: viewModel.id,
       limit: 9,
       enableUserData: true,
-      fields: [
-        ItemFields.overview,
-        ItemFields.primaryimageaspectratio,
-      ],
-      enableImageTypes: [
-        ImageType.primary,
-        ImageType.banner,
-        ImageType.screenshot,
-      ],
+      fields: [ItemFields.overview, ItemFields.primaryimageaspectratio],
+      enableImageTypes: [ImageType.primary, ImageType.banner, ImageType.screenshot],
       mediaTypes: [MediaType.video],
       enableTotalRecordCount: false,
     );
@@ -153,31 +145,20 @@ class LibraryScreen extends _$LibraryScreen {
     );
 
     if (viewModel.collectionType == CollectionType.movies) {
-      final response = await api.moviesRecommendationsGet(
+      otherRecommendations = await fetchMovieRecommendations(
+        api,
+        ref,
         parentId: viewModel.id,
         categoryLimit: 6,
-        fields: [
-          ItemFields.overview,
-          ItemFields.primaryimageaspectratio,
-        ],
         itemLimit: 9,
       );
-      otherRecommendations = (response.body?.map(
-                (e) => RecommendedModel.fromBaseDto(e, ref),
-              ) ??
-              [])
-          .toList();
     }
 
     final nextUp = await api.showsNextUpGet(
       parentId: viewModel.id,
       limit: 9,
       imageTypeLimit: 1,
-      fields: [
-        ItemFields.mediasourcecount,
-        ItemFields.primaryimageaspectratio,
-        ItemFields.overview,
-      ],
+      fields: [ItemFields.mediasourcecount, ItemFields.primaryimageaspectratio, ItemFields.overview],
     );
     final latest = await api.usersUserIdItemsGet(
       parentId: viewModel.id,
@@ -199,12 +180,8 @@ class LibraryScreen extends _$LibraryScreen {
     );
 
     state = state.copyWith(
-      recommendations: [
-        continueRecommendations,
-        nextUpRecommendations,
-        latestRecommendations,
-        ...otherRecommendations,
-      ]..removeWhere((element) => element.posters.isEmpty),
+      recommendations: [continueRecommendations, nextUpRecommendations, latestRecommendations, ...otherRecommendations]
+        ..removeWhere((element) => element.posters.isEmpty),
     );
   }
 
@@ -216,11 +193,7 @@ class LibraryScreen extends _$LibraryScreen {
       limit: 9,
       includeItemTypes: viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList(),
       enableImageTypes: [ImageType.primary],
-      fields: [
-        ItemFields.mediasourcecount,
-        ItemFields.primaryimageaspectratio,
-        ItemFields.overview,
-      ],
+      fields: [ItemFields.mediasourcecount, ItemFields.primaryimageaspectratio, ItemFields.overview],
       enableTotalRecordCount: false,
     );
 
@@ -232,52 +205,31 @@ class LibraryScreen extends _$LibraryScreen {
     final genres = await api.genresGet(
       sortBy: [ItemSortBy.sortname],
       sortOrder: [SortOrder.ascending],
-      includeItemTypes:
-          viewModel.collectionType == CollectionType.movies ? [BaseItemKind.movie] : [BaseItemKind.series],
+      includeItemTypes: viewModel.collectionType == CollectionType.movies
+          ? [BaseItemKind.movie]
+          : [BaseItemKind.series],
       parentId: viewModel.id,
     );
 
-    final filteredGenres = (genres.body?.items?.map(
-              (item) => GenreItems(id: item.id ?? "", name: item.name ?? ""),
-            ) ??
-            [])
-        .toList();
+    final filteredGenres =
+        (genres.body?.items?.map((item) => GenreItems(id: item.id ?? "", name: item.name ?? "")) ?? []).toList();
 
     if (filteredGenres.isEmpty) return null;
 
-    final futures = filteredGenres.map((genre) {
-      return api
-          .itemsGet(
+    final futures = filteredGenres.map(
+      (genre) => fetchGenreRow(
+        api,
+        name: genre.name,
+        genreId: genre.id,
         parentId: viewModel.id,
-        genreIds: [genre.id],
-        limit: 9,
-        recursive: true,
         includeItemTypes: viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList(),
-        enableImageTypes: [ImageType.primary],
-        fields: [
-          ItemFields.mediasourcecount,
-          ItemFields.primaryimageaspectratio,
-          ItemFields.overview,
-        ],
-        sortBy: [ItemSortBy.random],
-        enableTotalRecordCount: false,
-        imageTypeLimit: 1,
-        sortOrder: [SortOrder.ascending],
-      )
-          .then((response) {
-        final items = response.body?.items;
-        if (items != null && items.isNotEmpty) {
-          return RecommendedModel(name: Other(genre.name), posters: items);
-        }
-        return null;
-      });
-    }).toList();
+        limit: 9,
+      ),
+    );
 
     final results = await Future.wait(futures);
 
-    state = state.copyWith(
-      genres: results.whereType<RecommendedModel>().toList(),
-    );
+    state = state.copyWith(genres: results.whereType<RecommendedModel>().toList());
 
     return null;
   }
