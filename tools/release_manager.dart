@@ -8,6 +8,8 @@ import 'package:args/args.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import 'build_tv.dart' show TvBuildException, buildTv;
+
 class PubspecVersion {
   final String version;
   final int buildNumber;
@@ -396,16 +398,12 @@ Future<void> main(List<String> args) async {
     if (platforms.contains('tv')) {
       // Own web output so the Docker image's build\web keeps its dart-defines. No UPDATE_SOURCE: a TV can't
       // install an update from inside the app, so the packages carry no updater.
-      final tcode = await runProcess('pwsh', [
-        '-NoProfile',
-        '-File',
-        r'scripts\build_tv.ps1',
-        '-WebDir',
-        r'build\web-tv',
-        '-OutDir',
-        r'build\tv',
-      ]);
-      if (tcode != 0) exit(tcode);
+      try {
+        await buildTv(root: Directory.current.path, webDir: 'build/web-tv', outDir: 'build/tv');
+      } on TvBuildException catch (e) {
+        stderr.writeln(e);
+        exit(1);
+      }
     }
   }
 
