@@ -19,6 +19,7 @@ import 'package:fladder/screens/video_player/audio_player_full_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/back_press_gate.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/tv_platform.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_back_gesture.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/drawer_peek.dart';
@@ -202,7 +203,8 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
         : const SizedBox.shrink();
 
     // Back-to-exit only where Back closes the app; web and desktop keep the plain pop on Accueil.
-    final backToExit = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    // TVs too: their stores require Back on the first screen to leave the app.
+    final backToExit = (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) || tvPlatform != TvPlatform.none;
 
     return PopScope(
       canPop: !backToExit && !showAudioOverlay && currentIndex == 0,
@@ -219,7 +221,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
           return;
         }
         if (_backPressGate.shouldExit(DateTime.now())) {
-          SystemNavigator.pop();
+          if (tvPlatform != TvPlatform.none) {
+            exitTvApp();
+          } else {
+            SystemNavigator.pop();
+          }
         } else {
           FladderSnack.show(context.localized.pressBackAgainToExit, context: context);
         }

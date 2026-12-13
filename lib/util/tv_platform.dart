@@ -15,3 +15,6 @@ TvPlatform get tvPlatform => _override ?? _detected;
 
 @visibleForTesting
 set tvPlatformOverride(TvPlatform? value) => _override = value;
+
+/// Closes the app on a smart TV (Samsung: application exit, LG: back to the launcher). Does nothing elsewhere.
+void exitTvApp() => exitTvAppImpl(tvPlatform);
