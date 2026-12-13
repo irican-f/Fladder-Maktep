@@ -89,6 +89,9 @@ class VideoPlayerSettingsProviderNotifier extends StateNotifier<VideoPlayerSetti
   }
 
   void steppedSpeed(double i) {
+    if (!ref.read(videoPlayerProvider).supportsFractionalSpeed) {
+      return;
+    }
     var value = double.parse(((ref.read(playbackRateProvider) + i).clamp(0.25, 3)).toStringAsFixed(2));
 
     if ((value - 1.0).abs() <= 0.06) {

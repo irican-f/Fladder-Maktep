@@ -20,6 +20,7 @@ _VideoPlayerSettingsModel _$VideoPlayerSettingsModelFromJson(
   playerOptions: $enumDecodeNullable(
     _$PlayerOptionsEnumMap,
     json['playerOptions'],
+    unknownValue: JsonKey.nullForUndefinedEnumValue,
   ),
   internalVolume: (json['internalVolume'] as num?)?.toDouble() ?? 100,
   allowedOrientations: (json['allowedOrientations'] as List<dynamic>?)
@@ -137,6 +138,8 @@ const _$PlayerOptionsEnumMap = {
   PlayerOptions.libMDK: 'libMDK',
   PlayerOptions.libMPV: 'libMPV',
   PlayerOptions.nativePlayer: 'nativePlayer',
+  PlayerOptions.tizenAvPlay: 'tizenAvPlay',
+  PlayerOptions.webOsVideo: 'webOsVideo',
 };
 
 const _$DeviceOrientationEnumMap = {

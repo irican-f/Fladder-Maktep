@@ -427,6 +427,20 @@ class SubStreamModel extends AudioAndSubStreamModel {
     );
   }
 
+  /// The server's WebVTT conversion of this subtitle: [url]'s `/Stream.<ext>` (ass, ssa, srt, subrip, vtt, or the
+  /// `.srt` that `fromMediaStream` rewrites for media_kit) asked for as `/Stream.vtt`, query kept. The TV backends
+  /// parse WebVTT themselves.
+  String? get vttUrl {
+    final uri = Uri.tryParse(url ?? '');
+    final match = uri == null ? null : _streamExtension.firstMatch(uri.path);
+    if (match == null) {
+      return url;
+    }
+    return uri!.replace(path: '${uri.path.substring(0, match.start)}/Stream.vtt').toString();
+  }
+
+  static final _streamExtension = RegExp(r'/Stream\.[A-Za-z0-9]+$');
+
   SubStreamModel copyWith({
     String? name,
     String? id,

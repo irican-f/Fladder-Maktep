@@ -140,13 +140,16 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
             ),
           );
 
+    // Samsung AVPlay draws on a plane behind the page: nothing between the route and the video may paint over it.
+    final backdrop = playerController.drawsBehindPage ? Colors.transparent : Colors.black;
+
     return BackIntentDpad(
       child: Material(
-        color: Colors.black,
+        color: backdrop,
         child: Theme(
           data: ThemesData.of(context).dark,
           child: Container(
-            color: Colors.black,
+            color: backdrop,
             child: GestureDetector(
               onScaleUpdate: (details) {
                 lastScale = details.scale;
@@ -170,6 +173,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                   switch (currentPlaybackModel) {
                     TvPlaybackModel _ => VideoPlayerGuideWrapper(
                       key: const Key("VideoPlayerGuideWrapper"),
+                      backdrop: backdrop,
                       child: player,
                     ),
                     _ => VideoPlayerNextWrapper(
@@ -211,8 +215,11 @@ class _VideoLoadingWidget extends ConsumerWidget {
       ),
       _ => (item?.name ?? '', null),
     };
+    // Once AVPlay plays, its picture behind the page must show through.
+    final drawsBehindPage = ref.watch(videoPlayerProvider.select((value) => value)).drawsBehindPage;
+    final playing = ref.watch(mediaPlaybackProvider.select((value) => value.playing));
     return ColoredBox(
-      color: Colors.black,
+      color: drawsBehindPage && playing ? Colors.transparent : Colors.black,
       child: Stack(
         fit: StackFit.expand,
         children: [

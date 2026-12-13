@@ -37,7 +37,8 @@ class SimpleVideoPlayer extends ConsumerStatefulWidget {
 class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with WindowListener, WidgetsBindingObserver {
   late final BasePlayer player = switch (ref.read(videoPlayerSettingsProvider).wantedPlayer) {
     PlayerOptions.libMDK => LibMDK(),
-    PlayerOptions.libMPV => LibMPV(),
+    // Photo-library clips on a TV keep playing through media_kit's <video>, as before the TV backends.
+    PlayerOptions.libMPV || PlayerOptions.tizenAvPlay || PlayerOptions.webOsVideo => LibMPV(),
     _ => LibMDK(),
   };
   late String videoUrl = "";
@@ -105,19 +106,21 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
     videoUrl = syncedVideo != null && syncedVideo.existsSync()
         ? syncedVideo.path
         : buildServerUriFromBase(
-              baseUrl,
-              pathSegments: ['Videos', widget.video.id, 'stream'],
-              queryParameters: directOptions,
-            )?.toString() ??
-            '';
+                baseUrl,
+                pathSegments: ['Videos', widget.video.id, 'stream'],
+                queryParameters: directOptions,
+              )?.toString() ??
+              '';
 
-    subscriptions.add(player.stateStream.listen((event) {
-      setState(() {
-        playing = event.playing;
-        position = event.position;
-        duration = event.duration;
-      });
-    }));
+    subscriptions.add(
+      player.stateStream.listen((event) {
+        setState(() {
+          playing = event.playing;
+          position = event.position;
+          duration = event.duration;
+        });
+      }),
+    );
     final settings = ref.read(photoViewSettingsProvider);
     await player.loadVideo(videoUrl, !settings.autoPlay);
     if (!mounted) return;
@@ -139,10 +142,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
   @override
   Widget build(BuildContext context) {
     final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold);
-    ref.listen(
-      photoViewSettingsProvider.select((value) => value.repeat),
-      (previous, next) => player.loop(next),
-    );
+    ref.listen(photoViewSettingsProvider.select((value) => value.repeat), (previous, next) => player.loop(next));
     ref.listen(
       photoViewSettingsProvider.select((value) => value.mute),
       (previous, next) => player.setVolume(next ? 0 : 100),
@@ -153,20 +153,10 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: FladderImage(
-              image: widget.video.thumbnail?.primary,
-              disableBlur: true,
-              fit: BoxFit.contain,
-            ),
+            child: FladderImage(image: widget.video.thumbnail?.primary, disableBlur: true, fit: BoxFit.contain),
           ),
           //Fixes small overlay problems with thumbnail
-          Transform.scale(
-            scaleY: 1.004,
-            child: player.videoWidget(
-              _videoKey,
-              BoxFit.contain,
-            ),
-          ),
+          Transform.scale(scaleY: 1.004, child: player.videoWidget(_videoKey, BoxFit.contain)),
           IgnorePointer(
             ignoring: !widget.showOverlay,
             child: AnimatedOpacity(
@@ -176,8 +166,9 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
                 fit: StackFit.expand,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12)
-                        .add(EdgeInsets.only(bottom: 80 + MediaQuery.of(context).padding.bottom)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                    ).add(EdgeInsets.only(bottom: 80 + MediaQuery.of(context).padding.bottom)),
                     child: Align(
                       alignment: Alignment.bottomCenter,
                       child: SizedBox(
@@ -195,9 +186,9 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
                                       min: 0.0,
                                       max: duration.inMilliseconds.toDouble(),
                                       value: position.inMilliseconds.toDouble().clamp(
-                                            0,
-                                            duration.inMilliseconds.toDouble(),
-                                          ),
+                                        0,
+                                        duration.inMilliseconds.toDouble(),
+                                      ),
                                       onChangeEnd: (e) async {
                                         await player.seek(Duration(milliseconds: e ~/ 1));
                                         if (wasPlaying) {
@@ -241,7 +232,7 @@ class _SimpleVideoPlayerState extends ConsumerState<SimpleVideoPlayer> with Wind
                               icon: Icon(
                                 player.lastState.playing ? IconsaxPlusBold.pause_circle : IconsaxPlusBold.play_circle,
                               ),
-                            )
+                            ),
                           ],
                         ),
                       ),

@@ -26,11 +26,16 @@ import 'package:fladder/util/mpv_track_mapping.dart';
 import 'package:fladder/util/subtitle_position_calculator.dart';
 import 'package:fladder/wrappers/players/base_player.dart';
 import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:fladder/wrappers/players/vtt_subtitles.dart';
 
 class LibMPV extends BasePlayer {
   mpv.Player? _player;
   VideoController? _controller;
   Duration _subtitleOffset = Duration.zero;
+
+  /// Web only: media_kit there can't select a track inside the HLS stream, so text subtitles come from the server as
+  /// WebVTT and are drawn in Flutter, as on the TVs.
+  final VttSubtitleTrack _webSubtitles = VttSubtitleTrack('LibMPV');
   final ValueNotifier<bool> _internalSubtitleRenderer = ValueNotifier(false);
 
   final StreamController<PlayerState> _stateController = StreamController.broadcast();
@@ -324,6 +329,9 @@ class LibMPV extends BasePlayer {
   }) async {
     _loadCompleter = Completer<void>();
     _firstLoadAttempt = DateTime.now();
+    if (kIsWeb) {
+      _webSubtitles.clear();
+    }
     _errorCheckTimer?.cancel();
     lastState.update(error: false);
 
@@ -620,6 +628,9 @@ class LibMPV extends BasePlayer {
   Future<int> setSubtitleTrack(SubStreamModel? model, PlaybackModel playbackModel) async {
     if (_player == null) return -1;
     final wantedSubtitle = model ?? playbackModel.defaultSubStream;
+    if (kIsWeb) {
+      return _setWebSubtitleTrack(wantedSubtitle);
+    }
     if (wantedSubtitle == null || wantedSubtitle.index == SubStreamModel.no().index) {
       await _player?.setSubtitleTrack(mpv.SubtitleTrack.no());
       return -1;
@@ -648,6 +659,23 @@ class LibMPV extends BasePlayer {
       return playbackModel.mediaStreams?.defaultSubStreamIndex ?? -1;
     }
     return wantedSubtitle.index;
+  }
+
+  /// Text subtitles arrive as External WebVTT ([SubStreamModel.vttUrl]); image ones have no URL and are burned in by
+  /// a transcode, which the returned index makes shouldReload request.
+  Future<int> _setWebSubtitleTrack(SubStreamModel? wanted) async {
+    await _player?.setSubtitleTrack(mpv.SubtitleTrack.no());
+    if (wanted == null || wanted.index == SubStreamModel.no().index) {
+      _webSubtitles.clear();
+      return -1;
+    }
+    final url = wanted.vttUrl;
+    if (url == null || url.isEmpty) {
+      _webSubtitles.clear();
+      return wanted.index;
+    }
+    await _webSubtitles.load(url);
+    return wanted.index;
   }
 
   @override
@@ -730,14 +758,20 @@ class LibMPV extends BasePlayer {
         );
 
   @override
-  Widget? subtitles(bool showOverlay, {GlobalKey? controlsKey}) => _controller != null
-      ? _VideoSubtitles(
+  Widget? subtitles(bool showOverlay, {GlobalKey? controlsKey}) => _controller == null
+      ? null
+      : kIsWeb
+      ? _webSubtitles.widget(
+          positionStream: _controller!.player.stream.position,
+          showOverlay: showOverlay,
+          controlsKey: controlsKey,
+        )
+      : _VideoSubtitles(
           controller: _controller!,
           showOverlay: showOverlay,
           controlsKey: controlsKey,
           internalRenderer: _internalSubtitleRenderer,
-        )
-      : null;
+        );
 
   static bool _needsInternalRenderer(String codec) {
     final value = codec.toLowerCase();
@@ -746,11 +780,22 @@ class LibMPV extends BasePlayer {
 
   @override
   Future<void> shiftSubtitleOffset(Duration offset) async {
+    if (kIsWeb) {
+      _webSubtitles.shift(offset);
+      return;
+    }
     if (_player?.platform is! mpv.NativePlayer) return;
 
     _subtitleOffset += offset;
     final nativePlayer = _player!.platform as dynamic;
     await nativePlayer.setProperty('sub-delay', (_subtitleOffset.inMilliseconds / 1000).toStringAsFixed(3));
+  }
+
+  @override
+  void applySubtitleSettings(SubtitleSettingsModel settings) {
+    if (kIsWeb) {
+      _webSubtitles.applySettings(settings);
+    }
   }
 
   @override

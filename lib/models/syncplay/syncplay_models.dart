@@ -196,7 +196,9 @@ SyncCorrectionStrategy selectSyncCorrectionStrategy({
     return SyncCorrectionStrategy.speedToSync;
   }
 
-  final canUseSkipToSync = (config.useSkipToSync && absDiffMillis >= config.minDelaySkipToSyncMs);
+  // Without fractional speed (TV players) every drift is fixed by a seek, which rebuffers there: tolerate twice as much.
+  final minDelaySkipToSyncMs = hasPlaybackRate ? config.minDelaySkipToSyncMs : config.minDelaySkipToSyncMs * 2;
+  final canUseSkipToSync = (config.useSkipToSync && absDiffMillis >= minDelaySkipToSyncMs);
   if (canUseSkipToSync) {
     return SyncCorrectionStrategy.skipToSync;
   }

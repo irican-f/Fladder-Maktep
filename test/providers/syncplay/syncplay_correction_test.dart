@@ -19,11 +19,22 @@ void main() {
       final strategy = selectSyncCorrectionStrategy(
         config: const SyncCorrectionConfig(),
         state: const SyncCorrectionState(syncEnabled: true, activeStrategy: SyncCorrectionStrategy.none),
-        diffMillis: 500,
+        diffMillis: 900,
         hasPlaybackRate: false,
       );
 
       expect(strategy, SyncCorrectionStrategy.skipToSync);
+    });
+
+    test('tolerates twice the SkipToSync drift when playback rate unsupported', () {
+      final strategy = selectSyncCorrectionStrategy(
+        config: const SyncCorrectionConfig(),
+        state: const SyncCorrectionState(syncEnabled: true, activeStrategy: SyncCorrectionStrategy.none),
+        diffMillis: 500,
+        hasPlaybackRate: false,
+      );
+
+      expect(strategy, SyncCorrectionStrategy.none);
     });
 
     test('selects SkipToSync for very large drift', () {

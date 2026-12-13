@@ -34,12 +34,7 @@ const DeviceProfile webProfile = DeviceProfile(
     DirectPlayProfile(container: 'webm', audioCodec: 'webma', type: DlnaProfileType.audio),
     DirectPlayProfile(container: 'wav', type: DlnaProfileType.audio),
     DirectPlayProfile(container: 'ogg', type: DlnaProfileType.audio),
-    DirectPlayProfile(
-      container: 'hls',
-      type: DlnaProfileType.video,
-      videoCodec: 'h264',
-      audioCodec: 'aac,mp3,mp2',
-    ),
+    DirectPlayProfile(container: 'hls', type: DlnaProfileType.video, videoCodec: 'h264', audioCodec: 'aac,mp3,mp2'),
   ],
   transcodingProfiles: [
     TranscodingProfile(
@@ -262,8 +257,19 @@ const DeviceProfile webProfile = DeviceProfile(
       ],
     ),
   ],
-  subtitleProfiles: [
-    SubtitleProfile(format: 'vtt', method: SubtitleDeliveryMethod.embed),
-    SubtitleProfile(format: 'srt', method: SubtitleDeliveryMethod.embed),
-  ],
+  subtitleProfiles: externalTextSubtitleProfiles,
 );
+
+/// Every text format goes External: the web and TV players fetch it as `Stream.vtt` (`SubStreamModel.vttUrl`), which
+/// the server converts, and draw it themselves. Listing them as Embed made Jellyfin burn them into an H.264 transcode
+/// (the web player can't pick an embedded track in an HLS stream). Image formats can only be burned in.
+const externalTextSubtitleProfiles = [
+  SubtitleProfile(format: 'vtt', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'webvtt', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'srt', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'subrip', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'ass', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'ssa', method: SubtitleDeliveryMethod.$external),
+  SubtitleProfile(format: 'pgssub', method: SubtitleDeliveryMethod.encode),
+  SubtitleProfile(format: 'dvdsub', method: SubtitleDeliveryMethod.encode),
+];

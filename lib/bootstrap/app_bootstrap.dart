@@ -16,6 +16,7 @@ import 'package:fladder/util/application_info.dart';
 import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/low_resource_detection.dart';
 import 'package:fladder/util/svg_utils.dart';
+import 'package:fladder/util/tv_platform.dart';
 
 bool get isDesktopPlatform {
   if (kIsWeb) return false;
@@ -71,7 +72,8 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   );
 
   final argumentsModel = ArgumentsModel.fromArguments(
-    args,
+    // A TV gets the TV layout and D-pad navigation, but never leanBackMode (that forces the Android player).
+    tvPlatform != TvPlatform.none ? [...args, NotificationKeys.htpcMode] : args,
     windowArguments,
     leanBackEnabled,
     lowResourceDetected: lowResourceDevice,

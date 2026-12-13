@@ -64,6 +64,14 @@ abstract class BasePlayer {
   /// using, or null when the backend can't tell (then nothing is verified).
   Future<int?> appliedSubStreamIndex(PlaybackModel playbackModel) async => null;
 
+  /// The picture sits on a plane behind the Flutter page (Samsung AVPlay), so the player screen must not paint
+  /// over it.
+  bool get drawsBehindPage => false;
+
+  /// Whether [setSpeed] accepts values other than 1.0. When false, the speed control is hidden and SyncPlay
+  /// corrects drift by seeking.
+  bool get supportsFractionalSpeed => true;
+
   Future<void> resetTracksToAuto() async {}
   Future<void> shiftSubtitleOffset(Duration offset) async {}
   void applySubtitleSettings(SubtitleSettingsModel settings) {}

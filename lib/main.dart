@@ -1,6 +1,8 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,9 +42,7 @@ void main(List<String> args) async {
         argumentsStateProvider.overrideWith((ref) => bootstrap.argumentsModel),
         syncProvider.overrideWith((ref) => SyncNotifier(ref, bootstrap.applicationDirectory)),
       ],
-      child: AdaptiveLayoutBuilder(
-        child: (context) => const Main(),
-      ),
+      child: AdaptiveLayoutBuilder(child: (context) => const Main()),
     ),
   );
 }
@@ -54,18 +54,24 @@ class Main extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return PlatformAppWrapper(
       builder: (context, autoRouter) {
-        return _FladderApp(
-          autoRouter: autoRouter,
-        );
+        return _FladderApp(autoRouter: autoRouter);
       },
     );
   }
 }
 
+/// Flutter's web shortcuts scroll on the arrow keys, so a TV remote (htpc on web: Tizen, webOS) could never move
+/// focus. Everywhere else arrows already move focus, as they do here.
+final _webRemoteShortcuts = <ShortcutActivator, Intent>{
+  ...WidgetsApp.defaultShortcuts,
+  const SingleActivator(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(TraversalDirection.left),
+  const SingleActivator(LogicalKeyboardKey.arrowRight): const DirectionalFocusIntent(TraversalDirection.right),
+  const SingleActivator(LogicalKeyboardKey.arrowUp): const DirectionalFocusIntent(TraversalDirection.up),
+  const SingleActivator(LogicalKeyboardKey.arrowDown): const DirectionalFocusIntent(TraversalDirection.down),
+};
+
 class _FladderApp extends ConsumerWidget {
-  const _FladderApp({
-    required this.autoRouter,
-  });
+  const _FladderApp({required this.autoRouter});
 
   final AutoRouter autoRouter;
 
@@ -74,8 +80,11 @@ class _FladderApp extends ConsumerWidget {
     final themeMode = ref.watch(clientSettingsProvider.select((value) => value.themeMode));
     final amoledBlack = ref.watch(clientSettingsProvider.select((value) => value.amoledBlack));
     final mouseDrag = ref.watch(clientSettingsProvider.select((value) => value.mouseDragSupport));
-    final language = ref.watch(clientSettingsProvider
-        .select((value) => value.selectedLocale ?? WidgetsBinding.instance.platformDispatcher.locale));
+    final language = ref.watch(
+      clientSettingsProvider.select(
+        (value) => value.selectedLocale ?? WidgetsBinding.instance.platformDispatcher.locale,
+      ),
+    );
     final scrollBehaviour = const FladderScrollBehavior();
     final amoledOverwrite = amoledBlack ? Colors.black : null;
 
@@ -85,11 +94,9 @@ class _FladderApp extends ConsumerWidget {
         dark: darkTheme,
         child: MaterialApp.router(
           theme: lightTheme,
+          shortcuts: kIsWeb && ref.read(argumentsStateProvider).htpcMode ? _webRemoteShortcuts : null,
           scrollBehavior: scrollBehaviour.copyWith(
-            dragDevices: {
-              ...scrollBehaviour.dragDevices,
-              mouseDrag ? PointerDeviceKind.mouse : null,
-            }.nonNulls.toSet(),
+            dragDevices: {...scrollBehaviour.dragDevices, mouseDrag ? PointerDeviceKind.mouse : null}.nonNulls.toSet(),
           ),
           localizationsDelegates: FladderLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,

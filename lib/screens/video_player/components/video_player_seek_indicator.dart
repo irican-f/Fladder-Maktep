@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
@@ -79,7 +80,11 @@ class VideoPlayerSeekIndicatorState extends ConsumerState<VideoPlayerSeekIndicat
     return InputHandler<VideoHotKeys>(
       autoFocus: false,
       listenRawKeyboard: true,
-      keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
+      // This listens outside focus, so with a remote (TV, `--htpc`) its arrow hotkeys would also seek while the arrows
+      // move focus through the controls; there, seeking goes through the focused seek bar and buttons instead.
+      keyMap: ref.watch(argumentsStateProvider.select((value) => value.htpcMode))
+          ? null
+          : ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
       keyMapResult: (result) => _onKey(result),
       child: IgnorePointer(
         child: AnimatedOpacity(
@@ -97,15 +102,10 @@ class VideoPlayerSeekIndicatorState extends ConsumerState<VideoPlayerSeekIndicat
                   mainAxisSize: MainAxisSize.min,
                   spacing: 12,
                   children: [
-                    Icon(
-                      isForward ? IconsaxPlusLinear.forward : IconsaxPlusLinear.backward,
-                      color: Colors.white,
-                    ),
+                    Icon(isForward ? IconsaxPlusLinear.forward : IconsaxPlusLinear.backward, color: Colors.white),
                     Text(
                       "$displayValue ${context.localized.seconds(displayValue)}",
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Colors.white,
-                          ),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white),
                     ),
                   ],
                 ),
@@ -118,14 +118,20 @@ class VideoPlayerSeekIndicatorState extends ConsumerState<VideoPlayerSeekIndicat
   }
 
   void seekBack() {
-    final seconds = -ref.read(userProvider
-        .select((value) => (value?.userSettings?.skipBackDuration ?? UserSettings().skipBackDuration).inSeconds));
+    final seconds = -ref.read(
+      userProvider.select(
+        (value) => (value?.userSettings?.skipBackDuration ?? UserSettings().skipBackDuration).inSeconds,
+      ),
+    );
     onSeekStart(seconds);
   }
 
   void seekForward() {
-    final seconds = ref.read(userProvider
-        .select((value) => (value?.userSettings?.skipForwardDuration ?? UserSettings().skipForwardDuration).inSeconds));
+    final seconds = ref.read(
+      userProvider.select(
+        (value) => (value?.userSettings?.skipForwardDuration ?? UserSettings().skipForwardDuration).inSeconds,
+      ),
+    );
     onSeekStart(seconds);
   }
 

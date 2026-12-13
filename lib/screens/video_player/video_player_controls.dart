@@ -19,6 +19,7 @@ import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/pip_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
@@ -43,12 +44,14 @@ import 'package:fladder/screens/video_player/components/video_player_track_chips
 import 'package:fladder/screens/video_player/components/video_player_volume_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_progress_bar.dart';
 import 'package:fladder/screens/video_player/components/video_volume_slider.dart';
+import 'package:fladder/util/tv_platform.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/duration_extensions.dart';
 import 'package:fladder/util/input_handler.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
+import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 import 'package:fladder/widgets/syncplay/syncplay_badge.dart';
 import 'package:fladder/wrappers/pip_manager.dart';
 
@@ -97,16 +100,33 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   int? _lastSelectedSubtitleIndex;
 
+  /// D-pad: the play/pause button takes focus whenever the controls are revealed.
+  final FocusNode _playPauseFocus = FocusNode();
+
+  /// Groups the controls so a key handler can tell whether focus is inside them.
+  final FocusNode _overlayFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
+
   @override
   void initState() {
     super.initState();
     timer.reset();
     _lastSelectedSubtitleIndex = null;
+    _focusPlayPauseOnDpad();
+    FocusManager.instance.addListener(_keepFocusInPlayer);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_keepFocusInPlayer);
     _deactivateSpeedBoost();
+    _playPauseFocus.dispose();
+    _overlayFocus.dispose();
     super.dispose();
   }
 
@@ -132,14 +152,16 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           autoFocus: true,
           keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
           keyMapResult: _onKey,
-          onKeyEvent: isDesktop && speedBoostEnabled
-              ? (node, event) {
-                  if (event.logicalKey == LogicalKeyboardKey.space) {
-                    return _handleSpacebarEvent(event);
-                  }
-                  return KeyEventResult.ignored;
-                }
-              : null,
+          onKeyEvent: (node, event) {
+            if (isDesktop && speedBoostEnabled && event.logicalKey == LogicalKeyboardKey.space) {
+              return _handleSpacebarEvent(event);
+            }
+            final media = _handleMediaKey(event);
+            if (media != KeyEventResult.ignored) {
+              return media;
+            }
+            return _handleDpadKey(event);
+          },
           child: PopScope(
             canPop: false,
             onPopInvokedWithResult: (didPop, result) {
@@ -218,15 +240,24 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                                 return playButton(playing, buffering);
                               },
                             ),
-                            IgnorePointer(
-                              ignoring: !showOverlay,
-                              child: AnimatedOpacity(
-                                duration: fadeDuration,
-                                opacity: showOverlay ? 1 : 0,
-                                child: GestureDetector(
-                                  onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(),
-                                  child: Column(
-                                    children: [topButtons(context), const Spacer(), bottomButtons(context)],
+                            // Hidden controls can't hold D-pad focus, so the next key reaches _handleDpadKey and
+                            // reveals them instead of pressing an invisible button.
+                            ExcludeFocus(
+                              excluding:
+                                  !showOverlay && ref.watch(argumentsStateProvider.select((value) => value.htpcMode)),
+                              child: Focus(
+                                focusNode: _overlayFocus,
+                                child: IgnorePointer(
+                                  ignoring: !showOverlay,
+                                  child: AnimatedOpacity(
+                                    duration: fadeDuration,
+                                    opacity: showOverlay ? 1 : 0,
+                                    child: GestureDetector(
+                                      onTap: initInputDevice == InputDevice.pointer ? null : () => toggleOverlay(),
+                                      child: Column(
+                                        children: [topButtons(context), const Spacer(), bottomButtons(context)],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -476,6 +507,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     previousChapterButton(ref),
                     if (!isLiveStream) seekBackwardButton(ref),
                     IconButton.filledTonal(
+                      focusNode: _playPauseFocus,
                       iconSize: isPhone ? 32 : 38,
                       tooltip: playing ? context.localized.playerPause : context.localized.playerPlay,
                       onPressed: () {
@@ -962,7 +994,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     }
 
     final settings = ref.read(videoPlayerSettingsProvider);
-    if (!settings.enableSpeedBoost) return;
+    if (!settings.enableSpeedBoost || !ref.read(videoPlayerProvider).supportsFractionalSpeed) return;
 
     _originalSpeed = ref.read(playbackRateProvider);
     _speedBoostActive = true;
@@ -998,6 +1030,120 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       } else {
         ref.read(videoPlayerProvider.notifier).userPlayOrPause();
       }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  /// Media keys of a TV web build's remote (delivered as `LogicalKeyboardKey.media*`), on top of the
+  /// user-configurable hotkeys. Only there: elsewhere the system media session (SMTC, Android's media session)
+  /// already handles them, and handling them here too would toggle twice.
+  KeyEventResult _handleMediaKey(KeyEvent event) {
+    if (tvPlatform == TvPlatform.none) {
+      return KeyEventResult.ignored;
+    }
+    final hotKey = switch (event.logicalKey) {
+      LogicalKeyboardKey.mediaPlayPause => VideoHotKeys.playPause,
+      LogicalKeyboardKey.mediaStop => VideoHotKeys.exit,
+      LogicalKeyboardKey.mediaFastForward => VideoHotKeys.seekForwardInstant,
+      LogicalKeyboardKey.mediaRewind => VideoHotKeys.seekBackInstant,
+      _ => null,
+    };
+    final play = event.logicalKey == LogicalKeyboardKey.mediaPlay;
+    if (hotKey == null && !play && event.logicalKey != LogicalKeyboardKey.mediaPause) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyUpEvent) {
+      return KeyEventResult.handled;
+    }
+    if (_isTvRemote) {
+      toggleOverlay(value: true);
+    }
+    if (hotKey != null) {
+      return _onKey(hotKey) ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    final notifier = ref.read(videoPlayerProvider.notifier);
+    play ? notifier.userPlay() : notifier.userPause();
+    return KeyEventResult.handled;
+  }
+
+  /// TV and desktop `--htpc`: a remote drives the player. Not the transient [InputDevice.dPad], which any arrow on a
+  /// desktop keyboard switches to and which must keep its seek/volume arrows there.
+  bool get _isTvRemote => ref.read(argumentsStateProvider).htpcMode;
+
+  static final _dpadDirections = {
+    LogicalKeyboardKey.arrowUp: TraversalDirection.up,
+    LogicalKeyboardKey.arrowDown: TraversalDirection.down,
+    LogicalKeyboardKey.arrowLeft: TraversalDirection.left,
+    LogicalKeyboardKey.arrowRight: TraversalDirection.right,
+  };
+
+  static final _dpadActivateKeys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
+  ModalRoute<Object?>? _route;
+
+  /// A page under the player can take focus after the player opened: a late `autofocus` on the dashboard, once
+  /// SyncPlay pushed the player while its sheet was closing. The remote then drove that hidden page and never the
+  /// player, so focus that lands outside the player's route while it is on top comes back to the controls.
+  void _keepFocusInPlayer() {
+    final route = _route;
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (!mounted || route == null || focusContext == null || !route.isCurrent || !_isTvRemote) {
+      return;
+    }
+    if (identical(ModalRoute.of(focusContext), route)) {
+      return;
+    }
+    toggleOverlay(value: true);
+    _focusPlayPauseOnDpad();
+  }
+
+  void _focusPlayPauseOnDpad() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isTvRemote) {
+        _playPauseFocus.requestFocus();
+      }
+    });
+  }
+
+  /// D-pad (TV remotes, `--htpc`): the controls only show on hover or tap otherwise, so a remote could never reach
+  /// them. Arrows/OK reveal them, arrows then move focus between them (the hotkey map would take arrows as
+  /// seek/volume before focus traversal sees them), and Back hides them before it leaves the player.
+  KeyEventResult _handleDpadKey(KeyEvent event) {
+    if (!_isTvRemote || event is KeyUpEvent) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final direction = _dpadDirections[key];
+    final navigation = direction != null || _dpadActivateKeys.contains(key);
+    if (!showOverlay) {
+      if (!navigation) {
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) {
+        toggleOverlay(value: true);
+        _focusPlayPauseOnDpad();
+      }
+      return KeyEventResult.handled;
+    }
+    resetTimer();
+    if (backKeys.contains(key)) {
+      if (event is KeyDownEvent) {
+        toggleOverlay(value: false);
+      }
+      return KeyEventResult.handled;
+    }
+    if (navigation && !_overlayFocus.hasFocus) {
+      _playPauseFocus.requestFocus();
+      return KeyEventResult.handled;
+    }
+    if (direction != null) {
+      FocusManager.instance.primaryFocus?.focusInDirection(direction);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;

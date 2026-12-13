@@ -15,6 +15,20 @@ import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 
+/// Closes the sheet's own route, not whatever is on top: while an action awaits, SyncPlay can push the player on
+/// the same navigator, and popping the top route then closed the player the action had just opened.
+void _closeSheet(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route == null || !route.isActive) {
+    return;
+  }
+  if (route.isCurrent) {
+    Navigator.of(context).pop();
+  } else {
+    Navigator.of(context).removeRoute(route);
+  }
+}
+
 class SyncPlayGroupSheet extends ConsumerStatefulWidget {
   const SyncPlayGroupSheet({super.key});
 
@@ -43,7 +57,7 @@ class _SyncPlayGroupSheetState extends ConsumerState<SyncPlayGroupSheet> {
     final group = await ref.read(syncPlayProvider.notifier).createGroup(name);
     if (group != null && mounted) {
       // The controller toasts the server's GroupJoined confirmation.
-      Navigator.of(context).pop();
+      _closeSheet(context);
     } else {
       if (mounted) {
         ref.read(syncPlayGroupsProvider.notifier).setLoading(false);
@@ -84,7 +98,7 @@ class _SyncPlayGroupSheetState extends ConsumerState<SyncPlayGroupSheet> {
     final success = await ref.read(syncPlayProvider.notifier).joinGroup(group.groupId ?? '');
     if (success && mounted) {
       // The controller toasts the server's GroupJoined confirmation.
-      Navigator.of(context).pop();
+      _closeSheet(context);
     } else {
       if (mounted) {
         ref.read(syncPlayGroupsProvider.notifier).setLoading(false);
@@ -97,7 +111,7 @@ class _SyncPlayGroupSheetState extends ConsumerState<SyncPlayGroupSheet> {
     await ref.read(syncPlayProvider.notifier).leaveGroup();
     if (mounted) {
       FladderSnack.show(context.localized.syncPlayLeftGroup, context: context);
-      Navigator.of(context).pop();
+      _closeSheet(context);
     }
   }
 
@@ -302,13 +316,13 @@ class _ActiveGroupView extends ConsumerWidget {
       FladderSnack.show(context.localized.unableToPlayMedia, context: context);
       return;
     }
-    Navigator.of(context).maybePop();
+    _closeSheet(context);
   }
 
   Future<void> _onHaltPlayback(BuildContext context, WidgetRef ref) async {
     await ref.read(syncPlayProvider.notifier).haltPlayback();
     if (context.mounted) {
-      Navigator.of(context).maybePop();
+      _closeSheet(context);
     }
   }
 

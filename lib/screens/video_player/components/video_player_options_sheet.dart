@@ -185,23 +185,24 @@ class _VideoOptionsMobileState extends ConsumerState<VideoOptions> {
               title: Text(context.localized.playerSettingsOrientationTitle),
               onTap: () => showOrientationOptions(context, ref),
             ),
-          ListTile(
-            // The rate belongs to SyncPlay's drift correction while in a group.
-            enabled: !ref.watch(isSyncPlayActiveProvider),
-            subtitle: ref.watch(isSyncPlayActiveProvider) ? Text(context.localized.syncPlaySpeedLocked) : null,
-            onTap: () {
-              Navigator.of(context).pop();
-              showPlaybackSpeed(context);
-            },
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Expanded(flex: 3, child: Text(context.localized.playbackRate)),
-                const Spacer(),
-                Text("x${ref.watch(playbackRateProvider)}"),
-              ],
+          if (ref.watch(videoPlayerProvider).supportsFractionalSpeed)
+            ListTile(
+              // The rate belongs to SyncPlay's drift correction while in a group.
+              enabled: !ref.watch(isSyncPlayActiveProvider),
+              subtitle: ref.watch(isSyncPlayActiveProvider) ? Text(context.localized.syncPlaySpeedLocked) : null,
+              onTap: () {
+                Navigator.of(context).pop();
+                showPlaybackSpeed(context);
+              },
+              title: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Expanded(flex: 3, child: Text(context.localized.playbackRate)),
+                  const Spacer(),
+                  Text("x${ref.watch(playbackRateProvider)}"),
+                ],
+              ),
             ),
-          ),
           if (bitRateOptions?.isNotEmpty == true)
             ListTile(
               title: Row(

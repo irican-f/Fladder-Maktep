@@ -310,8 +310,9 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
           isPlaying: () => _livePlaying,
           isBuffering: () => _isReloading || playbackState.buffering,
           // ExoPlayer supports setPlaybackSpeed; SpeedToSync avoids SkipToSync, which triggers STATE_BUFFERING
-          // and amplifies into a post-Unpause buffer cycle on Android-TV.
-          hasPlaybackRate: () => true,
+          // and amplifies into a post-Unpause buffer cycle on Android-TV. The TV web backends only play at 1.0, so
+          // they correct by seeking.
+          hasPlaybackRate: () => state.supportsFractionalSpeed,
         );
   }
 

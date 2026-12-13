@@ -10,6 +10,7 @@ import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/models/settings/key_combinations.dart';
 import 'package:fladder/util/bitrate_helper.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/tv_platform.dart';
 
 part 'video_player_settings.freezed.dart';
 part 'video_player_settings.g.dart';
@@ -92,7 +93,8 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
     @Default(true) bool useLibass,
     @Default(false) bool enableTunneling,
     @Default(32) int bufferSize,
-    PlayerOptions? playerOptions,
+    // A value from another build (the TV backends) reads as null -> platformDefaults, keeping the other settings.
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue) PlayerOptions? playerOptions,
     @Default(100) double internalVolume,
     Set<DeviceOrientation>? allowedOrientations,
     @Default(AutoNextType.smart) AutoNextType nextVideoType,
@@ -196,21 +198,29 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
 enum PlayerOptions {
   libMDK,
   libMPV,
-  nativePlayer;
+  nativePlayer,
+  tizenAvPlay,
+  webOsVideo;
 
   const PlayerOptions();
 
-  static Iterable<PlayerOptions> get available => leanBackMode
-      ? {PlayerOptions.nativePlayer}
-      : kIsWeb
-      ? {PlayerOptions.libMPV}
-      : switch (defaultTargetPlatform) {
-          TargetPlatform.android => PlayerOptions.values,
-          _ => {PlayerOptions.libMDK, PlayerOptions.libMPV},
-        };
+  // tvPlatform is only ever set on web, so it is checked before kIsWeb (which keeps it testable on the VM).
+  static Iterable<PlayerOptions> get available {
+    if (leanBackMode) return {PlayerOptions.nativePlayer};
+    return switch (tvPlatform) {
+      TvPlatform.tizen => {PlayerOptions.tizenAvPlay, PlayerOptions.libMPV},
+      TvPlatform.webOs => {PlayerOptions.libMPV, PlayerOptions.webOsVideo},
+      TvPlatform.none when kIsWeb => {PlayerOptions.libMPV},
+      TvPlatform.none => switch (defaultTargetPlatform) {
+        TargetPlatform.android => {PlayerOptions.libMDK, PlayerOptions.libMPV, PlayerOptions.nativePlayer},
+        _ => {PlayerOptions.libMDK, PlayerOptions.libMPV},
+      },
+    };
+  }
 
   static PlayerOptions get platformDefaults {
     if (leanBackMode) return PlayerOptions.nativePlayer;
+    if (tvPlatform == TvPlatform.tizen) return PlayerOptions.tizenAvPlay;
     if (kIsWeb) return PlayerOptions.libMPV;
     return switch (defaultTargetPlatform) {
       _ => PlayerOptions.libMPV,
@@ -221,6 +231,8 @@ enum PlayerOptions {
     PlayerOptions.libMDK => "MDK",
     PlayerOptions.libMPV => "MPV",
     PlayerOptions.nativePlayer => "Native",
+    PlayerOptions.tizenAvPlay => "Samsung AVPlay",
+    PlayerOptions.webOsVideo => "webOS",
   };
 }
 

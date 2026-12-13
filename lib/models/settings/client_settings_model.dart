@@ -16,6 +16,7 @@ import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/src/directory_bookmark.g.dart';
 import 'package:fladder/util/custom_color_themes.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/tv_platform.dart';
 
 part 'client_settings_model.freezed.dart';
 part 'client_settings_model.g.dart';
@@ -44,16 +45,16 @@ enum LowResourceMode {
   off;
 
   bool isActive(bool lowResourceDevice) => switch (this) {
-        LowResourceMode.auto => lowResourceDevice,
-        LowResourceMode.on => true,
-        LowResourceMode.off => false,
-      };
+    LowResourceMode.auto => lowResourceDevice,
+    LowResourceMode.on => true,
+    LowResourceMode.off => false,
+  };
 
   String label(BuildContext context) => switch (this) {
-        LowResourceMode.auto => context.localized.lowResourceModeAuto,
-        LowResourceMode.on => context.localized.enabled,
-        LowResourceMode.off => context.localized.disabled,
-      };
+    LowResourceMode.auto => context.localized.lowResourceModeAuto,
+    LowResourceMode.on => context.localized.enabled,
+    LowResourceMode.off => context.localized.disabled,
+  };
 }
 
 enum BackgroundType {
@@ -64,10 +65,10 @@ enum BackgroundType {
   const BackgroundType();
 
   double get opacityValues => switch (this) {
-        BackgroundType.disabled => 1.0,
-        BackgroundType.enabled => 0.75,
-        BackgroundType.blurred => 0.75,
-      };
+    BackgroundType.disabled => 1.0,
+    BackgroundType.enabled => 0.75,
+    BackgroundType.blurred => 0.75,
+  };
 
   String label(BuildContext context) {
     return switch (this) {
@@ -127,7 +128,8 @@ abstract class ClientSettingsModel with _$ClientSettingsModel {
       transcodeDownloadModel: TranscodeDownloadModel.fromDefaults(),
       blurPlaceHolders: !lightweightDefaults,
       backgroundImage: lightweightDefaults ? BackgroundType.disabled : BackgroundType.blurred,
-      themeMode: leanBackMode ? ThemeMode.dark : ThemeMode.system,
+      // TV UIs are dark; the TV web engines disagree on prefers-color-scheme (Tizen light, webOS dark).
+      themeMode: leanBackMode || tvPlatform != TvPlatform.none ? ThemeMode.dark : ThemeMode.system,
       enableBlurEffects: !lightweightDefaults,
       useTVExpandedLayout: false,
       dynamicPosterColors: !lightweightDefaults,
@@ -192,11 +194,7 @@ class LocaleConvert implements JsonConverter<Locale?, String?> {
       return null;
     }
 
-    return Locale.fromSubtags(
-      languageCode: languageCode,
-      scriptCode: scriptCode,
-      countryCode: countryCode,
-    );
+    return Locale.fromSubtags(languageCode: languageCode, scriptCode: scriptCode, countryCode: countryCode);
   }
 
   @override
@@ -208,33 +206,18 @@ class LocaleConvert implements JsonConverter<Locale?, String?> {
 class Vector2 {
   final double x;
   final double y;
-  const Vector2({
-    required this.x,
-    required this.y,
-  });
+  const Vector2({required this.x, required this.y});
 
-  Vector2 copyWith({
-    double? x,
-    double? y,
-  }) {
-    return Vector2(
-      x: x ?? this.x,
-      y: y ?? this.y,
-    );
+  Vector2 copyWith({double? x, double? y}) {
+    return Vector2(x: x ?? this.x, y: y ?? this.y);
   }
 
   Map<String, dynamic> toMap() {
-    return <String, dynamic>{
-      'x': x,
-      'y': y,
-    };
+    return <String, dynamic>{'x': x, 'y': y};
   }
 
   factory Vector2.fromMap(Map<String, dynamic> map) {
-    return Vector2(
-      x: map['x'] as double,
-      y: map['y'] as double,
-    );
+    return Vector2(x: map['x'] as double, y: map['y'] as double);
   }
 
   String toJson() => json.encode(toMap());
@@ -260,27 +243,28 @@ class Vector2 {
 }
 
 Map<GlobalHotKeys, KeyCombination> get _defaultGlobalHotKeys => switch (defaultTargetPlatform) {
-      TargetPlatform.macOS => {
-          for (var hotKey in GlobalHotKeys.values)
-            hotKey: switch (hotKey) {
-              GlobalHotKeys.toggleSideBar => KeyCombination(key: LogicalKeyboardKey.keyQ),
-              GlobalHotKeys.search =>
-                KeyCombination(key: LogicalKeyboardKey.keyK, modifier: LogicalKeyboardKey.superKey),
-              GlobalHotKeys.closeWindow =>
-                KeyCombination(key: LogicalKeyboardKey.keyW, modifier: LogicalKeyboardKey.superKey),
-              GlobalHotKeys.exit => KeyCombination(key: LogicalKeyboardKey.keyQ, modifier: LogicalKeyboardKey.superKey),
-            },
-        },
-      _ => {
-          for (var hotKey in GlobalHotKeys.values)
-            hotKey: switch (hotKey) {
-              GlobalHotKeys.toggleSideBar => KeyCombination(key: LogicalKeyboardKey.keyQ),
-              GlobalHotKeys.search =>
-                KeyCombination(key: LogicalKeyboardKey.keyK, modifier: LogicalKeyboardKey.controlLeft),
-              GlobalHotKeys.closeWindow =>
-                KeyCombination(key: LogicalKeyboardKey.keyW, modifier: LogicalKeyboardKey.controlLeft),
-              GlobalHotKeys.exit =>
-                KeyCombination(key: LogicalKeyboardKey.keyQ, modifier: LogicalKeyboardKey.controlLeft),
-            },
-        }
-    };
+  TargetPlatform.macOS => {
+    for (var hotKey in GlobalHotKeys.values)
+      hotKey: switch (hotKey) {
+        GlobalHotKeys.toggleSideBar => KeyCombination(key: LogicalKeyboardKey.keyQ),
+        GlobalHotKeys.search => KeyCombination(key: LogicalKeyboardKey.keyK, modifier: LogicalKeyboardKey.superKey),
+        GlobalHotKeys.closeWindow => KeyCombination(
+          key: LogicalKeyboardKey.keyW,
+          modifier: LogicalKeyboardKey.superKey,
+        ),
+        GlobalHotKeys.exit => KeyCombination(key: LogicalKeyboardKey.keyQ, modifier: LogicalKeyboardKey.superKey),
+      },
+  },
+  _ => {
+    for (var hotKey in GlobalHotKeys.values)
+      hotKey: switch (hotKey) {
+        GlobalHotKeys.toggleSideBar => KeyCombination(key: LogicalKeyboardKey.keyQ),
+        GlobalHotKeys.search => KeyCombination(key: LogicalKeyboardKey.keyK, modifier: LogicalKeyboardKey.controlLeft),
+        GlobalHotKeys.closeWindow => KeyCombination(
+          key: LogicalKeyboardKey.keyW,
+          modifier: LogicalKeyboardKey.controlLeft,
+        ),
+        GlobalHotKeys.exit => KeyCombination(key: LogicalKeyboardKey.keyQ, modifier: LogicalKeyboardKey.controlLeft),
+      },
+  },
+};
