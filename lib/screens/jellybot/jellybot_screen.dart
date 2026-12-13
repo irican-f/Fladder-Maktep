@@ -3,146 +3,149 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
+import 'package:fladder/providers/jellybot_tab_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/settings/settings_list_tile.dart';
-import 'package:fladder/screens/settings/settings_scaffold.dart';
+import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
+import 'package:fladder/screens/jellybot/widgets/jellybot_my_adds_view.dart';
+import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/theme_extensions.dart';
+import 'package:fladder/util/router_extension.dart';
 
+/// JellyBot (spec §6): underline tabs Ajouter / Mes ajouts, notifications, and Administration for admins.
 @RoutePage()
-class JellybotScreen extends ConsumerStatefulWidget {
+class JellybotScreen extends ConsumerWidget {
   const JellybotScreen({super.key});
 
   @override
-  ConsumerState<JellybotScreen> createState() => _JellybotScreenState();
-}
-
-class _JellybotScreenState extends ConsumerState<JellybotScreen> {
-  final scrollController = ScrollController();
-
-  @override
-  Widget build(BuildContext context) {
-    return AutoTabsRouter(
-      builder: (context, content) {
-        checkForNullIndex(context);
-        return PopScope(
-          canPop: context.tabsRouter.activeIndex == 0 || AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual,
-          onPopInvokedWithResult: (didPop, result) {
-            if (!didPop) {
-              context.tabsRouter.setActiveIndex(0);
-            }
-          },
-          child: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
-              ? Card(elevation: 0, child: Stack(children: [_leftPane(context), content]))
-              : Row(
-                  mainAxisSize: MainAxisSize.max,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ref.watch(jellybotActiveTabProvider);
+    final tabs = ref.read(jellybotActiveTabProvider.notifier);
+    return NestedScaffold(
+      body: Padding(
+        padding: AdaptiveLayout.adaptivePadding(context).copyWith(top: MediaQuery.paddingOf(context).top + 8),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              JellybotTabsHeader(current: tab, onSelect: tabs.select),
+              Expanded(
+                child: IndexedStack(
+                  index: tab.index,
                   children: [
-                    Expanded(flex: 2, child: _leftPane(context)),
-                    Expanded(flex: 3, child: content),
+                    JellybotAddView(onViewMyAdds: () => tabs.select(JellybotTab.myAdds)),
+                    // Mounted only while shown: its 30 s refresh runs only then.
+                    if (tab == JellybotTab.myAdds)
+                      JellybotMyAddsView(onAdd: () => tabs.select(JellybotTab.add))
+                    else
+                      const SizedBox.shrink(),
                   ],
                 ),
-        );
-      },
-    );
-  }
-
-  void checkForNullIndex(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final currentIndex = context.tabsRouter.activeIndex;
-      if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual && currentIndex == 0) {
-        context.tabsRouter.setActiveIndex(1);
-      }
-    });
-  }
-
-  Widget _leftPane(BuildContext context) {
-    void navigateTo(PageRouteInfo route) => context.tabsRouter.navigate(route);
-
-    bool containsRoute(PageRouteInfo route) =>
-        AdaptiveLayout.layoutModeOf(context) == LayoutMode.dual && context.tabsRouter.current.name == route.routeName;
-
-    final isAdmin = ref.watch(userProvider.select((value) => value?.policy?.isAdministrator ?? false));
-    final unread = ref.watch(jellybotUnreadNotificationsProvider).value ?? 0;
-
-    return Padding(
-      padding: EdgeInsets.only(left: AdaptiveLayout.of(context).sideBarWidth),
-      child: Container(
-        color: context.colors.surface,
-        child: SettingsScaffold(
-          label: context.localized.jellybot,
-          scrollController: scrollController,
-          showBackButtonNested: true,
-          items: [
-            SettingsListTile(
-              label: Text(context.localized.notifications),
-              subLabel: Text(
-                unread > 0
-                    ? context.localized.jellybotUnreadCount(unread)
-                    : context.localized.jellybotNotificationsDesc,
-              ),
-              autoFocus: true,
-              selected: containsRoute(const JellybotNotificationsRoute()),
-              icon: unread > 0 ? IconsaxPlusBold.notification : IconsaxPlusLinear.notification,
-              onTap: () => navigateTo(const JellybotNotificationsRoute()),
-            ),
-            SettingsListTile(
-              label: Text(context.localized.jellybotProviderSearch),
-              subLabel: Text(context.localized.jellybotProviderSearchDesc),
-              selected: containsRoute(JellybotProviderSearchRoute()),
-              icon: IconsaxPlusLinear.search_normal,
-              onTap: () => navigateTo(JellybotProviderSearchRoute()),
-            ),
-            SettingsListTile(
-              label: Text(context.localized.jellybotCrawlLinks),
-              subLabel: Text(context.localized.jellybotCrawlLinksDesc),
-              selected: containsRoute(const JellybotCrawlLinksRoute()),
-              icon: IconsaxPlusLinear.link_21,
-              onTap: () => navigateTo(const JellybotCrawlLinksRoute()),
-            ),
-            SettingsListTile(
-              label: Text(context.localized.jellybotDownloads),
-              subLabel: Text(context.localized.jellybotDownloadsDesc),
-              selected: containsRoute(const JellybotDownloadsRoute()),
-              icon: IconsaxPlusLinear.arrow_down_2,
-              onTap: () => navigateTo(const JellybotDownloadsRoute()),
-            ),
-            if (isAdmin) ...[
-              SettingsListTile(
-                label: Text(context.localized.jellybotApiClients),
-                subLabel: Text(context.localized.jellybotApiClientsDesc),
-                selected: containsRoute(const JellybotApiClientsRoute()),
-                icon: IconsaxPlusLinear.cloud,
-                onTap: () => navigateTo(const JellybotApiClientsRoute()),
-              ),
-              SettingsListTile(
-                label: Text(context.localized.jellybotProvidersManage),
-                subLabel: Text(context.localized.jellybotProvidersManageDesc),
-                selected: containsRoute(const JellybotProvidersRoute()),
-                icon: IconsaxPlusLinear.global_edit,
-                onTap: () => navigateTo(const JellybotProvidersRoute()),
-              ),
-              SettingsListTile(
-                label: Text(context.localized.jellybotLiveTvSource),
-                subLabel: Text(context.localized.jellybotLiveTvSourceDesc),
-                selected: containsRoute(const JellybotLiveTvSourceRoute()),
-                icon: IconsaxPlusLinear.monitor,
-                onTap: () => navigateTo(const JellybotLiveTvSourceRoute()),
               ),
             ],
-            SettingsListTile(
-              label: Text(context.localized.jellybotAdmin),
-              subLabel: Text(context.localized.jellybotAdminDesc),
-              selected: containsRoute(const JellybotAdminRoute()),
-              icon: IconsaxPlusLinear.setting_2,
-              onTap: () => navigateTo(const JellybotAdminRoute()),
-            ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Ajouter / Mes ajouts underline tabs (round 1 library header style), notifications and, for admins only, the
+/// Administration link at the right.
+class JellybotTabsHeader extends ConsumerWidget {
+  final JellybotTab current;
+  final ValueChanged<JellybotTab> onSelect;
+  const JellybotTabsHeader({required this.current, required this.onSelect, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.localized;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isAdmin = ref.watch(userProvider.select((value) => value?.policy?.isAdministrator));
+    final unread = ref.watch(jellybotUnreadNotificationsProvider).value ?? 0;
+    final compact = AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
+
+    final myAddsCount = ref.watch(jellybotMyAddsBadgeProvider);
+
+    Widget tab(JellybotTab value, String label, {int count = 0}) {
+      final selected = value == current;
+      return Semantics(
+        selected: selected,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(width: 3, color: selected ? scheme.primary : Colors.transparent)),
+          ),
+          child: TextButton(
+            autofocus: false,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              foregroundColor: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+              textStyle: theme.textTheme.titleLarge?.copyWith(fontWeight: selected ? FontWeight.w600 : FontWeight.w500),
+            ),
+            onPressed: () => onSelect(value),
+            child: Badge(
+              isLabelVisible: count > 0,
+              label: Text('$count'),
+              offset: const Offset(14, -6),
+              child: Text(label),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) ?context.router.backButton(),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    tab(JellybotTab.add, l10n.jellybotTabAdd),
+                    tab(JellybotTab.myAdds, l10n.jellybotTabMyAdds, count: myAddsCount),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: l10n.notifications,
+              onPressed: () => context.router.push(const JellybotNotificationsRoute()),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                child: Icon(unread > 0 ? IconsaxPlusBold.notification : IconsaxPlusLinear.notification),
+              ),
+            ),
+            if (canSeeJellybotAdministration(isAdministrator: isAdmin))
+              compact
+                  ? IconButton(
+                      tooltip: l10n.jellybotAdministration,
+                      onPressed: () => context.router.push(const JellybotAdministrationRoute()),
+                      icon: const Icon(IconsaxPlusLinear.setting_2),
+                    )
+                  : TextButton.icon(
+                      style: TextButton.styleFrom(foregroundColor: scheme.onSurfaceVariant),
+                      onPressed: () => context.router.push(const JellybotAdministrationRoute()),
+                      icon: const Icon(IconsaxPlusLinear.setting_2, size: 18),
+                      label: Text(l10n.jellybotAdministration),
+                    ),
+          ],
+        ),
+        Divider(height: 1, thickness: 1, color: scheme.outlineVariant.withAlpha(90)),
+      ],
     );
   }
 }

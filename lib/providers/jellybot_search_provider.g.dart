@@ -276,3 +276,62 @@ abstract class _$JellybotSearchController
     return element.handleCreate(ref, build);
   }
 }
+
+/// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
+
+@ProviderFor(JellybotAddAdvancedSearch)
+final jellybotAddAdvancedSearchProvider = JellybotAddAdvancedSearchProvider._();
+
+/// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
+final class JellybotAddAdvancedSearchProvider
+    extends $NotifierProvider<JellybotAddAdvancedSearch, bool> {
+  /// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
+  JellybotAddAdvancedSearchProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'jellybotAddAdvancedSearchProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$jellybotAddAdvancedSearchHash();
+
+  @$internal
+  @override
+  JellybotAddAdvancedSearch create() => JellybotAddAdvancedSearch();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$jellybotAddAdvancedSearchHash() =>
+    r'faf28c31aa917fac97eb19d2ff42d4de53e363e2';
+
+/// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
+
+abstract class _$JellybotAddAdvancedSearch extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

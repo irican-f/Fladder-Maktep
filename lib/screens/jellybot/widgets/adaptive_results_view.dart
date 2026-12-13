@@ -12,12 +12,16 @@ class AdaptiveResultsView extends StatelessWidget {
   final List<IProvider?>? itemProviders;
   final void Function(ProviderSearchItemDto) onAdd;
 
+  /// Inset from the page edges; 0 where the page already pads its content (Ajouter).
+  final double horizontalPadding;
+
   const AdaptiveResultsView({
     super.key,
     required this.items,
     required this.provider,
     this.itemProviders,
     required this.onAdd,
+    this.horizontalPadding = 16,
   });
 
   int _crossAxisCountFor(BuildContext context) {
@@ -34,7 +38,7 @@ class AdaptiveResultsView extends StatelessWidget {
 
     if (crossAxisCount == 1) {
       return SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) => SearchResultCard(
@@ -49,7 +53,7 @@ class AdaptiveResultsView extends StatelessWidget {
     }
 
     return SliverPadding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: crossAxisCount,

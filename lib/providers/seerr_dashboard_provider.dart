@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
 import 'package:fladder/models/seerr/seerr_item_models.dart';
+import 'package:fladder/providers/seerr/seerr_failure.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/seerr_service_provider.dart';
 import 'package:fladder/providers/seerr_user_provider.dart';
@@ -19,8 +20,17 @@ class SeerrDashboard extends _$SeerrDashboard {
 
   SeerrService get api => ref.read(seerrApiProvider);
 
+  /// First failure of the fetch in progress; rows that fail stay empty, the screen only reports it when all are.
+  Object? _failure;
+
   Future<void> fetchDashboard() async {
-    await ref.read(seerrUserProvider.notifier).refreshUser();
+    _failure = null;
+    state = state.copyWith(loading: true);
+    try {
+      await ref.read(seerrUserProvider.notifier).refreshUser();
+    } catch (e) {
+      _failed(e);
+    }
     await Future.wait([
       fetchRecentlyAdded(),
       fetchRecentRequests(),
@@ -30,7 +40,14 @@ class SeerrDashboard extends _$SeerrDashboard {
       fetchExpectedMovies(),
       fetchExpectedSeries(),
     ]);
+    if (!ref.mounted) {
+      return;
+    }
+    final failure = _failure;
+    state = state.copyWith(loading: false, error: () => state.isEmpty ? failure : null);
   }
+
+  void _failed(Object error) => _failure ??= error;
 
   Future<void> fetchRecentlyAdded() async {
     try {
@@ -40,14 +57,10 @@ class SeerrDashboard extends _$SeerrDashboard {
         return;
       }
 
-      final response = await api.media(
-        filter: MediaFilter.allavailable,
-        take: 10,
-        sort: MediaSort.mediaadded,
-        skip: 0,
-      );
+      final response = await api.media(filter: MediaFilter.allavailable, take: 10, sort: MediaSort.mediaadded, skip: 0);
 
-      if (!response.isSuccessful || response.body == null) {
+      throwIfSeerrFailed(response);
+      if (response.body == null) {
         return;
       }
 
@@ -55,8 +68,8 @@ class SeerrDashboard extends _$SeerrDashboard {
       final posters = await _postersFrom(media, _posterForMedia);
 
       state = state.copyWith(recentlyAdded: posters);
-    } catch (_) {
-      return;
+    } catch (e) {
+      _failed(e);
     }
   }
 
@@ -70,7 +83,8 @@ class SeerrDashboard extends _$SeerrDashboard {
         sortDirection: SortDirection.desc,
       );
 
-      if (!response.isSuccessful || response.body == null) {
+      throwIfSeerrFailed(response);
+      if (response.body == null) {
         return;
       }
 
@@ -78,8 +92,8 @@ class SeerrDashboard extends _$SeerrDashboard {
       final items = await _postersFrom(requests, _posterForRequest);
 
       state = state.copyWith(recentRequests: items);
-    } catch (_) {
-      return;
+    } catch (e) {
+      _failed(e);
     }
   }
 
@@ -138,10 +152,7 @@ class SeerrDashboard extends _$SeerrDashboard {
       }
     }
 
-    return poster.copyWith(
-      requestedBy: processedUser,
-      requestedSeasons: requestedSeasons,
-    );
+    return poster.copyWith(requestedBy: processedUser, requestedSeasons: requestedSeasons);
   }
 
   Future<void> _safeSet(
@@ -151,8 +162,8 @@ class SeerrDashboard extends _$SeerrDashboard {
     try {
       final items = await load();
       state = apply(items);
-    } catch (_) {
-      return;
+    } catch (e) {
+      _failed(e);
     }
   }
 

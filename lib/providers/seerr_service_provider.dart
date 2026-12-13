@@ -9,6 +9,7 @@ import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
 import 'package:fladder/models/seerr/seerr_item_models.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/seerr/seerr_failure.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/seerr/seerr_chopper_service.dart';
 import 'package:fladder/seerr/seerr_models.dart';
@@ -112,15 +113,17 @@ class SeerrService {
     final results = response.body?.results ?? [];
     final serverUrl = ref.read(userProvider)?.seerrCredentials?.serverUrl;
 
-    return results.map((user) {
-      final avatar = user.avatar;
-      if (avatar == null || avatar.isEmpty) return user;
+    return results
+        .map((user) {
+          final avatar = user.avatar;
+          if (avatar == null || avatar.isEmpty) return user;
 
-      final resolvedAvatar = resolveServerUrl(path: avatar, serverUrl: serverUrl);
-      if (resolvedAvatar == avatar) return user;
+          final resolvedAvatar = resolveServerUrl(path: avatar, serverUrl: serverUrl);
+          if (resolvedAvatar == avatar) return user;
 
-      return user.copyWith(avatar: resolvedAvatar);
-    }).toList(growable: false);
+          return user.copyWith(avatar: resolvedAvatar);
+        })
+        .toList(growable: false);
   }
 
   Future<SeerrUserQuota?> userQuota({required int userId}) async {
@@ -172,8 +175,9 @@ class SeerrService {
     final tmdbId = credit.id ?? credit.mediaInfo?.tmdbId;
     if (tmdbId == null) return null;
 
-    final title =
-        type == SeerrMediaType.tvshow ? (credit.name ?? credit.title ?? '') : (credit.title ?? credit.name ?? '');
+    final title = type == SeerrMediaType.tvshow
+        ? (credit.name ?? credit.title ?? '')
+        : (credit.title ?? credit.name ?? '');
     if (title.isEmpty) return null;
 
     String? releaseYear;
@@ -189,9 +193,7 @@ class SeerrService {
       title: title,
       overview: credit.overview ?? '',
       posterUrl: resolveImageUrl(path: credit.internalPosterPath),
-      backdropUrl: resolveImageUrl(
-        path: credit.internalBackdropPath,
-      ),
+      backdropUrl: resolveImageUrl(path: credit.internalBackdropPath),
       mediaStatus: credit.mediaInfo?.mediaStatus,
       mediaInfo: credit.mediaInfo,
       releaseYear: releaseYear,
@@ -301,18 +303,11 @@ class SeerrService {
     return _api.getTvDetails(tvId, language: language);
   }
 
-  Future<Response<SeerrSeasonDetails>> seasonDetails({
-    required int tvId,
-    required int seasonNumber,
-    String? language,
-  }) {
+  Future<Response<SeerrSeasonDetails>> seasonDetails({required int tvId, required int seasonNumber, String? language}) {
     return _api.getSeasonDetails(tvId, seasonNumber, language: language);
   }
 
-  Future<Response<SeerrCombinedCreditsResponse>> personCombinedCredits({
-    required int personId,
-    String? language,
-  }) {
+  Future<Response<SeerrCombinedCreditsResponse>> personCombinedCredits({required int personId, String? language}) {
     return _api.getPersonCombinedCredits(personId, language: language);
   }
 
@@ -334,22 +329,13 @@ class SeerrService {
     );
   }
 
-  Future<Response<SeerrMediaResponse>> media({
-    int? take,
-    int? skip,
-    MediaFilter? filter,
-    MediaSort? sort,
-  }) {
-    return _api.getMedia(
-      take: take,
-      skip: skip,
-      filter: filter?.value,
-      sort: sort?.value,
-    );
+  Future<Response<SeerrMediaResponse>> media({int? take, int? skip, MediaFilter? filter, MediaSort? sort}) {
+    return _api.getMedia(take: take, skip: skip, filter: filter?.value, sort: sort?.value);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverTrending({int? page, String? language}) async {
     final response = await _api.getDiscoverTrending(page: page, language: language);
+    throwIfSeerrFailed(response);
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
@@ -407,6 +393,7 @@ class SeerrService {
       language: language,
       sortBy: SeerrSortBy.popularityDesc.valueForMode(SeerrSearchMode.discoverMovies),
     );
+    throwIfSeerrFailed(response);
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
@@ -417,35 +404,32 @@ class SeerrService {
       language: language,
       sortBy: SeerrSortBy.popularityDesc.valueForMode(SeerrSearchMode.discoverTv),
     );
+    throwIfSeerrFailed(response);
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverExpectedMovies({int? page, String? language}) async {
     final response = await _api.getDiscoverMoviesUpcoming(page: page, language: language);
+    throwIfSeerrFailed(response);
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
   Future<List<SeerrDashboardPosterModel>> discoverExpectedSeries({int? page, String? language}) async {
     final response = await _api.getDiscoverTvUpcoming(page: page, language: language);
+    throwIfSeerrFailed(response);
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
-  Future<List<SeerrDashboardPosterModel>> discoverRelatedMovies({
-    required int tmdbId,
-    String? language,
-  }) async {
+  Future<List<SeerrDashboardPosterModel>> discoverRelatedMovies({required int tmdbId, String? language}) async {
     final response = await _api.getMovieSimilar(tmdbId, language: language);
     final results = response.body?.results ?? const <SeerrDiscoverItem>[];
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
-  Future<List<SeerrDashboardPosterModel>> discoverRelatedSeries({
-    required int tmdbId,
-    String? language,
-  }) async {
+  Future<List<SeerrDashboardPosterModel>> discoverRelatedSeries({required int tmdbId, String? language}) async {
     final isOffline = ref.read(offlineStateProvider);
     if (isOffline) return [];
     final response = await _api.getTvSimilar(tmdbId, language: language);
@@ -453,10 +437,7 @@ class SeerrService {
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
-  Future<List<SeerrDashboardPosterModel>> discoverRecommendedMovies({
-    required int tmdbId,
-    String? language,
-  }) async {
+  Future<List<SeerrDashboardPosterModel>> discoverRecommendedMovies({required int tmdbId, String? language}) async {
     final isOffline = ref.read(offlineStateProvider);
     if (isOffline) return [];
     final response = await _api.getMovieRecommendations(tmdbId, language: language);
@@ -464,10 +445,7 @@ class SeerrService {
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
-  Future<List<SeerrDashboardPosterModel>> discoverRecommendedSeries({
-    required int tmdbId,
-    String? language,
-  }) async {
+  Future<List<SeerrDashboardPosterModel>> discoverRecommendedSeries({required int tmdbId, String? language}) async {
     final isOffline = ref.read(offlineStateProvider);
     if (isOffline) return [];
     final response = await _api.getTvRecommendations(tmdbId, language: language);
@@ -475,25 +453,14 @@ class SeerrService {
     return results.map(_posterFromDiscoverItem).whereType<SeerrDashboardPosterModel>().toList(growable: false);
   }
 
-  Future<Response<SeerrRequestsResponse>> myRequests({
-    int? take,
-    int? skip,
-  }) async {
+  Future<Response<SeerrRequestsResponse>> myRequests({int? take, int? skip}) async {
     final meResponse = await me();
     if (!meResponse.isSuccessful) {
-      return Response(
-        meResponse.base,
-        null,
-        error: meResponse.error ?? 'Failed to fetch Seerr user',
-      );
+      return Response(meResponse.base, null, error: meResponse.error ?? 'Failed to fetch Seerr user');
     }
     final userId = meResponse.body?.id;
     if (userId == null) {
-      return Response(
-        meResponse.base,
-        null,
-        error: 'No user id returned by Seerr',
-      );
+      return Response(meResponse.base, null, error: 'No user id returned by Seerr');
     }
 
     return _api.getUserRequests(userId, take: take, skip: skip);
@@ -625,24 +592,23 @@ class SeerrService {
     String? certification,
     String? certificationCountry,
     String? certificationMode,
-  }) =>
-      _api.getDiscoverMovies(
-        page: page,
-        sortBy: sortBy,
-        genre: genre,
-        studio: studio,
-        primaryReleaseDateGte: primaryReleaseDateGte,
-        primaryReleaseDateLte: primaryReleaseDateLte,
-        voteAverageGte: voteAverageGte,
-        voteAverageLte: voteAverageLte,
-        withRuntimeGte: withRuntimeGte,
-        withRuntimeLte: withRuntimeLte,
-        watchRegion: watchRegion,
-        watchProviders: watchProviders,
-        certification: certification,
-        certificationCountry: certificationCountry,
-        certificationMode: certificationMode,
-      );
+  }) => _api.getDiscoverMovies(
+    page: page,
+    sortBy: sortBy,
+    genre: genre,
+    studio: studio,
+    primaryReleaseDateGte: primaryReleaseDateGte,
+    primaryReleaseDateLte: primaryReleaseDateLte,
+    voteAverageGte: voteAverageGte,
+    voteAverageLte: voteAverageLte,
+    withRuntimeGte: withRuntimeGte,
+    withRuntimeLte: withRuntimeLte,
+    watchRegion: watchRegion,
+    watchProviders: watchProviders,
+    certification: certification,
+    certificationCountry: certificationCountry,
+    certificationMode: certificationMode,
+  );
 
   Future<Response<SeerrDiscoverResponse>> discoverTv({
     int? page,
@@ -654,36 +620,31 @@ class SeerrService {
     double? voteAverageLte,
     String? watchRegion,
     String? watchProviders,
-  }) =>
-      _api.getDiscoverTv(
-        page: page,
-        sortBy: sortBy,
-        genre: genre,
-        firstAirDateGte: firstAirDateGte,
-        firstAirDateLte: firstAirDateLte,
-        voteAverageGte: voteAverageGte,
-        voteAverageLte: voteAverageLte,
-        watchRegion: watchRegion,
-        watchProviders: watchProviders,
-      );
+  }) => _api.getDiscoverTv(
+    page: page,
+    sortBy: sortBy,
+    genre: genre,
+    firstAirDateGte: firstAirDateGte,
+    firstAirDateLte: firstAirDateLte,
+    voteAverageGte: voteAverageGte,
+    voteAverageLte: voteAverageLte,
+    watchRegion: watchRegion,
+    watchProviders: watchProviders,
+  );
 
-  Future<Response<SeerrDiscoverResponse>> search({
-    required String query,
-    int? page,
-    String? language,
-  }) =>
+  Future<Response<SeerrDiscoverResponse>> search({required String query, int? page, String? language}) =>
       _api.search(query: query, page: page, language: language);
 
-  Future<Response<SeerrSearchCompanyResponse>> searchCompany({
-    required String query,
-    int? page,
-  }) =>
+  Future<Response<SeerrSearchCompanyResponse>> searchCompany({required String query, int? page}) =>
       _api.searchCompany(query: query, page: page);
 
   SeerrDashboardPosterModel? posterFromDiscoverItem(SeerrDiscoverItem item) => _posterFromDiscoverItem(item);
 
-  Future<String> authenticateLocal(
-      {required String email, required String password, Map<String, String>? headers}) async {
+  Future<String> authenticateLocal({
+    required String email,
+    required String password,
+    Map<String, String>? headers,
+  }) async {
     final response = await _api.authenticateLocal(
       SeerrAuthLocalBody(email: email, password: password),
       headers: headers,
@@ -698,16 +659,22 @@ class SeerrService {
     return cookie;
   }
 
-  Future<String> authenticateJellyfin(
-      {required String username, required String password, Map<String, String>? headers}) async {
+  Future<String> authenticateJellyfin({
+    required String username,
+    required String password,
+    Map<String, String>? headers,
+  }) async {
     final response = await _authenticateJellyfin(username: username, password: password, headers: headers);
     return _requireSessionCookie(response, label: 'Jellyfin');
   }
 
   Future<void> logout() async => await _api.logout();
 
-  Future<Response<dynamic>> _authenticateJellyfin(
-      {required String username, required String password, Map<String, String>? headers}) async {
+  Future<Response<dynamic>> _authenticateJellyfin({
+    required String username,
+    required String password,
+    Map<String, String>? headers,
+  }) async {
     var response = await _api.authenticateJellyfin(
       SeerrAuthJellyfinBody(username: username, password: password),
       headers: headers,
@@ -715,11 +682,7 @@ class SeerrService {
 
     if (!response.isSuccessful && _shouldRetryWithHostname(response)) {
       response = await _api.authenticateJellyfin(
-        SeerrAuthJellyfinBody(
-          username: username,
-          password: password,
-          hostname: Platform.localHostname,
-        ),
+        SeerrAuthJellyfinBody(username: username, password: password, hostname: Platform.localHostname),
         headers: headers,
       );
     }

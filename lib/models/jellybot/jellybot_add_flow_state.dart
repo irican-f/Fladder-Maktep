@@ -36,5 +36,12 @@ abstract class JellybotAddFlowState with _$JellybotAddFlowState {
     AddFlowFailure? failure,
     String? failureDetail,
     @Default(false) bool hasRetriedExpiredToken,
+
+    /// Set when the flow adds a grouped search title (Ajouter): the summary confirm comes first, then the release
+    /// is previewed and committed in one go. Null for an admin's pick from "Autres versions" (today's flow).
+    AddTitleDto? group,
+
+    /// Poster sent to confirm-add, shown later in Mes ajouts.
+    String? posterUrl,
   }) = _JellybotAddFlowState;
 }

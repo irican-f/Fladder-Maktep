@@ -211,6 +211,7 @@ final class _$Jellybot extends Jellybot {
 
   @override
   Future<Response<ExtractMediaResponse>> _apiCrawlLinksPost({
+    String? xJellyfinToken,
     required ExtractMediaRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -228,12 +229,16 @@ it to confirm-add to commit the link.''',
     ),
   }) {
     final Uri $url = Uri.parse('/api/crawl-links');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
     final $body = body;
     final Request $request = Request(
       'POST',
       $url,
       client.baseUrl,
       body: $body,
+      headers: $headers,
       tag: swaggerMetaData,
     );
     return client.send<ExtractMediaResponse, ExtractMediaResponse>($request);
@@ -267,6 +272,7 @@ it to confirm-add to commit the link.''',
 
   @override
   Future<Response<ExtractMediaResponse>> _apiCrawlLinksSelectSeasonPost({
+    String? xJellyfinToken,
     required SelectSeasonRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -282,12 +288,16 @@ when the initial extraction returned requiresSeasonSelection = true.''',
     ),
   }) {
     final Uri $url = Uri.parse('/api/crawl-links/select-season');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
     final $body = body;
     final Request $request = Request(
       'POST',
       $url,
       client.baseUrl,
       body: $body,
+      headers: $headers,
       tag: swaggerMetaData,
     );
     return client.send<ExtractMediaResponse, ExtractMediaResponse>($request);
@@ -295,6 +305,7 @@ when the initial extraction returned requiresSeasonSelection = true.''',
 
   @override
   Future<Response<CrawlLinkDto>> _apiCrawlLinksConfirmAddPost({
+    String? xJellyfinToken,
     required ExtractMediaConfirmationRequest? body,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -310,12 +321,16 @@ passing the addToken from that response.''',
     ),
   }) {
     final Uri $url = Uri.parse('/api/crawl-links/confirm-add');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
     final $body = body;
     final Request $request = Request(
       'POST',
       $url,
       client.baseUrl,
       body: $body,
+      headers: $headers,
       tag: swaggerMetaData,
     );
     return client.send<CrawlLinkDto, CrawlLinkDto>($request);
@@ -1353,5 +1368,100 @@ passing the addToken from that response.''',
       tag: swaggerMetaData,
     );
     return client.send<List<TopTitleDto>, TopTitleDto>($request);
+  }
+
+  @override
+  Future<Response<AddSearchResponseDto>> _apiAddSearchPost({
+    String? xJellyfinToken,
+    required AddSearchRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          '''Searches every provider and groups the results by title + year + type, with a poster, whether the title is
+already on the server and the release JellyBot would add. Release details and other versions: admins only.''',
+      operationId: 'Add_Search',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Add"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/add/search');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<AddSearchResponseDto, AddSearchResponseDto>($request);
+  }
+
+  @override
+  Future<Response<List<AdditionDto>>> _apiMeAdditionsGet({
+    bool? all,
+    String? xJellyfinToken,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          'The caller\'s additions of the last 60 days (everyone\'s with all=true), newest first.',
+      operationId: 'MyAdditions_GetAdditions',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["MyAdditions"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/me/additions');
+    final Map<String, dynamic> $params = <String, dynamic>{'all': all};
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<List<AdditionDto>, AdditionDto>($request);
+  }
+
+  @override
+  Future<Response<dynamic>> _apiMeAdditionsIdDelete({
+    required String? id,
+    String? xJellyfinToken,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          'Removes one of the caller\'s additions while it is still waiting or in problem.',
+      operationId: 'MyAdditions_RemoveAddition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["MyAdditions"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/me/additions/${id}');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final Request $request = Request(
+      'DELETE',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<dynamic, dynamic>($request);
   }
 }

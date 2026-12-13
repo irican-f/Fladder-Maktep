@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UpdatesModelAlist {
 
- List<ReleaseInfo> get lastRelease; Map<String, AlistReleaseExtras> get extras;
+ List<ReleaseInfo> get lastRelease; Map<String, AlistReleaseExtras> get extras; DateTime? get checkedAt;
 
 
 
@@ -24,7 +24,7 @@ mixin _$UpdatesModelAlist {
 @override
 String toString() {
   final _this = this as UpdatesModelAlist;
-  return 'UpdatesModelAlist(lastRelease: ${_this.lastRelease}, extras: ${_this.extras})';
+  return 'UpdatesModelAlist(lastRelease: ${_this.lastRelease}, extras: ${_this.extras}, checkedAt: ${_this.checkedAt})';
 }
 
 
@@ -111,10 +111,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ReleaseInfo> lastRelease,  Map<String, AlistReleaseExtras> extras)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<ReleaseInfo> lastRelease,  Map<String, AlistReleaseExtras> extras,  DateTime? checkedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UpdatesModelAlist() when $default != null:
-return $default(_that.lastRelease,_that.extras);case _:
+return $default(_that.lastRelease,_that.extras,_that.checkedAt);case _:
   return orElse();
 
 }
@@ -132,10 +132,10 @@ return $default(_that.lastRelease,_that.extras);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ReleaseInfo> lastRelease,  Map<String, AlistReleaseExtras> extras)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<ReleaseInfo> lastRelease,  Map<String, AlistReleaseExtras> extras,  DateTime? checkedAt)  $default,) {final _that = this;
 switch (_that) {
 case _UpdatesModelAlist():
-return $default(_that.lastRelease,_that.extras);case _:
+return $default(_that.lastRelease,_that.extras,_that.checkedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -152,10 +152,10 @@ return $default(_that.lastRelease,_that.extras);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ReleaseInfo> lastRelease,  Map<String, AlistReleaseExtras> extras)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<ReleaseInfo> lastRelease,  Map<String, AlistReleaseExtras> extras,  DateTime? checkedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _UpdatesModelAlist() when $default != null:
-return $default(_that.lastRelease,_that.extras);case _:
+return $default(_that.lastRelease,_that.extras,_that.checkedAt);case _:
   return null;
 
 }
@@ -167,7 +167,7 @@ return $default(_that.lastRelease,_that.extras);case _:
 
 
 class _UpdatesModelAlist extends UpdatesModelAlist {
-  const _UpdatesModelAlist({ List<ReleaseInfo> lastRelease = const [],  Map<String, AlistReleaseExtras> extras = const {}}): _lastRelease = lastRelease,_extras = extras,super._();
+  const _UpdatesModelAlist({ List<ReleaseInfo> lastRelease = const [],  Map<String, AlistReleaseExtras> extras = const {}, this.checkedAt}): _lastRelease = lastRelease,_extras = extras,super._();
   
 
  final  List<ReleaseInfo> _lastRelease;
@@ -184,6 +184,7 @@ class _UpdatesModelAlist extends UpdatesModelAlist {
   return EqualUnmodifiableMapView(_extras);
 }
 
+@override final  DateTime? checkedAt;
 
 
 
@@ -192,7 +193,7 @@ class _UpdatesModelAlist extends UpdatesModelAlist {
 
 @override
 String toString() {
-    return 'UpdatesModelAlist(lastRelease: $lastRelease, extras: $extras)';
+    return 'UpdatesModelAlist(lastRelease: $lastRelease, extras: $extras, checkedAt: $checkedAt)';
 }
 
 

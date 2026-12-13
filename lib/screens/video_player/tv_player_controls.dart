@@ -25,8 +25,10 @@ import 'package:fladder/screens/video_player/components/video_player_quality_con
 import 'package:fladder/screens/video_player/components/video_player_screenshot_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_player_seek_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_player_volume_indicator.dart';
+import 'package:fladder/screens/video_player/components/video_player_track_chips.dart';
 import 'package:fladder/screens/video_player/components/video_progress_bar.dart';
 import 'package:fladder/screens/video_player/components/video_volume_slider.dart';
+import 'package:fladder/screens/video_player/video_player_controls.dart' show StopPlaybackButton;
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/duration_extensions.dart';
 import 'package:fladder/util/input_handler.dart';
@@ -154,7 +156,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
           onPressed: () => ref.read(videoPlayerProvider).play(),
           isSelected: true,
           iconSize: 65,
-          tooltip: "Resume video",
+          tooltip: context.localized.playerPlay,
           icon: const Icon(IconsaxPlusBold.play),
         ),
       ),
@@ -203,18 +205,9 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                           ],
                         ),
                       ),
+                    if (channel == null) const Spacer(),
                     const SyncPlayBadge(),
-                    if (initInputDevice == InputDevice.touch)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Tooltip(
-                          message: context.localized.stop,
-                          child: IconButton(
-                            onPressed: () => closePlayer(),
-                            icon: const Icon(IconsaxPlusLinear.close_square),
-                          ),
-                        ),
-                      ),
+                    StopPlaybackButton(onPressed: closePlayer),
                   ],
                 ),
               ),
@@ -256,19 +249,23 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                         spacing: 4,
                         children: <Widget>[
                           IconButton(
+                            tooltip: context.localized.moreOptions,
                             onPressed: () => showVideoPlayerOptions(context, () => minimizePlayer(context)),
                             icon: const Icon(IconsaxPlusLinear.more),
                           ),
                           IconButton(
+                            tooltip: context.localized.playerChannelGuide,
                             onPressed: () => widget.showGuide(true),
                             icon: const Icon(IconsaxPlusBold.slider_vertical),
                           ),
+                          Flexible(child: VideoPlayerTrackChips(onOpened: resetTimer)),
                         ],
                       ),
                     ),
                     if (!isTvModel) ...[previousButton, seekBackwardButton(ref)],
                     IconButton.filledTonal(
                       iconSize: 38,
+                      tooltip: mediaPlayback.playing ? context.localized.playerPause : context.localized.playerPlay,
                       onPressed: () {
                         ref.read(videoPlayerProvider.notifier).userPlayOrPause();
                       },
@@ -281,14 +278,6 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         spacing: 8,
                         children: [
-                          if (initInputDevice == InputDevice.pointer || AdaptiveLayout.of(context).isDesktop)
-                            Tooltip(
-                              message: context.localized.stop,
-                              child: IconButton(
-                                onPressed: () => closePlayer(),
-                                icon: const Icon(IconsaxPlusLinear.close_square),
-                              ),
-                            ),
                           const Spacer(),
                           if (AdaptiveLayout.viewSizeOf(context) >= ViewSize.tablet &&
                               ref.read(videoPlayerProvider).hasPlayer) ...{
@@ -328,6 +317,8 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
         final playbackModel = ref.watch(playBackModel);
         final item = playbackModel?.item;
         final subLabel = currentProgram?.subLabel(context.localized);
+        // "Transcodage", "SDR HD": jargon for most users, shown only with the technical info setting.
+        final showTechnicalInfo = ref.watch(videoPlayerSettingsProvider.select((value) => value.showTechnicalInfo));
 
         // Calculate duration and position based on program times if available
         late Duration displayDuration;
@@ -385,7 +376,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                     maxLines: 2,
                   ),
                 ),
-                if (playbackModel.label(context) != null)
+                if (playbackModel.label(context) != null && showTechnicalInfo)
                   InkWell(
                     onTap: () => showVideoPlaybackInformation(context),
                     child: Card(
@@ -395,7 +386,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
                       ),
                     ),
                   ),
-                if (item?.streamModel?.mediaInfoTag != null) ...{
+                if (item?.streamModel?.mediaInfoTag != null && showTechnicalInfo) ...{
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -454,7 +445,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
       builder: (context, ref, child) {
         final previousVideo = ref.watch(playBackModel.select((value) => value?.previousVideo));
         return Tooltip(
-          message: previousVideo?.detailedName(context.localized) ?? "",
+          message: previousVideo?.detailedName(context.localized) ?? context.localized.previousVideo,
           textAlign: TextAlign.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -482,7 +473,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
       builder: (context, ref, child) {
         final nextVideo = ref.watch(playBackModel.select((value) => value?.nextVideo));
         return Tooltip(
-          message: nextVideo?.detailedName(context.localized) ?? "",
+          message: nextVideo?.detailedName(context.localized) ?? context.localized.nextVideo,
           textAlign: TextAlign.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -511,7 +502,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
     );
     return IconButton(
       onPressed: () => seekBack(ref, seconds: backwardSpeed),
-      tooltip: "-$backwardSpeed",
+      tooltip: context.localized.playerSeekBack(backwardSpeed),
       iconSize: 40,
       icon: Stack(
         alignment: Alignment.center,
@@ -532,7 +523,7 @@ class _TvPlayerControlsState extends ConsumerState<TvPlayerControls> {
     );
     return IconButton(
       onPressed: () => seekForward(ref, seconds: forwardSpeed),
-      tooltip: forwardSpeed.toString(),
+      tooltip: context.localized.playerSeekForward(forwardSpeed),
       iconSize: 40,
       icon: Stack(
         alignment: Alignment.center,

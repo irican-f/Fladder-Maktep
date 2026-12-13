@@ -15,6 +15,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/items/media_streams_model.dart';
+import 'package:fladder/models/playback/playback_error.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/transcode_playback_model.dart';
 import 'package:fladder/models/settings/subtitle_settings_model.dart';
@@ -48,6 +49,7 @@ class LibMPV extends BasePlayer {
   final List<StreamSubscription> _playerStreamSubs = [];
   Timer? _errorCheckTimer;
   Duration? _positionAtError;
+  Duration? _positionSinceError;
   double _preferredVolume = 100;
   int _crossfadeGeneration = 0;
   Timer? _fadeTimer;
@@ -178,8 +180,20 @@ class LibMPV extends BasePlayer {
       }),
       player.stream.buffering.listen((value) => setState(lastState.update(buffering: value))),
       player.stream.position.listen((value) {
-        // Progress after a fatal error means the player recovered (its own reload retry, a seek, a late start).
-        final recovered = lastState.error && value != _positionAtError;
+        // Forward progress after a fatal error means the player recovered (its own reload retry, a late start).
+        final positionAtError = _positionAtError;
+        final recovered =
+            lastState.error &&
+            positionAtError != null &&
+            hasPlaybackRecovered(
+              previousPosition: _positionSinceError,
+              position: value,
+              playing: lastState.playing,
+              buffering: lastState.buffering,
+            );
+        if (lastState.error && value != positionAtError) {
+          _positionSinceError = value;
+        }
         setState(lastState.update(position: value, error: recovered ? false : null));
       }),
       player.stream.duration.listen((value) => setState(lastState.update(duration: value))),
@@ -201,12 +215,19 @@ class LibMPV extends BasePlayer {
   void _onPlayerError(mpv.Player player, String message) {
     log('Player error: $message');
     final positionAtError = player.state.position;
-    final grace = player.state.buffering ? const Duration(seconds: 10) : const Duration(seconds: 3);
+    final grace = player.state.buffering ? playbackErrorBufferingGrace : playbackErrorGrace;
     _errorCheckTimer?.cancel();
     _errorCheckTimer = Timer(grace, () {
-      if (_player == player && player.state.playing && player.state.position == positionAtError) {
+      final stuck = isPlaybackStuck(
+        positionAtError: positionAtError,
+        position: player.state.position,
+        elapsed: grace,
+        grace: grace,
+      );
+      if (_player == player && player.state.playing && stuck) {
         _positionAtError = positionAtError;
-        setState(lastState.update(error: true));
+        _positionSinceError = null;
+        setState(lastState.update(error: true, errorMessage: message));
       }
     });
   }

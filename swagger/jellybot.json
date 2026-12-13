@@ -325,6 +325,16 @@
         ],
         "summary": "Extracts media information from a URL without persisting anything. If the URL points to a show\npage with multiple seasons, the response indicates that season selection is required — call the\nselect-season endpoint with the chosen season. Otherwise the response carries an addToken; pass\nit to confirm-add to commit the link.",
         "operationId": "CrawlLink_AddCrawlLink",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "description": "The caller's Jellyfin access token; when sent, the caller is the user who adds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "x-name": "extractMediaRequest",
           "description": "The object containing the mandatory data for link extraction.",
@@ -414,6 +424,16 @@
         ],
         "summary": "Selects a season for a show page URL and previews the crawl link (without persisting). Call this\nwhen the initial extraction returned requiresSeasonSelection = true.",
         "operationId": "CrawlLink_SelectSeason",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "description": "The caller's Jellyfin access token; when sent, the caller is the user who adds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "x-name": "selectSeasonRequest",
           "description": "The request containing URL, selected season, and user info.",
@@ -468,6 +488,16 @@
         ],
         "summary": "Commits a previously-previewed crawl link to the database. Call after add or select-season,\npassing the addToken from that response.",
         "operationId": "CrawlLink_ConfirmCrawlLink",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "description": "The caller's Jellyfin access token; when sent, the caller is the user who adds.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "x-name": "confirmationRequest",
           "description": "The request containing the add token and an optional title.",
@@ -2089,6 +2119,208 @@
           }
         }
       }
+    },
+    "/api/add/search": {
+      "post": {
+        "tags": [
+          "Add"
+        ],
+        "summary": "Searches every provider and groups the results by title + year + type, with a poster, whether the title is\nalready on the server and the release JellyBot would add. Release details and other versions: admins only.",
+        "operationId": "Add_Search",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSearchRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": ""
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddSearchResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/additions": {
+      "get": {
+        "tags": [
+          "MyAdditions"
+        ],
+        "summary": "The caller's additions of the last 60 days (everyone's with all=true), newest first.",
+        "operationId": "MyAdditions_GetAdditions",
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 1
+          },
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": ""
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdditionDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/additions/{id}": {
+      "delete": {
+        "tags": [
+          "MyAdditions"
+        ],
+        "summary": "Removes one of the caller's additions while it is still waiting or in problem.",
+        "operationId": "MyAdditions_RemoveAddition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": ""
+          },
+          "204": {
+            "description": "Removed"
+          },
+          "403": {
+            "description": "Someone else added it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such addition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It is downloading or already ready",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2589,6 +2821,10 @@
           "url": {
             "type": "string"
           },
+          "releaseRef": {
+            "type": "string",
+            "nullable": true
+          },
           "userName": {
             "type": "string"
           },
@@ -2606,6 +2842,10 @@
         "properties": {
           "url": {
             "type": "string"
+          },
+          "releaseRef": {
+            "type": "string",
+            "nullable": true
           },
           "season": {
             "type": "integer",
@@ -2630,6 +2870,10 @@
             "type": "string"
           },
           "mediaTitle": {
+            "type": "string",
+            "nullable": true
+          },
+          "posterUrl": {
             "type": "string",
             "nullable": true
           }
@@ -3805,6 +4049,308 @@
           "posterUrl": {
             "type": "string",
             "nullable": true
+          }
+        }
+      },
+      "AdditionDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "guid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/AddTitleType"
+          },
+          "season": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "posterUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "addedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "addedByMe": {
+            "type": "boolean",
+            "nullable": true
+          },
+          "state": {
+            "$ref": "#/components/schemas/AdditionState"
+          },
+          "progress": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "etaSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "newEpisodeDownloading": {
+            "type": "boolean"
+          },
+          "episodesReady": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "episodesTotal": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "jellyfinItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "readyAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "problem": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CrawlErrorReason2"
+              }
+            ]
+          },
+          "retrying": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CrawlErrorReason2": {
+        "type": "string",
+        "description": "",
+        "x-enumNames": [
+          "Unknown",
+          "SchedulingFailed",
+          "ExtractionFailed",
+          "DownloadFailed",
+          "NoUsableLinks",
+          "AllLinksDead",
+          "RepeatedFailures"
+        ],
+        "enum": [
+          "Unknown",
+          "SchedulingFailed",
+          "ExtractionFailed",
+          "DownloadFailed",
+          "NoUsableLinks",
+          "AllLinksDead",
+          "RepeatedFailures"
+        ]
+      },
+      "AdditionState": {
+        "type": "string",
+        "description": "",
+        "x-enumNames": [
+          "Waiting",
+          "Downloading",
+          "Ready",
+          "Problem"
+        ],
+        "enum": [
+          "waiting",
+          "downloading",
+          "ready",
+          "problem"
+        ]
+      },
+      "AddTitleType": {
+        "type": "string",
+        "description": "",
+        "x-enumNames": [
+          "Movie",
+          "Series",
+          "Anime"
+        ],
+        "enum": [
+          "movie",
+          "series",
+          "anime"
+        ]
+      },
+      "AddSearchResponseDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddTitleDto"
+            }
+          },
+          "failedProviders": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AddTitleDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "type": {
+            "$ref": "#/components/schemas/AddTitleType"
+          },
+          "posterUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "overview": {
+            "type": "string",
+            "nullable": true
+          },
+          "runtimeMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddSeasonDto"
+            }
+          },
+          "onServer": {
+            "type": "boolean"
+          },
+          "jellyfinItemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "onServerSeasons": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "best": {
+            "$ref": "#/components/schemas/AddReleaseDto"
+          },
+          "versions": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/AddReleaseDto"
+            }
+          }
+        }
+      },
+      "AddReleaseDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "releaseRef": {
+            "type": "string"
+          },
+          "season": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "providerId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "providerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "quality": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "type": "string",
+            "nullable": true
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "AddSeasonDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "season": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "best": {
+            "$ref": "#/components/schemas/AddReleaseDto"
+          }
+        }
+      },
+      "AddSearchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "category": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AddTitleType"
+              }
+            ]
           }
         }
       }

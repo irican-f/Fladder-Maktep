@@ -9,6 +9,7 @@ import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/track_label.dart';
 import 'package:fladder/util/video_properties.dart';
 
 class MediaStreamsModel {
@@ -71,69 +72,48 @@ class MediaStreamsModel {
 
   String? get mediaInfoTag => '${displayProfile?.value} ${resolution?.value}';
 
-  Widget? audioIcon(
-    BuildContext context,
-    Function()? onTap,
-  ) {
+  Widget? audioIcon(BuildContext context, Function()? onTap) {
     final audioStream = audioStreams.firstWhereOrNull((element) => element.isDefault) ?? audioStreams.firstOrNull;
     if (audioStream == null) return null;
+    return DefaultVideoInformationBox(onTap: onTap, child: Text(audioStream.title));
+  }
+
+  Widget subtitleIcon(BuildContext context, Function()? onTap) {
     return DefaultVideoInformationBox(
       onTap: onTap,
-      child: Text(
-        audioStream.title,
-      ),
+      child: Icon(subStreams.isNotEmpty ? Icons.subtitles_rounded : Icons.subtitles_off_outlined),
     );
   }
 
-  Widget subtitleIcon(
-    BuildContext context,
-    Function()? onTap,
-  ) {
-    return DefaultVideoInformationBox(
-      onTap: onTap,
-      child: Icon(
-        subStreams.isNotEmpty ? Icons.subtitles_rounded : Icons.subtitles_off_outlined,
-      ),
-    );
-  }
-
-  static MediaStreamsModel fromMediaStreamsList(
-    List<dto.MediaSourceInfo>? mediaSource,
-    Ref ref,
-  ) {
+  static MediaStreamsModel fromMediaStreamsList(List<dto.MediaSourceInfo>? mediaSource, Ref ref) {
     return MediaStreamsModel(
-        defaultAudioStreamIndex: mediaSource?.firstOrNull?.defaultAudioStreamIndex,
-        defaultSubStreamIndex: mediaSource?.firstOrNull?.defaultSubtitleStreamIndex,
-        versionStreams: mediaSource?.mapIndexed(
-              (index, element) {
-                final streams = element.mediaStreams ?? [];
-                return VersionStreamModel(
-                    name: element.name ?? "",
-                    index: index,
-                    id: element.id,
-                    defaultAudioStreamIndex: element.defaultAudioStreamIndex,
-                    defaultSubStreamIndex: element.defaultSubtitleStreamIndex,
-                    videoStreams: streams
-                        .where((element) => element.type == dto.MediaStreamType.video)
-                        .map(
-                          (e) => VideoStreamModel.fromMediaStream(e),
-                        )
-                        .sortByExternal(),
-                    audioStreams: streams
-                        .where((element) => element.type == dto.MediaStreamType.audio)
-                        .map(
-                          (e) => AudioStreamModel.fromMediaStream(e),
-                        )
-                        .sortByExternal(),
-                    subStreams: streams
-                        .where((element) => element.type == dto.MediaStreamType.subtitle)
-                        .map(
-                          (sub) => SubStreamModel.fromMediaStream(sub, ref),
-                        )
-                        .sortByExternal());
-              },
-            ).toList() ??
-            []);
+      defaultAudioStreamIndex: mediaSource?.firstOrNull?.defaultAudioStreamIndex,
+      defaultSubStreamIndex: mediaSource?.firstOrNull?.defaultSubtitleStreamIndex,
+      versionStreams:
+          mediaSource?.mapIndexed((index, element) {
+            final streams = element.mediaStreams ?? [];
+            return VersionStreamModel(
+              name: element.name ?? "",
+              index: index,
+              id: element.id,
+              defaultAudioStreamIndex: element.defaultAudioStreamIndex,
+              defaultSubStreamIndex: element.defaultSubtitleStreamIndex,
+              videoStreams: streams
+                  .where((element) => element.type == dto.MediaStreamType.video)
+                  .map((e) => VideoStreamModel.fromMediaStream(e))
+                  .sortByExternal(),
+              audioStreams: streams
+                  .where((element) => element.type == dto.MediaStreamType.audio)
+                  .map((e) => AudioStreamModel.fromMediaStream(e))
+                  .sortByExternal(),
+              subStreams: streams
+                  .where((element) => element.type == dto.MediaStreamType.subtitle)
+                  .map((sub) => SubStreamModel.fromMediaStream(sub, ref))
+                  .sortByExternal(),
+            );
+          }).toList() ??
+          [],
+    );
   }
 
   MediaStreamsModel copyWith({
@@ -319,12 +299,19 @@ class AudioStreamModel extends AudioAndSubStreamModel {
     );
   }
 
+  /// "Japonais (par défaut)": language name only, codec and format stay in the technical info.
   String label(BuildContext context) {
     if (index == -1) {
       return context.localized.off;
-    } else {
-      return displayTitle;
     }
+    return trackLabel(
+      language: language,
+      title: name,
+      isDefault: isDefault,
+      isForced: false,
+      localeLanguage: Localizations.localeOf(context).languageCode,
+      words: context.trackLabelWords,
+    );
   }
 
   String get title =>
@@ -393,12 +380,19 @@ class SubStreamModel extends AudioAndSubStreamModel {
     this.isForced = false,
   });
 
+  /// "Français, passages traduits seulement": language name only, codec and format stay in the technical info.
   String label(BuildContext context) {
     if (index == -1) {
-      return context.localized.off;
-    } else {
-      return displayTitle;
+      return context.localized.subtitlesOff;
     }
+    return trackLabel(
+      language: language,
+      title: title,
+      isDefault: isDefault,
+      isForced: isForced,
+      localeLanguage: Localizations.localeOf(context).languageCode,
+      words: context.trackLabelWords,
+    );
   }
 
   String get shortTitle {
@@ -505,4 +499,9 @@ class SubStreamModel extends AudioAndSubStreamModel {
   String toString() {
     return 'SubFile(title: $title, displayTitle: $displayTitle, language: $language, url: $url, isExternal: $isExternal)';
   }
+}
+
+extension TrackLabelWordsContext on BuildContext {
+  TrackLabelWords get trackLabelWords =>
+      (unknown: localized.unknown, defaultSuffix: localized.trackDefaultSuffix, forcedOnly: localized.trackForcedOnly);
 }

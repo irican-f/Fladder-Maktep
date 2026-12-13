@@ -31,41 +31,43 @@ class ClientSettingsPage extends ConsumerStatefulWidget {
 
 class _ClientSettingsPageState extends ConsumerState<ClientSettingsPage> {
   late final nextUpDaysEditor = TextEditingController(
-      text: ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff?.inDays ?? 14)).toString());
+    text: ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff?.inDays ?? 14)).toString(),
+  );
 
   late final libraryPageSizeController = TextEditingController(
-      text: ref.read(clientSettingsProvider.select((value) => value.libraryPageSize))?.toString() ?? "");
+    text: ref.read(clientSettingsProvider.select((value) => value.libraryPageSize))?.toString() ?? "",
+  );
 
   @override
   Widget build(BuildContext context) {
     final clientSettings = ref.watch(clientSettingsProvider);
 
     return SettingsScaffold(
-      label: "Ciné Maktep",
+      label: context.localized.settingsClientTitle,
       items: [
         ...buildClientSettingsDownload(context, ref, setState),
-        ...settingsListGroup(
-          context,
-          SettingsLabelDivider(label: context.localized.lockscreen),
-          [
-            SettingsListTile(
-              label: Text(context.localized.timeOut),
-              subLabel: Text(timePickerString(context, clientSettings.timeOut)),
-              onTap: () async {
-                final timePicker = await showSimpleDurationPicker(
-                  context: context,
-                  initialValue: clientSettings.timeOut ?? const Duration(),
-                );
+        ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.lockscreen), [
+          SettingsListTile(
+            label: Text(context.localized.timeOut),
+            subLabel: Text(timePickerString(context, clientSettings.timeOut)),
+            onTap: () async {
+              final timePicker = await showSimpleDurationPicker(
+                context: context,
+                initialValue: clientSettings.timeOut ?? const Duration(),
+              );
 
-                if (timePicker == null) return;
+              if (timePicker == null) return;
 
-                ref.read(clientSettingsProvider.notifier).setTimeOut(timePicker != Duration.zero
-                    ? Duration(minutes: timePicker.inMinutes, seconds: timePicker.inSeconds % 60)
-                    : null);
-              },
-            ),
-          ],
-        ),
+              ref
+                  .read(clientSettingsProvider.notifier)
+                  .setTimeOut(
+                    timePicker != Duration.zero
+                        ? Duration(minutes: timePicker.inMinutes, seconds: timePicker.inSeconds % 60)
+                        : null,
+                  );
+            },
+          ),
+        ]),
         if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.touch) ...[
           const SizedBox(height: 12),
           ...buildClientSettingsShortCuts(context, ref),
@@ -99,18 +101,14 @@ class _ClientSettingsPageState extends ConsumerState<ClientSettingsPage> {
         if (kDebugMode) ...[
           const SizedBox(height: 64),
           SettingsListTile(
-            label: const Text(
-              "Clear cache",
-            ),
+            label: Text(context.localized.clearCache),
             contentColor: Theme.of(context).colorScheme.error,
             onTap: () {
               PaintingBinding.instance.imageCache.clear();
             },
           ),
           SettingsListTile(
-            label: Text(
-              context.localized.clearAllSettings,
-            ),
+            label: Text(context.localized.clearAllSettings),
             contentColor: Theme.of(context).colorScheme.error,
             onTap: () {
               showDialog(
@@ -121,14 +119,9 @@ class _ClientSettingsPageState extends ConsumerState<ClientSettingsPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          context.localized.clearAllSettingsQuestion,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
+                        Text(context.localized.clearAllSettingsQuestion, style: Theme.of(context).textTheme.titleLarge),
                         const SizedBox(height: 16),
-                        Text(
-                          context.localized.unableToReverseAction,
-                        ),
+                        Text(context.localized.unableToReverseAction),
                         const SizedBox(height: 16),
                         Row(
                           mainAxisSize: MainAxisSize.min,
@@ -144,7 +137,7 @@ class _ClientSettingsPageState extends ConsumerState<ClientSettingsPage> {
                                 context.router.push(LoginRoute());
                               },
                               child: Text(context.localized.clear),
-                            )
+                            ),
                           ],
                         ),
                       ],

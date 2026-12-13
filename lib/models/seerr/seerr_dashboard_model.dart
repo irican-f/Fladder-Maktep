@@ -108,10 +108,7 @@ class SeerrDashboardRequestMeta {
   final SeerrRequestStatus status;
   final bool is4k;
 
-  const SeerrDashboardRequestMeta({
-    required this.status,
-    required this.is4k,
-  });
+  const SeerrDashboardRequestMeta({required this.status, required this.is4k});
 }
 
 class SeerrDashboardPosterModel {
@@ -245,10 +242,7 @@ class SeerrDashboardRequestItem {
   final SeerrDashboardPosterModel poster;
   final SeerrDashboardRequestMeta meta;
 
-  const SeerrDashboardRequestItem({
-    required this.poster,
-    required this.meta,
-  });
+  const SeerrDashboardRequestItem({required this.poster, required this.meta});
 }
 
 class SeerrDashboardModel {
@@ -260,6 +254,12 @@ class SeerrDashboardModel {
   final List<SeerrDashboardPosterModel> expectedMovies;
   final List<SeerrDashboardPosterModel> expectedSeries;
 
+  /// True until a fetch finishes; the screen shows a skeleton while it has nothing else to show.
+  final bool loading;
+
+  /// Why the last fetch failed, when it brought nothing back.
+  final Object? error;
+
   const SeerrDashboardModel({
     this.recentlyAdded = const [],
     this.recentRequests = const [],
@@ -268,7 +268,19 @@ class SeerrDashboardModel {
     this.popularSeries = const [],
     this.expectedMovies = const [],
     this.expectedSeries = const [],
+    this.loading = true,
+    this.error,
   });
+
+  bool get isEmpty => [
+    recentlyAdded,
+    recentRequests,
+    trending,
+    popularMovies,
+    popularSeries,
+    expectedMovies,
+    expectedSeries,
+  ].every((list) => list.isEmpty);
 
   SeerrDashboardModel copyWith({
     List<SeerrDashboardPosterModel>? recentlyAdded,
@@ -278,6 +290,8 @@ class SeerrDashboardModel {
     List<SeerrDashboardPosterModel>? popularSeries,
     List<SeerrDashboardPosterModel>? expectedMovies,
     List<SeerrDashboardPosterModel>? expectedSeries,
+    bool? loading,
+    ValueGetter<Object?>? error,
   }) {
     return SeerrDashboardModel(
       recentlyAdded: recentlyAdded ?? this.recentlyAdded,
@@ -287,6 +301,8 @@ class SeerrDashboardModel {
       popularSeries: popularSeries ?? this.popularSeries,
       expectedMovies: expectedMovies ?? this.expectedMovies,
       expectedSeries: expectedSeries ?? this.expectedSeries,
+      loading: loading ?? this.loading,
+      error: error != null ? error() : this.error,
     );
   }
 }

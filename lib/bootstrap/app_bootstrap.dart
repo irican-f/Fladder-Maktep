@@ -19,11 +19,7 @@ import 'package:fladder/util/svg_utils.dart';
 
 bool get isDesktopPlatform {
   if (kIsWeb) return false;
-  return [
-    TargetPlatform.windows,
-    TargetPlatform.linux,
-    TargetPlatform.macOS,
-  ].contains(defaultTargetPlatform);
+  return [TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS].contains(defaultTargetPlatform);
 }
 
 class AppBootstrapResult {
@@ -68,7 +64,7 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   }
 
   final applicationInfo = ApplicationInfo(
-    name: "Cine Maktep",
+    name: "Ciné Maktep",
     version: packageInfo.version,
     buildNumber: packageInfo.buildNumber,
     platform: defaultTargetPlatform,

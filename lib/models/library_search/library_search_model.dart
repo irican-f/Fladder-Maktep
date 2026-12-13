@@ -240,6 +240,8 @@ extension LibrarySearchModelX on LibrarySearchModel {
   bool shouldRefresh(LibrarySearchModel other) {
     return !const DeepCollectionEquality().equals(folderOverwrite, other.folderOverwrite) ||
         !const DeepCollectionEquality().equals(views, other.views) ||
+        // Two library tabs share the same type filter, so the tab itself must trigger a reload.
+        typeTab != other.typeTab ||
         filters != other.filters;
   }
 }

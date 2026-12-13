@@ -1,14 +1,31 @@
+import 'dart:ui' show Locale, PlatformDispatcher;
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/seerr_user_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/util/map_bool_helper.dart';
 
 part 'seerr_search_provider.freezed.dart';
 part 'seerr_search_provider.g.dart';
+
+/// The Seerr user's own discover region wins; otherwise the app language's country (fr → FR), when Seerr lists it.
+String defaultSeerrRegion({String? userRegion, required Locale locale, required Iterable<String> available}) {
+  if (userRegion != null && userRegion.trim().isNotEmpty) {
+    return userRegion.trim().toUpperCase();
+  }
+  final country = locale.countryCode;
+  // ponytail: language code doubles as country code (fr → FR, de → DE); ja, sv and the like fall back to US.
+  final candidate = (country != null && country.isNotEmpty)
+      ? country.toUpperCase()
+      : (locale.languageCode == 'en' ? 'US' : locale.languageCode.toUpperCase());
+  final known = available.toSet();
+  return known.isEmpty || known.contains(candidate) ? candidate : 'US';
+}
 
 @riverpod
 class SeerrSearch extends _$SeerrSearch {
@@ -28,7 +45,11 @@ class SeerrSearch extends _$SeerrSearch {
       final watchRegions = watchRegionsResponse.body ?? [];
 
       final currentUser = ref.read(seerrUserProvider);
-      final defaultWatchRegion = currentUser?.settings?.discoverRegion ?? 'US';
+      final defaultWatchRegion = defaultSeerrRegion(
+        userRegion: currentUser?.settings?.discoverRegion,
+        locale: ref.read(clientSettingsProvider).selectedLocale ?? PlatformDispatcher.instance.locale,
+        available: watchRegions.map((region) => region.iso31661?.toUpperCase()).whereType<String>(),
+      );
 
       state = state.copyWith(
         watchProviderRegions: watchRegions,
@@ -44,8 +65,11 @@ class SeerrSearch extends _$SeerrSearch {
   Future<void> setSearchMode(SeerrSearchMode mode) async {
     final query = mode != SeerrSearchMode.search ? '' : state.query;
 
-    (Map<SeerrGenre, bool>, Map<SeerrWatchProvider, bool>, Map<SeerrCertification, bool>) currentFilters =
-        (state.genres, state.watchProviders, state.certifications);
+    (Map<SeerrGenre, bool>, Map<SeerrWatchProvider, bool>, Map<SeerrCertification, bool>) currentFilters = (
+      state.genres,
+      state.watchProviders,
+      state.certifications,
+    );
 
     if (mode == SeerrSearchMode.discoverMovies) {
       currentFilters = await _fetchMovieData();
@@ -179,18 +203,9 @@ class SeerrSearch extends _$SeerrSearch {
 
       if (!ref.mounted) return;
       if (isLoadingMore) {
-        state = state.copyWith(
-          results: [...state.results, ...items],
-          currentPage: page,
-          isLoadingMore: false,
-        );
+        state = state.copyWith(results: [...state.results, ...items], currentPage: page, isLoadingMore: false);
       } else {
-        state = state.copyWith(
-          results: items,
-          isLoading: false,
-          currentPage: page,
-          totalPages: totalPages,
-        );
+        state = state.copyWith(results: items, isLoading: false, currentPage: page, totalPages: totalPages);
       }
     } catch (error) {
       if (!ref.mounted) return;
@@ -210,7 +225,7 @@ class SeerrSearch extends _$SeerrSearch {
   }
 
   Future<(Map<SeerrGenre, bool>, Map<SeerrWatchProvider, bool>, Map<SeerrCertification, bool>)>
-      _fetchMovieData() async {
+  _fetchMovieData() async {
     try {
       final api = ref.read(seerrApiProvider);
       final movieGenresResponse = await api.getMovieGenres();
@@ -320,10 +335,7 @@ class SeerrSearch extends _$SeerrSearch {
         }
 
         state = state.copyWith(
-          filters: state.filters.copyWith(
-            watchRegion: targetRegion,
-            watchProviders: movieWatchProvidersMap,
-          ),
+          filters: state.filters.copyWith(watchRegion: targetRegion, watchProviders: movieWatchProvidersMap),
           watchProviders: movieWatchProvidersMap,
         );
       } else if (state.searchMode == SeerrSearchMode.discoverTv && state.genres.isNotEmpty) {
@@ -337,17 +349,12 @@ class SeerrSearch extends _$SeerrSearch {
         }
 
         state = state.copyWith(
-          filters: state.filters.copyWith(
-            watchRegion: targetRegion,
-            watchProviders: tvWatchProvidersMap,
-          ),
+          filters: state.filters.copyWith(watchRegion: targetRegion, watchProviders: tvWatchProvidersMap),
           watchProviders: tvWatchProvidersMap,
         );
       } else {
         // For other modes or if data hasn't been loaded yet, just update the region
-        state = state.copyWith(
-          filters: state.filters.copyWith(watchRegion: targetRegion),
-        );
+        state = state.copyWith(filters: state.filters.copyWith(watchRegion: targetRegion));
       }
 
       if (withSubmit) {
@@ -361,47 +368,31 @@ class SeerrSearch extends _$SeerrSearch {
   }
 
   void setWatchProviders(Map<SeerrWatchProvider, bool> providers) {
-    state = state.copyWith(
-      filters: state.filters.copyWith(watchProviders: providers),
-    );
+    state = state.copyWith(filters: state.filters.copyWith(watchProviders: providers));
   }
 
   void setCertifications(Map<SeerrCertification, bool> certs) {
-    state = state.copyWith(
-      filters: state.filters.copyWith(
-        certifications: certs,
-      ),
-    );
+    state = state.copyWith(filters: state.filters.copyWith(certifications: certs));
   }
 
   void setStudio(SeerrCompany? studio) {
-    state = state.copyWith(
-      filters: state.filters.copyWith(studio: studio),
-    );
+    state = state.copyWith(filters: state.filters.copyWith(studio: studio));
   }
 
   void setVoteAverageRange(double? min, double? max) {
     state = state.copyWith(
-      filters: state.filters.copyWith(
-        voteAverageGte: min,
-        voteAverageLte: max,
-      ),
+      filters: state.filters.copyWith(voteAverageGte: min, voteAverageLte: max),
     );
   }
 
   void setRuntimeRange(int? min, int? max) {
     state = state.copyWith(
-      filters: state.filters.copyWith(
-        runtimeGte: min,
-        runtimeLte: max,
-      ),
+      filters: state.filters.copyWith(runtimeGte: min, runtimeLte: max),
     );
   }
 
   void setSortBy(SeerrSortBy sortBy) {
-    state = state.copyWith(
-      filters: state.filters.copyWith(sortBy: sortBy),
-    );
+    state = state.copyWith(filters: state.filters.copyWith(sortBy: sortBy));
   }
 
   String? _buildCertificationFilter() {

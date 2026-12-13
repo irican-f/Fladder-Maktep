@@ -188,7 +188,6 @@ class SearchTypeTabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.typeTab));
     final libraries = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.videoLibraries));
-    final scheme = Theme.of(context).colorScheme;
     final tabs = [
       SearchTypeTab.all,
       ...libraries.map((view) => SearchTypeTab.library(view.id)),
@@ -200,26 +199,44 @@ class SearchTypeTabs extends ConsumerWidget {
       child: Row(
         spacing: 4,
         children: tabs.map((tab) {
-          final selected = tab == current;
-          return Semantics(
-            selected: selected,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(width: 3, color: selected ? scheme.primary : Colors.transparent)),
-              ),
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  foregroundColor: selected ? scheme.primary : scheme.onSurfaceVariant,
-                  textStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 15),
-                ),
-                onPressed: () => ref.read(librarySearchProvider(uniqueKey).notifier).setTypeTab(tab),
-                child: Text(searchTabLabel(context, tab, libraries)),
-              ),
-            ),
+          return UnderlineTab(
+            selected: tab == current,
+            label: searchTabLabel(context, tab, libraries),
+            onPressed: () => ref.read(librarySearchProvider(uniqueKey).notifier).setTypeTab(tab),
           );
         }).toList(),
+      ),
+    );
+  }
+}
+
+/// One type tab: the active one in the accent colour over a 3 px accent underline, the others muted.
+/// Shared by the global search and the JellyBot Ajouter page.
+class UnderlineTab extends StatelessWidget {
+  final bool selected;
+  final String label;
+  final VoidCallback onPressed;
+  const UnderlineTab({required this.selected, required this.label, required this.onPressed, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      selected: selected,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(width: 3, color: selected ? scheme.primary : Colors.transparent)),
+        ),
+        child: TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            foregroundColor: selected ? scheme.primary : scheme.onSurfaceVariant,
+            textStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontSize: 15),
+          ),
+          onPressed: onPressed,
+          child: Text(label),
+        ),
       ),
     );
   }

@@ -2,41 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import 'package:fladder/screens/crash_screen/crash_screen.dart';
 import 'package:fladder/screens/settings/settings_scaffold.dart';
-import 'package:fladder/screens/settings/widgets/settings_update_information.dart';
 import 'package:fladder/screens/settings/widgets/settings_update_information_alist.dart';
 import 'package:fladder/screens/shared/fladder_icon.dart';
 import 'package:fladder/screens/shared/fladder_logo.dart';
-import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/util/application_info.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
-
-class _Socials {
-  final String label;
-  final String url;
-  final IconData icon;
-
-  const _Socials(this.label, this.url, this.icon);
-}
-
-const _kUpdateSource = String.fromEnvironment('UPDATE_SOURCE', defaultValue: 'github');
-
-final socials = [
-  _Socials(
-    'Discord',
-    'https://discord.gg/gk8TTqbGdz',
-    FontAwesomeIcons.discord.data,
-  ),
-  // _Socials(
-  //   'Weblate',
-  //   'https://hosted.weblate.org/projects/fladder/',
-  //   IconsaxPlusLinear.global,
-  // ),
-];
 
 @RoutePage()
 class AboutSettingsPage extends ConsumerWidget {
@@ -59,14 +33,7 @@ class AboutSettingsPage extends ConsumerWidget {
             Text(context.localized.aboutCreatedBy),
           ],
         ),
-        const FractionallySizedBox(
-          widthFactor: 0.25,
-          child: Divider(
-            indent: 16,
-            endIndent: 16,
-          ),
-        ),
-        const _SocialsSection(),
+        const FractionallySizedBox(widthFactor: 0.25, child: Divider(indent: 16, endIndent: 16)),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -79,57 +46,21 @@ class AboutSettingsPage extends ConsumerWidget {
                 useRootNavigator: true,
               ),
               child: Text(context.localized.aboutLicenses),
-            )
+            ),
           ],
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             FilledButton.tonal(
-              onPressed: () => showDialog(
-                context: context,
-                builder: (context) => const CrashScreen(),
-              ),
+              onPressed: () => showDialog(context: context, builder: (context) => const CrashScreen()),
               child: Text(context.localized.errorLogs),
-            )
+            ),
           ],
         ),
-        _kUpdateSource == 'alist' ? const SettingsUpdateInformationAlist() : const SettingsUpdateInformation(),
+        // Ciné Maktep builds only update from the private AList feed; the widget hides itself on web.
+        const SettingsUpdateInformationAlist(),
       ].addInBetween(const SizedBox(height: 16)),
-    );
-  }
-}
-
-class _SocialsSection extends StatelessWidget {
-  const _SocialsSection();
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          context.localized.aboutSocials,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: socials
-              .map(
-                (e) => IconButton.filledTonal(
-                  onPressed: () => launchUrl(context, e.url),
-                  icon: Column(
-                    children: [
-                      Icon(e.icon),
-                      Text(e.label),
-                    ],
-                  ),
-                ),
-              )
-              .toList()
-              .addInBetween(const SizedBox(width: 16)),
-        )
-      ],
     );
   }
 }

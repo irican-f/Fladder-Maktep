@@ -50,11 +50,7 @@ String runtimeLabel(BuildContext context, SeerrFilterModel filters) {
   return '${context.localized.runTime}: <=$maxRuntime';
 }
 
-Future<void> openSearchModeDialog(
-  BuildContext context,
-  SeerrSearch notifier,
-  SeerrSearchMode selectedMode,
-) async {
+Future<void> openSearchModeDialog(BuildContext context, SeerrSearch notifier, SeerrSearchMode selectedMode) async {
   return showDialog(
     context: context,
     builder: (dialogContext) {
@@ -73,13 +69,7 @@ Future<void> openSearchModeDialog(
                       notifier.setSearchMode(mode);
                       context.refreshData();
                     },
-                    title: Row(
-                      spacing: 8,
-                      children: [
-                        Icon(mode.icon),
-                        Text(mode.label(context)),
-                      ],
-                    ),
+                    title: Row(spacing: 8, children: [Icon(mode.icon), Text(mode.label(context))]),
                   ),
                 )
                 .toList(),
@@ -110,10 +100,8 @@ Future<void> openYearDialog(
     divisions: 110,
     wholeNumbers: true,
     allowEmpty: true,
-    labelsBuilder: (start, end) => RangeLabels(
-      (start ?? sliderMin).toStringAsFixed(0),
-      (end ?? sliderMax).toStringAsFixed(0),
-    ),
+    labelsBuilder: (start, end) =>
+        RangeLabels((start ?? sliderMin).toStringAsFixed(0), (end ?? sliderMax).toStringAsFixed(0)),
     summaryBuilder: (start, end) => [
       start?.toStringAsFixed(0) ?? context.localized.none,
       end?.toStringAsFixed(0) ?? context.localized.none,
@@ -123,20 +111,13 @@ Future<void> openYearDialog(
       await context.refreshData();
     },
     onSave: (start, end) async {
-      onYearRangeSelected(
-        start?.round(),
-        end?.round(),
-      );
+      onYearRangeSelected(start?.round(), end?.round());
       await context.refreshData();
     },
   );
 }
 
-Future<void> openRatingDialog(
-  BuildContext context,
-  SeerrSearch notifier,
-  SeerrFilterModel filters,
-) {
+Future<void> openRatingDialog(BuildContext context, SeerrSearch notifier, SeerrFilterModel filters) {
   return _showRangeDialog(
     context: context,
     title: context.localized.rating(1),
@@ -145,10 +126,7 @@ Future<void> openRatingDialog(
     initialStart: filters.voteAverageGte ?? 0,
     initialEnd: filters.voteAverageLte ?? 10,
     divisions: 100,
-    labelsBuilder: (start, end) => RangeLabels(
-      (start ?? 0).toStringAsFixed(1),
-      (end ?? 10).toStringAsFixed(1),
-    ),
+    labelsBuilder: (start, end) => RangeLabels((start ?? 0).toStringAsFixed(1), (end ?? 10).toStringAsFixed(1)),
     wholeNumbers: false,
     summaryBuilder: (start, end) => '${(start ?? 0).toStringAsFixed(1)} - ${(end ?? 10).toStringAsFixed(1)}',
     onClear: () async {
@@ -156,20 +134,13 @@ Future<void> openRatingDialog(
       await context.refreshData();
     },
     onSave: (start, end) async {
-      notifier.setVoteAverageRange(
-        (start ?? 0) > 0 ? start : null,
-        (end ?? 10) < 10 ? end : null,
-      );
+      notifier.setVoteAverageRange((start ?? 0) > 0 ? start : null, (end ?? 10) < 10 ? end : null);
       await context.refreshData();
     },
   );
 }
 
-Future<void> openRuntimeDialog(
-  BuildContext context,
-  SeerrSearch notifier,
-  SeerrFilterModel filters,
-) {
+Future<void> openRuntimeDialog(BuildContext context, SeerrSearch notifier, SeerrFilterModel filters) {
   return _showRangeDialog(
     context: context,
     title: context.localized.runtimeMinutesTitle,
@@ -182,10 +153,7 @@ Future<void> openRuntimeDialog(
       context.localized.minutesShort((start ?? 0).round()),
       context.localized.minutesShort((end ?? 300).round()),
     ),
-    summaryBuilder: (start, end) => context.localized.runtimeRangeMinutes(
-      (start ?? 0).round(),
-      (end ?? 300).round(),
-    ),
+    summaryBuilder: (start, end) => context.localized.runtimeRangeMinutes((start ?? 0).round(), (end ?? 300).round()),
     wholeNumbers: true,
     allowEmpty: true,
     onClear: () async {
@@ -193,20 +161,13 @@ Future<void> openRuntimeDialog(
       await context.refreshData();
     },
     onSave: (start, end) async {
-      notifier.setRuntimeRange(
-        (start ?? 0) > 0 ? start?.round() : null,
-        (end ?? 300) < 300 ? end?.round() : null,
-      );
+      notifier.setRuntimeRange((start ?? 0) > 0 ? start?.round() : null, (end ?? 300) < 300 ? end?.round() : null);
       await context.refreshData();
     },
   );
 }
 
-Future<void> openSortDialog(
-  BuildContext context,
-  SeerrSearch notifier,
-  SeerrFilterModel filters,
-) async {
+Future<void> openSortDialog(BuildContext context, SeerrSearch notifier, SeerrFilterModel filters) async {
   return showDialog(
     context: context,
     builder: (dialogContext) {
@@ -238,6 +199,31 @@ Future<void> openSortDialog(
   );
 }
 
+/// Region name for display. TMDB translates `native_name` into the Seerr server's language (French on a French
+/// server); `english_name` is always English, so it is only the fallback.
+String seerrRegionName(SeerrWatchProviderRegion region) {
+  for (final name in [region.nativeName, region.englishName, region.iso31661]) {
+    if (name != null && name.isNotEmpty) {
+      return name;
+    }
+  }
+  return '';
+}
+
+const _accented = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿ';
+const _plain = 'aaaaaaceeeeiiiinooooouuuuyy';
+
+/// Lower-case name without accents, so "États-Unis" sorts with the E's.
+String _sortKey(String name) {
+  final lower = name.toLowerCase();
+  return String.fromCharCodes(
+    lower.runes.map((rune) {
+      final index = _accented.indexOf(String.fromCharCode(rune));
+      return index < 0 ? rune : _plain.codeUnitAt(index);
+    }),
+  );
+}
+
 Future<void> openWatchRegionDialog(
   BuildContext context,
   SeerrSearch notifier,
@@ -247,9 +233,10 @@ Future<void> openWatchRegionDialog(
   final rootContext = context;
   final currentRegion = (filters.watchRegion ?? 'US').toUpperCase();
   final regionDisplayNames = <SeerrWatchProviderRegion, String>{
-    for (final region in watchRegions) region: region.englishName ?? region.nativeName ?? region.iso31661 ?? '',
+    for (final region in watchRegions) region: seerrRegionName(region),
   };
-  final sortedRegions = [...watchRegions]..sort((a, b) => regionDisplayNames[a]!.compareTo(regionDisplayNames[b]!));
+  final sortedRegions = [...watchRegions]
+    ..sort((a, b) => _sortKey(regionDisplayNames[a]!).compareTo(_sortKey(regionDisplayNames[b]!)));
 
   return showDialog(
     context: context,
@@ -260,13 +247,13 @@ Future<void> openWatchRegionDialog(
           width: MediaQuery.of(context).size.width * 0.65,
           child: ListView(
             shrinkWrap: true,
-            children: sortedRegions.map(
-              (region) {
-                final code = (region.iso31661 ?? 'US').toUpperCase();
-                final isSelected = code == currentRegion;
-                return Builder(builder: (context) {
+            children: sortedRegions.map((region) {
+              final code = (region.iso31661 ?? 'US').toUpperCase();
+              final isSelected = code == currentRegion;
+              return Builder(
+                builder: (context) {
                   return CheckboxListTile(
-                    title: Text('${region.englishName ?? region.nativeName ?? region.iso31661 ?? ''} ($code)'),
+                    title: Text('${regionDisplayNames[region]} ($code)'),
                     value: isSelected,
                     selected: isSelected,
                     onFocusChange: (value) {
@@ -280,9 +267,9 @@ Future<void> openWatchRegionDialog(
                       await rootContext.refreshData();
                     },
                   );
-                });
-              },
-            ).toList(),
+                },
+              );
+            }).toList(),
           ),
         ),
       );
@@ -386,10 +373,7 @@ Future<void> _showRangeDialog({
                   },
                   child: Text(context.localized.clear),
                 ),
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: Text(context.localized.cancel),
-              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(context.localized.cancel)),
               TextButton(
                 onPressed: () {
                   Navigator.pop(dialogContext);
@@ -405,19 +389,11 @@ Future<void> _showRangeDialog({
   );
 }
 
-Future<void> openStudioDialog(
-  BuildContext context,
-  SeerrSearch notifier,
-  SeerrFilterModel filters,
-) async {
+Future<void> openStudioDialog(BuildContext context, SeerrSearch notifier, SeerrFilterModel filters) async {
   return showDialog(
     context: context,
     builder: (dialogContext) {
-      return _StudioSearchDialog(
-        notifier: notifier,
-        parentContext: context,
-        selectedStudio: filters.studio,
-      );
+      return _StudioSearchDialog(notifier: notifier, parentContext: context, selectedStudio: filters.studio);
     },
   );
 }
@@ -427,11 +403,7 @@ class _StudioSearchDialog extends ConsumerStatefulWidget {
   final BuildContext parentContext;
   final SeerrCompany? selectedStudio;
 
-  const _StudioSearchDialog({
-    required this.notifier,
-    required this.parentContext,
-    this.selectedStudio,
-  });
+  const _StudioSearchDialog({required this.notifier, required this.parentContext, this.selectedStudio});
 
   @override
   ConsumerState<_StudioSearchDialog> createState() => _StudioSearchDialogState();
@@ -498,50 +470,43 @@ class _StudioSearchDialogState extends ConsumerState<_StudioSearchDialog> {
             ),
             const SizedBox(height: 16),
             if (_isSearching)
-              const SizedBox(
-                height: 200,
-                child: Center(child: CircularProgressIndicator()),
-              )
+              const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()))
             else if (_searchResults.isEmpty)
-              Center(
-                child: Text(context.localized.noResults),
-              )
+              Center(child: Text(context.localized.noResults))
             else
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
-                  children: _searchResults.map(
-                    (studio) {
-                      final selected = _selectedStudio?.id == studio.id;
-                      return ListTile(
-                        selected: selected,
-                        selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
-                        trailing: studio.logoUrl != null
-                            ? Container(
-                                width: 120,
-                                height: 40,
-                                padding: const EdgeInsets.all(4),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                                  borderRadius: FladderTheme.smallShape.borderRadius,
-                                ),
-                                child: CachedNetworkImage(
-                                  imageUrl: studio.logoUrl!,
-                                  cacheManager: CustomCacheManager.instance,
-                                  fit: BoxFit.contain,
-                                  errorWidget: (context, url, error) {
-                                    return const Icon(IconsaxPlusBold.building);
-                                  },
-                                ),
-                              )
-                            : const Icon(IconsaxPlusBold.building),
-                        title: Text(studio.name),
-                        onTap: () {
-                          setState(() => _selectedStudio = studio);
-                        },
-                      );
-                    },
-                  ).toList(),
+                  children: _searchResults.map((studio) {
+                    final selected = _selectedStudio?.id == studio.id;
+                    return ListTile(
+                      selected: selected,
+                      selectedTileColor: Theme.of(context).colorScheme.primaryContainer,
+                      trailing: studio.logoUrl != null
+                          ? Container(
+                              width: 120,
+                              height: 40,
+                              padding: const EdgeInsets.all(4),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                                borderRadius: FladderTheme.smallShape.borderRadius,
+                              ),
+                              child: CachedNetworkImage(
+                                imageUrl: studio.logoUrl!,
+                                cacheManager: CustomCacheManager.instance,
+                                fit: BoxFit.contain,
+                                errorWidget: (context, url, error) {
+                                  return const Icon(IconsaxPlusBold.building);
+                                },
+                              ),
+                            )
+                          : const Icon(IconsaxPlusBold.building),
+                      title: Text(studio.name),
+                      onTap: () {
+                        setState(() => _selectedStudio = studio);
+                      },
+                    );
+                  }).toList(),
                 ),
               ),
           ],
@@ -557,10 +522,7 @@ class _StudioSearchDialogState extends ConsumerState<_StudioSearchDialog> {
             },
             child: Text(context.localized.clear),
           ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(context.localized.cancel),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.localized.cancel)),
         TextButton(
           onPressed: () {
             widget.notifier.setStudio(_selectedStudio);

@@ -46,20 +46,44 @@ class NavigationButton extends ConsumerStatefulWidget {
 class _NavigationButtonState extends ConsumerState<NavigationButton> {
   bool onHover = false;
   bool hasFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    super.dispose();
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    if (mounted && hasFocus) {
+      setState(() {});
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final foreGroundColor = widget.selected
         ? widget.expanded
-            ? Theme.of(context).colorScheme.onPrimary
-            : Theme.of(context).colorScheme.primary
+              ? Theme.of(context).colorScheme.onPrimary
+              : Theme.of(context).colorScheme.primary
         : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45);
-    final isFocused = onHover || hasFocus;
+    // A click leaves the button focused: show the focus outline only while navigating by keyboard or D-pad, so the
+    // last clicked item doesn't keep an outline next to the hovered one.
+    final keyboardFocus = hasFocus && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final isFocused = onHover || keyboardFocus;
 
-    final backgroundColor = Theme.of(context).colorScheme.primary.withAlpha(widget.expanded && widget.selected
-        ? 255
-        : isFocused
-            ? 25
-            : 0);
+    final backgroundColor = Theme.of(context).colorScheme.primary.withAlpha(
+      widget.expanded && widget.selected
+          ? 255
+          : isFocused
+          ? 25
+          : 0,
+    );
 
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: widget.horizontal ? 6 : 0),
@@ -84,13 +108,11 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
             ),
           ),
           child: DefaultTextStyle(
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreGroundColor) ??
+            style:
+                Theme.of(context).textTheme.bodyMedium?.copyWith(color: foreGroundColor) ??
                 TextStyle(color: foreGroundColor),
             child: IconTheme(
-              data: IconThemeData(
-                color: foreGroundColor,
-                size: 24,
-              ),
+              data: IconThemeData(color: foreGroundColor, size: 24),
               child: ExcludeFocusTraversal(
                 child: widget.horizontal
                     ? Padding(
@@ -111,10 +133,9 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                 width: 6,
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(8),
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: widget.selected && !widget.expanded ? 1 : 0),
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.primary.withValues(alpha: widget.selected && !widget.expanded ? 1 : 0),
                                 ),
                               ),
                               widget.customIcon ??
@@ -126,10 +147,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                         child: widget.selected ? widget.selectedIcon : widget.icon,
                                       ),
                                       if (widget.badge != null && !widget.expanded)
-                                        Transform.translate(
-                                          offset: const Offset(8, -8),
-                                          child: widget.badge,
-                                        ),
+                                        Transform.translate(offset: const Offset(8, -8), child: widget.badge),
                                     ],
                                   ),
                               const SizedBox(width: 6),
@@ -143,11 +161,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                         crossAxisAlignment: CrossAxisAlignment.center,
                                         children: [
                                           Flexible(
-                                            child: Text(
-                                              widget.label!,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
+                                            child: Text(widget.label!, maxLines: 2, overflow: TextOverflow.ellipsis),
                                           ),
                                           if (widget.badge != null) widget.badge!,
                                         ],
@@ -164,7 +178,7 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                       iconSize: 18,
                                       itemBuilder: (context) => widget.trailing.popupMenuItems(useIcons: true),
                                     ),
-                                  )
+                                  ),
                               ],
                             ],
                           ),
@@ -188,14 +202,11 @@ class _NavigationButtonState extends ConsumerState<NavigationButton> {
                                           child: widget.selected ? widget.selectedIcon : widget.icon,
                                         ),
                                         if (widget.badge != null && !widget.expanded)
-                                          Transform.translate(
-                                            offset: const Offset(8, -8),
-                                            child: widget.badge,
-                                          ),
+                                          Transform.translate(offset: const Offset(8, -8), child: widget.badge),
                                       ],
                                     ),
                                 if (widget.label != null && widget.horizontal && widget.expanded)
-                                  Flexible(child: Text(widget.label!))
+                                  Flexible(child: Text(widget.label!)),
                               ],
                             ),
                             AnimatedContainer(

@@ -4,14 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as enums;
 import 'package:fladder/models/seerr_credentials_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
-import 'package:fladder/providers/cultures_provider.dart';
 import 'package:fladder/providers/home_preferences_provider.dart';
 import 'package:fladder/providers/seerr_user_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -23,7 +20,6 @@ import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/settings/widgets/home_preferences_editors.dart';
 import 'package:fladder/screens/settings/widgets/jellybot_notification_settings.dart';
 import 'package:fladder/screens/settings/widgets/password_reset_dialog.dart';
-import 'package:fladder/screens/settings/widgets/preferred_audio_track_setting.dart';
 import 'package:fladder/screens/settings/widgets/seerr_connection_dialog.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
@@ -33,7 +29,6 @@ import 'package:fladder/screens/shared/input_fields.dart';
 import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/services/battery_optimization.dart';
 import 'package:fladder/services/notification_service.dart';
-import 'package:fladder/util/jellyfin_extension.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/simple_duration_picker.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
@@ -111,17 +106,9 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
   Widget build(BuildContext context) {
     final user = ref.watch(userProvider);
     final seerrUser = ref.watch(seerrUserProvider);
-    final cultures = ref.watch(culturesProvider);
     final clientSettings = ref.watch(clientSettingsProvider);
     final lastUpdateAt = ref.watch(notificationsProvider).updatedAt;
 
-    final allowedSubModes = {
-      enums.SubtitlePlaybackMode.$default,
-      enums.SubtitlePlaybackMode.smart,
-      enums.SubtitlePlaybackMode.onlyforced,
-      enums.SubtitlePlaybackMode.always,
-      enums.SubtitlePlaybackMode.none,
-    };
     return SettingsScaffold(
       label: context.localized.settingsProfileTitle,
       items: [
@@ -163,69 +150,6 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
           SettingsListTile(label: Text(context.localized.password), onTap: () => openPasswordResetDialog(context)),
         ]),
         const SizedBox(height: 16),
-        ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.audio(1)), [
-          const PreferredAudioTrackSetting(),
-        ]),
-        const SizedBox(height: 16),
-        ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.subtitles), [
-          Builder(
-            builder: (context) {
-              final anyLanguageLabel = context.localized.anyLanguage;
-              final subtitleLanguagePreference = user?.userConfiguration?.subtitleLanguagePreference
-                  ?.trim()
-                  .toLowerCase();
-              final hasSubtitleLanguagePreference = subtitleLanguagePreference?.isNotEmpty == true;
-
-              final currentCulture = cultures.firstWhereOrNull(
-                (e) => e.matchesLanguageCode(subtitleLanguagePreference),
-              );
-
-              return SettingsListTileEnum(
-                label: Text(context.localized.settingsProfileSubtitleLanguage),
-                current: !hasSubtitleLanguagePreference
-                    ? anyLanguageLabel
-                    : currentCulture?.displayName ?? context.localized.unknown,
-                itemBuilder: (context) => [
-                  ItemActionButton(
-                    selected: !hasSubtitleLanguagePreference,
-                    label: Text(anyLanguageLabel),
-                    action: () {
-                      ref.read(userProvider.notifier).updateSubtitleLanguagePreference(null);
-                    },
-                  ),
-                  ...cultures.map(
-                    (e) => ItemActionButton(
-                      selected: e.matchesLanguageCode(subtitleLanguagePreference),
-                      label: Text(e.displayName ?? e.name ?? context.localized.unknown),
-                      action: () {
-                        ref
-                            .read(userProvider.notifier)
-                            .updateSubtitleLanguagePreference(
-                              e.threeLetterISOLanguageName?.toLowerCase() ?? e.twoLetterISOLanguageName?.toLowerCase(),
-                            );
-                      },
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          SettingsListTileEnum(
-            label: Text(context.localized.settingsProfileSubtitleMode),
-            current: user?.userConfiguration?.subtitleMode?.label(context) ?? context.localized.none,
-            itemBuilder: (context) => allowedSubModes
-                .map(
-                  (mode) => ItemActionButton(
-                    selected: user?.userConfiguration?.subtitleMode == mode,
-                    label: Text(mode.label(context)),
-                    action: () {
-                      ref.read(userProvider.notifier).updateSubtitleMode(mode);
-                    },
-                  ),
-                )
-                .toList(),
-          ),
-        ]),
         if (ref.watch(supportsNotificationsProvider)) ...[
           const SizedBox(height: 16),
           ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.notifications), [

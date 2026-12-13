@@ -37,9 +37,9 @@ class AutoApproveBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 context.localized.seerrAutoApproveNotice,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onTertiaryContainer,
-                    ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(color: Theme.of(context).colorScheme.onTertiaryContainer),
               ),
             ),
           ],
@@ -71,10 +71,9 @@ class PermissionDeniedWarning extends StatelessWidget {
                 Expanded(
                   child: Text(
                     context.localized.seerrPermissionDenied,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onErrorContainer),
                   ),
                 ),
               ],
@@ -91,11 +90,7 @@ class QuotaLimitCard extends StatelessWidget {
   final SeerrQuotaEntry quota;
   final SeerrMediaType type;
 
-  const QuotaLimitCard({
-    required this.quota,
-    required this.type,
-    super.key,
-  });
+  const QuotaLimitCard({required this.quota, required this.type, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -105,8 +100,9 @@ class QuotaLimitCard extends StatelessWidget {
 
     final limitReached = quota.limit != null && quota.remaining != null && quota.remaining! <= 0;
 
-    final mediaTypeLabel =
-        type == SeerrMediaType.movie ? context.localized.mediaTypeMovie(5) : context.localized.mediaTypeSeries(5);
+    final mediaTypeLabel = type == SeerrMediaType.movie
+        ? context.localized.mediaTypeMovie(5)
+        : context.localized.mediaTypeSeries(5);
 
     return Container(
       decoration: BoxDecoration(
@@ -124,20 +120,16 @@ class QuotaLimitCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    context.localized.requestQuotaStatus(
-                      quotaRemaining,
-                      quotaLimit,
-                      quotaDays,
-                    ),
+                    context.localized.requestQuotaStatus(quotaRemaining, quotaLimit, quotaDays),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   if (limitReached)
                     Text(
                       context.localized.requestQuotaLimitReached(mediaTypeLabel.toLowerCase()),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.error,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                 ],
               ),
@@ -152,7 +144,7 @@ class QuotaLimitCard extends StatelessWidget {
                 children: [
                   SquareProgressIndicator(
                     value: quotaLimit > 0 ? quotaRemaining / quotaLimit : 0,
-                    color: limitReached ? Theme.of(context).colorScheme.error : Colors.greenAccent,
+                    color: limitReached ? Theme.of(context).colorScheme.error : Theme.of(context).colorScheme.primary,
                     strokeCap: StrokeCap.round,
                     strokeWidth: 6,
                     borderRadius: 12,
@@ -164,17 +156,17 @@ class QuotaLimitCard extends StatelessWidget {
                       child: Text(
                         "$quotaRemaining/$quotaLimit",
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: limitReached
-                                  ? Theme.of(context).colorScheme.error
-                                  : Theme.of(context).colorScheme.onPrimaryContainer,
-                            ),
+                          fontWeight: FontWeight.w700,
+                          color: limitReached
+                              ? Theme.of(context).colorScheme.error
+                              : Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
-            )
+            ),
           ],
         ),
       ),

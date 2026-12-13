@@ -271,6 +271,7 @@ Map<String, dynamic> _$MediaSearchResultDtoToJson(MediaSearchResultDto instance)
 
 ExtractMediaRequest _$ExtractMediaRequestFromJson(Map<String, dynamic> json) => ExtractMediaRequest(
   url: json['url'] as String?,
+  releaseRef: json['releaseRef'] as String?,
   userName: json['userName'] as String?,
   userId: json['userId'] as String?,
   mediaCategory: mediaCategoryNullableFromJson(json['mediaCategory']),
@@ -278,6 +279,7 @@ ExtractMediaRequest _$ExtractMediaRequestFromJson(Map<String, dynamic> json) => 
 
 Map<String, dynamic> _$ExtractMediaRequestToJson(ExtractMediaRequest instance) => <String, dynamic>{
   'url': ?instance.url,
+  'releaseRef': ?instance.releaseRef,
   'userName': ?instance.userName,
   'userId': ?instance.userId,
   'mediaCategory': ?mediaCategoryNullableToJson(instance.mediaCategory),
@@ -285,6 +287,7 @@ Map<String, dynamic> _$ExtractMediaRequestToJson(ExtractMediaRequest instance) =
 
 SelectSeasonRequest _$SelectSeasonRequestFromJson(Map<String, dynamic> json) => SelectSeasonRequest(
   url: json['url'] as String?,
+  releaseRef: json['releaseRef'] as String?,
   season: (json['season'] as num?)?.toInt(),
   userName: json['userName'] as String?,
   userId: json['userId'] as String?,
@@ -293,6 +296,7 @@ SelectSeasonRequest _$SelectSeasonRequestFromJson(Map<String, dynamic> json) => 
 
 Map<String, dynamic> _$SelectSeasonRequestToJson(SelectSeasonRequest instance) => <String, dynamic>{
   'url': ?instance.url,
+  'releaseRef': ?instance.releaseRef,
   'season': ?instance.season,
   'userName': ?instance.userName,
   'userId': ?instance.userId,
@@ -300,10 +304,18 @@ Map<String, dynamic> _$SelectSeasonRequestToJson(SelectSeasonRequest instance) =
 };
 
 ExtractMediaConfirmationRequest _$ExtractMediaConfirmationRequestFromJson(Map<String, dynamic> json) =>
-    ExtractMediaConfirmationRequest(addToken: json['addToken'] as String?, mediaTitle: json['mediaTitle'] as String?);
+    ExtractMediaConfirmationRequest(
+      addToken: json['addToken'] as String?,
+      mediaTitle: json['mediaTitle'] as String?,
+      posterUrl: json['posterUrl'] as String?,
+    );
 
 Map<String, dynamic> _$ExtractMediaConfirmationRequestToJson(ExtractMediaConfirmationRequest instance) =>
-    <String, dynamic>{'addToken': ?instance.addToken, 'mediaTitle': ?instance.mediaTitle};
+    <String, dynamic>{
+      'addToken': ?instance.addToken,
+      'mediaTitle': ?instance.mediaTitle,
+      'posterUrl': ?instance.posterUrl,
+    };
 
 RenameLinkResult _$RenameLinkResultFromJson(Map<String, dynamic> json) => RenameLinkResult(
   isSuccess: json['isSuccess'] as bool?,
@@ -988,6 +1000,142 @@ Map<String, dynamic> _$TopTitleDtoToJson(TopTitleDto instance) => <String, dynam
   'minutes': ?instance.minutes,
   'viewers': ?instance.viewers,
   'posterUrl': ?instance.posterUrl,
+};
+
+AdditionDto _$AdditionDtoFromJson(Map<String, dynamic> json) => AdditionDto(
+  id: json['id'] as String?,
+  title: json['title'] as String?,
+  year: (json['year'] as num?)?.toInt(),
+  type: addTitleTypeNullableFromJson(json['type']),
+  season: (json['season'] as num?)?.toInt(),
+  posterUrl: json['posterUrl'] as String?,
+  createdAt: json['createdAt'] == null ? null : DateTime.parse(json['createdAt'] as String),
+  addedByName: json['addedByName'] as String?,
+  addedByMe: json['addedByMe'] as bool?,
+  state: additionStateNullableFromJson(json['state']),
+  progress: (json['progress'] as num?)?.toInt(),
+  etaSeconds: (json['etaSeconds'] as num?)?.toInt(),
+  newEpisodeDownloading: json['newEpisodeDownloading'] as bool?,
+  episodesReady: (json['episodesReady'] as num?)?.toInt(),
+  episodesTotal: (json['episodesTotal'] as num?)?.toInt(),
+  jellyfinItemId: json['jellyfinItemId'] as String?,
+  readyAt: json['readyAt'] == null ? null : DateTime.parse(json['readyAt'] as String),
+  problem: json['problem'],
+  retrying: json['retrying'] as bool?,
+);
+
+Map<String, dynamic> _$AdditionDtoToJson(AdditionDto instance) => <String, dynamic>{
+  'id': ?instance.id,
+  'title': ?instance.title,
+  'year': ?instance.year,
+  'type': ?addTitleTypeNullableToJson(instance.type),
+  'season': ?instance.season,
+  'posterUrl': ?instance.posterUrl,
+  'createdAt': ?instance.createdAt?.toIso8601String(),
+  'addedByName': ?instance.addedByName,
+  'addedByMe': ?instance.addedByMe,
+  'state': ?additionStateNullableToJson(instance.state),
+  'progress': ?instance.progress,
+  'etaSeconds': ?instance.etaSeconds,
+  'newEpisodeDownloading': ?instance.newEpisodeDownloading,
+  'episodesReady': ?instance.episodesReady,
+  'episodesTotal': ?instance.episodesTotal,
+  'jellyfinItemId': ?instance.jellyfinItemId,
+  'readyAt': ?instance.readyAt?.toIso8601String(),
+  'problem': ?instance.problem,
+  'retrying': ?instance.retrying,
+};
+
+AddSearchResponseDto _$AddSearchResponseDtoFromJson(Map<String, dynamic> json) => AddSearchResponseDto(
+  groups:
+      (json['groups'] as List<dynamic>?)?.map((e) => AddTitleDto.fromJson(e as Map<String, dynamic>)).toList() ?? [],
+  failedProviders: (json['failedProviders'] as num?)?.toInt(),
+);
+
+Map<String, dynamic> _$AddSearchResponseDtoToJson(AddSearchResponseDto instance) => <String, dynamic>{
+  'groups': ?instance.groups?.map((e) => e.toJson()).toList(),
+  'failedProviders': ?instance.failedProviders,
+};
+
+AddTitleDto _$AddTitleDtoFromJson(Map<String, dynamic> json) => AddTitleDto(
+  key: json['key'] as String?,
+  title: json['title'] as String?,
+  year: (json['year'] as num?)?.toInt(),
+  type: addTitleTypeNullableFromJson(json['type']),
+  posterUrl: json['posterUrl'] as String?,
+  overview: json['overview'] as String?,
+  runtimeMinutes: (json['runtimeMinutes'] as num?)?.toInt(),
+  seasons:
+      (json['seasons'] as List<dynamic>?)?.map((e) => AddSeasonDto.fromJson(e as Map<String, dynamic>)).toList() ?? [],
+  onServer: json['onServer'] as bool?,
+  jellyfinItemId: json['jellyfinItemId'] as String?,
+  onServerSeasons: (json['onServerSeasons'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? [],
+  best: json['best'] == null ? null : AddReleaseDto.fromJson(json['best'] as Map<String, dynamic>),
+  versions:
+      (json['versions'] as List<dynamic>?)?.map((e) => AddReleaseDto.fromJson(e as Map<String, dynamic>)).toList() ??
+      [],
+);
+
+Map<String, dynamic> _$AddTitleDtoToJson(AddTitleDto instance) => <String, dynamic>{
+  'key': ?instance.key,
+  'title': ?instance.title,
+  'year': ?instance.year,
+  'type': ?addTitleTypeNullableToJson(instance.type),
+  'posterUrl': ?instance.posterUrl,
+  'overview': ?instance.overview,
+  'runtimeMinutes': ?instance.runtimeMinutes,
+  'seasons': ?instance.seasons?.map((e) => e.toJson()).toList(),
+  'onServer': ?instance.onServer,
+  'jellyfinItemId': ?instance.jellyfinItemId,
+  'onServerSeasons': ?instance.onServerSeasons,
+  'best': ?instance.best?.toJson(),
+  'versions': ?instance.versions?.map((e) => e.toJson()).toList(),
+};
+
+AddReleaseDto _$AddReleaseDtoFromJson(Map<String, dynamic> json) => AddReleaseDto(
+  releaseRef: json['releaseRef'] as String?,
+  season: (json['season'] as num?)?.toInt(),
+  providerId: json['providerId'] as String?,
+  providerName: json['providerName'] as String?,
+  title: json['title'] as String?,
+  url: json['url'] as String?,
+  thumbnailUrl: json['thumbnailUrl'] as String?,
+  quality: json['quality'] as String?,
+  language: json['language'] as String?,
+  year: (json['year'] as num?)?.toInt(),
+  score: (json['score'] as num?)?.toDouble(),
+);
+
+Map<String, dynamic> _$AddReleaseDtoToJson(AddReleaseDto instance) => <String, dynamic>{
+  'releaseRef': ?instance.releaseRef,
+  'season': ?instance.season,
+  'providerId': ?instance.providerId,
+  'providerName': ?instance.providerName,
+  'title': ?instance.title,
+  'url': ?instance.url,
+  'thumbnailUrl': ?instance.thumbnailUrl,
+  'quality': ?instance.quality,
+  'language': ?instance.language,
+  'year': ?instance.year,
+  'score': ?instance.score,
+};
+
+AddSeasonDto _$AddSeasonDtoFromJson(Map<String, dynamic> json) => AddSeasonDto(
+  season: (json['season'] as num?)?.toInt(),
+  best: json['best'] == null ? null : AddReleaseDto.fromJson(json['best'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$AddSeasonDtoToJson(AddSeasonDto instance) => <String, dynamic>{
+  'season': ?instance.season,
+  'best': ?instance.best?.toJson(),
+};
+
+AddSearchRequest _$AddSearchRequestFromJson(Map<String, dynamic> json) =>
+    AddSearchRequest(query: json['query'] as String?, category: json['category']);
+
+Map<String, dynamic> _$AddSearchRequestToJson(AddSearchRequest instance) => <String, dynamic>{
+  'query': ?instance.query,
+  'category': ?instance.category,
 };
 
 ApiTorrentsUploadPost$RequestBody _$ApiTorrentsUploadPost$RequestBodyFromJson(Map<String, dynamic> json) =>

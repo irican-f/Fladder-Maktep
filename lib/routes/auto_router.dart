@@ -48,11 +48,13 @@ final List<AutoRoute> homeRoutes = [
   AutoRoute(page: FavouritesRoute.page, path: 'favourites'),
   AutoRoute(page: SyncedRoute.page, path: 'synced'),
   AutoRoute(page: LibraryRoute.page, path: 'libraries'),
-  AutoRoute(page: JellybotRoute.page, path: 'jellybot', children: _jellybotChildren),
+  AutoRoute(page: JellybotRoute.page, path: 'jellybot'),
+  AutoRoute(page: JellybotAdministrationRoute.page, path: 'jellybot-admin', children: _jellybotAdminChildren),
+  AutoRoute(page: JellybotNotificationsRoute.page, path: 'jellybot-notifications'),
   AutoRoute(page: JellybotLiveTvChannelsRoute.page, path: 'jellybot-live-tv'),
 ];
 
-final List<AutoRoute> _jellybotChildren = [
+final List<AutoRoute> _jellybotAdminChildren = [
   AutoRoute(page: JellybotSelectionRoute.page, path: 'list'),
   AutoRoute(page: JellybotProviderSearchRoute.page, path: 'search'),
   AutoRoute(page: JellybotCrawlLinksRoute.page, path: 'links'),
@@ -61,16 +63,14 @@ final List<AutoRoute> _jellybotChildren = [
   AutoRoute(page: JellybotProvidersRoute.page, path: 'providers'),
   AutoRoute(page: JellybotLiveTvSourceRoute.page, path: 'live-tv-source'),
   AutoRoute(page: JellybotAdminRoute.page, path: 'admin'),
-  // Last on purpose: dual layout opens child 1 by default, and opening this page marks everything read.
-  AutoRoute(page: JellybotNotificationsRoute.page, path: 'notifications'),
 ];
 
 final List<AutoRoute> detailsRoutes = [
   AutoRoute(page: DetailsRoute.page, path: 'details'),
   AutoRoute(page: PhotoViewerRoute.page, path: "album"),
   AutoRoute(page: LibrarySearchRoute.page, path: 'library', usesPathAsKey: true),
-  // Also pushed over the library search by "Demander « X »", so Back returns to the search.
-  AutoRoute(page: JellybotProviderSearchRoute.page, path: 'jellybot-search'),
+  // Pushed over the library search by "Ajouter « X »", so Back returns to the search.
+  AutoRoute(page: JellybotAddRoute.page, path: 'jellybot-add'),
   AutoRoute(page: LiveTvRoute.page, path: 'live-tv'),
   AutoRoute(page: SeerrSearchRoute.page, path: 'seerr-search'),
   AutoRoute(page: SeerrDetailsRoute.page, path: 'seerr/:mediaType/:tmdbId'),

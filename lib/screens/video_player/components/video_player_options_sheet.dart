@@ -391,7 +391,7 @@ Future<void> showSubSelection(BuildContext context) {
         ),
         tracks: (model) =>
             model.subStreams
-                ?.map((sub) => _TrackOption(index: sub.index, label: sub.label(context), language: sub.language))
+                ?.map((sub) => _TrackOption(index: sub.index, label: sub.label(context), technical: sub.displayTitle))
                 .toList() ??
             const [],
         currentIndex: (model) => model.mediaStreams?.defaultSubStreamIndex,
@@ -418,7 +418,8 @@ Future<void> showAudioSelection(BuildContext context) {
         tracks: (model) =>
             model.audioStreams
                 ?.map(
-                  (audio) => _TrackOption(index: audio.index, label: audio.label(context), language: audio.language),
+                  (audio) =>
+                      _TrackOption(index: audio.index, label: audio.label(context), technical: audio.displayTitle),
                 )
                 .toList() ??
             const [],
@@ -438,11 +439,13 @@ Future<void> showAudioSelection(BuildContext context) {
 }
 
 class _TrackOption {
-  const _TrackOption({required this.index, required this.label, required this.language});
+  const _TrackOption({required this.index, required this.label, required this.technical});
 
   final int index;
   final String label;
-  final String language;
+
+  /// Jellyfin's own title ("French - Default - ASS"): codec and format, for the technical info only.
+  final String technical;
 }
 
 /// The tapped entry is highlighted and marked busy at once while the switch and a possible transcode
@@ -505,6 +508,7 @@ class _TrackSelectionDialogState extends ConsumerState<_TrackSelectionDialog> {
     final currentIndex = playbackModel == null ? null : widget.currentIndex(playbackModel);
     final highlighted = _pendingIndex ?? currentIndex;
     final tracks = playbackModel == null ? const <_TrackOption>[] : widget.tracks(playbackModel);
+    final showTechnicalInfo = ref.watch(videoPlayerSettingsProvider.select((value) => value.showTechnicalInfo));
 
     return SimpleDialog(
       contentPadding: const EdgeInsets.only(top: 8, bottom: 24),
@@ -515,7 +519,9 @@ class _TrackSelectionDialogState extends ConsumerState<_TrackSelectionDialog> {
         return ListTile(
           title: Text(track.label),
           tileColor: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : null,
-          subtitle: track.language.isNotEmpty ? Opacity(opacity: 0.6, child: Text(track.language.capitalize())) : null,
+          subtitle: showTechnicalInfo && track.technical.isNotEmpty && track.index != -1
+              ? Opacity(opacity: 0.6, child: Text(track.technical))
+              : null,
           trailing: busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
               : null,

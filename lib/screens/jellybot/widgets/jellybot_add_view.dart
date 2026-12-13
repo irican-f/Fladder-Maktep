@@ -1,0 +1,539 @@
+import 'package:auto_route/auto_route.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
+
+import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/providers/jellybot_add_flow_provider.dart';
+import 'package:fladder/providers/jellybot_search_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/jellybot/widgets/adaptive_results_view.dart';
+import 'package:fladder/screens/jellybot/widgets/add_flow_sheet.dart';
+import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
+import 'package:fladder/screens/jellybot/widgets/provider_search_parts.dart';
+import 'package:fladder/screens/jellybot/widgets/search_advanced_controls.dart';
+import 'package:fladder/screens/library_search/widgets/library_control_strip.dart';
+import 'package:fladder/screens/shared/outlined_text_field.dart';
+import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/position_provider.dart';
+
+/// The Ajouter tab (spec §6): search field, type tabs, then one poster card per title. JellyBot groups the
+/// releases and picks the best one; the user only sees titles.
+class JellybotAddView extends ConsumerStatefulWidget {
+  final String? initialQuery;
+
+  /// "Voir mes ajouts" in the success dialog.
+  final VoidCallback onViewMyAdds;
+
+  /// Shown left of the search field (the page pushed over the library search).
+  final Widget? leading;
+
+  const JellybotAddView({required this.onViewMyAdds, this.initialQuery, this.leading, super.key});
+
+  @override
+  ConsumerState<JellybotAddView> createState() => _JellybotAddViewState();
+}
+
+class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
+  late final TextEditingController _controller = TextEditingController(text: widget.initialQuery ?? '');
+  late String _query = widget.initialQuery?.trim() ?? '';
+  AddSearchTab _tab = AddSearchTab.all;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(jellybotAddAdvancedSearchProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncAdvanced());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  JellybotSearchController get _advanced => ref.read(jellybotSearchControllerProvider.notifier);
+
+  /// The per-provider search has no "all types": "Tout" searches films, its default category.
+  static MediaCategory _categoryOf(AddSearchTab tab) => switch (tab) {
+    AddSearchTab.all || AddSearchTab.movies => MediaCategory.movie,
+    AddSearchTab.series => MediaCategory.show,
+    AddSearchTab.anime => MediaCategory.anime,
+  };
+
+  /// Hands the field's query and the tab to the per-provider search, starting on "Tous les fournisseurs".
+  void _syncAdvanced() {
+    if (!mounted) {
+      return;
+    }
+    final ctrl = _advanced;
+    final state = ctrl.searchState;
+    final category = _categoryOf(_tab);
+    ctrl.setQuery(_query);
+    if (state.provider == null && !state.allProviders) {
+      ctrl
+        ..setCategory(category)
+        ..setAllProviders(true);
+    } else if (state.category != category) {
+      ctrl.setCategory(category);
+    } else {
+      ctrl.search();
+    }
+    setState(() {});
+  }
+
+  void _toggleAdvanced() {
+    ref.read(jellybotAddAdvancedSearchProvider.notifier).toggle();
+    if (ref.read(jellybotAddAdvancedSearchProvider)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncAdvanced());
+    }
+  }
+
+  void _submit(String value) {
+    setState(() => _query = value.trim());
+    if (ref.read(jellybotAddAdvancedSearchProvider)) {
+      _syncAdvanced();
+    }
+  }
+
+  void _selectTab(AddSearchTab tab) {
+    setState(() => _tab = tab);
+    if (ref.read(jellybotAddAdvancedSearchProvider)) {
+      _advanced.setCategory(_categoryOf(tab));
+    }
+  }
+
+  Future<void> _addRelease(ProviderSearchItemDto item) async {
+    final exit = await showAddFlowSheet(context, ref, item);
+    if (exit == AddFlowExit.viewMyAdds) {
+      widget.onViewMyAdds();
+    }
+  }
+
+  Future<void> _add(AddTitleDto group) async {
+    final exit = await showAddTitleFlow(context, ref, group);
+    if (exit == AddFlowExit.viewMyAdds) {
+      widget.onViewMyAdds();
+    }
+  }
+
+  void _watch(AddTitleDto group) {
+    final id = group.jellyfinItemId;
+    if (id == null || id.isEmpty) {
+      return;
+    }
+    context.router.push(DetailsRoute(id: id.replaceAll('-', '')));
+  }
+
+  Future<void> _otherVersions(AddTitleDto group) async {
+    final exit = await showOtherVersionsDialog(context, ref, group);
+    if (exit == AddFlowExit.viewMyAdds) {
+      widget.onViewMyAdds();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.localized;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final isAdmin = ref.watch(userProvider.select((user) => user?.policy?.isAdministrator ?? false));
+    final advanced = ref.watch(jellybotAddAdvancedSearchProvider);
+    if (advanced) {
+      // Keeps the auto-dispose search controller alive while the advanced view shows it.
+      ref.watch(jellybotSearchControllerProvider);
+    }
+    final search = advanced || _query.length < 2 ? null : ref.watch(jellybotAddSearchProvider(_query, _tab));
+
+    Widget message(String text, {Widget? action}) => SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 32),
+        child: Column(
+          spacing: 16,
+          children: [
+            Text(text, style: muted, textAlign: TextAlign.center),
+            ?action,
+          ],
+        ),
+      ),
+    );
+
+    final List<Widget> results = switch (search) {
+      null when advanced && _query.isNotEmpty => [
+        ProviderSearchResults(hasQuery: true, onCategoryTap: (_) {}, onAdd: _addRelease, horizontalPadding: 0),
+      ],
+      null => [message(l10n.jellybotAddEmpty)],
+      AsyncLoading() => [
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ),
+      ],
+      AsyncError() => [
+        message(
+          l10n.jellybotAddSearchFailed,
+          action: FilledButton.tonalIcon(
+            onPressed: () => ref.invalidate(jellybotAddSearchProvider(_query, _tab)),
+            icon: const Icon(IconsaxPlusLinear.refresh),
+            label: Text(l10n.retry),
+          ),
+        ),
+      ],
+      AsyncData(:final value) => _resultSlivers(context, value, isAdmin),
+    };
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 20, bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Row(
+                  spacing: 8,
+                  children: [
+                    ?widget.leading,
+                    // Same look as the global search field (SuggestionSearchBar in library_search_screen).
+                    Expanded(
+                      child: PositionRoundedClip(
+                        child: ColoredBox(
+                          color: theme.colorScheme.surfaceContainerLow,
+                          child: OutlinedTextField(
+                            controller: _controller,
+                            // Desktop/web: typing right away. TV: focus on the field, keyboard closed until OK.
+                            autoFocus: true,
+                            placeHolder: l10n.jellybotAddSearchHint,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: _submit,
+                            decoration: InputDecoration(
+                              hintText: l10n.jellybotAddSearchHint,
+                              prefixIcon: const Icon(IconsaxPlusLinear.search_normal),
+                              contentPadding: const EdgeInsets.only(top: 13),
+                              border: InputBorder.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                _TypeTabs(
+                  current: _tab,
+                  onChanged: _selectTab,
+                  trailing: FilterChip(
+                    avatar: const Icon(IconsaxPlusLinear.setting_4, size: 18),
+                    showCheckmark: false,
+                    label: Text(l10n.jellybotAddAdvancedSearch),
+                    selected: advanced,
+                    onSelected: (_) => _toggleAdvanced(),
+                  ),
+                ),
+                if (advanced) ...[
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ProviderSearchChips(showCategories: false, onChanged: () => setState(() {})),
+                  ),
+                  if (!_advanced.searchState.allProviders) const SearchAdvancedControls(),
+                ],
+              ],
+            ),
+          ),
+        ),
+        ...results,
+        const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
+      ],
+    );
+  }
+
+  List<Widget> _resultSlivers(BuildContext context, AddSearchResponseDto? response, bool isAdmin) {
+    final l10n = context.localized;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final groups = response?.groups ?? const <AddTitleDto>[];
+    final failed = response?.failedProviders ?? 0;
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              if (groups.isEmpty)
+                Text(l10n.jellybotAddNoResults(_query), style: theme.textTheme.bodyLarge)
+              else
+                Text(l10n.jellybotAddResultsLine(groups.length), style: muted),
+              // Partial failure: never a bare "no results".
+              if (failed > 0) Text(l10n.jellybotAddSourcesFailed(failed), style: muted),
+            ],
+          ),
+        ),
+      ),
+      if (groups.isNotEmpty)
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 24.0;
+            final width = constraints.crossAxisExtent;
+            final columns = ((width + gap) / (width < 600 ? 160 + gap : 220 + gap)).floor().clamp(2, 8);
+            final cardWidth = (width - gap * (columns - 1)) / columns;
+            return SliverToBoxAdapter(
+              child: Wrap(
+                spacing: gap,
+                runSpacing: 32,
+                children: groups
+                    .map(
+                      (group) => SizedBox(
+                        width: cardWidth,
+                        child: AddTitleCard(
+                          title: group,
+                          isAdmin: isAdmin,
+                          onAdd: () => _add(group),
+                          onWatch: () => _watch(group),
+                          onOtherVersions: () => _otherVersions(group),
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            );
+          },
+        ),
+    ];
+  }
+}
+
+/// Tout · Films · Séries · Animes, left-aligned underline tabs as in the global search control strip.
+class _TypeTabs extends StatelessWidget {
+  final AddSearchTab current;
+  final ValueChanged<AddSearchTab> onChanged;
+
+  /// At the right end of the row ("Recherche avancée").
+  final Widget? trailing;
+  const _TypeTabs({required this.current, required this.onChanged, this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.localized;
+    String label(AddSearchTab tab) => switch (tab) {
+      AddSearchTab.all => l10n.jellybotAddTabAll,
+      AddSearchTab.movies => l10n.jellybotAddTabMovies,
+      AddSearchTab.series => l10n.jellybotAddTabSeries,
+      AddSearchTab.anime => l10n.jellybotAddTabAnime,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 4,
+                  children: AddSearchTab.values
+                      .map(
+                        (tab) =>
+                            UnderlineTab(selected: tab == current, label: label(tab), onPressed: () => onChanged(tab)),
+                      )
+                      .toList(),
+                ),
+              ),
+            ),
+            ?trailing,
+          ],
+        ),
+        Divider(height: 1, thickness: 1, color: Theme.of(context).colorScheme.outlineVariant.withAlpha(90)),
+      ],
+    );
+  }
+}
+
+/// One title: poster (with its type or "Déjà disponible"), title, meta line, then its buttons. The buttons are the
+/// D-pad stops; the poster rings while one of them has focus.
+class AddTitleCard extends StatefulWidget {
+  final AddTitleDto title;
+  final bool isAdmin;
+  final VoidCallback onAdd;
+  final VoidCallback onWatch;
+  final VoidCallback onOtherVersions;
+
+  const AddTitleCard({
+    required this.title,
+    required this.isAdmin,
+    required this.onAdd,
+    required this.onWatch,
+    required this.onOtherVersions,
+    super.key,
+  });
+
+  @override
+  State<AddTitleCard> createState() => _AddTitleCardState();
+}
+
+class _AddTitleCardState extends State<AddTitleCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.title;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final l10n = context.localized;
+    final actions = addCardActionsOf(title);
+    final versions = title.versions?.length ?? 0;
+    final titleStyle = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
+    const buttonSize = Size.fromHeight(48);
+
+    final badge = DecoratedBox(
+      decoration: BoxDecoration(
+        color: actions.available ? scheme.tertiaryContainer : scheme.surfaceContainerHighest.withAlpha(230),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        child: Text(
+          actions.available ? l10n.jellybotAddAvailable : addTitleTypeLabel(context, title.type),
+          style: theme.textTheme.labelMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: actions.available ? scheme.onTertiaryContainer : scheme.onSurface,
+          ),
+        ),
+      ),
+    );
+
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (value) => setState(() => _focused = value),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(width: 3, color: _focused ? scheme.primary : Colors.transparent),
+            ),
+            child: AddTitlePoster(title: title.title ?? '', posterUrl: title.posterUrl, badge: badge),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 3,
+            children: [
+              // Always two lines tall, so the buttons of a row line up whether the title wraps or not.
+              SizedBox(
+                height: _twoLinesHeight(context, titleStyle),
+                child: Text(title.title ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle),
+              ),
+              Text(
+                addTitleMeta(context, title),
+                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          if (actions.canAdd)
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: buttonSize),
+              onPressed: widget.onAdd,
+              icon: const Icon(IconsaxPlusLinear.add),
+              label: Text(l10n.jellybotAddButton),
+            ),
+          if (actions.canWatch)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: buttonSize),
+              onPressed: widget.onWatch,
+              icon: const Icon(IconsaxPlusLinear.play),
+              label: Text(l10n.watch),
+            ),
+          if (showOtherVersions(title, isAdmin: widget.isAdmin))
+            TextButton(onPressed: widget.onOtherVersions, child: Text(l10n.jellybotAddOtherVersions(versions))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Admins: today's release list for one title (provider, quality, score), each with today's add flow and its
+/// rename field.
+Future<AddFlowExit?> showOtherVersionsDialog(BuildContext context, WidgetRef ref, AddTitleDto group) {
+  final versions = group.versions ?? const <AddReleaseDto>[];
+  final items = versions.map(releaseAsSearchItem).toList();
+  final providers = versions
+      .map((v) => v.providerId == null ? null : IProvider(id: v.providerId, displayName: v.providerName))
+      .toList();
+  return showDialog<AddFlowExit>(
+    context: context,
+    builder: (dialogContext) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 1000, maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.85),
+        child: CustomScrollView(
+          shrinkWrap: true,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${group.title ?? ''} · ${dialogContext.localized.jellybotAddOtherVersions(versions.length)}',
+                        style: Theme.of(dialogContext).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: dialogContext.localized.close,
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            AdaptiveResultsView(
+              items: items,
+              provider: null,
+              itemProviders: providers,
+              onAdd: (item) async {
+                final exit = await showAddFlowSheet(
+                  dialogContext,
+                  ref,
+                  item,
+                  category: mediaCategoryOf(group.type),
+                  posterUrl: group.posterUrl,
+                );
+                if (exit == AddFlowExit.viewMyAdds && dialogContext.mounted) {
+                  Navigator.of(dialogContext).pop(exit);
+                }
+              },
+            ),
+            const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Height of two lines of [style] at the current text scale.
+double _twoLinesHeight(BuildContext context, TextStyle? style) {
+  final painter = TextPainter(
+    text: TextSpan(text: 'A\nA', style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout();
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}

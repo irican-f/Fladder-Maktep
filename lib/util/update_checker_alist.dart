@@ -13,19 +13,12 @@ class AlistFetchResult {
   final List<ReleaseInfo> releases;
   final Map<String, AlistReleaseExtras> extras;
 
-  const AlistFetchResult({
-    required this.releases,
-    required this.extras,
-  });
+  const AlistFetchResult({required this.releases, required this.extras});
 
   static const empty = AlistFetchResult(releases: [], extras: {});
 }
 
-AlistFetchResult parseAlistManifest(
-  String body, {
-  required String currentVersion,
-  int count = 5,
-}) {
+AlistFetchResult parseAlistManifest(String body, {required String currentVersion, int count = 5}) {
   late final Map<String, dynamic> json;
   try {
     final decoded = jsonDecode(body);
@@ -68,13 +61,15 @@ AlistFetchResult parseAlistManifest(
 
     final isNewer = compareSemverParts(version, currentVersion) > 0;
 
-    releases.add(ReleaseInfo(
-      version: version,
-      changelog: (entry['changelog'] as String?)?.trim() ?? '',
-      url: '',
-      isNewerThanCurrent: isNewer,
-      downloads: downloads,
-    ));
+    releases.add(
+      ReleaseInfo(
+        version: version,
+        changelog: (entry['changelog'] as String?)?.trim() ?? '',
+        url: '',
+        isNewerThanCurrent: isNewer,
+        downloads: downloads,
+      ),
+    );
 
     final sha256Map = <String, String>{};
     final shaJson = entry['sha256'];
@@ -86,10 +81,21 @@ AlistFetchResult parseAlistManifest(
       }
     }
 
+    final sizeMap = <String, int>{};
+    final sizeJson = entry['size'];
+    if (sizeJson is Map<String, dynamic>) {
+      for (final size in sizeJson.entries) {
+        if (size.value is int) {
+          sizeMap[size.key] = size.value as int;
+        }
+      }
+    }
+
     extras[version] = AlistReleaseExtras(
       publishedAt: DateTime.tryParse(entry['publishedAt'] as String? ?? ''),
       sha256: sha256Map,
       minSupported: entry['minSupported'] as String?,
+      size: sizeMap,
     );
   }
 
@@ -110,10 +116,7 @@ int compareSemverParts(String a, String b) {
 
 class AlistUpdateChecker {
   static const _baseUrl = String.fromEnvironment('ALIST_BASE_URL');
-  static const _manifestPath = String.fromEnvironment(
-    'ALIST_MANIFEST_PATH',
-    defaultValue: '/manifest.json',
-  );
+  static const _manifestPath = String.fromEnvironment('ALIST_MANIFEST_PATH', defaultValue: '/manifest.json');
 
   final http.Client _client;
 
@@ -136,11 +139,7 @@ class AlistUpdateChecker {
         dev.log('AList manifest fetch failed: HTTP ${response.statusCode}');
         return AlistFetchResult.empty;
       }
-      return parseAlistManifest(
-        response.body,
-        currentVersion: info.version,
-        count: count,
-      );
+      return parseAlistManifest(response.body, currentVersion: info.version, count: count);
     } catch (e, st) {
       dev.log('AList manifest fetch error', error: e, stackTrace: st);
       return AlistFetchResult.empty;

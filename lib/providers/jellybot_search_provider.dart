@@ -221,3 +221,12 @@ class JellybotSearchController extends _$JellybotSearchController {
     );
   }
 }
+
+/// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
+@Riverpod(keepAlive: true)
+class JellybotAddAdvancedSearch extends _$JellybotAddAdvancedSearch {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+}

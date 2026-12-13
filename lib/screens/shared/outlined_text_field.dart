@@ -121,10 +121,12 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final useCustomKeyboard = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad &&
+      final useCustomKeyboard =
+          AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad &&
           ref.read(clientSettingsProvider.select((value) => !value.useSystemIME));
       if (widget.autoFocus && FocusProvider.canAutoFocus(context)) {
-        if (useCustomKeyboard) {
+        // On TV the field takes focus with its keyboard closed, whichever keyboard: OK opens it.
+        if (useCustomKeyboard || AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad) {
           _wrapperFocus.requestFocus();
         } else {
           _textFocus.requestFocus();
@@ -136,7 +138,8 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
   @override
   Widget build(BuildContext context) {
     final isPasswordField = widget.keyboardType == TextInputType.visiblePassword;
-    final useCustomKeyboard = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad &&
+    final useCustomKeyboard =
+        AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad &&
         ref.watch(clientSettingsProvider.select((value) => !value.useSystemIME));
 
     final textField = TextField(
@@ -165,17 +168,15 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
       inputFormatters: widget.inputFormatters,
       textAlign: widget.textAlign,
       canRequestFocus: true,
-      decoration: widget.decoration ??
+      decoration:
+          widget.decoration ??
           InputDecoration(
             border: InputBorder.none,
             filled: widget.fillColor != null,
             fillColor: widget.fillColor,
             labelText: widget.label,
             suffix: widget.suffix != null
-                ? Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Text(widget.suffix!),
-                  )
+                ? Padding(padding: const EdgeInsets.only(right: 6), child: Text(widget.suffix!))
                 : null,
             hintText: widget.placeHolder,
             // errorText: widget.errorText,
@@ -183,10 +184,7 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
                 ? InkWell(
                     onTap: _toggle,
                     borderRadius: BorderRadius.circular(5),
-                    child: Icon(
-                      _obscureText ? Icons.visibility : Icons.visibility_off,
-                      size: 16.0,
-                    ),
+                    child: Icon(_obscureText ? Icons.visibility : Icons.visibility_off, size: 16.0),
                   )
                 : null,
           ),
@@ -238,9 +236,7 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
                     }
                   }
                 },
-                child: ExcludeFocusTraversal(
-                  child: textField,
-                ),
+                child: ExcludeFocusTraversal(child: textField),
               ),
             ),
           ),
@@ -252,10 +248,9 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
               alignment: Alignment.centerLeft,
               child: Text(
                 widget.subLabel!,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ),
           ),
@@ -265,8 +260,9 @@ class _OutlinedTextFieldState extends ConsumerState<OutlinedTextField> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     widget.errorText ?? "",
-                    style:
-                        Theme.of(context).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.error),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: Theme.of(context).colorScheme.error),
                   ),
                 )
               : Container(),

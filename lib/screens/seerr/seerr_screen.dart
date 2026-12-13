@@ -7,7 +7,8 @@ import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
 import 'package:fladder/providers/seerr_dashboard_provider.dart';
 import 'package:fladder/providers/seerr_user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
-import 'package:fladder/screens/home_screen.dart';
+import 'package:fladder/screens/dashboard/dashboard_states.dart';
+import 'package:fladder/screens/seerr/widgets/seerr_failure_text.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_request_banner_row.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_request_popup.dart';
@@ -29,6 +30,14 @@ class SeerrScreen extends ConsumerStatefulWidget {
 }
 
 class _SeerrScreenState extends ConsumerState<SeerrScreen> {
+  final scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +54,7 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
   @override
   Widget build(BuildContext context) {
     final padding = AdaptiveLayout.adaptivePadding(context);
+    final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
     final dashboardState = ref.watch(seerrDashboardProvider);
     final canViewRecent = ref.watch(seerrUserProvider.select((state) => state?.canViewRecent ?? false));
     final backgroundImages = [
@@ -60,19 +70,42 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
     return MediaQuery.removeViewInsets(
       context: context,
       child: NestedScaffold(
-        background: BackgroundImage(
-          images: backgroundImages,
-        ),
+        background: BackgroundImage(images: backgroundImages),
         body: PullToRefresh(
           onRefresh: () => ref.read(seerrDashboardProvider.notifier).fetchDashboard(),
           child: (context) => CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            controller: AdaptiveLayout.scrollOf(context, HomeTabs.jellybot),
+            controller: scrollController,
             slivers: [
               if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
                 NestedSliverAppBar(parent: context)
               else
                 const DefaultSliverTopBadding(),
+              if (dashboardState.isEmpty)
+                if (dashboardState.loading)
+                  DashboardSkeletonSliver(padding: padding)
+                else if (dashboardState.error != null)
+                  DashboardMessageSliver(
+                    text: seerrFailureText(context, dashboardState.error),
+                    actions: [
+                      FilledButton(
+                        autofocus: dPad,
+                        onPressed: () => ref.read(seerrDashboardProvider.notifier).fetchDashboard(),
+                        child: Text(context.localized.retry),
+                      ),
+                    ],
+                  )
+                else
+                  DashboardMessageSliver(
+                    text: context.localized.seerrDashboardEmpty,
+                    actions: [
+                      FilledButton.tonal(
+                        autofocus: dPad,
+                        onPressed: () => context.pushRoute(SeerrSearchRoute(mode: SeerrSearchMode.search)),
+                        child: Text(context.localized.search),
+                      ),
+                    ],
+                  ),
               if (canViewRecent && dashboardState.recentlyAdded.isNotEmpty)
                 SliverToBoxAdapter(
                   child: SeerrPosterRow(
@@ -124,10 +157,7 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
                     posters: dashboardState.expectedMovies,
                     contentPadding: padding,
                     onLabelClick: () => context.pushRoute(
-                      SeerrSearchRoute(
-                        mode: SeerrSearchMode.discoverMovies,
-                        yearGte: DateTime.now().year,
-                      ),
+                      SeerrSearchRoute(mode: SeerrSearchMode.discoverMovies, yearGte: DateTime.now().year),
                     ),
                   ),
                 ),
@@ -138,10 +168,7 @@ class _SeerrScreenState extends ConsumerState<SeerrScreen> {
                     posters: dashboardState.expectedSeries,
                     contentPadding: padding,
                     onLabelClick: () => context.pushRoute(
-                      SeerrSearchRoute(
-                        mode: SeerrSearchMode.discoverTv,
-                        yearGte: DateTime.now().year,
-                      ),
+                      SeerrSearchRoute(mode: SeerrSearchMode.discoverTv, yearGte: DateTime.now().year),
                     ),
                   ),
                 ),

@@ -75,6 +75,7 @@ _VideoPlayerSettingsModel _$VideoPlayerSettingsModelFromJson(
   refreshRateSwitching: json['refreshRateSwitching'] as bool? ?? false,
   ambientBlur: json['ambientBlur'] as bool? ?? false,
   enableSyncPlayCorrection: json['enableSyncPlayCorrection'] as bool? ?? true,
+  showTechnicalInfo: json['showTechnicalInfo'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$VideoPlayerSettingsModelToJson(
@@ -119,6 +120,7 @@ Map<String, dynamic> _$VideoPlayerSettingsModelToJson(
   'refreshRateSwitching': instance.refreshRateSwitching,
   'ambientBlur': instance.ambientBlur,
   'enableSyncPlayCorrection': instance.enableSyncPlayCorrection,
+  'showTechnicalInfo': instance.showTechnicalInfo,
 };
 
 const _$BoxFitEnumMap = {

@@ -19,6 +19,9 @@ const _validManifest = '''
       "sha256": {
         "android": "ab12",
         "windows_installer": "cd34"
+      },
+      "size": {
+        "android": 88080384
       }
     },
     {
@@ -58,6 +61,8 @@ void main() {
       expect(extras, isNotNull);
       expect(extras!.publishedAt, DateTime.utc(2026, 5, 9, 10));
       expect(extras.sha256['android'], 'ab12');
+      expect(extras.size['android'], 88080384);
+      expect(result.extras['0.10.3']!.size, isEmpty);
       expect(extras.minSupported, '0.10.0');
     });
 

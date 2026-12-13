@@ -13,6 +13,7 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
+import 'package:fladder/models/playback/playback_error.dart';
 import 'package:fladder/models/playback/live_tv_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/playback_queue_state.dart';
@@ -56,8 +57,17 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   /// auto-report then, because the load itself owes the server exactly one Ready.
   bool _isLoadingForSyncPlay = false;
 
-  /// Whether `errorPlaying` was raised by the player's error stream (vs. a failed load).
-  bool _streamError = false;
+  /// Where the position stood when `errorPlaying` was raised. Null when nothing can recover (no playable
+  /// media), so only the next load clears it.
+  Duration? _errorPosition;
+
+  /// The last position seen since the error that differs from [_errorPosition]; forward progress from it clears
+  /// the flag.
+  Duration? _positionSinceError;
+
+  /// Holds a load failure back for [playbackErrorGrace]: the video may be playing already (a failed track
+  /// switch or volume call after open), and a playing video never gets the error card.
+  Timer? _loadErrorTimer;
 
   /// Cooldown period after SyncPlay command during which we don't auto-report ready
   static const _syncPlayCooldown = Duration(milliseconds: 500);
@@ -95,6 +105,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
   @override
   void dispose() {
+    _loadErrorTimer?.cancel();
     _syncPlayStateSubscription?.cancel();
     _bufferingDebouncer?.dispose();
     super.dispose();
@@ -169,14 +180,29 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       updateBuffer(value.buffer);
       updatePosition(value.position);
       updateDuration(value.duration);
-      // A stream error raises the flag and clears it again when the player recovers. A load failure's flag
-      // (set by loadPlaybackItem) is left alone: only loadPlaybackItem clears that one.
-      if (value.error && !_streamError && !playbackState.errorPlaying) {
-        _streamError = true;
-        mediaState.update((state) => state.copyWith(errorPlaying: true, buffering: false));
-      } else if (!value.error && _streamError) {
-        _streamError = false;
-        mediaState.update((state) => state.copyWith(errorPlaying: false));
+      // The video is ready once it stops buffering with a duration, or plays (live streams have none).
+      if (playbackState.preparing && !value.buffering && (value.duration > Duration.zero || value.playing)) {
+        mediaState.update((state) => state.copyWith(preparing: false));
+      }
+      // The wrapper raises `error` only once its grace period passed without progress. The flag clears again
+      // on forward progress while playing (a seek alone keeps it); an unrecoverable load failure (no
+      // _errorPosition) waits for the next load.
+      if (value.error && !playbackState.errorPlaying) {
+        _raiseError(playbackErrorReasonOf(value.errorMessage), position: value.position);
+      } else if (playbackState.errorPlaying && !value.error && _errorPosition != null) {
+        final recovered = hasPlaybackRecovered(
+          previousPosition: _positionSinceError,
+          position: value.position,
+          playing: value.playing,
+          buffering: value.buffering,
+        );
+        if (value.position != _errorPosition) {
+          _positionSinceError = value.position;
+        }
+        if (recovered) {
+          _errorPosition = null;
+          mediaState.update((state) => state.copyWith(errorPlaying: false));
+        }
       }
     });
 
@@ -381,7 +407,8 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   }) async {
     // A play loop started for the previous item must not start the new one ahead of the group's Unpause.
     _playGeneration++;
-    _streamError = false;
+    _errorPosition = null;
+    _loadErrorTimer?.cancel();
     final oldPlaybackModel = ref.read(playBackModel);
 
     // Maktep: a new item starts a fresh manual-subtitle-override session.
@@ -424,6 +451,8 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
           state: useMinimizedPlayer ? VideoPlayerState.minimized : VideoPlayerState.fullScreen,
           buffering: true,
           errorPlaying: false,
+          preparing: true,
+          preparingItem: model.item,
           skippedSegments: {},
           position: effectiveStartPosition,
           lastPosition: effectiveStartPosition,
@@ -435,7 +464,8 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
       if (media == null) {
         ref.read(syncPlayProvider.notifier).setPlayerBufferingState(false);
-        mediaState.update((state) => state.copyWith(errorPlaying: true));
+        // Nothing to play: the server gave no stream for this item, so there is no progress to wait for.
+        _raiseError(PlaybackErrorReason.server);
         if (reportingForSyncPlay) {
           unawaited(
             ref.read(syncPlayProvider.notifier).reportReady(isPlaying: false, positionTicks: loadPositionTicks),
@@ -483,7 +513,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       return true;
     } catch (e, stackTrace) {
       ref.read(syncPlayProvider.notifier).setPlayerBufferingState(false);
-      mediaState.update((state) => state.copyWith(errorPlaying: true, buffering: false));
+      _raiseLoadErrorAfterGrace(playbackErrorReasonOf(e.toString()));
       // Tell the group we recovered so the server doesn't keep everyone paused waiting on us.
       if (reportingForSyncPlay) {
         unawaited(ref.read(syncPlayProvider.notifier).reportReady(isPlaying: false, positionTicks: loadPositionTicks));
@@ -493,6 +523,30 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     } finally {
       _isLoadingForSyncPlay = false;
     }
+  }
+
+  /// [position] set: the flag clears once playback moves away from it. Null: only the next load clears it.
+  void _raiseError(PlaybackErrorReason reason, {Duration? position}) {
+    _loadErrorTimer?.cancel();
+    _errorPosition = position;
+    _positionSinceError = null;
+    mediaState.update(
+      (state) => state.copyWith(errorPlaying: true, errorReason: reason, buffering: false, preparing: false),
+    );
+  }
+
+  void _raiseLoadErrorAfterGrace(PlaybackErrorReason reason) {
+    final positionAtError = _livePosition;
+    _loadErrorTimer?.cancel();
+    // The next load cancels this timer; a player closed meanwhile has nothing to show the card on.
+    _loadErrorTimer = Timer(playbackErrorGrace, () {
+      if (!mounted || playbackState.state == VideoPlayerState.disposed) {
+        return;
+      }
+      if (isPlaybackStuck(positionAtError: positionAtError, position: _livePosition, elapsed: playbackErrorGrace)) {
+        _raiseError(reason, position: positionAtError);
+      }
+    });
   }
 
   Future<bool> loadAudioPlaybackItem(

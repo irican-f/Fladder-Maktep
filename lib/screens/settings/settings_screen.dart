@@ -136,11 +136,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 color: context.colors.secondaryContainer,
                 child: SettingsListTile(
                   label: Text(context.localized.newReleaseFoundTitle(newRelease.version)),
-                  subLabel: Text(
-                    kUpdateSource == 'alist'
-                        ? context.localized.newUpdateAvailable
-                        : context.localized.newUpdateFoundOnGithub,
-                  ),
+                  subLabel: Text(context.localized.newUpdateAvailable),
                   icon: IconsaxPlusLinear.information,
                   onTap: () => navigateTo(const AboutSettingsRoute()),
                 ),
@@ -184,7 +180,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             SettingsListTile(
               label: Text(context.localized.about),
-              subLabel: Text("Cine Maktep, ${context.localized.latestReleases}"),
+              subLabel: Text(context.localized.settingsAboutDesc),
               selected: containsRoute(const AboutSettingsRoute()),
               leading: Opacity(
                 opacity: 1,

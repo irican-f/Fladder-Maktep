@@ -41,7 +41,7 @@ final class UpdateAlistProvider
   }
 }
 
-String _$updateAlistHash() => r'5d9f49b913eb5c3d00e41a9223a76c82c44c5f52';
+String _$updateAlistHash() => r'dfce601ce36007d45daa9399d6bcbfc7afc67d59';
 
 abstract class _$UpdateAlist extends $Notifier<UpdatesModelAlist> {
   UpdatesModelAlist build();

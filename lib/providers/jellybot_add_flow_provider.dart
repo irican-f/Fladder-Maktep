@@ -3,13 +3,16 @@ import 'dart:developer';
 
 import 'package:chopper/chopper.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
+import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_problem_details.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/services/notification_service.dart';
@@ -17,14 +20,16 @@ import 'package:fladder/util/html_entities.dart';
 
 part 'jellybot_add_flow_provider.g.dart';
 
-/// Drives the add-link flow: extract → (season) → (duplicate) → confirm →
-/// commit. State is null when no flow is active. The sheet
-/// (`AddFlowSheet`) is a thin consumer of this notifier.
+/// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
-/// keepAlive because the flow is started via `ref.read` before the sheet
-/// mounts — with autoDispose the provider would be disposed in that
-/// listener gap. Lifecycle is managed manually: `showAddFlowSheet` calls
-/// `cancel()` when the sheet closes.
+/// Two entries:
+/// - [startGroup] (Ajouter grid): summary confirm (with the season for a series) → preview → (duplicate) → commit.
+/// - [start] (an admin's pick in "Autres versions"): extract → (season) → (duplicate) → confirm with the name
+///   field → commit, as before.
+///
+/// keepAlive because the flow is started via `ref.read` before the sheet mounts — with autoDispose the provider
+/// would be disposed in that listener gap. Lifecycle is managed manually: `showAddFlowSheet` calls `cancel()` when
+/// the sheet closes.
 @Riverpod(keepAlive: true)
 class JellybotAddFlow extends _$JellybotAddFlow {
   @override
@@ -34,13 +39,49 @@ class JellybotAddFlow extends _$JellybotAddFlow {
   @visibleForTesting
   void debugSetState(JellybotAddFlowState? value) => state = value;
 
-  Future<void> start(ProviderSearchItemDto item, MediaCategory category) async {
-    final snapshot = JellybotAddFlowState(item: item, category: category);
+  /// The user's Jellyfin token: JellyBot then records them as the one who added.
+  String? get _token => ref.read(userProvider)?.credentials.token;
+
+  /// Opens the summary confirm for a grouped search title. Nothing is sent until [confirmGroup].
+  void startGroup(AddTitleDto group) {
+    final missing = missingSeasonsOf(group);
+    state = JellybotAddFlowState(
+      item: ProviderSearchItemDto(title: group.title, year: group.year, thumbnailUrl: group.posterUrl),
+      category: mediaCategoryOf(group.type),
+      step: AddFlowStep.confirming,
+      group: group,
+      posterUrl: group.posterUrl,
+      mediaTitle: group.title,
+      selectedSeason: missing.firstOrNull,
+    );
+  }
+
+  /// Season chip in the summary confirm. Seasons already on the server cannot be picked.
+  void pickSeason(int season) {
+    final s = state;
+    if (s == null || s.group == null || s.step != AddFlowStep.confirming || seasonOnServer(s.group!, season)) {
+      return;
+    }
+    state = s.copyWith(selectedSeason: season);
+  }
+
+  /// "Ajouter" in the summary confirm: previews the chosen release, then commits it.
+  Future<void> confirmGroup() async {
+    final s = state;
+    if (s == null || s.group == null || s.step != AddFlowStep.confirming) {
+      return;
+    }
+    await _addGroup(s);
+  }
+
+  Future<void> start(ProviderSearchItemDto item, MediaCategory category, {String? posterUrl}) async {
+    final snapshot = JellybotAddFlowState(item: item, category: category, posterUrl: posterUrl);
     state = snapshot;
     final api = ref.read(jellybotApiProvider);
     final user = ref.read(userProvider);
     try {
       final response = await api.apiCrawlLinksPost(
+        xJellyfinToken: _token,
         body: ExtractMediaRequest(url: item.url, mediaCategory: category, userId: user?.id, userName: user?.name),
       );
       _handlePreviewResponse(response, expected: snapshot);
@@ -58,12 +99,17 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     if (s == null || s.step != AddFlowStep.seasonSelection) {
       return;
     }
+    if (s.group != null) {
+      await _addGroup(s.copyWith(selectedSeason: season));
+      return;
+    }
     final snapshot = s.copyWith(step: AddFlowStep.extracting, selectedSeason: season);
     state = snapshot;
     final api = ref.read(jellybotApiProvider);
     final user = ref.read(userProvider);
     try {
       final response = await api.apiCrawlLinksSelectSeasonPost(
+        xJellyfinToken: _token,
         body: SelectSeasonRequest(
           url: s.originalUrl ?? s.item.url,
           season: season,
@@ -87,32 +133,138 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     if (s == null || s.step != AddFlowStep.duplicateCheck) {
       return;
     }
+    if (s.group != null) {
+      // The user already said Ajouter in the summary: no second confirm.
+      unawaited(_commit(s.copyWith(step: AddFlowStep.committing)));
+      return;
+    }
     state = s.copyWith(step: AddFlowStep.confirming);
   }
 
+  /// Today's confirm, with the name field (admins' "Autres versions").
   Future<void> confirm(String name) async {
     final s = state;
     if (s == null || s.addToken == null || s.step != AddFlowStep.confirming) {
       return;
     }
-    final snapshot = s.copyWith(step: AddFlowStep.committing, mediaTitle: name);
+    await _commit(
+      s.copyWith(step: AddFlowStep.committing, mediaTitle: name),
+      editedName: name,
+    );
+  }
+
+  /// From a failure state, try the same addition again.
+  Future<void> retry() async {
+    final s = state;
+    if (s == null || s.step != AddFlowStep.failure) {
+      return;
+    }
+    if (s.group != null) {
+      await _addGroup(s.copyWith(failure: null, failureDetail: null, hasRetriedExpiredToken: false));
+      return;
+    }
+    final keepTitle = s.mediaTitle;
+    await start(s.item, s.category, posterUrl: s.posterUrl);
+    final after = state;
+    if (after != null && keepTitle != null && after.failure == null) {
+      state = after.copyWith(mediaTitle: keepTitle);
+    }
+  }
+
+  void cancel() {
+    state = null;
+  }
+
+  /// Preview of the group's release (season-aware), then the duplicate step or the commit.
+  Future<void> _addGroup(JellybotAddFlowState from, {bool skipDuplicateCheck = false}) async {
+    final group = from.group!;
+    final season = from.selectedSeason;
+    final releaseRef = releaseRefFor(group, season: season);
+    final snapshot = from.copyWith(step: AddFlowStep.committing);
     state = snapshot;
+    if (releaseRef == null) {
+      _fail(AddFlowFailure.extractionFailed, null);
+      return;
+    }
     final api = ref.read(jellybotApiProvider);
     try {
+      var response = await api.apiCrawlLinksPost(
+        xJellyfinToken: _token,
+        body: ExtractMediaRequest(releaseRef: releaseRef, mediaCategory: from.category),
+      );
+      if (!identical(state, snapshot)) {
+        return;
+      }
+      final body = response.body;
+      if (response.isSuccessful && body?.requiresSeasonSelection == true) {
+        if (season == null) {
+          // No season list from the search: ask, as the release page does.
+          state = snapshot.copyWith(step: AddFlowStep.seasonSelection, availableSeasons: body?.availableSeasons);
+          return;
+        }
+        response = await api.apiCrawlLinksSelectSeasonPost(
+          xJellyfinToken: _token,
+          body: SelectSeasonRequest(releaseRef: releaseRef, season: season, mediaCategory: from.category),
+        );
+        if (!identical(state, snapshot)) {
+          return;
+        }
+      }
+      final preview = response.body;
+      if (!response.isSuccessful || preview == null || preview.addToken == null) {
+        if (response.statusCode == 409) {
+          ref.invalidate(addedCrawlLinkUrlsProvider);
+        }
+        _fail(
+          response.isSuccessful ? AddFlowFailure.extractionFailed : addFlowFailureFromStatus(response.statusCode),
+          problemDetailFromResponse(response),
+        );
+        return;
+      }
+      MediaSearchResultDto? existing;
+      if (preview.mediaExistsOnServer == true && preview.existingMedia != null) {
+        existing = MediaSearchResultDto.fromJson(preview.existingMedia as Map<String, dynamic>);
+      }
+      final previewed = snapshot.copyWith(addToken: preview.addToken, existingMedia: existing);
+      if (existing != null && !skipDuplicateCheck) {
+        state = previewed.copyWith(step: AddFlowStep.duplicateCheck);
+        return;
+      }
+      await _commit(previewed);
+    } catch (e) {
+      if (!identical(state, snapshot)) {
+        return;
+      }
+      log('Add-flow add failed', error: e);
+      _fail(AddFlowFailure.network, e.toString());
+    }
+  }
+
+  /// confirm-add with the previewed token. [editedName] is the admin's name field (today's flow only).
+  Future<void> _commit(JellybotAddFlowState snapshot, {String? editedName}) async {
+    state = snapshot;
+    final api = ref.read(jellybotApiProvider);
+    final name = editedName?.trim();
+    try {
       final response = await api.apiCrawlLinksConfirmAddPost(
+        xJellyfinToken: _token,
         body: ExtractMediaConfirmationRequest(
-          addToken: s.addToken,
-          mediaTitle: name.trim() == (s.previewLink?.name ?? '').trim() ? null : name.trim(),
+          addToken: snapshot.addToken,
+          mediaTitle: name == null || name == (snapshot.previewLink?.name ?? '').trim() ? null : name,
+          posterUrl: snapshot.posterUrl,
         ),
       );
       if (!identical(state, snapshot)) {
         // Flow was cancelled or restarted for another item while committing.
         return;
       }
-      if (response.statusCode == 410 && !s.hasRetriedExpiredToken) {
-        // Preview expired — transparently re-extract once, then let the user
-        // press confirm again with the fresh token.
-        await _reExtractAfterExpiry(name);
+      if (response.statusCode == 410 && !snapshot.hasRetriedExpiredToken) {
+        // Preview expired — preview again once.
+        if (snapshot.group != null) {
+          await _addGroup(snapshot.copyWith(hasRetriedExpiredToken: true), skipDuplicateCheck: true);
+        } else {
+          await _reExtractAfterExpiry(name ?? snapshot.mediaTitle ?? '');
+        }
         return;
       }
       if (!response.isSuccessful) {
@@ -138,25 +290,6 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     }
   }
 
-  /// From a failure state, restart the flow for the same item, preserving
-  /// the user's edited title.
-  Future<void> retry() async {
-    final s = state;
-    if (s == null || s.step != AddFlowStep.failure) {
-      return;
-    }
-    final keepTitle = s.mediaTitle;
-    await start(s.item, s.category);
-    final after = state;
-    if (after != null && keepTitle != null && after.failure == null) {
-      state = after.copyWith(mediaTitle: keepTitle);
-    }
-  }
-
-  void cancel() {
-    state = null;
-  }
-
   Future<void> _reExtractAfterExpiry(String name) async {
     final s = state;
     if (s == null) {
@@ -170,6 +303,7 @@ class JellybotAddFlow extends _$JellybotAddFlow {
       final Response<ExtractMediaResponse> response;
       if (s.selectedSeason != null) {
         response = await api.apiCrawlLinksSelectSeasonPost(
+          xJellyfinToken: _token,
           body: SelectSeasonRequest(
             url: s.originalUrl ?? s.item.url,
             season: s.selectedSeason,
@@ -180,6 +314,7 @@ class JellybotAddFlow extends _$JellybotAddFlow {
         );
       } else {
         response = await api.apiCrawlLinksPost(
+          xJellyfinToken: _token,
           body: ExtractMediaRequest(url: s.item.url, mediaCategory: s.category, userId: user?.id, userName: user?.name),
         );
       }
@@ -251,4 +386,33 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     }
     state = s.copyWith(step: AddFlowStep.failure, failure: failure, failureDetail: detail);
   }
+}
+
+/// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
+/// when no JellyBot is configured, so a retry that can never succeed is not offered.
+@riverpod
+Future<AddSearchResponseDto?> jellybotAddSearch(Ref ref, String query, AddSearchTab tab) async {
+  final trimmed = query.trim();
+  if (trimmed.length < 2 || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+    return null;
+  }
+  final api = ref.watch(jellybotApiProvider);
+  final token = ref.watch(userProvider.select((u) => u?.credentials.token));
+  final response = await api.apiAddSearchPost(
+    xJellyfinToken: token,
+    body: AddSearchRequest(query: trimmed, category: tab.apiValue),
+  );
+  final body = response.body;
+  if (!response.isSuccessful || body == null) {
+    throw JellybotAddSearchException(response.statusCode);
+  }
+  return body;
+}
+
+class JellybotAddSearchException implements Exception {
+  final int statusCode;
+  const JellybotAddSearchException(this.statusCode);
+
+  @override
+  String toString() => 'JellyBot add search failed ($statusCode)';
 }

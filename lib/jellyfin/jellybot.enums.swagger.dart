@@ -147,3 +147,61 @@ enum ReadyNotificationKind {
 
   const ReadyNotificationKind(this.value);
 }
+
+enum CrawlErrorReason2 {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('Unknown')
+  unknown('Unknown'),
+  @JsonValue('SchedulingFailed')
+  schedulingfailed('SchedulingFailed'),
+  @JsonValue('ExtractionFailed')
+  extractionfailed('ExtractionFailed'),
+  @JsonValue('DownloadFailed')
+  downloadfailed('DownloadFailed'),
+  @JsonValue('NoUsableLinks')
+  nousablelinks('NoUsableLinks'),
+  @JsonValue('AllLinksDead')
+  alllinksdead('AllLinksDead'),
+  @JsonValue('RepeatedFailures')
+  repeatedfailures('RepeatedFailures');
+
+  final String? value;
+
+  const CrawlErrorReason2(this.value);
+}
+
+enum AdditionState {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('waiting')
+  waiting('waiting'),
+  @JsonValue('downloading')
+  downloading('downloading'),
+  @JsonValue('ready')
+  ready('ready'),
+  @JsonValue('problem')
+  problem('problem');
+
+  final String? value;
+
+  const AdditionState(this.value);
+}
+
+enum AddTitleType {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('movie')
+  movie('movie'),
+  @JsonValue('series')
+  series('series'),
+  @JsonValue('anime')
+  anime('anime');
+
+  final String? value;
+
+  const AddTitleType(this.value);
+}

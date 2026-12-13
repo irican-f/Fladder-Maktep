@@ -14,7 +14,9 @@ import 'package:fladder/widgets/shared/item_actions.dart';
 /// A concrete language is stored server-side (userConfiguration.audioLanguagePreference);
 /// "Original version" lives in Fladder's server-synced custom config.
 class PreferredAudioTrackSetting extends ConsumerWidget {
-  const PreferredAudioTrackSetting({super.key});
+  final bool autoFocus;
+
+  const PreferredAudioTrackSetting({this.autoFocus = false, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,20 +27,21 @@ class PreferredAudioTrackSetting extends ConsumerWidget {
     final audioLanguagePreference = user?.userConfiguration?.audioLanguagePreference?.trim().toLowerCase();
     final hasLanguagePreference = !preferOriginal && (audioLanguagePreference?.isNotEmpty == true);
 
-    final currentCulture = cultures.firstWhereOrNull(
-      (e) => e.matchesLanguageCode(audioLanguagePreference),
-    );
+    final currentCulture = cultures.firstWhereOrNull((e) => e.matchesLanguageCode(audioLanguagePreference));
 
     final currentLabel = preferOriginal
         ? context.localized.originalVersionAudio
         : hasLanguagePreference
-            ? currentCulture?.displayName ?? context.localized.unknown
-            : context.localized.anyLanguage;
+        ? currentCulture?.displayName ?? context.localized.unknown
+        : context.localized.anyLanguage;
 
     return SettingsListTileEnum(
       label: Text(context.localized.preferredAudioLanguage),
-      subLabel: preferOriginal ? Text(context.localized.originalVersionAudioDesc) : null,
+      subLabel: Text(
+        preferOriginal ? context.localized.originalVersionAudioDesc : context.localized.preferredAudioLanguageAutoDesc,
+      ),
       current: currentLabel,
+      autoFocus: autoFocus,
       itemBuilder: (context) => [
         ItemActionButton(
           selected: !preferOriginal && !hasLanguagePreference,
@@ -62,8 +65,11 @@ class PreferredAudioTrackSetting extends ConsumerWidget {
             label: Text(e.displayName ?? e.name ?? context.localized.unknown),
             action: () {
               ref.read(userProvider.notifier).setPreferOriginalAudio(false);
-              ref.read(userProvider.notifier).updateAudioLanguagePreference(
-                  e.threeLetterISOLanguageName?.toLowerCase() ?? e.twoLetterISOLanguageName?.toLowerCase());
+              ref
+                  .read(userProvider.notifier)
+                  .updateAudioLanguagePreference(
+                    e.threeLetterISOLanguageName?.toLowerCase() ?? e.twoLetterISOLanguageName?.toLowerCase(),
+                  );
             },
           ),
         ),

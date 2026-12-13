@@ -13,6 +13,9 @@ class PlayerState {
   /// The backend reported an error it did not recover from; cleared when the next video loads.
   bool error;
 
+  /// The backend's message for [error], used to tell the user why (network, format, server).
+  String? errorMessage;
+
   /// Set when state came from native player (for SyncPlay: infer user actions from stream).
   PlaybackChangeSource? changeSource;
 
@@ -26,6 +29,7 @@ class PlayerState {
     this.buffering = true,
     this.buffer = Duration.zero,
     this.error = false,
+    this.errorMessage,
     this.changeSource,
   });
 
@@ -39,6 +43,7 @@ class PlayerState {
     double? rate,
     Duration? buffer,
     bool? error,
+    String? errorMessage,
     PlaybackChangeSource? changeSource,
     bool updateChangeSource = false,
   }) {
@@ -51,6 +56,8 @@ class PlayerState {
     if (rate != null) this.rate = rate;
     if (buffer != null) this.buffer = buffer;
     if (error != null) this.error = error;
+    if (errorMessage != null) this.errorMessage = errorMessage;
+    if (error == false) this.errorMessage = null;
     if (updateChangeSource) this.changeSource = changeSource;
     return this;
   }

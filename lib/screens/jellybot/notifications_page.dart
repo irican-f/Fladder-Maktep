@@ -74,9 +74,8 @@ class _JellybotNotificationsPageState extends ConsumerState<JellybotNotification
                     floating: single,
                     pinned: !single,
                     automaticallyImplyLeading: false,
-                    leading: single
-                        ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.router.maybePop())
-                        : null,
+                    // Its own page now (from the JellyBot header), in every layout.
+                    leading: IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.router.maybePop()),
                     backgroundColor: Colors.transparent,
                     surfaceTintColor: Colors.transparent,
                     title: Text(context.localized.notifications),

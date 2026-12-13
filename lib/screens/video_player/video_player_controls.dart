@@ -39,6 +39,7 @@ import 'package:fladder/screens/video_player/components/video_player_screenshot_
 import 'package:fladder/screens/video_player/components/video_player_seek_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_player_speed_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_player_subtitle_offset_indicator.dart';
+import 'package:fladder/screens/video_player/components/video_player_track_chips.dart';
 import 'package:fladder/screens/video_player/components/video_player_volume_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_progress_bar.dart';
 import 'package:fladder/screens/video_player/components/video_volume_slider.dart';
@@ -47,7 +48,6 @@ import 'package:fladder/util/duration_extensions.dart';
 import 'package:fladder/util/input_handler.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
-import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/full_screen_helpers/full_screen_wrapper.dart';
 import 'package:fladder/widgets/syncplay/syncplay_badge.dart';
 import 'package:fladder/wrappers/pip_manager.dart';
@@ -333,7 +333,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
           onPressed: () => ref.read(videoPlayerProvider.notifier).userPlay(),
           isSelected: true,
           iconSize: 65,
-          tooltip: "Resume video",
+          tooltip: context.localized.playerPlay,
           icon: const Icon(IconsaxPlusBold.play),
         ),
       ),
@@ -366,6 +366,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     IconButton(
+                      tooltip: context.localized.playerMinimize,
                       onPressed: () => minimizePlayer(context),
                       icon: const Icon(IconsaxPlusLinear.arrow_down_1, size: 24),
                     ),
@@ -387,17 +388,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         ),
                       ),
                     const SyncPlayBadge(),
-                    if (initInputDevice == InputDevice.touch)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Tooltip(
-                          message: context.localized.stop,
-                          child: IconButton(
-                            onPressed: () => closePlayer(),
-                            icon: const Icon(IconsaxPlusLinear.close_square),
-                          ),
-                        ),
-                      ),
+                    StopPlaybackButton(onPressed: closePlayer),
                   ],
                 ),
               ),
@@ -448,6 +439,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       child: Row(
                         children: <Widget>[
                           IconButton(
+                            tooltip: context.localized.moreOptions,
                             onPressed: () => showVideoPlayerOptions(context, () => minimizePlayer(context)),
                             icon: const Icon(IconsaxPlusLinear.more),
                           ),
@@ -462,52 +454,19 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                               },
                               icon: const Icon(IconsaxPlusLinear.screenmirroring),
                             ),
-                          if (AdaptiveLayout.layoutOf(context) == ViewSize.tablet) ...[
+                          if (AdaptiveLayout.layoutOf(context) >= ViewSize.desktop ||
+                              AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad)
+                            Flexible(child: VideoPlayerTrackChips(onOpened: resetTimer))
+                          else if (AdaptiveLayout.layoutOf(context) == ViewSize.tablet) ...[
                             IconButton(
+                              tooltip: context.localized.subtitles,
                               onPressed: () => showSubSelection(context),
                               icon: const Icon(IconsaxPlusLinear.subtitle),
                             ),
                             IconButton(
+                              tooltip: context.localized.audio(1),
                               onPressed: () => showAudioSelection(context),
                               icon: const Icon(IconsaxPlusLinear.audio_square),
-                            ),
-                          ],
-                          if (AdaptiveLayout.layoutOf(context) >= ViewSize.desktop) ...[
-                            Flexible(
-                              child: ElevatedButton.icon(
-                                onPressed: () => showSubSelection(context),
-                                icon: const Icon(IconsaxPlusLinear.subtitle),
-                                label: Text(
-                                  ref
-                                          .watch(
-                                            playBackModel.select((value) {
-                                              final language = value?.mediaStreams?.currentSubStream?.language;
-                                              return language?.isEmpty == true ? context.localized.off : language;
-                                            }),
-                                          )
-                                          ?.capitalize() ??
-                                      "",
-                                  maxLines: 1,
-                                ),
-                              ),
-                            ),
-                            Flexible(
-                              child: ElevatedButton.icon(
-                                onPressed: () => showAudioSelection(context),
-                                icon: const Icon(IconsaxPlusLinear.audio_square),
-                                label: Text(
-                                  ref
-                                          .watch(
-                                            playBackModel.select((value) {
-                                              final language = value?.mediaStreams?.currentAudioStream?.language;
-                                              return language?.isEmpty == true ? context.localized.off : language;
-                                            }),
-                                          )
-                                          ?.capitalize() ??
-                                      "",
-                                  maxLines: 1,
-                                ),
-                              ),
                             ),
                           ],
                         ].addInBetween(const SizedBox(width: 4)),
@@ -518,6 +477,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     if (!isLiveStream) seekBackwardButton(ref),
                     IconButton.filledTonal(
                       iconSize: isPhone ? 32 : 38,
+                      tooltip: playing ? context.localized.playerPause : context.localized.playerPlay,
                       onPressed: () {
                         ref.read(videoPlayerProvider.notifier).userPlayOrPause();
                       },
@@ -531,14 +491,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          if (initInputDevice == InputDevice.pointer || AdaptiveLayout.of(context).isDesktop)
-                            Tooltip(
-                              message: context.localized.stop,
-                              child: IconButton(
-                                onPressed: () => closePlayer(),
-                                icon: const Icon(IconsaxPlusLinear.close_square),
-                              ),
-                            ),
                           const Spacer(),
                           if (AdaptiveLayout.viewSizeOf(context) >= ViewSize.tablet &&
                               ref.read(videoPlayerProvider).hasPlayer) ...{
@@ -577,6 +529,8 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
         final playbackModel = ref.watch(playBackModel);
         final item = playbackModel?.item;
         final isLiveStream = playbackModel?.isLiveStream == true;
+        // "Transcodage", "SDR HD": jargon for most users, shown only with the technical info setting.
+        final showTechnicalInfo = ref.watch(videoPlayerSettingsProvider.select((value) => value.showTechnicalInfo));
 
         // Live streams (e.g. Jellybot live TV): no progress bar, no time, no endsAt.
         if (isLiveStream) {
@@ -598,7 +552,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                     ),
                   ),
                   const Spacer(),
-                  if (playbackModel != null)
+                  if (playbackModel != null && showTechnicalInfo)
                     Card(
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -609,7 +563,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         ),
                       ),
                     ),
-                  if (item?.streamModel?.mediaInfoTag != null)
+                  if (item?.streamModel?.mediaInfoTag != null && showTechnicalInfo)
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -653,7 +607,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   ),
                 ),
                 const Spacer(),
-                if (playbackModel != null)
+                if (playbackModel != null && showTechnicalInfo)
                   Card(
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
@@ -664,7 +618,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                       ),
                     ),
                   ),
-                if (item != null) ...{
+                if (item != null && showTechnicalInfo) ...{
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -711,7 +665,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       builder: (context, ref, child) {
         final previousVideo = ref.watch(playBackModel.select((value) => value?.previousVideo));
         return Tooltip(
-          message: previousVideo?.detailedName(context.localized) ?? "",
+          message: previousVideo?.detailedName(context.localized) ?? context.localized.previousVideo,
           textAlign: TextAlign.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -739,7 +693,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       builder: (context, ref, child) {
         final nextVideo = ref.watch(playBackModel.select((value) => value?.nextVideo));
         return Tooltip(
-          message: nextVideo?.detailedName(context.localized) ?? "",
+          message: nextVideo?.detailedName(context.localized) ?? context.localized.nextVideo,
           textAlign: TextAlign.center,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
@@ -768,7 +722,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     );
     return IconButton(
       onPressed: () => seekBack(ref, seconds: backwardSpeed),
-      tooltip: "-$backwardSpeed",
+      tooltip: context.localized.playerSeekBack(backwardSpeed),
       iconSize: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone ? 32 : 40,
       icon: Stack(
         alignment: Alignment.center,
@@ -789,7 +743,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
     );
     return IconButton(
       onPressed: () => seekForward(ref, seconds: forwardSpeed),
-      tooltip: forwardSpeed.toString(),
+      tooltip: context.localized.playerSeekForward(forwardSpeed),
       iconSize: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone ? 32 : 40,
       icon: Stack(
         alignment: Alignment.center,
@@ -1295,5 +1249,26 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       default:
         return false;
     }
+  }
+}
+
+/// "Arrêter" in the top bar: stops playback and closes the player.
+class StopPlaybackButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const StopPlaybackButton({required this.onPressed, super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: context.localized.playerStopPlayback,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35)),
+        ),
+        onPressed: onPressed,
+        child: Text(context.localized.stop),
+      ),
+    );
   }
 }

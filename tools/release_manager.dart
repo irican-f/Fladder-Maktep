@@ -19,9 +19,7 @@ final _versionLine = RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$
 PubspecVersion parsePubspecVersion(String yamlText) {
   final m = _versionLine.firstMatch(yamlText);
   if (m == null) {
-    throw const FormatException(
-      "could not find a 'version: X.Y.Z+N' line in pubspec.yaml",
-    );
+    throw const FormatException("could not find a 'version: X.Y.Z+N' line in pubspec.yaml");
   }
   return PubspecVersion(m.group(1)!, int.parse(m.group(2)!));
 }
@@ -44,32 +42,22 @@ String bumpPubspecVersion(String yamlText, String level) {
     case 'build':
       build++;
     default:
-      throw ArgumentError.value(level, 'level',
-          'must be one of: major, minor, patch, build');
+      throw ArgumentError.value(level, 'level', 'must be one of: major, minor, patch, build');
   }
 
   final newVersion = '${parts[0]}.${parts[1]}.${parts[2]}';
   return yamlText.replaceFirst(_versionLine, 'version: $newVersion+$build');
 }
 
-Map<String, dynamic> emptyManifest() => {
-      'schema': 1,
-      'latest': '',
-      'releases': <Map<String, dynamic>>[],
-    };
+Map<String, dynamic> emptyManifest() => {'schema': 1, 'latest': '', 'releases': <Map<String, dynamic>>[]};
 
-void upsertRelease(
-  Map<String, dynamic> manifest,
-  Map<String, dynamic> release, {
-  required int maxReleases,
-}) {
+void upsertRelease(Map<String, dynamic> manifest, Map<String, dynamic> release, {required int maxReleases}) {
   final version = release['version'] as String;
   final list = (manifest['releases'] as List).cast<Map<String, dynamic>>();
 
   list.removeWhere((r) => r['version'] == version);
   list.insert(0, release);
-  list.sort((a, b) =>
-      compareSemverStrings(b['version'] as String, a['version'] as String));
+  list.sort((a, b) => compareSemverStrings(b['version'] as String, a['version'] as String));
 
   if (list.length > maxReleases) {
     list.removeRange(maxReleases, list.length);
@@ -156,11 +144,7 @@ Future<String> sha256OfFile(File f) async {
   return digest.toString().toLowerCase();
 }
 
-Future<int> runProcess(
-  String executable,
-  List<String> args, {
-  String? cwd,
-}) async {
+Future<int> runProcess(String executable, List<String> args, {String? cwd}) async {
   stdout.writeln('+ $executable ${args.join(' ')}');
   final process = await Process.start(
     executable,
@@ -188,16 +172,11 @@ Future<void> _webdavPutFile(Uri url, File file, _Auth auth) async {
   final bytes = await file.readAsBytes();
   final res = await http.put(
     url,
-    headers: {
-      'Authorization': auth.basic,
-      'Content-Type': 'application/octet-stream',
-    },
+    headers: {'Authorization': auth.basic, 'Content-Type': 'application/octet-stream'},
     body: bytes,
   );
   if (res.statusCode < 200 || res.statusCode >= 300) {
-    throw HttpException(
-      'WebDAV PUT $url failed: ${res.statusCode} ${res.body}',
-    );
+    throw HttpException('WebDAV PUT $url failed: ${res.statusCode} ${res.body}');
   }
 }
 
@@ -205,16 +184,11 @@ Future<void> _webdavPutJson(Uri url, Object json, _Auth auth) async {
   final body = const JsonEncoder.withIndent('  ').convert(json);
   final res = await http.put(
     url,
-    headers: {
-      'Authorization': auth.basic,
-      'Content-Type': 'application/json; charset=utf-8',
-    },
+    headers: {'Authorization': auth.basic, 'Content-Type': 'application/json; charset=utf-8'},
     body: utf8.encode(body),
   );
   if (res.statusCode < 200 || res.statusCode >= 300) {
-    throw HttpException(
-      'WebDAV PUT $url failed: ${res.statusCode} ${res.body}',
-    );
+    throw HttpException('WebDAV PUT $url failed: ${res.statusCode} ${res.body}');
   }
 }
 
@@ -224,27 +198,25 @@ const _dockerImageRepo = 'docker.maktep.fr/cine-maktep';
 
 Future<void> main(List<String> args) async {
   final parser = ArgParser()
-    ..addOption('bump',
-        allowed: ['major', 'minor', 'patch', 'build'],
-        help: 'Bump pubspec.yaml version before building.')
-    ..addOption('version',
-        help: 'Override version (test-only). Bypasses pubspec read.')
-    ..addOption('platforms',
-        defaultsTo: 'android,windows',
-        help: 'Comma-separated subset.')
-    ..addFlag('dry-run',
-        defaultsTo: false, help: 'Build + hash; skip uploads + manifest PUT.')
+    ..addOption(
+      'bump',
+      allowed: ['major', 'minor', 'patch', 'build'],
+      help: 'Bump pubspec.yaml version before building.',
+    )
+    ..addOption('version', help: 'Override version (test-only). Bypasses pubspec read.')
+    ..addOption('platforms', defaultsTo: 'android,windows', help: 'Comma-separated subset.')
+    ..addFlag('dry-run', defaultsTo: false, help: 'Build + hash; skip uploads + manifest PUT.')
     ..addFlag('skip-build', defaultsTo: false, help: 'Skip flutter builds (and codegen).')
-    ..addFlag('skip-codegen',
-        defaultsTo: false,
-        help: 'Skip build_runner codegen step before building.')
-    ..addFlag('clean',
-        defaultsTo: true,
-        help: 'Run flutter clean before building. '
-            'Default ON for release builds to avoid stale artifacts. '
-            'Pass --no-clean to skip (fast iteration only).')
-    ..addOption('config',
-        defaultsTo: _defaultConfigPath, help: 'Config file path.')
+    ..addFlag('skip-codegen', defaultsTo: false, help: 'Skip build_runner codegen step before building.')
+    ..addFlag(
+      'clean',
+      defaultsTo: true,
+      help:
+          'Run flutter clean before building. '
+          'Default ON for release builds to avoid stale artifacts. '
+          'Pass --no-clean to skip (fast iteration only).',
+    )
+    ..addOption('config', defaultsTo: _defaultConfigPath, help: 'Config file path.')
     ..addFlag('help', abbr: 'h', negatable: false);
 
   final ArgResults parsed;
@@ -314,11 +286,7 @@ Future<void> main(List<String> args) async {
   }
   final changelog = (await changelogFile.readAsString()).trim();
 
-  final platforms = (parsed['platforms'] as String)
-      .split(',')
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty)
-      .toSet();
+  final platforms = (parsed['platforms'] as String).split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toSet();
 
   final dryRun = parsed['dry-run'] as bool;
   final skipBuild = parsed['skip-build'] as bool;
@@ -349,7 +317,10 @@ Future<void> main(List<String> args) async {
     if (pgCode != 0) exit(pgCode);
     if (!skipCodegen) {
       final bcode = await runProcess('flutter', [
-        'pub', 'run', 'build_runner', 'build',
+        'pub',
+        'run',
+        'build_runner',
+        'build',
         '--delete-conflicting-outputs',
       ]);
       if (bcode != 0) exit(bcode);
@@ -365,7 +336,9 @@ Future<void> main(List<String> args) async {
     }
     if (platforms.contains('android')) {
       final code = await runProcess('flutter', [
-        'build', 'apk', '--release',
+        'build',
+        'apk',
+        '--release',
         '--flavor=production',
         '--build-number=$buildNumber',
         '--dart-define=UPDATE_SOURCE=alist',
@@ -375,22 +348,23 @@ Future<void> main(List<String> args) async {
     }
     if (platforms.contains('windows')) {
       final wcode = await runProcess('flutter', [
-        'build', 'windows', '--release',
+        'build',
+        'windows',
+        '--release',
         '--build-number=$buildNumber',
         '--dart-define=UPDATE_SOURCE=alist',
         '--dart-define=ALIST_BASE_URL=${cfg.alistDownloadUrl}',
       ]);
       if (wcode != 0) exit(wcode);
 
-      final icode = await runProcess(iscc!, [
-        '/DFLADDER_VERSION=$version',
-        r'windows\windows_setup.iss',
-      ]);
+      final icode = await runProcess(iscc!, ['/DFLADDER_VERSION=$version', r'windows\windows_setup.iss']);
       if (icode != 0) exit(icode);
     }
     if (platforms.contains('web')) {
       final wcode = await runProcess('flutter', [
-        'build', 'web', '--release',
+        'build',
+        'web',
+        '--release',
         '--build-number=$buildNumber',
         '--dart-define=UPDATE_SOURCE=alist',
         '--dart-define=ALIST_BASE_URL=${cfg.alistDownloadUrl}',
@@ -399,8 +373,10 @@ Future<void> main(List<String> args) async {
 
       final dbCode = await runProcess('docker', [
         'build',
-        '-t', '$_dockerImageRepo:latest',
-        '-t', '$_dockerImageRepo:$version',
+        '-t',
+        '$_dockerImageRepo:latest',
+        '-t',
+        '$_dockerImageRepo:$version',
         '.',
       ]);
       if (dbCode != 0) exit(dbCode);
@@ -412,9 +388,7 @@ Future<void> main(List<String> args) async {
     if (platforms.contains('windows')) 'windows_installer',
   };
 
-  String filenameFor(String key) => key == 'android'
-      ? 'CineMaktep-Android.apk'
-      : 'CineMaktep-Windows-Setup.exe';
+  String filenameFor(String key) => key == 'android' ? 'CineMaktep-Android.apk' : 'CineMaktep-Windows-Setup.exe';
 
   File artifactFor(String key) => key == 'android'
       ? File('build/app/outputs/flutter-apk/app-production-release.apk')
@@ -422,21 +396,21 @@ Future<void> main(List<String> args) async {
 
   final downloadsByKey = <String, String>{};
   final hashesByKey = <String, String>{};
+  final sizesByKey = <String, int>{};
 
   for (final key in platformKeys) {
     final filename = filenameFor(key);
     final file = artifactFor(key);
-    downloadsByKey[key] =
-        '${_stripTrailingSlash(cfg.alistDownloadUrl)}/$version/$filename';
+    downloadsByKey[key] = '${_stripTrailingSlash(cfg.alistDownloadUrl)}/$version/$filename';
 
-    final davTarget = Uri.parse(
-      '${_stripTrailingSlash(cfg.alistDavUrl)}/$version/$filename',
-    );
+    final davTarget = Uri.parse('${_stripTrailingSlash(cfg.alistDavUrl)}/$version/$filename');
 
     if (!file.existsSync()) {
       if (dryRun) {
-        stdout.writeln('[dry-run] $key artifact not present at ${file.path}; '
-            'would build, hash, and PUT to $davTarget');
+        stdout.writeln(
+          '[dry-run] $key artifact not present at ${file.path}; '
+          'would build, hash, and PUT to $davTarget',
+        );
         hashesByKey[key] = '<would-be-computed>';
         continue;
       }
@@ -446,6 +420,7 @@ Future<void> main(List<String> args) async {
 
     final hash = await sha256OfFile(file);
     hashesByKey[key] = hash;
+    sizesByKey[key] = file.lengthSync();
 
     if (dryRun) {
       stdout.writeln('[dry-run] would PUT ${file.path} -> $davTarget');
@@ -469,9 +444,7 @@ Future<void> main(List<String> args) async {
   }
 
   if (platformKeys.isNotEmpty) {
-    final manifestUri = Uri.parse(
-      '${_stripTrailingSlash(cfg.alistDavUrl)}${cfg.manifestPath}',
-    );
+    final manifestUri = Uri.parse('${_stripTrailingSlash(cfg.alistDavUrl)}${cfg.manifestPath}');
     Map<String, dynamic> manifest;
     if (dryRun) {
       stdout.writeln('[dry-run] would GET $manifestUri');
@@ -483,9 +456,7 @@ Future<void> main(List<String> args) async {
       } else if (res.statusCode >= 200 && res.statusCode < 300) {
         manifest = jsonDecode(res.body) as Map<String, dynamic>;
       } else {
-        stderr.writeln(
-          'WebDAV GET $manifestUri failed: ${res.statusCode} ${res.body}',
-        );
+        stderr.writeln('WebDAV GET $manifestUri failed: ${res.statusCode} ${res.body}');
         exit(5);
       }
     }
@@ -496,6 +467,7 @@ Future<void> main(List<String> args) async {
       'changelog': changelog,
       'downloads': downloadsByKey,
       'sha256': hashesByKey,
+      'size': sizesByKey,
     };
     upsertRelease(manifest, newRelease, maxReleases: cfg.maxReleases);
 
@@ -518,8 +490,7 @@ Future<void> main(List<String> args) async {
   }
 }
 
-String _stripTrailingSlash(String s) =>
-    s.endsWith('/') ? s.substring(0, s.length - 1) : s;
+String _stripTrailingSlash(String s) => s.endsWith('/') ? s.substring(0, s.length - 1) : s;
 
 Future<String?> _which(String binary) async {
   final isWindows = Platform.isWindows;

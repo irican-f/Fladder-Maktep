@@ -564,7 +564,23 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                           child: HideOnScroll(
                             controller: scrollController,
                             visibleBuilder: (visible) => Stack(
+                              clipBehavior: Clip.none,
                               children: [
+                                // Backdrop behind the whole header (search bar and tab/sort row), fading out just
+                                // below it, so posters never show through the row; hidden with the header.
+                                Positioned(
+                                  top: 0,
+                                  left: 0,
+                                  right: 0,
+                                  bottom: -24,
+                                  child: IgnorePointer(
+                                    child: AnimatedOpacity(
+                                      duration: const Duration(milliseconds: 250),
+                                      opacity: visible || floatingAppBar ? 1 : 0,
+                                      child: _HeaderBackdrop(useBlurredBackground: useBlurredBackground),
+                                    ),
+                                  ),
+                                ),
                                 Container(
                                   width: double.infinity,
                                   height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
@@ -640,7 +656,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     onClearFilters: libraryProvider.clearAllFilters,
                                     onRetry: () => refreshKey.currentState?.show(),
                                     onRequest: jellybotConfigured
-                                        ? (query) => context.pushRoute(JellybotProviderSearchRoute(query: query))
+                                        ? (query) => context.pushRoute(JellybotAddRoute(query: query))
                                         : null,
                                   )
                                 : isEmptySearchScreen &&
@@ -674,7 +690,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                               padding: EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth),
                               child: SearchRequestFooter(
                                 query: librarySearchResults.filters.searchQuery,
-                                onRequest: (query) => context.pushRoute(JellybotProviderSearchRoute(query: query)),
+                                onRequest: (query) => context.pushRoute(JellybotAddRoute(query: query)),
                               ),
                             ),
                           ),
@@ -873,6 +889,41 @@ class _GroupedResults extends StatelessWidget {
           ),
         );
       }).toList(),
+    );
+  }
+}
+
+/// The search header's backdrop: the page surface (or the blurred artwork) solid behind the header, fading out at its
+/// bottom edge.
+class _HeaderBackdrop extends StatelessWidget {
+  final bool useBlurredBackground;
+  const _HeaderBackdrop({required this.useBlurredBackground});
+
+  @override
+  Widget build(BuildContext context) {
+    const stops = [0.0, 0.8, 1.0];
+    final surface = Theme.of(context).colorScheme.surface;
+    if (useBlurredBackground) {
+      return ShaderMask(
+        shaderCallback: (bounds) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: stops,
+          colors: [Colors.white, Colors.white.withAlpha(235), Colors.white.withAlpha(0)],
+        ).createShader(bounds),
+        blendMode: BlendMode.dstIn,
+        child: const BackgroundImage(),
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: stops,
+          colors: [surface, surface.withAlpha(235), surface.withAlpha(0)],
+        ),
+      ),
     );
   }
 }

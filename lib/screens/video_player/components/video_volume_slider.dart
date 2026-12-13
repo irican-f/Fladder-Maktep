@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/util/list_padding.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/fladder_slider.dart';
 
 class VideoVolumeSlider extends ConsumerStatefulWidget {
@@ -61,6 +62,7 @@ class _VideoVolumeSliderState extends ConsumerState<VideoVolumeSlider> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
+              tooltip: context.localized.mute,
               icon: Icon(volumeIcon(volume)),
               onPressed: () {
                 if (volume != 0) {

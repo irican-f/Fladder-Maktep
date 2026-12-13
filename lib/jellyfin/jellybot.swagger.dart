@@ -264,18 +264,24 @@ abstract class Jellybot extends ChopperService {
   ///page with multiple seasons, the response indicates that season selection is required — call the
   ///select-season endpoint with the chosen season. Otherwise the response carries an addToken; pass
   ///it to confirm-add to commit the link.
-  Future<chopper.Response<ExtractMediaResponse>> apiCrawlLinksPost({required ExtractMediaRequest? body}) {
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token; when sent, the caller is the user who adds.
+  Future<chopper.Response<ExtractMediaResponse>> apiCrawlLinksPost({
+    String? xJellyfinToken,
+    required ExtractMediaRequest? body,
+  }) {
     generatedMapping.putIfAbsent(ExtractMediaResponse, () => ExtractMediaResponse.fromJsonFactory);
 
-    return _apiCrawlLinksPost(body: body);
+    return _apiCrawlLinksPost(xJellyfinToken: xJellyfinToken?.toString(), body: body);
   }
 
   ///Extracts media information from a URL without persisting anything. If the URL points to a show
   ///page with multiple seasons, the response indicates that season selection is required — call the
   ///select-season endpoint with the chosen season. Otherwise the response carries an addToken; pass
   ///it to confirm-add to commit the link.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token; when sent, the caller is the user who adds.
   @POST(path: '/api/crawl-links', optionalBody: true)
   Future<chopper.Response<ExtractMediaResponse>> _apiCrawlLinksPost({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @Body() required ExtractMediaRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -319,16 +325,22 @@ it to confirm-add to commit the link.''',
 
   ///Selects a season for a show page URL and previews the crawl link (without persisting). Call this
   ///when the initial extraction returned requiresSeasonSelection = true.
-  Future<chopper.Response<ExtractMediaResponse>> apiCrawlLinksSelectSeasonPost({required SelectSeasonRequest? body}) {
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token; when sent, the caller is the user who adds.
+  Future<chopper.Response<ExtractMediaResponse>> apiCrawlLinksSelectSeasonPost({
+    String? xJellyfinToken,
+    required SelectSeasonRequest? body,
+  }) {
     generatedMapping.putIfAbsent(ExtractMediaResponse, () => ExtractMediaResponse.fromJsonFactory);
 
-    return _apiCrawlLinksSelectSeasonPost(body: body);
+    return _apiCrawlLinksSelectSeasonPost(xJellyfinToken: xJellyfinToken?.toString(), body: body);
   }
 
   ///Selects a season for a show page URL and previews the crawl link (without persisting). Call this
   ///when the initial extraction returned requiresSeasonSelection = true.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token; when sent, the caller is the user who adds.
   @POST(path: '/api/crawl-links/select-season', optionalBody: true)
   Future<chopper.Response<ExtractMediaResponse>> _apiCrawlLinksSelectSeasonPost({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @Body() required SelectSeasonRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -346,16 +358,22 @@ when the initial extraction returned requiresSeasonSelection = true.''',
 
   ///Commits a previously-previewed crawl link to the database. Call after add or select-season,
   ///passing the addToken from that response.
-  Future<chopper.Response<CrawlLinkDto>> apiCrawlLinksConfirmAddPost({required ExtractMediaConfirmationRequest? body}) {
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token; when sent, the caller is the user who adds.
+  Future<chopper.Response<CrawlLinkDto>> apiCrawlLinksConfirmAddPost({
+    String? xJellyfinToken,
+    required ExtractMediaConfirmationRequest? body,
+  }) {
     generatedMapping.putIfAbsent(CrawlLinkDto, () => CrawlLinkDto.fromJsonFactory);
 
-    return _apiCrawlLinksConfirmAddPost(body: body);
+    return _apiCrawlLinksConfirmAddPost(xJellyfinToken: xJellyfinToken?.toString(), body: body);
   }
 
   ///Commits a previously-previewed crawl link to the database. Call after add or select-season,
   ///passing the addToken from that response.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token; when sent, the caller is the user who adds.
   @POST(path: '/api/crawl-links/confirm-add', optionalBody: true)
   Future<chopper.Response<CrawlLinkDto>> _apiCrawlLinksConfirmAddPost({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @Body() required ExtractMediaConfirmationRequest? body,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -1355,6 +1373,96 @@ passing the addToken from that response.''',
       produces: [],
       security: [],
       tags: ["Discover"],
+      deprecated: false,
+    ),
+  });
+
+  ///Searches every provider and groups the results by title + year + type, with a poster, whether the title is
+  ///already on the server and the release JellyBot would add. Release details and other versions: admins only.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response<AddSearchResponseDto>> apiAddSearchPost({
+    String? xJellyfinToken,
+    required AddSearchRequest? body,
+  }) {
+    generatedMapping.putIfAbsent(AddSearchResponseDto, () => AddSearchResponseDto.fromJsonFactory);
+
+    return _apiAddSearchPost(xJellyfinToken: xJellyfinToken?.toString(), body: body);
+  }
+
+  ///Searches every provider and groups the results by title + year + type, with a poster, whether the title is
+  ///already on the server and the release JellyBot would add. Release details and other versions: admins only.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  @POST(path: '/api/add/search', optionalBody: true)
+  Future<chopper.Response<AddSearchResponseDto>> _apiAddSearchPost({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @Body() required AddSearchRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          '''Searches every provider and groups the results by title + year + type, with a poster, whether the title is
+already on the server and the release JellyBot would add. Release details and other versions: admins only.''',
+      operationId: 'Add_Search',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Add"],
+      deprecated: false,
+    ),
+  });
+
+  ///The caller's additions of the last 60 days (everyone's with all=true), newest first.
+  ///@param all
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response<List<AdditionDto>>> apiMeAdditionsGet({bool? all, String? xJellyfinToken}) {
+    generatedMapping.putIfAbsent(AdditionDto, () => AdditionDto.fromJsonFactory);
+
+    return _apiMeAdditionsGet(all: all, xJellyfinToken: xJellyfinToken?.toString());
+  }
+
+  ///The caller's additions of the last 60 days (everyone's with all=true), newest first.
+  ///@param all
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  @GET(path: '/api/me/additions')
+  Future<chopper.Response<List<AdditionDto>>> _apiMeAdditionsGet({
+    @Query('all') bool? all,
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: 'The caller\'s additions of the last 60 days (everyone\'s with all=true), newest first.',
+      operationId: 'MyAdditions_GetAdditions',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["MyAdditions"],
+      deprecated: false,
+    ),
+  });
+
+  ///Removes one of the caller's additions while it is still waiting or in problem.
+  ///@param id
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response> apiMeAdditionsIdDelete({required String? id, String? xJellyfinToken}) {
+    return _apiMeAdditionsIdDelete(id: id, xJellyfinToken: xJellyfinToken?.toString());
+  }
+
+  ///Removes one of the caller's additions while it is still waiting or in problem.
+  ///@param id
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  @DELETE(path: '/api/me/additions/{id}')
+  Future<chopper.Response> _apiMeAdditionsIdDelete({
+    @Path('id') required String? id,
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: 'Removes one of the caller\'s additions while it is still waiting or in problem.',
+      operationId: 'MyAdditions_RemoveAddition',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["MyAdditions"],
       deprecated: false,
     ),
   });
@@ -2683,7 +2791,7 @@ extension $MediaSearchResultDtoExtension on MediaSearchResultDto {
 
 @JsonSerializable(explicitToJson: true)
 class ExtractMediaRequest {
-  const ExtractMediaRequest({this.url, this.userName, this.userId, this.mediaCategory});
+  const ExtractMediaRequest({this.url, this.releaseRef, this.userName, this.userId, this.mediaCategory});
 
   factory ExtractMediaRequest.fromJson(Map<String, dynamic> json) => _$ExtractMediaRequestFromJson(json);
 
@@ -2692,6 +2800,8 @@ class ExtractMediaRequest {
 
   @JsonKey(name: 'url', includeIfNull: false)
   final String? url;
+  @JsonKey(name: 'releaseRef', includeIfNull: false)
+  final String? releaseRef;
   @JsonKey(name: 'userName', includeIfNull: false)
   final String? userName;
   @JsonKey(name: 'userId', includeIfNull: false)
@@ -2710,6 +2820,8 @@ class ExtractMediaRequest {
     return identical(this, other) ||
         (other is ExtractMediaRequest &&
             (identical(other.url, url) || const DeepCollectionEquality().equals(other.url, url)) &&
+            (identical(other.releaseRef, releaseRef) ||
+                const DeepCollectionEquality().equals(other.releaseRef, releaseRef)) &&
             (identical(other.userName, userName) || const DeepCollectionEquality().equals(other.userName, userName)) &&
             (identical(other.userId, userId) || const DeepCollectionEquality().equals(other.userId, userId)) &&
             (identical(other.mediaCategory, mediaCategory) ||
@@ -2722,6 +2834,7 @@ class ExtractMediaRequest {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(url) ^
+      const DeepCollectionEquality().hash(releaseRef) ^
       const DeepCollectionEquality().hash(userName) ^
       const DeepCollectionEquality().hash(userId) ^
       const DeepCollectionEquality().hash(mediaCategory) ^
@@ -2729,9 +2842,16 @@ class ExtractMediaRequest {
 }
 
 extension $ExtractMediaRequestExtension on ExtractMediaRequest {
-  ExtractMediaRequest copyWith({String? url, String? userName, String? userId, enums.MediaCategory? mediaCategory}) {
+  ExtractMediaRequest copyWith({
+    String? url,
+    String? releaseRef,
+    String? userName,
+    String? userId,
+    enums.MediaCategory? mediaCategory,
+  }) {
     return ExtractMediaRequest(
       url: url ?? this.url,
+      releaseRef: releaseRef ?? this.releaseRef,
       userName: userName ?? this.userName,
       userId: userId ?? this.userId,
       mediaCategory: mediaCategory ?? this.mediaCategory,
@@ -2740,12 +2860,14 @@ extension $ExtractMediaRequestExtension on ExtractMediaRequest {
 
   ExtractMediaRequest copyWithWrapped({
     Wrapped<String?>? url,
+    Wrapped<String?>? releaseRef,
     Wrapped<String?>? userName,
     Wrapped<String?>? userId,
     Wrapped<enums.MediaCategory?>? mediaCategory,
   }) {
     return ExtractMediaRequest(
       url: (url != null ? url.value : this.url),
+      releaseRef: (releaseRef != null ? releaseRef.value : this.releaseRef),
       userName: (userName != null ? userName.value : this.userName),
       userId: (userId != null ? userId.value : this.userId),
       mediaCategory: (mediaCategory != null ? mediaCategory.value : this.mediaCategory),
@@ -2755,7 +2877,7 @@ extension $ExtractMediaRequestExtension on ExtractMediaRequest {
 
 @JsonSerializable(explicitToJson: true)
 class SelectSeasonRequest {
-  const SelectSeasonRequest({this.url, this.season, this.userName, this.userId, this.mediaCategory});
+  const SelectSeasonRequest({this.url, this.releaseRef, this.season, this.userName, this.userId, this.mediaCategory});
 
   factory SelectSeasonRequest.fromJson(Map<String, dynamic> json) => _$SelectSeasonRequestFromJson(json);
 
@@ -2764,6 +2886,8 @@ class SelectSeasonRequest {
 
   @JsonKey(name: 'url', includeIfNull: false)
   final String? url;
+  @JsonKey(name: 'releaseRef', includeIfNull: false)
+  final String? releaseRef;
   @JsonKey(name: 'season', includeIfNull: false)
   final int? season;
   @JsonKey(name: 'userName', includeIfNull: false)
@@ -2784,6 +2908,8 @@ class SelectSeasonRequest {
     return identical(this, other) ||
         (other is SelectSeasonRequest &&
             (identical(other.url, url) || const DeepCollectionEquality().equals(other.url, url)) &&
+            (identical(other.releaseRef, releaseRef) ||
+                const DeepCollectionEquality().equals(other.releaseRef, releaseRef)) &&
             (identical(other.season, season) || const DeepCollectionEquality().equals(other.season, season)) &&
             (identical(other.userName, userName) || const DeepCollectionEquality().equals(other.userName, userName)) &&
             (identical(other.userId, userId) || const DeepCollectionEquality().equals(other.userId, userId)) &&
@@ -2797,6 +2923,7 @@ class SelectSeasonRequest {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(url) ^
+      const DeepCollectionEquality().hash(releaseRef) ^
       const DeepCollectionEquality().hash(season) ^
       const DeepCollectionEquality().hash(userName) ^
       const DeepCollectionEquality().hash(userId) ^
@@ -2807,6 +2934,7 @@ class SelectSeasonRequest {
 extension $SelectSeasonRequestExtension on SelectSeasonRequest {
   SelectSeasonRequest copyWith({
     String? url,
+    String? releaseRef,
     int? season,
     String? userName,
     String? userId,
@@ -2814,6 +2942,7 @@ extension $SelectSeasonRequestExtension on SelectSeasonRequest {
   }) {
     return SelectSeasonRequest(
       url: url ?? this.url,
+      releaseRef: releaseRef ?? this.releaseRef,
       season: season ?? this.season,
       userName: userName ?? this.userName,
       userId: userId ?? this.userId,
@@ -2823,6 +2952,7 @@ extension $SelectSeasonRequestExtension on SelectSeasonRequest {
 
   SelectSeasonRequest copyWithWrapped({
     Wrapped<String?>? url,
+    Wrapped<String?>? releaseRef,
     Wrapped<int?>? season,
     Wrapped<String?>? userName,
     Wrapped<String?>? userId,
@@ -2830,6 +2960,7 @@ extension $SelectSeasonRequestExtension on SelectSeasonRequest {
   }) {
     return SelectSeasonRequest(
       url: (url != null ? url.value : this.url),
+      releaseRef: (releaseRef != null ? releaseRef.value : this.releaseRef),
       season: (season != null ? season.value : this.season),
       userName: (userName != null ? userName.value : this.userName),
       userId: (userId != null ? userId.value : this.userId),
@@ -2840,7 +2971,7 @@ extension $SelectSeasonRequestExtension on SelectSeasonRequest {
 
 @JsonSerializable(explicitToJson: true)
 class ExtractMediaConfirmationRequest {
-  const ExtractMediaConfirmationRequest({this.addToken, this.mediaTitle});
+  const ExtractMediaConfirmationRequest({this.addToken, this.mediaTitle, this.posterUrl});
 
   factory ExtractMediaConfirmationRequest.fromJson(Map<String, dynamic> json) =>
       _$ExtractMediaConfirmationRequestFromJson(json);
@@ -2852,6 +2983,8 @@ class ExtractMediaConfirmationRequest {
   final String? addToken;
   @JsonKey(name: 'mediaTitle', includeIfNull: false)
   final String? mediaTitle;
+  @JsonKey(name: 'posterUrl', includeIfNull: false)
+  final String? posterUrl;
   static const fromJsonFactory = _$ExtractMediaConfirmationRequestFromJson;
 
   @override
@@ -2860,7 +2993,9 @@ class ExtractMediaConfirmationRequest {
         (other is ExtractMediaConfirmationRequest &&
             (identical(other.addToken, addToken) || const DeepCollectionEquality().equals(other.addToken, addToken)) &&
             (identical(other.mediaTitle, mediaTitle) ||
-                const DeepCollectionEquality().equals(other.mediaTitle, mediaTitle)));
+                const DeepCollectionEquality().equals(other.mediaTitle, mediaTitle)) &&
+            (identical(other.posterUrl, posterUrl) ||
+                const DeepCollectionEquality().equals(other.posterUrl, posterUrl)));
   }
 
   @override
@@ -2870,21 +3005,28 @@ class ExtractMediaConfirmationRequest {
   int get hashCode =>
       const DeepCollectionEquality().hash(addToken) ^
       const DeepCollectionEquality().hash(mediaTitle) ^
+      const DeepCollectionEquality().hash(posterUrl) ^
       runtimeType.hashCode;
 }
 
 extension $ExtractMediaConfirmationRequestExtension on ExtractMediaConfirmationRequest {
-  ExtractMediaConfirmationRequest copyWith({String? addToken, String? mediaTitle}) {
+  ExtractMediaConfirmationRequest copyWith({String? addToken, String? mediaTitle, String? posterUrl}) {
     return ExtractMediaConfirmationRequest(
       addToken: addToken ?? this.addToken,
       mediaTitle: mediaTitle ?? this.mediaTitle,
+      posterUrl: posterUrl ?? this.posterUrl,
     );
   }
 
-  ExtractMediaConfirmationRequest copyWithWrapped({Wrapped<String?>? addToken, Wrapped<String?>? mediaTitle}) {
+  ExtractMediaConfirmationRequest copyWithWrapped({
+    Wrapped<String?>? addToken,
+    Wrapped<String?>? mediaTitle,
+    Wrapped<String?>? posterUrl,
+  }) {
     return ExtractMediaConfirmationRequest(
       addToken: (addToken != null ? addToken.value : this.addToken),
       mediaTitle: (mediaTitle != null ? mediaTitle.value : this.mediaTitle),
+      posterUrl: (posterUrl != null ? posterUrl.value : this.posterUrl),
     );
   }
 }
@@ -6244,6 +6386,683 @@ extension $TopTitleDtoExtension on TopTitleDto {
 }
 
 @JsonSerializable(explicitToJson: true)
+class AdditionDto {
+  const AdditionDto({
+    this.id,
+    this.title,
+    this.year,
+    this.type,
+    this.season,
+    this.posterUrl,
+    this.createdAt,
+    this.addedByName,
+    this.addedByMe,
+    this.state,
+    this.progress,
+    this.etaSeconds,
+    this.newEpisodeDownloading,
+    this.episodesReady,
+    this.episodesTotal,
+    this.jellyfinItemId,
+    this.readyAt,
+    this.problem,
+    this.retrying,
+  });
+
+  factory AdditionDto.fromJson(Map<String, dynamic> json) => _$AdditionDtoFromJson(json);
+
+  static const toJsonFactory = _$AdditionDtoToJson;
+  Map<String, dynamic> toJson() => _$AdditionDtoToJson(this);
+
+  @JsonKey(name: 'id', includeIfNull: false)
+  final String? id;
+  @JsonKey(name: 'title', includeIfNull: false)
+  final String? title;
+  @JsonKey(name: 'year', includeIfNull: false)
+  final int? year;
+  @JsonKey(
+    name: 'type',
+    includeIfNull: false,
+    toJson: addTitleTypeNullableToJson,
+    fromJson: addTitleTypeNullableFromJson,
+  )
+  final enums.AddTitleType? type;
+  @JsonKey(name: 'season', includeIfNull: false)
+  final int? season;
+  @JsonKey(name: 'posterUrl', includeIfNull: false)
+  final String? posterUrl;
+  @JsonKey(name: 'createdAt', includeIfNull: false)
+  final DateTime? createdAt;
+  @JsonKey(name: 'addedByName', includeIfNull: false)
+  final String? addedByName;
+  @JsonKey(name: 'addedByMe', includeIfNull: false)
+  final bool? addedByMe;
+  @JsonKey(
+    name: 'state',
+    includeIfNull: false,
+    toJson: additionStateNullableToJson,
+    fromJson: additionStateNullableFromJson,
+  )
+  final enums.AdditionState? state;
+  @JsonKey(name: 'progress', includeIfNull: false)
+  final int? progress;
+  @JsonKey(name: 'etaSeconds', includeIfNull: false)
+  final int? etaSeconds;
+  @JsonKey(name: 'newEpisodeDownloading', includeIfNull: false)
+  final bool? newEpisodeDownloading;
+  @JsonKey(name: 'episodesReady', includeIfNull: false)
+  final int? episodesReady;
+  @JsonKey(name: 'episodesTotal', includeIfNull: false)
+  final int? episodesTotal;
+  @JsonKey(name: 'jellyfinItemId', includeIfNull: false)
+  final String? jellyfinItemId;
+  @JsonKey(name: 'readyAt', includeIfNull: false)
+  final DateTime? readyAt;
+  @JsonKey(name: 'problem', includeIfNull: false)
+  final dynamic problem;
+  @JsonKey(name: 'retrying', includeIfNull: false)
+  final bool? retrying;
+  static const fromJsonFactory = _$AdditionDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AdditionDto &&
+            (identical(other.id, id) || const DeepCollectionEquality().equals(other.id, id)) &&
+            (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.year, year) || const DeepCollectionEquality().equals(other.year, year)) &&
+            (identical(other.type, type) || const DeepCollectionEquality().equals(other.type, type)) &&
+            (identical(other.season, season) || const DeepCollectionEquality().equals(other.season, season)) &&
+            (identical(other.posterUrl, posterUrl) ||
+                const DeepCollectionEquality().equals(other.posterUrl, posterUrl)) &&
+            (identical(other.createdAt, createdAt) ||
+                const DeepCollectionEquality().equals(other.createdAt, createdAt)) &&
+            (identical(other.addedByName, addedByName) ||
+                const DeepCollectionEquality().equals(other.addedByName, addedByName)) &&
+            (identical(other.addedByMe, addedByMe) ||
+                const DeepCollectionEquality().equals(other.addedByMe, addedByMe)) &&
+            (identical(other.state, state) || const DeepCollectionEquality().equals(other.state, state)) &&
+            (identical(other.progress, progress) || const DeepCollectionEquality().equals(other.progress, progress)) &&
+            (identical(other.etaSeconds, etaSeconds) ||
+                const DeepCollectionEquality().equals(other.etaSeconds, etaSeconds)) &&
+            (identical(other.newEpisodeDownloading, newEpisodeDownloading) ||
+                const DeepCollectionEquality().equals(other.newEpisodeDownloading, newEpisodeDownloading)) &&
+            (identical(other.episodesReady, episodesReady) ||
+                const DeepCollectionEquality().equals(other.episodesReady, episodesReady)) &&
+            (identical(other.episodesTotal, episodesTotal) ||
+                const DeepCollectionEquality().equals(other.episodesTotal, episodesTotal)) &&
+            (identical(other.jellyfinItemId, jellyfinItemId) ||
+                const DeepCollectionEquality().equals(other.jellyfinItemId, jellyfinItemId)) &&
+            (identical(other.readyAt, readyAt) || const DeepCollectionEquality().equals(other.readyAt, readyAt)) &&
+            (identical(other.problem, problem) || const DeepCollectionEquality().equals(other.problem, problem)) &&
+            (identical(other.retrying, retrying) || const DeepCollectionEquality().equals(other.retrying, retrying)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(id) ^
+      const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(year) ^
+      const DeepCollectionEquality().hash(type) ^
+      const DeepCollectionEquality().hash(season) ^
+      const DeepCollectionEquality().hash(posterUrl) ^
+      const DeepCollectionEquality().hash(createdAt) ^
+      const DeepCollectionEquality().hash(addedByName) ^
+      const DeepCollectionEquality().hash(addedByMe) ^
+      const DeepCollectionEquality().hash(state) ^
+      const DeepCollectionEquality().hash(progress) ^
+      const DeepCollectionEquality().hash(etaSeconds) ^
+      const DeepCollectionEquality().hash(newEpisodeDownloading) ^
+      const DeepCollectionEquality().hash(episodesReady) ^
+      const DeepCollectionEquality().hash(episodesTotal) ^
+      const DeepCollectionEquality().hash(jellyfinItemId) ^
+      const DeepCollectionEquality().hash(readyAt) ^
+      const DeepCollectionEquality().hash(problem) ^
+      const DeepCollectionEquality().hash(retrying) ^
+      runtimeType.hashCode;
+}
+
+extension $AdditionDtoExtension on AdditionDto {
+  AdditionDto copyWith({
+    String? id,
+    String? title,
+    int? year,
+    enums.AddTitleType? type,
+    int? season,
+    String? posterUrl,
+    DateTime? createdAt,
+    String? addedByName,
+    bool? addedByMe,
+    enums.AdditionState? state,
+    int? progress,
+    int? etaSeconds,
+    bool? newEpisodeDownloading,
+    int? episodesReady,
+    int? episodesTotal,
+    String? jellyfinItemId,
+    DateTime? readyAt,
+    dynamic problem,
+    bool? retrying,
+  }) {
+    return AdditionDto(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      year: year ?? this.year,
+      type: type ?? this.type,
+      season: season ?? this.season,
+      posterUrl: posterUrl ?? this.posterUrl,
+      createdAt: createdAt ?? this.createdAt,
+      addedByName: addedByName ?? this.addedByName,
+      addedByMe: addedByMe ?? this.addedByMe,
+      state: state ?? this.state,
+      progress: progress ?? this.progress,
+      etaSeconds: etaSeconds ?? this.etaSeconds,
+      newEpisodeDownloading: newEpisodeDownloading ?? this.newEpisodeDownloading,
+      episodesReady: episodesReady ?? this.episodesReady,
+      episodesTotal: episodesTotal ?? this.episodesTotal,
+      jellyfinItemId: jellyfinItemId ?? this.jellyfinItemId,
+      readyAt: readyAt ?? this.readyAt,
+      problem: problem ?? this.problem,
+      retrying: retrying ?? this.retrying,
+    );
+  }
+
+  AdditionDto copyWithWrapped({
+    Wrapped<String?>? id,
+    Wrapped<String?>? title,
+    Wrapped<int?>? year,
+    Wrapped<enums.AddTitleType?>? type,
+    Wrapped<int?>? season,
+    Wrapped<String?>? posterUrl,
+    Wrapped<DateTime?>? createdAt,
+    Wrapped<String?>? addedByName,
+    Wrapped<bool?>? addedByMe,
+    Wrapped<enums.AdditionState?>? state,
+    Wrapped<int?>? progress,
+    Wrapped<int?>? etaSeconds,
+    Wrapped<bool?>? newEpisodeDownloading,
+    Wrapped<int?>? episodesReady,
+    Wrapped<int?>? episodesTotal,
+    Wrapped<String?>? jellyfinItemId,
+    Wrapped<DateTime?>? readyAt,
+    Wrapped<dynamic>? problem,
+    Wrapped<bool?>? retrying,
+  }) {
+    return AdditionDto(
+      id: (id != null ? id.value : this.id),
+      title: (title != null ? title.value : this.title),
+      year: (year != null ? year.value : this.year),
+      type: (type != null ? type.value : this.type),
+      season: (season != null ? season.value : this.season),
+      posterUrl: (posterUrl != null ? posterUrl.value : this.posterUrl),
+      createdAt: (createdAt != null ? createdAt.value : this.createdAt),
+      addedByName: (addedByName != null ? addedByName.value : this.addedByName),
+      addedByMe: (addedByMe != null ? addedByMe.value : this.addedByMe),
+      state: (state != null ? state.value : this.state),
+      progress: (progress != null ? progress.value : this.progress),
+      etaSeconds: (etaSeconds != null ? etaSeconds.value : this.etaSeconds),
+      newEpisodeDownloading: (newEpisodeDownloading != null ? newEpisodeDownloading.value : this.newEpisodeDownloading),
+      episodesReady: (episodesReady != null ? episodesReady.value : this.episodesReady),
+      episodesTotal: (episodesTotal != null ? episodesTotal.value : this.episodesTotal),
+      jellyfinItemId: (jellyfinItemId != null ? jellyfinItemId.value : this.jellyfinItemId),
+      readyAt: (readyAt != null ? readyAt.value : this.readyAt),
+      problem: (problem != null ? problem.value : this.problem),
+      retrying: (retrying != null ? retrying.value : this.retrying),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddSearchResponseDto {
+  const AddSearchResponseDto({this.groups, this.failedProviders});
+
+  factory AddSearchResponseDto.fromJson(Map<String, dynamic> json) => _$AddSearchResponseDtoFromJson(json);
+
+  static const toJsonFactory = _$AddSearchResponseDtoToJson;
+  Map<String, dynamic> toJson() => _$AddSearchResponseDtoToJson(this);
+
+  @JsonKey(name: 'groups', includeIfNull: false, defaultValue: <AddTitleDto>[])
+  final List<AddTitleDto>? groups;
+  @JsonKey(name: 'failedProviders', includeIfNull: false)
+  final int? failedProviders;
+  static const fromJsonFactory = _$AddSearchResponseDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddSearchResponseDto &&
+            (identical(other.groups, groups) || const DeepCollectionEquality().equals(other.groups, groups)) &&
+            (identical(other.failedProviders, failedProviders) ||
+                const DeepCollectionEquality().equals(other.failedProviders, failedProviders)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(groups) ^
+      const DeepCollectionEquality().hash(failedProviders) ^
+      runtimeType.hashCode;
+}
+
+extension $AddSearchResponseDtoExtension on AddSearchResponseDto {
+  AddSearchResponseDto copyWith({List<AddTitleDto>? groups, int? failedProviders}) {
+    return AddSearchResponseDto(
+      groups: groups ?? this.groups,
+      failedProviders: failedProviders ?? this.failedProviders,
+    );
+  }
+
+  AddSearchResponseDto copyWithWrapped({Wrapped<List<AddTitleDto>?>? groups, Wrapped<int?>? failedProviders}) {
+    return AddSearchResponseDto(
+      groups: (groups != null ? groups.value : this.groups),
+      failedProviders: (failedProviders != null ? failedProviders.value : this.failedProviders),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddTitleDto {
+  const AddTitleDto({
+    this.key,
+    this.title,
+    this.year,
+    this.type,
+    this.posterUrl,
+    this.overview,
+    this.runtimeMinutes,
+    this.seasons,
+    this.onServer,
+    this.jellyfinItemId,
+    this.onServerSeasons,
+    this.best,
+    this.versions,
+  });
+
+  factory AddTitleDto.fromJson(Map<String, dynamic> json) => _$AddTitleDtoFromJson(json);
+
+  static const toJsonFactory = _$AddTitleDtoToJson;
+  Map<String, dynamic> toJson() => _$AddTitleDtoToJson(this);
+
+  @JsonKey(name: 'key', includeIfNull: false)
+  final String? key;
+  @JsonKey(name: 'title', includeIfNull: false)
+  final String? title;
+  @JsonKey(name: 'year', includeIfNull: false)
+  final int? year;
+  @JsonKey(
+    name: 'type',
+    includeIfNull: false,
+    toJson: addTitleTypeNullableToJson,
+    fromJson: addTitleTypeNullableFromJson,
+  )
+  final enums.AddTitleType? type;
+  @JsonKey(name: 'posterUrl', includeIfNull: false)
+  final String? posterUrl;
+  @JsonKey(name: 'overview', includeIfNull: false)
+  final String? overview;
+  @JsonKey(name: 'runtimeMinutes', includeIfNull: false)
+  final int? runtimeMinutes;
+  @JsonKey(name: 'seasons', includeIfNull: false, defaultValue: <AddSeasonDto>[])
+  final List<AddSeasonDto>? seasons;
+  @JsonKey(name: 'onServer', includeIfNull: false)
+  final bool? onServer;
+  @JsonKey(name: 'jellyfinItemId', includeIfNull: false)
+  final String? jellyfinItemId;
+  @JsonKey(name: 'onServerSeasons', includeIfNull: false, defaultValue: <int>[])
+  final List<int>? onServerSeasons;
+  @JsonKey(name: 'best', includeIfNull: false)
+  final AddReleaseDto? best;
+  @JsonKey(name: 'versions', includeIfNull: false, defaultValue: <AddReleaseDto>[])
+  final List<AddReleaseDto>? versions;
+  static const fromJsonFactory = _$AddTitleDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddTitleDto &&
+            (identical(other.key, key) || const DeepCollectionEquality().equals(other.key, key)) &&
+            (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.year, year) || const DeepCollectionEquality().equals(other.year, year)) &&
+            (identical(other.type, type) || const DeepCollectionEquality().equals(other.type, type)) &&
+            (identical(other.posterUrl, posterUrl) ||
+                const DeepCollectionEquality().equals(other.posterUrl, posterUrl)) &&
+            (identical(other.overview, overview) || const DeepCollectionEquality().equals(other.overview, overview)) &&
+            (identical(other.runtimeMinutes, runtimeMinutes) ||
+                const DeepCollectionEquality().equals(other.runtimeMinutes, runtimeMinutes)) &&
+            (identical(other.seasons, seasons) || const DeepCollectionEquality().equals(other.seasons, seasons)) &&
+            (identical(other.onServer, onServer) || const DeepCollectionEquality().equals(other.onServer, onServer)) &&
+            (identical(other.jellyfinItemId, jellyfinItemId) ||
+                const DeepCollectionEquality().equals(other.jellyfinItemId, jellyfinItemId)) &&
+            (identical(other.onServerSeasons, onServerSeasons) ||
+                const DeepCollectionEquality().equals(other.onServerSeasons, onServerSeasons)) &&
+            (identical(other.best, best) || const DeepCollectionEquality().equals(other.best, best)) &&
+            (identical(other.versions, versions) || const DeepCollectionEquality().equals(other.versions, versions)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(key) ^
+      const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(year) ^
+      const DeepCollectionEquality().hash(type) ^
+      const DeepCollectionEquality().hash(posterUrl) ^
+      const DeepCollectionEquality().hash(overview) ^
+      const DeepCollectionEquality().hash(runtimeMinutes) ^
+      const DeepCollectionEquality().hash(seasons) ^
+      const DeepCollectionEquality().hash(onServer) ^
+      const DeepCollectionEquality().hash(jellyfinItemId) ^
+      const DeepCollectionEquality().hash(onServerSeasons) ^
+      const DeepCollectionEquality().hash(best) ^
+      const DeepCollectionEquality().hash(versions) ^
+      runtimeType.hashCode;
+}
+
+extension $AddTitleDtoExtension on AddTitleDto {
+  AddTitleDto copyWith({
+    String? key,
+    String? title,
+    int? year,
+    enums.AddTitleType? type,
+    String? posterUrl,
+    String? overview,
+    int? runtimeMinutes,
+    List<AddSeasonDto>? seasons,
+    bool? onServer,
+    String? jellyfinItemId,
+    List<int>? onServerSeasons,
+    AddReleaseDto? best,
+    List<AddReleaseDto>? versions,
+  }) {
+    return AddTitleDto(
+      key: key ?? this.key,
+      title: title ?? this.title,
+      year: year ?? this.year,
+      type: type ?? this.type,
+      posterUrl: posterUrl ?? this.posterUrl,
+      overview: overview ?? this.overview,
+      runtimeMinutes: runtimeMinutes ?? this.runtimeMinutes,
+      seasons: seasons ?? this.seasons,
+      onServer: onServer ?? this.onServer,
+      jellyfinItemId: jellyfinItemId ?? this.jellyfinItemId,
+      onServerSeasons: onServerSeasons ?? this.onServerSeasons,
+      best: best ?? this.best,
+      versions: versions ?? this.versions,
+    );
+  }
+
+  AddTitleDto copyWithWrapped({
+    Wrapped<String?>? key,
+    Wrapped<String?>? title,
+    Wrapped<int?>? year,
+    Wrapped<enums.AddTitleType?>? type,
+    Wrapped<String?>? posterUrl,
+    Wrapped<String?>? overview,
+    Wrapped<int?>? runtimeMinutes,
+    Wrapped<List<AddSeasonDto>?>? seasons,
+    Wrapped<bool?>? onServer,
+    Wrapped<String?>? jellyfinItemId,
+    Wrapped<List<int>?>? onServerSeasons,
+    Wrapped<AddReleaseDto?>? best,
+    Wrapped<List<AddReleaseDto>?>? versions,
+  }) {
+    return AddTitleDto(
+      key: (key != null ? key.value : this.key),
+      title: (title != null ? title.value : this.title),
+      year: (year != null ? year.value : this.year),
+      type: (type != null ? type.value : this.type),
+      posterUrl: (posterUrl != null ? posterUrl.value : this.posterUrl),
+      overview: (overview != null ? overview.value : this.overview),
+      runtimeMinutes: (runtimeMinutes != null ? runtimeMinutes.value : this.runtimeMinutes),
+      seasons: (seasons != null ? seasons.value : this.seasons),
+      onServer: (onServer != null ? onServer.value : this.onServer),
+      jellyfinItemId: (jellyfinItemId != null ? jellyfinItemId.value : this.jellyfinItemId),
+      onServerSeasons: (onServerSeasons != null ? onServerSeasons.value : this.onServerSeasons),
+      best: (best != null ? best.value : this.best),
+      versions: (versions != null ? versions.value : this.versions),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddReleaseDto {
+  const AddReleaseDto({
+    this.releaseRef,
+    this.season,
+    this.providerId,
+    this.providerName,
+    this.title,
+    this.url,
+    this.thumbnailUrl,
+    this.quality,
+    this.language,
+    this.year,
+    this.score,
+  });
+
+  factory AddReleaseDto.fromJson(Map<String, dynamic> json) => _$AddReleaseDtoFromJson(json);
+
+  static const toJsonFactory = _$AddReleaseDtoToJson;
+  Map<String, dynamic> toJson() => _$AddReleaseDtoToJson(this);
+
+  @JsonKey(name: 'releaseRef', includeIfNull: false)
+  final String? releaseRef;
+  @JsonKey(name: 'season', includeIfNull: false)
+  final int? season;
+  @JsonKey(name: 'providerId', includeIfNull: false)
+  final String? providerId;
+  @JsonKey(name: 'providerName', includeIfNull: false)
+  final String? providerName;
+  @JsonKey(name: 'title', includeIfNull: false)
+  final String? title;
+  @JsonKey(name: 'url', includeIfNull: false)
+  final String? url;
+  @JsonKey(name: 'thumbnailUrl', includeIfNull: false)
+  final String? thumbnailUrl;
+  @JsonKey(name: 'quality', includeIfNull: false)
+  final String? quality;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
+  @JsonKey(name: 'year', includeIfNull: false)
+  final int? year;
+  @JsonKey(name: 'score', includeIfNull: false)
+  final double? score;
+  static const fromJsonFactory = _$AddReleaseDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddReleaseDto &&
+            (identical(other.releaseRef, releaseRef) ||
+                const DeepCollectionEquality().equals(other.releaseRef, releaseRef)) &&
+            (identical(other.season, season) || const DeepCollectionEquality().equals(other.season, season)) &&
+            (identical(other.providerId, providerId) ||
+                const DeepCollectionEquality().equals(other.providerId, providerId)) &&
+            (identical(other.providerName, providerName) ||
+                const DeepCollectionEquality().equals(other.providerName, providerName)) &&
+            (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.url, url) || const DeepCollectionEquality().equals(other.url, url)) &&
+            (identical(other.thumbnailUrl, thumbnailUrl) ||
+                const DeepCollectionEquality().equals(other.thumbnailUrl, thumbnailUrl)) &&
+            (identical(other.quality, quality) || const DeepCollectionEquality().equals(other.quality, quality)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
+            (identical(other.year, year) || const DeepCollectionEquality().equals(other.year, year)) &&
+            (identical(other.score, score) || const DeepCollectionEquality().equals(other.score, score)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(releaseRef) ^
+      const DeepCollectionEquality().hash(season) ^
+      const DeepCollectionEquality().hash(providerId) ^
+      const DeepCollectionEquality().hash(providerName) ^
+      const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(url) ^
+      const DeepCollectionEquality().hash(thumbnailUrl) ^
+      const DeepCollectionEquality().hash(quality) ^
+      const DeepCollectionEquality().hash(language) ^
+      const DeepCollectionEquality().hash(year) ^
+      const DeepCollectionEquality().hash(score) ^
+      runtimeType.hashCode;
+}
+
+extension $AddReleaseDtoExtension on AddReleaseDto {
+  AddReleaseDto copyWith({
+    String? releaseRef,
+    int? season,
+    String? providerId,
+    String? providerName,
+    String? title,
+    String? url,
+    String? thumbnailUrl,
+    String? quality,
+    String? language,
+    int? year,
+    double? score,
+  }) {
+    return AddReleaseDto(
+      releaseRef: releaseRef ?? this.releaseRef,
+      season: season ?? this.season,
+      providerId: providerId ?? this.providerId,
+      providerName: providerName ?? this.providerName,
+      title: title ?? this.title,
+      url: url ?? this.url,
+      thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
+      quality: quality ?? this.quality,
+      language: language ?? this.language,
+      year: year ?? this.year,
+      score: score ?? this.score,
+    );
+  }
+
+  AddReleaseDto copyWithWrapped({
+    Wrapped<String?>? releaseRef,
+    Wrapped<int?>? season,
+    Wrapped<String?>? providerId,
+    Wrapped<String?>? providerName,
+    Wrapped<String?>? title,
+    Wrapped<String?>? url,
+    Wrapped<String?>? thumbnailUrl,
+    Wrapped<String?>? quality,
+    Wrapped<String?>? language,
+    Wrapped<int?>? year,
+    Wrapped<double?>? score,
+  }) {
+    return AddReleaseDto(
+      releaseRef: (releaseRef != null ? releaseRef.value : this.releaseRef),
+      season: (season != null ? season.value : this.season),
+      providerId: (providerId != null ? providerId.value : this.providerId),
+      providerName: (providerName != null ? providerName.value : this.providerName),
+      title: (title != null ? title.value : this.title),
+      url: (url != null ? url.value : this.url),
+      thumbnailUrl: (thumbnailUrl != null ? thumbnailUrl.value : this.thumbnailUrl),
+      quality: (quality != null ? quality.value : this.quality),
+      language: (language != null ? language.value : this.language),
+      year: (year != null ? year.value : this.year),
+      score: (score != null ? score.value : this.score),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddSeasonDto {
+  const AddSeasonDto({this.season, this.best});
+
+  factory AddSeasonDto.fromJson(Map<String, dynamic> json) => _$AddSeasonDtoFromJson(json);
+
+  static const toJsonFactory = _$AddSeasonDtoToJson;
+  Map<String, dynamic> toJson() => _$AddSeasonDtoToJson(this);
+
+  @JsonKey(name: 'season', includeIfNull: false)
+  final int? season;
+  @JsonKey(name: 'best', includeIfNull: false)
+  final AddReleaseDto? best;
+  static const fromJsonFactory = _$AddSeasonDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddSeasonDto &&
+            (identical(other.season, season) || const DeepCollectionEquality().equals(other.season, season)) &&
+            (identical(other.best, best) || const DeepCollectionEquality().equals(other.best, best)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(season) ^ const DeepCollectionEquality().hash(best) ^ runtimeType.hashCode;
+}
+
+extension $AddSeasonDtoExtension on AddSeasonDto {
+  AddSeasonDto copyWith({int? season, AddReleaseDto? best}) {
+    return AddSeasonDto(season: season ?? this.season, best: best ?? this.best);
+  }
+
+  AddSeasonDto copyWithWrapped({Wrapped<int?>? season, Wrapped<AddReleaseDto?>? best}) {
+    return AddSeasonDto(
+      season: (season != null ? season.value : this.season),
+      best: (best != null ? best.value : this.best),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddSearchRequest {
+  const AddSearchRequest({this.query, this.category});
+
+  factory AddSearchRequest.fromJson(Map<String, dynamic> json) => _$AddSearchRequestFromJson(json);
+
+  static const toJsonFactory = _$AddSearchRequestToJson;
+  Map<String, dynamic> toJson() => _$AddSearchRequestToJson(this);
+
+  @JsonKey(name: 'query', includeIfNull: false)
+  final String? query;
+  @JsonKey(name: 'category', includeIfNull: false)
+  final dynamic category;
+  static const fromJsonFactory = _$AddSearchRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddSearchRequest &&
+            (identical(other.query, query) || const DeepCollectionEquality().equals(other.query, query)) &&
+            (identical(other.category, category) || const DeepCollectionEquality().equals(other.category, category)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(query) ^ const DeepCollectionEquality().hash(category) ^ runtimeType.hashCode;
+}
+
+extension $AddSearchRequestExtension on AddSearchRequest {
+  AddSearchRequest copyWith({String? query, dynamic category}) {
+    return AddSearchRequest(query: query ?? this.query, category: category ?? this.category);
+  }
+
+  AddSearchRequest copyWithWrapped({Wrapped<String?>? query, Wrapped<dynamic>? category}) {
+    return AddSearchRequest(
+      query: (query != null ? query.value : this.query),
+      category: (category != null ? category.value : this.category),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
 class ApiTorrentsUploadPost$RequestBody {
   const ApiTorrentsUploadPost$RequestBody({this.file, this.mediaName, this.mediaCategory, this.authorId});
 
@@ -6705,6 +7524,168 @@ List<enums.ReadyNotificationKind>? readyNotificationKindNullableListFromJson(
   }
 
   return readyNotificationKind.map((e) => readyNotificationKindFromJson(e.toString())).toList();
+}
+
+String? crawlErrorReason2NullableToJson(enums.CrawlErrorReason2? crawlErrorReason2) {
+  return crawlErrorReason2?.value;
+}
+
+String? crawlErrorReason2ToJson(enums.CrawlErrorReason2 crawlErrorReason2) {
+  return crawlErrorReason2.value;
+}
+
+enums.CrawlErrorReason2 crawlErrorReason2FromJson(Object? crawlErrorReason2, [enums.CrawlErrorReason2? defaultValue]) {
+  return enums.CrawlErrorReason2.values.firstWhereOrNull((e) => e.value == crawlErrorReason2) ??
+      defaultValue ??
+      enums.CrawlErrorReason2.swaggerGeneratedUnknown;
+}
+
+enums.CrawlErrorReason2? crawlErrorReason2NullableFromJson(
+  Object? crawlErrorReason2, [
+  enums.CrawlErrorReason2? defaultValue,
+]) {
+  if (crawlErrorReason2 == null) {
+    return null;
+  }
+  return enums.CrawlErrorReason2.values.firstWhereOrNull((e) => e.value == crawlErrorReason2) ?? defaultValue;
+}
+
+String crawlErrorReason2ExplodedListToJson(List<enums.CrawlErrorReason2>? crawlErrorReason2) {
+  return crawlErrorReason2?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> crawlErrorReason2ListToJson(List<enums.CrawlErrorReason2>? crawlErrorReason2) {
+  if (crawlErrorReason2 == null) {
+    return [];
+  }
+
+  return crawlErrorReason2.map((e) => e.value!).toList();
+}
+
+List<enums.CrawlErrorReason2> crawlErrorReason2ListFromJson(
+  List? crawlErrorReason2, [
+  List<enums.CrawlErrorReason2>? defaultValue,
+]) {
+  if (crawlErrorReason2 == null) {
+    return defaultValue ?? [];
+  }
+
+  return crawlErrorReason2.map((e) => crawlErrorReason2FromJson(e.toString())).toList();
+}
+
+List<enums.CrawlErrorReason2>? crawlErrorReason2NullableListFromJson(
+  List? crawlErrorReason2, [
+  List<enums.CrawlErrorReason2>? defaultValue,
+]) {
+  if (crawlErrorReason2 == null) {
+    return defaultValue;
+  }
+
+  return crawlErrorReason2.map((e) => crawlErrorReason2FromJson(e.toString())).toList();
+}
+
+String? additionStateNullableToJson(enums.AdditionState? additionState) {
+  return additionState?.value;
+}
+
+String? additionStateToJson(enums.AdditionState additionState) {
+  return additionState.value;
+}
+
+enums.AdditionState additionStateFromJson(Object? additionState, [enums.AdditionState? defaultValue]) {
+  return enums.AdditionState.values.firstWhereOrNull((e) => e.value == additionState) ??
+      defaultValue ??
+      enums.AdditionState.swaggerGeneratedUnknown;
+}
+
+enums.AdditionState? additionStateNullableFromJson(Object? additionState, [enums.AdditionState? defaultValue]) {
+  if (additionState == null) {
+    return null;
+  }
+  return enums.AdditionState.values.firstWhereOrNull((e) => e.value == additionState) ?? defaultValue;
+}
+
+String additionStateExplodedListToJson(List<enums.AdditionState>? additionState) {
+  return additionState?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> additionStateListToJson(List<enums.AdditionState>? additionState) {
+  if (additionState == null) {
+    return [];
+  }
+
+  return additionState.map((e) => e.value!).toList();
+}
+
+List<enums.AdditionState> additionStateListFromJson(List? additionState, [List<enums.AdditionState>? defaultValue]) {
+  if (additionState == null) {
+    return defaultValue ?? [];
+  }
+
+  return additionState.map((e) => additionStateFromJson(e.toString())).toList();
+}
+
+List<enums.AdditionState>? additionStateNullableListFromJson(
+  List? additionState, [
+  List<enums.AdditionState>? defaultValue,
+]) {
+  if (additionState == null) {
+    return defaultValue;
+  }
+
+  return additionState.map((e) => additionStateFromJson(e.toString())).toList();
+}
+
+String? addTitleTypeNullableToJson(enums.AddTitleType? addTitleType) {
+  return addTitleType?.value;
+}
+
+String? addTitleTypeToJson(enums.AddTitleType addTitleType) {
+  return addTitleType.value;
+}
+
+enums.AddTitleType addTitleTypeFromJson(Object? addTitleType, [enums.AddTitleType? defaultValue]) {
+  return enums.AddTitleType.values.firstWhereOrNull((e) => e.value == addTitleType) ??
+      defaultValue ??
+      enums.AddTitleType.swaggerGeneratedUnknown;
+}
+
+enums.AddTitleType? addTitleTypeNullableFromJson(Object? addTitleType, [enums.AddTitleType? defaultValue]) {
+  if (addTitleType == null) {
+    return null;
+  }
+  return enums.AddTitleType.values.firstWhereOrNull((e) => e.value == addTitleType) ?? defaultValue;
+}
+
+String addTitleTypeExplodedListToJson(List<enums.AddTitleType>? addTitleType) {
+  return addTitleType?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> addTitleTypeListToJson(List<enums.AddTitleType>? addTitleType) {
+  if (addTitleType == null) {
+    return [];
+  }
+
+  return addTitleType.map((e) => e.value!).toList();
+}
+
+List<enums.AddTitleType> addTitleTypeListFromJson(List? addTitleType, [List<enums.AddTitleType>? defaultValue]) {
+  if (addTitleType == null) {
+    return defaultValue ?? [];
+  }
+
+  return addTitleType.map((e) => addTitleTypeFromJson(e.toString())).toList();
+}
+
+List<enums.AddTitleType>? addTitleTypeNullableListFromJson(
+  List? addTitleType, [
+  List<enums.AddTitleType>? defaultValue,
+]) {
+  if (addTitleType == null) {
+    return defaultValue;
+  }
+
+  return addTitleType.map((e) => addTitleTypeFromJson(e.toString())).toList();
 }
 
 typedef $JsonFactory<T> = T Function(Map<String, dynamic> json);

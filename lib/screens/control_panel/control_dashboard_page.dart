@@ -40,9 +40,7 @@ class _ControlDashboardPageState extends ConsumerState<ControlDashboardPage> {
     final storagePaths = controlDashboard.storagePaths;
 
     final activity = ref.watch(controlActivityProvider);
-    final activeTasks = ref.watch(controlActiveTasksProvider).where(
-          (element) => element.state == TaskState.running,
-        );
+    final activeTasks = ref.watch(controlActiveTasksProvider).where((element) => element.state == TaskState.running);
     return PullToRefresh(
       onRefresh: () => ref.read(controlDashboardProvider.notifier).refreshDashboard(),
       child: (context) => SettingsScaffold(
@@ -58,15 +56,15 @@ class _ControlDashboardPageState extends ConsumerState<ControlDashboardPage> {
               children: [
                 ControlPanelInfoItem(label: context.localized.serverName, info: controlDashboard.serverName ?? "--"),
                 ControlPanelInfoItem(
-                    label: context.localized.serverVersion, info: controlDashboard.serverVersion ?? "--"),
+                  label: context.localized.serverVersion,
+                  info: controlDashboard.serverVersion ?? "--",
+                ),
                 ControlPanelInfoItem(label: context.localized.webVersion, info: controlDashboard.webVersion ?? "--"),
               ],
             ),
           ),
           _SystemButtons(dashboardProvider: dashboardProvider, isSinglePage: isSinglePage),
-          if (itemCounts != null) ...[
-            _ItemCount(itemCounts: itemCounts),
-          ],
+          if (itemCounts != null) ...[_ItemCount(itemCounts: itemCounts)],
           if (activeTasks.isNotEmpty)
             ControlPanelCard(
               title: context.localized.activeTasks,
@@ -80,10 +78,7 @@ class _ControlDashboardPageState extends ConsumerState<ControlDashboardPage> {
                       (e) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            e.name ?? "",
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                          Text(e.name ?? "", style: Theme.of(context).textTheme.titleMedium),
                           Row(
                             spacing: 12,
                             children: [
@@ -118,19 +113,17 @@ class _ControlDashboardPageState extends ConsumerState<ControlDashboardPage> {
                     crossAxisAlignment: WrapCrossAlignment.start,
                     runAlignment: WrapAlignment.spaceBetween,
                     alignment: WrapAlignment.spaceBetween,
-                    children: activity.map(
-                      (activity) {
-                        final fullWidth = constraints.maxWidth < 600;
-                        return ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: fullWidth
-                                ? constraints.maxWidth
-                                : (constraints.maxWidth / 2).clamp(250, double.infinity) - 5,
-                          ),
-                          child: ControlPanelActivityCard(activity: activity),
-                        );
-                      },
-                    ).toList(),
+                    children: activity.map((activity) {
+                      final fullWidth = constraints.maxWidth < 600;
+                      return ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: fullWidth
+                              ? constraints.maxWidth
+                              : (constraints.maxWidth / 2).clamp(250, double.infinity) - 5,
+                        ),
+                        child: ControlPanelActivityCard(activity: activity),
+                      );
+                    }).toList(),
                   );
                 },
               ),
@@ -144,9 +137,7 @@ class _ControlDashboardPageState extends ConsumerState<ControlDashboardPage> {
 
 class _StoragePaths extends StatelessWidget {
   final SystemStorageDto storage;
-  const _StoragePaths({
-    required this.storage,
-  });
+  const _StoragePaths({required this.storage});
 
   @override
   Widget build(BuildContext context) {
@@ -170,12 +161,7 @@ class _StoragePaths extends StatelessWidget {
                 spacing: 2,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
+                  Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                   Text(storage.path ?? "--"),
                   LinearProgressIndicator(
                     value: totalSpace == 0 ? 0 : usedSpace / totalSpace,
@@ -185,9 +171,11 @@ class _StoragePaths extends StatelessWidget {
                     color: Theme.of(context).colorScheme.primaryContainer,
                   ),
                   Align(
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                          "${context.localized.used}: ${usedSpace.toStringAsFixed(2)} GB / ${totalSpace.toStringAsFixed(2)} GB")),
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      "${context.localized.used}: ${context.localized.sizeGigabytes(usedSpace.toStringAsFixed(2))} / ${context.localized.sizeGigabytes(totalSpace.toStringAsFixed(2))}",
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -202,31 +190,12 @@ class _StoragePaths extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
         children: [
-          if (storage.programDataFolder != null)
-            infoBuilder(
-              context.localized.programData,
-              storage.programDataFolder!,
-            ),
-          if (storage.webFolder != null)
-            infoBuilder(
-              context.localized.web,
-              storage.webFolder!,
-            ),
-          if (storage.cacheFolder != null)
-            infoBuilder(
-              context.localized.cache,
-              storage.cacheFolder!,
-            ),
-          if (storage.logFolder != null)
-            infoBuilder(
-              context.localized.logs,
-              storage.logFolder!,
-            ),
+          if (storage.programDataFolder != null) infoBuilder(context.localized.programData, storage.programDataFolder!),
+          if (storage.webFolder != null) infoBuilder(context.localized.web, storage.webFolder!),
+          if (storage.cacheFolder != null) infoBuilder(context.localized.cache, storage.cacheFolder!),
+          if (storage.logFolder != null) infoBuilder(context.localized.logs, storage.logFolder!),
           if (storage.transcodingTempFolder != null)
-            infoBuilder(
-              context.localized.transcodingTemp,
-              storage.transcodingTempFolder!,
-            ),
+            infoBuilder(context.localized.transcodingTemp, storage.transcodingTempFolder!),
         ],
       ),
     );
@@ -235,9 +204,7 @@ class _StoragePaths extends StatelessWidget {
 
 class _ItemCount extends StatelessWidget {
   final ItemCounts itemCounts;
-  const _ItemCount({
-    required this.itemCounts,
-  });
+  const _ItemCount({required this.itemCounts});
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +237,7 @@ class _ItemCount extends StatelessWidget {
                     label: FladderItemType.episode.label(context.localized, count: itemCounts.episodeCount ?? 1),
                     info: itemCounts.episodeCount.toString(),
                   ),
-                )
+                ),
               ],
             ),
           ],
@@ -290,7 +257,7 @@ class _ItemCount extends StatelessWidget {
                     label: FladderItemType.audio.label(context.localized, count: itemCounts.songCount ?? 1),
                     info: itemCounts.songCount.toString(),
                   ),
-                )
+                ),
               ],
             ),
           if (itemCounts.bookCount != 0)
@@ -312,10 +279,7 @@ class _ItemCount extends StatelessWidget {
 }
 
 class _SystemButtons extends StatelessWidget {
-  const _SystemButtons({
-    required this.dashboardProvider,
-    required this.isSinglePage,
-  });
+  const _SystemButtons({required this.dashboardProvider, required this.isSinglePage});
 
   final ControlDashboard dashboardProvider;
   final bool isSinglePage;
@@ -346,10 +310,7 @@ class _SystemButtons extends StatelessWidget {
             child: Row(
               mainAxisSize: isSinglePage ? MainAxisSize.max : MainAxisSize.min,
               spacing: 8,
-              children: [
-                const Icon(IconsaxPlusLinear.refresh),
-                Text(context.localized.scanAllLibraries),
-              ],
+              children: [const Icon(IconsaxPlusLinear.refresh), Text(context.localized.scanAllLibraries)],
             ),
           ),
           ElevatedButton(
@@ -374,10 +335,7 @@ class _SystemButtons extends StatelessWidget {
             child: Row(
               spacing: 8,
               mainAxisSize: isSinglePage ? MainAxisSize.max : MainAxisSize.min,
-              children: [
-                const Icon(IconsaxPlusLinear.refresh_2),
-                Text(context.localized.restartServer),
-              ],
+              children: [const Icon(IconsaxPlusLinear.refresh_2), Text(context.localized.restartServer)],
             ),
           ),
           ElevatedButton(
@@ -402,12 +360,9 @@ class _SystemButtons extends StatelessWidget {
             child: Row(
               spacing: 8,
               mainAxisSize: isSinglePage ? MainAxisSize.max : MainAxisSize.min,
-              children: [
-                const Icon(Icons.power_rounded),
-                Text(context.localized.shutDownServer),
-              ],
+              children: [const Icon(Icons.power_rounded), Text(context.localized.shutDownServer)],
             ),
-          )
+          ),
         ],
       ),
     );

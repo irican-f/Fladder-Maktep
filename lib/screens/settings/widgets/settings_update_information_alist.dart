@@ -4,15 +4,19 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:markdown_widget/widget/markdown.dart';
 
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/update_downloader_provider.dart';
 import 'package:fladder/providers/update_provider_alist.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
+import 'package:fladder/screens/settings/widgets/update_card_kind.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/humanize_duration.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/size_formatting.dart';
 import 'package:fladder/util/theme_extensions.dart';
 import 'package:fladder/util/update_checker.dart';
 
@@ -60,8 +64,9 @@ class _SettingsUpdateInformationAlistState extends ConsumerState<SettingsUpdateI
 
     final updates = ref.watch(updateAlistProvider);
     final latest = updates.latestRelease;
-    final others = updates.lastRelease;
     final checkForUpdate = ref.watch(clientSettingsProvider.select((value) => value.checkForUpdates));
+    // On TV the history pushes everything else far down the D-pad path; hide it there.
+    final showHistory = AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad && updates.lastRelease.isNotEmpty;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -82,129 +87,191 @@ class _SettingsUpdateInformationAlistState extends ConsumerState<SettingsUpdateI
                   ref.read(clientSettingsProvider.notifier).update((v) => v.copyWith(checkForUpdates: !checkForUpdate)),
             ),
           ),
-          if (latest != null) _AlistReleaseTile(release: latest, expanded: true),
-          ...others.where((e) => e != latest).map((r) => _AlistReleaseTile(release: r)),
-        ],
+          if (checkForUpdate || latest != null) _UpdateCard(latest: latest, updates: updates),
+          if (showHistory) _History(releases: updates.lastRelease, updates: updates),
+        ].addInBetween(const SizedBox(height: 12)),
       ),
     );
   }
 }
 
-class _AlistReleaseTile extends ConsumerWidget {
-  final ReleaseInfo release;
-  final bool expanded;
+class _UpdateCard extends ConsumerWidget {
+  final ReleaseInfo? latest;
+  final UpdatesModelAlist updates;
 
-  const _AlistReleaseTile({required this.release, this.expanded = false});
+  const _UpdateCard({required this.latest, required this.updates});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final platformUrl = release.downloads[_currentPlatformKey];
-    final extras = ref.watch(updateAlistProvider).extrasFor(release.version);
-    final sha256 = extras?.sha256[_currentPlatformKey];
+    final l10n = context.localized;
+    final download = ref.watch(updateDownloaderProvider);
+    final notifier = ref.read(updateDownloaderProvider.notifier);
 
-    return ExpansionTile(
-      backgroundColor: release.isNewerThanCurrent ? context.colors.primaryContainer : context.colors.surfaceContainer,
-      collapsedBackgroundColor: release.isNewerThanCurrent ? context.colors.primaryContainer : null,
+    final release = latest;
+    final url = release?.downloads[_currentPlatformKey];
+    final extras = release == null ? null : updates.extrasFor(release.version);
+    final size = extras?.size[_currentPlatformKey];
+    final sha256 = extras?.sha256[_currentPlatformKey];
+    final kind = updateCardKind(hasNewerDownload: url != null, download: download.kind);
+
+    void start() => notifier.start(
+      version: release!.version,
+      url: url!,
+      filename: _filenameForCurrentPlatform,
+      expectedSha256: sha256,
+    );
+
+    final String title;
+    final String? subtitle;
+    switch (kind) {
+      case UpdateCardKind.newVersion:
+        title = l10n.updateAvailableTitle(release!.version);
+        subtitle = [size.localizedByteFormat(l10n), _publishedLabel(context, extras?.publishedAt)].nonNulls.join(' · ');
+      case UpdateCardKind.downloading:
+        title = l10n.updateDownloadingProgress((download.progress * 100).round());
+        subtitle = size == null
+            ? null
+            : l10n.updateDownloadedOf(
+                (download.progress * size).round().localizedByteFormat(l10n)!,
+                size.localizedByteFormat(l10n)!,
+              );
+      case UpdateCardKind.verifying:
+        title = l10n.updateVerifying;
+        subtitle = null;
+      case UpdateCardKind.ready:
+        title = l10n.updateReadyTitle;
+        subtitle = sha256 != null && sha256.isNotEmpty ? l10n.updateReadyVerifiedDesc : l10n.updateReadyDesc;
+      case UpdateCardKind.installing:
+        title = l10n.updateInstalling;
+        subtitle = null;
+      case UpdateCardKind.failed:
+        title = download.failure == DownloadFailure.installRefused
+            ? l10n.updateInstallFailedTitle
+            : l10n.updateFailedTitle;
+        subtitle = switch (download.failure) {
+          DownloadFailure.network => l10n.updateFailedNetwork,
+          DownloadFailure.integrity => l10n.updateFailedIntegrity,
+          DownloadFailure.installRefused => l10n.updateFailedInstallRefused,
+          DownloadFailure.cancelled => l10n.updateFailedCancelled,
+          DownloadFailure.unsupported => l10n.updateFailedUnsupported,
+          null => l10n.updateFailedUnknown,
+        };
+      case UpdateCardKind.upToDate:
+        title = l10n.updateUpToDate;
+        final checked = updates.checkedAt.timeAgo(context);
+        subtitle = checked == null ? null : l10n.updateLastChecked(checked);
+    }
+
+    final background = switch (kind) {
+      UpdateCardKind.newVersion || UpdateCardKind.ready => context.colors.primaryContainer,
+      UpdateCardKind.failed => context.colors.errorContainer,
+      _ => context.colors.surfaceContainer,
+    };
+
+    // The button changes with the state; on TV the new one takes the focus the old one had.
+    final autofocus = kind != UpdateCardKind.newVersion;
+    final Widget? action = switch (kind) {
+      UpdateCardKind.newVersion => FilledButton.icon(
+        icon: const Icon(Icons.download),
+        label: Text(l10n.updateDownload),
+        onPressed: start,
+      ),
+      UpdateCardKind.downloading => OutlinedButton(
+        autofocus: autofocus,
+        onPressed: () => notifier.cancel(),
+        child: Text(l10n.cancel),
+      ),
+      UpdateCardKind.ready => FilledButton.icon(
+        autofocus: autofocus,
+        icon: const Icon(Icons.install_mobile),
+        label: Text(l10n.updateInstall),
+        onPressed: () => notifier.install(),
+      ),
+      UpdateCardKind.failed => FilledButton.icon(
+        autofocus: autofocus,
+        icon: const Icon(Icons.refresh),
+        label: Text(l10n.retry),
+        onPressed: start,
+      ),
+      _ => null,
+    };
+
+    return Card(
+      color: background,
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text(release.version),
-      initiallyExpanded: expanded,
-      childrenPadding: const EdgeInsets.all(16),
-      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // On TV the changelog pushes the download button far down the D-pad path; hide it there.
-        if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: MarkdownWidget(data: release.changelog, shrinkWrap: true),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  if (subtitle != null && subtitle.isNotEmpty) Text(subtitle),
+                  if (kind == UpdateCardKind.downloading) LinearProgressIndicator(value: download.progress),
+                  if (kind == UpdateCardKind.verifying || kind == UpdateCardKind.installing)
+                    const LinearProgressIndicator(),
+                ].addInBetween(const SizedBox(height: 6)),
+              ),
             ),
-          ),
-        if (platformUrl != null)
-          _DownloadButton(
-            version: release.version,
-            url: platformUrl,
-            filename: _filenameForCurrentPlatform,
-            expectedSha256: sha256,
-          ),
-      ].addInBetween(const SizedBox(height: 12)),
+            if (action != null) ...[const SizedBox(width: 16), KeyedSubtree(key: ValueKey(kind), child: action)],
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _DownloadButton extends ConsumerWidget {
-  final String version;
-  final String url;
-  final String filename;
-  final String? expectedSha256;
+String? _publishedLabel(BuildContext context, DateTime? publishedAt) {
+  if (publishedAt == null) return null;
+  final l10n = context.localized;
+  final local = publishedAt.toLocal();
+  final now = DateTime.now();
+  final days = DateTime(now.year, now.month, now.day).difference(DateTime(local.year, local.month, local.day)).inDays;
+  if (days <= 0) {
+    return l10n.updatePublishedToday;
+  }
+  if (days == 1) {
+    return l10n.updatePublishedYesterday;
+  }
+  return l10n.updatePublishedOn(DateFormat.yMMMMd(l10n.localeName).format(local));
+}
 
-  const _DownloadButton({
-    required this.version,
-    required this.url,
-    required this.filename,
-    required this.expectedSha256,
-  });
+class _History extends StatelessWidget {
+  final List<ReleaseInfo> releases;
+  final UpdatesModelAlist updates;
+
+  const _History({required this.releases, required this.updates});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(updateDownloaderProvider);
-    final notifier = ref.read(updateDownloaderProvider.notifier);
-
-    switch (state.kind) {
-      case UpdateDownloadStateKind.idle:
-      case UpdateDownloadStateKind.done:
-        return FilledButton.icon(
-          icon: const Icon(Icons.download),
-          label: const Text('Download'),
-          onPressed: () =>
-              notifier.start(version: version, url: url, filename: filename, expectedSha256: expectedSha256),
-        );
-      case UpdateDownloadStateKind.downloading:
-        return Column(
-          children: [
-            LinearProgressIndicator(value: state.progress),
-            const SizedBox(height: 8),
-            TextButton(onPressed: () => notifier.cancel(), child: Text(context.localized.cancel)),
-          ],
-        );
-      case UpdateDownloadStateKind.verifying:
-        return const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-            SizedBox(width: 8),
-            Text('Verifying…'),
-          ],
-        );
-      case UpdateDownloadStateKind.ready:
-        return FilledButton.icon(
-          icon: const Icon(Icons.install_mobile),
-          label: const Text('Install'),
-          onPressed: () => notifier.install(),
-        );
-      case UpdateDownloadStateKind.installing:
-        return const Center(child: CircularProgressIndicator());
-      case UpdateDownloadStateKind.failed:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SelectableText.rich(
-              TextSpan(
-                text:
-                    'Update failed: ${state.failure?.name ?? 'unknown'}'
-                    '${state.message != null ? ' (${state.message})' : ''}',
-                style: TextStyle(color: context.colors.error),
-              ),
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      backgroundColor: context.colors.surfaceContainer,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      title: Text(context.localized.updateHistory),
+      childrenPadding: const EdgeInsets.all(16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: releases
+          .map(
+            (release) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  [
+                    release.version,
+                    _publishedLabel(context, updates.extrasFor(release.version)?.publishedAt),
+                  ].nonNulls.join(' · '),
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                if (release.changelog.isNotEmpty) MarkdownWidget(data: release.changelog, shrinkWrap: true),
+              ],
             ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              icon: const Icon(Icons.refresh),
-              label: const Text('Retry'),
-              onPressed: () =>
-                  notifier.start(version: version, url: url, filename: filename, expectedSha256: expectedSha256),
-            ),
-          ],
-        );
-    }
+          )
+          .toList()
+          .addInBetween(const SizedBox(height: 16)),
+    );
   }
 }

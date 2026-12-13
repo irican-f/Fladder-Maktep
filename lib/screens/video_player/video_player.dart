@@ -4,9 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
+import 'package:fladder/models/playback/playback_error.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/tv_playback_model.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
@@ -15,6 +18,7 @@ import 'package:fladder/screens/video_player/components/video_player_guide_wrapp
 import 'package:fladder/screens/video_player/components/video_player_next_wrapper.dart';
 import 'package:fladder/screens/video_player/video_player_controls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/shared/ambient_blur.dart';
@@ -122,6 +126,7 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
 
     final playerState = ref.watch(mediaPlaybackProvider.select((v) => v.state));
     final errorPlaying = ref.watch(mediaPlaybackProvider.select((v) => v.errorPlaying));
+    final preparing = ref.watch(mediaPlaybackProvider.select((v) => v.preparing));
 
     final player = playerState == VideoPlayerState.disposed
         ? const SizedBox.shrink()
@@ -170,7 +175,10 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
                     _ => VideoPlayerNextWrapper(
                       video: player,
                       controlsBuilder: (nextUpVisible) => DesktopControls(nextUpVisible: nextUpVisible),
-                      overlays: [if (errorPlaying) const _VideoErrorWidget()],
+                      overlays: [
+                        if (preparing && !errorPlaying) const _VideoLoadingWidget(),
+                        if (errorPlaying) const _VideoErrorWidget(),
+                      ],
                     ),
                   },
                 ],
@@ -183,48 +191,174 @@ class _VideoPlayerState extends ConsumerState<VideoPlayer> with WidgetsBindingOb
   }
 }
 
-class _VideoErrorWidget extends ConsumerWidget {
-  const _VideoErrorWidget();
+/// Shown from a load until the video is ready: the item's image, its title and a back button.
+class _VideoLoadingWidget extends ConsumerWidget {
+  const _VideoLoadingWidget();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(mediaPlaybackProvider.select((value) => value.preparingItem));
+    final textTheme = Theme.of(context).textTheme;
+    final image =
+        item?.getPosters?.backDrop?.firstOrNull ??
+        item?.images?.backDrop?.firstOrNull ??
+        item?.getPosters?.primary ??
+        item?.images?.primary;
+    final (title, subtitle) = switch (item) {
+      EpisodeModel episode => (
+        episode.seriesName ?? episode.name,
+        context.localized.playerEpisodeLine(episode.season, episode.episode, episode.name),
+      ),
+      _ => (item?.name ?? '', null),
+    };
+    return ColoredBox(
+      color: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (image != null)
+            FladderImage(image: image, imageErrorBuilder: (context, error, stackTrace) => const SizedBox.shrink()),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.black38, Colors.black87],
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: IconButton.filledTonal(
+                  autofocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                  tooltip: context.localized.goBack,
+                  // Same exit as the controls: their PopScope stops playback, then the route pops.
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                ),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    Text(title, style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600), maxLines: 2),
+                    if (subtitle != null) Text(subtitle, style: textTheme.titleMedium, maxLines: 2),
+                    Semantics(
+                      liveRegion: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 10,
+                        children: [
+                          const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 3)),
+                          Text(context.localized.playerPreparingVideo, style: textTheme.bodyLarge),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoErrorWidget extends ConsumerStatefulWidget {
+  const _VideoErrorWidget();
+
+  @override
+  ConsumerState<_VideoErrorWidget> createState() => _VideoErrorWidgetState();
+}
+
+class _VideoErrorWidgetState extends ConsumerState<_VideoErrorWidget> {
+  final _actionFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    // autofocus alone loses to the controls, which already hold focus: take it once the card is built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad) {
+        _actionFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _actionFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final canRetry = ref.watch(playBackModel.select((value) => value != null));
+    final reason = ref.watch(mediaPlaybackProvider.select((value) => value.errorReason));
+    final message = [
+      switch (reason) {
+        PlaybackErrorReason.server => context.localized.playbackErrorServer,
+        PlaybackErrorReason.network => context.localized.playbackErrorNetwork,
+        PlaybackErrorReason.format => context.localized.playbackErrorFormat,
+        PlaybackErrorReason.unknown => null,
+      },
+      context.localized.playbackErrorAdvice,
+    ].nonNulls.join(' ');
     return ColoredBox(
       color: Colors.black54,
       child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 16,
-            children: [
-              Icon(Icons.error_rounded, size: 46, color: Theme.of(context).colorScheme.error),
-              Text(
-                context.localized.playbackErrorTitle,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              Wrap(
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
                 children: [
-                  if (canRetry)
-                    FilledButton(
-                      autofocus: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-                      onPressed: () => ref.read(playbackModelHelper).retryCurrentItem(),
-                      child: Text(context.localized.retry),
-                    ),
-                  FilledButton.tonal(
-                    autofocus: !canRetry && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-                    // A pop request goes through the controls' PopScope, i.e. the normal exit: overlay
-                    // cleanup (fullscreen off), stop playback (halting a SyncPlay group), then the route pops.
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(context.localized.goBack),
+                  Text(
+                    context.localized.playbackErrorTitle,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      if (canRetry)
+                        FilledButton(
+                          focusNode: _actionFocus,
+                          onPressed: () => ref.read(playbackModelHelper).retryCurrentItem(),
+                          child: Text(context.localized.retry),
+                        ),
+                      FilledButton.tonal(
+                        focusNode: canRetry ? null : _actionFocus,
+                        // A pop request goes through the controls' PopScope, i.e. the normal exit: overlay
+                        // cleanup (fullscreen off), stop playback (halting a SyncPlay group), then the route pops.
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        child: Text(context.localized.goBack),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
+            ),
           ),
         ),
       ),

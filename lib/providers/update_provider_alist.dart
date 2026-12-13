@@ -20,14 +20,9 @@ class UpdateAlist extends _$UpdateAlist {
 
   @override
   UpdatesModelAlist build() {
-    ref.listen(
-      clientSettingsProvider.select((value) => value.checkForUpdates),
-      (previous, next) => _toggle(next),
-    );
+    ref.listen(clientSettingsProvider.select((value) => value.checkForUpdates), (previous, next) => _toggle(next));
 
-    final enabled = ref.read(
-      clientSettingsProvider.select((value) => value.checkForUpdates),
-    );
+    final enabled = ref.read(clientSettingsProvider.select((value) => value.checkForUpdates));
 
     if (!enabled || !_checker.isConfigured) {
       _timer?.cancel();
@@ -53,10 +48,7 @@ class UpdateAlist extends _$UpdateAlist {
 
   Future<void> _fetchLatest() async {
     final result = await _checker.fetchRecentReleases();
-    state = UpdatesModelAlist(
-      lastRelease: result.releases,
-      extras: result.extras,
-    );
+    state = UpdatesModelAlist(lastRelease: result.releases, extras: result.extras, checkedAt: DateTime.now());
   }
 
   Future<void> refresh() => _fetchLatest();
@@ -69,6 +61,7 @@ abstract class UpdatesModelAlist with _$UpdatesModelAlist {
   const factory UpdatesModelAlist({
     @Default([]) List<ReleaseInfo> lastRelease,
     @Default({}) Map<String, AlistReleaseExtras> extras,
+    DateTime? checkedAt,
   }) = _UpdatesModelAlist;
 
   ReleaseInfo? get latestRelease => lastRelease.firstWhereOrNull((value) => value.isNewerThanCurrent);

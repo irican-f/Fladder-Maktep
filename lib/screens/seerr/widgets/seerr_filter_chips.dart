@@ -67,7 +67,9 @@ class SeerrFilterChips extends ConsumerWidget {
           ExpressiveButton(
             isSelected: true,
             icon: const Icon(Icons.public),
-            label: Text('${context.localized.countryRegion}: ${filters.watchRegion ?? 'US'}'),
+            label: Text(
+              '${context.localized.countryRegion}: ${_regionLabel(watchRegions, filters.watchRegion ?? 'US')}',
+            ),
             onPressed: () => openWatchRegionDialog(context, notifier, filters, watchRegions),
           ),
         if (filters.watchProviders.isNotEmpty)
@@ -151,16 +153,19 @@ class SeerrFilterChips extends ConsumerWidget {
             onPressed: () => openSearchModeDialog(context, notifier, searchMode),
           ),
           const VerticalDivider(),
-          ...chips.mapIndexed(
-            (index, element) {
-              final position = index == 0
-                  ? PositionContext.first
-                  : (index == chips.length - 1 ? PositionContext.last : PositionContext.middle);
-              return PositionProvider(position: position, child: element);
-            },
-          )
+          ...chips.mapIndexed((index, element) {
+            final position = index == 0
+                ? PositionContext.first
+                : (index == chips.length - 1 ? PositionContext.last : PositionContext.middle);
+            return PositionProvider(position: position, child: element);
+          }),
         ],
       ),
     );
   }
+}
+
+String _regionLabel(List<SeerrWatchProviderRegion> regions, String code) {
+  final region = regions.where((region) => region.iso31661?.toUpperCase() == code.toUpperCase()).firstOrNull;
+  return region == null ? code : seerrRegionName(region);
 }

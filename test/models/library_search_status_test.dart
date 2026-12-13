@@ -299,4 +299,13 @@ void main() {
       expect(model.needsReload(const LibraryFilterModel(searchQuery: 'dun')), isTrue);
     });
   });
+
+  test('switching between two library tabs refreshes the results', () {
+    const films = LibrarySearchModel();
+    final onFilms = films.withTypeTab(const SearchTypeTab.library('films'));
+    final onAnimes = onFilms.withTypeTab(const SearchTypeTab.library('animes'));
+    expect(onFilms.filters, onAnimes.filters);
+    expect(onFilms.shouldRefresh(onAnimes), isTrue);
+    expect(onAnimes.shouldRefresh(onAnimes.copyWith()), isFalse);
+  });
 }

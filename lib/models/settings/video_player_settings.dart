@@ -121,6 +121,9 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
     /// default: libmpv and ExoPlayer drift enough over a long film that
     /// a group without it visibly desynchronises.
     @Default(true) bool enableSyncPlayCorrection,
+
+    /// Show technical chips (codec, resolution, bitrate) in the player. Off by default.
+    @Default(false) bool showTechnicalInfo,
   }) = _VideoPlayerSettingsModel;
 
   double get volume {
@@ -141,6 +144,15 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
   Map<VideoHotKeys, KeyCombination> get defaultShortCuts => _defaultVideoHotKeys;
 
   bool get canUseCrossfade => crossfadeSupportedOnCurrentPlatform;
+
+  /// The action shared by every media-segment type, or null when they differ ("Custom").
+  SegmentSkip? get segmentSkipForAll {
+    final values = segmentSkipSettings.values.toSet();
+    return values.length == 1 ? values.single : null;
+  }
+
+  VideoPlayerSettingsModel withSegmentSkipForAll(SegmentSkip value) =>
+      copyWith(segmentSkipSettings: segmentSkipSettings.map((key, _) => MapEntry(key, value)));
 
   bool playerSame(VideoPlayerSettingsModel other) {
     return other.hardwareAccel == hardwareAccel &&

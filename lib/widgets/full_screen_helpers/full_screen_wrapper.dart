@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/full_screen_helpers/full_screen_helper_desktop.dart'
     if (dart.library.js_interop) 'package:fladder/widgets/full_screen_helpers/full_screen_helper_web.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
@@ -23,10 +24,9 @@ class FullScreenButton extends ConsumerWidget {
     if (ref.watch(argumentsStateProvider.select((value) => value.htpcMode))) return const SizedBox.shrink();
     final fullScreen = ref.watch(mediaPlaybackProvider.select((value) => value.fullScreen));
     return IconButton(
+      tooltip: fullScreen ? context.localized.exitFullScreen : context.localized.fullScreen,
       onPressed: () => fullScreenHelper.toggleFullScreen(ref),
-      icon: Icon(
-        fullScreen ? IconsaxPlusLinear.screenmirroring : IconsaxPlusLinear.maximize_4,
-      ),
+      icon: Icon(fullScreen ? IconsaxPlusLinear.screenmirroring : IconsaxPlusLinear.maximize_4),
     );
   }
 }

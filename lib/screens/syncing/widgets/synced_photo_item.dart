@@ -20,11 +20,7 @@ import 'package:fladder/util/size_formatting.dart';
 import 'package:fladder/widgets/shared/icon_button_await.dart';
 
 class SyncedPhotoItem extends ConsumerWidget {
-  const SyncedPhotoItem({
-    super.key,
-    required this.photo,
-    required this.syncedItem,
-  });
+  const SyncedPhotoItem({super.key, required this.photo, required this.syncedItem});
 
   final PhotoModel photo;
   final SyncedItem syncedItem;
@@ -45,10 +41,7 @@ class SyncedPhotoItem extends ConsumerWidget {
             height: 64,
             decoration: FladderTheme.defaultPosterDecoration,
             clipBehavior: Clip.hardEdge,
-            child: FladderImage(
-              image: photo.thumbnail?.primary,
-              fit: BoxFit.cover,
-            ),
+            child: FladderImage(image: photo.thumbnail?.primary, fit: BoxFit.cover),
           ),
         ),
         Expanded(
@@ -67,9 +60,12 @@ class SyncedPhotoItem extends ConsumerWidget {
                 SyncProgressBar(item: syncedItem, task: downloadTask)
               else
                 SyncLabel(
-                  label: context.localized.totalSize(ref.watch(syncSizeProvider(syncedItem, [])).byteFormat ?? '--'),
-                  status: ref.watch(syncDownloadStatusProvider(syncedItem, [])
-                      .select((value) => value?.status ?? TaskStatus.notFound)),
+                  label: context.localized.totalSize(
+                    ref.watch(syncSizeProvider(syncedItem, [])).localizedByteFormat(context.localized) ?? '--',
+                  ),
+                  status: ref.watch(
+                    syncDownloadStatusProvider(syncedItem, []).select((value) => value?.status ?? TaskStatus.notFound),
+                  ),
                 ),
             ],
           ),
