@@ -48,9 +48,7 @@ class SettingsScaffold extends ConsumerWidget {
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: floatingActionButton,
       body: Padding(
-        padding: EdgeInsets.only(
-          top: AdaptiveLayout.of(context).topBarHeight + deadZonePadding,
-        ),
+        padding: EdgeInsets.only(top: AdaptiveLayout.of(context).topBarHeight + deadZonePadding),
         child: Column(
           children: [
             Flexible(
@@ -59,12 +57,13 @@ class SettingsScaffold extends ConsumerWidget {
                 slivers: [
                   if (singleLayout)
                     SliverAppBar.large(
-                      leading: BackButton(
-                        onPressed: () => backAction(context),
-                      ),
+                      leading: BackButton(onPressed: () => backAction(context)),
                       flexibleSpace: FlexibleSpaceBar(
-                        titlePadding: EdgeInsets.only(left: padding.left, right: padding.right, bottom: 4)
-                            .add(const EdgeInsets.symmetric(horizontal: 16)),
+                        titlePadding: EdgeInsets.only(
+                          left: padding.left,
+                          right: padding.right,
+                          bottom: 4,
+                        ).add(const EdgeInsets.symmetric(horizontal: 16)),
                         title: Row(
                           children: [
                             Text(label, style: Theme.of(context).textTheme.headlineLarge),
@@ -72,11 +71,8 @@ class SettingsScaffold extends ConsumerWidget {
                             if (showUserIcon)
                               SizedBox.fromSize(
                                 size: const Size.fromRadius(14),
-                                child: UserIcon(
-                                  user: ref.watch(userProvider),
-                                  cornerRadius: 200,
-                                ),
-                              )
+                                child: UserIcon(user: ref.watch(userProvider), cornerRadius: 200),
+                              ),
                           ],
                         ),
                         expandedTitleScale: 1.2,
@@ -93,9 +89,7 @@ class SettingsScaffold extends ConsumerWidget {
                         child: Row(
                           children: [
                             if (showBackButtonNested && !ref.read(argumentsStateProvider).htpcMode)
-                              BackButton(
-                                onPressed: () => backAction(context),
-                              )
+                              BackButton(onPressed: () => backAction(context)),
                           ],
                         ),
                       ),
@@ -104,6 +98,11 @@ class SettingsScaffold extends ConsumerWidget {
                     padding: singleLayout ? padding.copyWith(top: 0, bottom: 0) : EdgeInsets.zero,
                     sliver: SliverList.separated(
                       itemBuilder: (context, index) => items[index],
+                      // A keyed item that moves keeps its element (and its state, such as focus) instead of being rebuilt.
+                      findItemIndexCallback: (key) {
+                        final index = items.indexWhere((item) => item.key == key);
+                        return index < 0 ? null : index;
+                      },
                       separatorBuilder: (context, index) => SizedBox(height: itemSpacing / 2),
                       itemCount: items.length,
                     ),
@@ -114,14 +113,11 @@ class SettingsScaffold extends ConsumerWidget {
             ),
             if (bottomActions.isNotEmpty) ...{
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4).add(
-                  EdgeInsets.only(bottom: padding.bottom),
-                ),
-                child: Row(
-                  spacing: 16,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: bottomActions,
-                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ).add(EdgeInsets.only(bottom: padding.bottom)),
+                child: Row(spacing: 16, mainAxisAlignment: MainAxisAlignment.end, children: bottomActions),
               ),
             },
           ],

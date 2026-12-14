@@ -127,6 +127,7 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.general), [
           for (final (index, section) in dashboardOrder.indexed)
             _DashboardSectionRow(
+              key: ValueKey(section),
               label: section.label(context),
               enabled: dashboardSorting[section] ?? true,
               onToggle: () => ref.read(userProvider.notifier).setDashboardSorting({
@@ -396,6 +397,7 @@ class _DashboardSectionRow extends StatelessWidget {
     required this.downFocusNode,
     this.onUp,
     this.onDown,
+    super.key,
   });
 
   @override

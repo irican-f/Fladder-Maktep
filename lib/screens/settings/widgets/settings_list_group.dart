@@ -5,24 +5,21 @@ import 'package:dynamic_color/dynamic_color.dart';
 List<Widget> settingsListGroup(BuildContext context, Widget? label, List<Widget> children) {
   return [
     if (label != null) SettingsListGroupTitle(label: label),
-    ...children.map(
-      (e) {
-        return SettingsListChild(
-          child: e,
-          isFirst: e == children.first && label == null,
-          isLast: e == children.last,
-        );
-      },
-    )
+    ...children.map((e) {
+      // The child's key moves with it, so a reordered list keeps each row's state (and focus) with its row.
+      return SettingsListChild(
+        key: e.key,
+        child: e,
+        isFirst: e == children.first && label == null,
+        isLast: e == children.last,
+      );
+    }),
   ];
 }
 
 class SettingsListGroupTitle extends StatelessWidget {
   final Widget? label;
-  const SettingsListGroupTitle({
-    required this.label,
-    super.key,
-  });
+  const SettingsListGroupTitle({required this.label, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -33,15 +30,9 @@ class SettingsListGroupTitle extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: radius.copyWith(
-          bottomLeft: radiusSmall,
-          bottomRight: radiusSmall,
-        ),
+        borderRadius: radius.copyWith(bottomLeft: radiusSmall, bottomRight: radiusSmall),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.0),
-        child: label,
-      ),
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 4.0), child: label),
     );
   }
 }
