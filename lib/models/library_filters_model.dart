@@ -98,12 +98,7 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
 
   Future<void> navigateTo(BuildContext context) async {
     context.pushRoute(
-      LibrarySearchRoute(
-        parentId: [...ids, navKey.toString()],
-        key: navKey,
-      ).withFilter(
-        filter,
-      ),
+      LibrarySearchRoute(parentId: [...ids, navKey.toString()], key: navKey).withFilter(filter, keepSort: true),
     );
   }
 
@@ -114,15 +109,20 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
 
   bool get usesUserData =>
       filter.favourites != null ||
-      filter.itemFilters.included.any(const {
-        ItemFilter.isplayed,
-        ItemFilter.isunplayed,
-        ItemFilter.isresumable,
-        ItemFilter.isfavorite,
-        ItemFilter.isfavoriteorlikes,
-      }.contains) ||
-      const {SortingOptions.favorite, SortingOptions.datePlayed, SortingOptions.playCount}
-          .contains(filter.sortingOption);
+      filter.itemFilters.included.any(
+        const {
+          ItemFilter.isplayed,
+          ItemFilter.isunplayed,
+          ItemFilter.isresumable,
+          ItemFilter.isfavorite,
+          ItemFilter.isfavoriteorlikes,
+        }.contains,
+      ) ||
+      const {
+        SortingOptions.favorite,
+        SortingOptions.datePlayed,
+        SortingOptions.playCount,
+      }.contains(filter.sortingOption);
 
   Future<DashboardFilterModel> fetchDashboardFilter(Ref ref, {int limit = 10}) async {
     final filter = this;
@@ -179,9 +179,7 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
     final nameColor = name.toColor;
     return usePostersForLibrary
         ? Container(
-            decoration: BoxDecoration(
-              borderRadius: FladderTheme.smallShape.borderRadius,
-            ),
+            decoration: BoxDecoration(borderRadius: FladderTheme.smallShape.borderRadius),
             clipBehavior: Clip.hardEdge,
             child: SizedBox.square(
               dimension: 45,
@@ -192,10 +190,7 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
                     child: Center(child: Text(name.getInitials())),
                   ),
                   filteredViews.length == 1
-                      ? filteredViews.first.createIcon(
-                          context,
-                          selected: false,
-                        )
+                      ? filteredViews.first.createIcon(context, selected: false)
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -204,8 +199,10 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: filteredViews
                                     .take(2)
-                                    .map((view) =>
-                                        Expanded(child: view.createIcon(context, selected: false, rounded: false)))
+                                    .map(
+                                      (view) =>
+                                          Expanded(child: view.createIcon(context, selected: false, rounded: false)),
+                                    )
                                     .toList(),
                               ),
                             ),
@@ -216,13 +213,15 @@ abstract class LibraryFiltersModel with _$LibraryFiltersModel {
                                   children: filteredViews
                                       .skip(2)
                                       .take(2)
-                                      .map((view) =>
-                                          Expanded(child: view.createIcon(context, selected: false, rounded: false)))
+                                      .map(
+                                        (view) =>
+                                            Expanded(child: view.createIcon(context, selected: false, rounded: false)),
+                                      )
                                       .toList(),
                                 ),
-                              )
+                              ),
                           ],
-                        )
+                        ),
                 ],
               ),
             ),

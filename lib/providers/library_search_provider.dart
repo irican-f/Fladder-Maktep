@@ -128,7 +128,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final defaultOrFavourite = filters?.isDefault == true && findFavouriteFilter != null
         ? findFavouriteFilter.filter
         : filters;
-    final activeFilter = defaultOrFavourite ?? firstView?.collectionType.defaultFilters ?? const LibraryFilterModel();
+    // Search opens, and "clear filters" returns, with the user's default sort unless the caller asked for one.
+    final settings = ref.read(userProvider)?.userSettings;
+    LibraryFilterModel userSorted(LibraryFilterModel filter) => filter.copyWith(
+      sortingOption: settings?.defaultSortOption ?? SortingOptions.sortName,
+      sortOrder: settings?.defaultSortOrder ?? SortingOrder.ascending,
+    );
+    final activeFilter =
+        defaultOrFavourite ?? userSorted(firstView?.collectionType.defaultFilters ?? const LibraryFilterModel());
 
     if (firstView != null && state.views.isNotEmpty) {
       await loadFilters(activeFilter);
@@ -137,7 +144,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     if (!wasInitialized) {
       wasInitialized = true;
-      final baseFilter = firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel();
+      final baseFilter = userSorted(firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel());
       state = state.copyWith(
         filters: state.filters.loadModel(activeFilter),
         baseFilters: state.filters.loadModel(baseFilter),

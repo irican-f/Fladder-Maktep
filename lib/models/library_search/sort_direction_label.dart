@@ -12,6 +12,7 @@ SortingOrder naturalOrder(SortingOptions option) => switch (option) {
   SortingOptions.datePlayed ||
   SortingOptions.dateLastContentAdded ||
   SortingOptions.communityRating ||
+  SortingOptions.criticRating ||
   SortingOptions.playCount ||
   SortingOptions.favorite ||
   SortingOptions.folders => SortingOrder.descending,
@@ -26,7 +27,8 @@ String sortDirectionLabel(SortingOptions option, SortingOrder order, AppLocaliza
     SortingOptions.releaseDate ||
     SortingOptions.datePlayed ||
     SortingOptions.dateLastContentAdded => ascending ? l10n.sortOldest : l10n.sortNewest,
-    SortingOptions.communityRating => ascending ? l10n.sortWorstRated : l10n.sortBestRated,
+    SortingOptions.communityRating ||
+    SortingOptions.criticRating => ascending ? l10n.sortWorstRated : l10n.sortBestRated,
     SortingOptions.playCount => ascending ? l10n.sortLeastWatched : l10n.sortMostWatched,
     SortingOptions.runTime => ascending ? l10n.sortShortest : l10n.sortLongest,
     SortingOptions.favorite => ascending ? l10n.sortFavouritesLast : l10n.sortFavouritesFirst,

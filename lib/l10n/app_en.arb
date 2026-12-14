@@ -3710,5 +3710,13 @@
   "moveDown": "Move down",
   "@moveDown": {},
   "dashboardResetOrder": "Restore default order",
-  "@dashboardResetOrder": {}
+  "@dashboardResetOrder": {},
+  "settingsSearchGroup": "Search",
+  "@settingsSearchGroup": {},
+  "defaultSort": "Default sort",
+  "@defaultSort": {
+    "description": "Settings > Profile: the sort search and libraries open with"
+  },
+  "criticRating": "Critics' rating",
+  "@criticRating": {}
 }

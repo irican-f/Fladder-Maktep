@@ -2875,5 +2875,8 @@
     "configured": "Configuré",
     "moveUp": "Monter",
     "moveDown": "Descendre",
-    "dashboardResetOrder": "Rétablir l'ordre par défaut"
+    "dashboardResetOrder": "Rétablir l'ordre par défaut",
+    "settingsSearchGroup": "Recherche",
+    "defaultSort": "Tri par défaut",
+    "criticRating": "Note des critiques"
 }

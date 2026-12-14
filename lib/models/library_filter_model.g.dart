@@ -142,6 +142,7 @@ const _$FladderItemTypeEnumMap = {
 const _$SortingOptionsEnumMap = {
   SortingOptions.sortName: 'sortName',
   SortingOptions.communityRating: 'communityRating',
+  SortingOptions.criticRating: 'criticRating',
   SortingOptions.parentalRating: 'parentalRating',
   SortingOptions.dateAdded: 'dateAdded',
   SortingOptions.dateLastContentAdded: 'dateLastContentAdded',

@@ -8,6 +8,7 @@ import 'package:fladder/util/localization_helper.dart';
 enum SortingOptions {
   sortName([ItemSortBy.sortname, ItemSortBy.name]),
   communityRating([ItemSortBy.communityrating]),
+  criticRating([ItemSortBy.criticrating]),
   parentalRating([ItemSortBy.officialrating]),
   dateAdded([ItemSortBy.datecreated]),
   dateLastContentAdded([ItemSortBy.datelastcontentadded]),
@@ -27,6 +28,7 @@ enum SortingOptions {
   String label(BuildContext context) => switch (this) {
     sortName => context.localized.name,
     communityRating => context.localized.communityRating,
+    criticRating => context.localized.criticRating,
     parentalRating => context.localized.parentalRating,
     dateAdded => context.localized.dateAdded,
     dateLastContentAdded => context.localized.dateLastContentAdded,
@@ -38,6 +40,20 @@ enum SortingOptions {
     runTime => context.localized.runTime,
     random => context.localized.random,
   };
+}
+
+/// The sort search opens with: the caller's when it asked for one (a missing half as name / ascending, as before),
+/// else the user's default from Settings.
+(SortingOptions, SortingOrder) startSort({
+  SortingOptions? option,
+  SortingOrder? order,
+  required SortingOptions defaultOption,
+  required SortingOrder defaultOrder,
+}) {
+  if (option == null && order == null) {
+    return (defaultOption, defaultOrder);
+  }
+  return (option ?? SortingOptions.sortName, order ?? SortingOrder.ascending);
 }
 
 enum GroupBy {
@@ -94,6 +110,15 @@ int sortItems(ItemBaseModel a, ItemBaseModel b, SortingOptions sortingOption, So
     switch (sortBy) {
       case ItemSortBy.communityrating:
         comparison = (a.overview.communityRating ?? 0).compareTo(b.overview.communityRating ?? 0);
+        break;
+      case ItemSortBy.criticrating:
+        final ratingA = a.overview.criticRating;
+        final ratingB = b.overview.criticRating;
+        // Unrated items (no OMDb rating on the server) go last in both directions.
+        if ((ratingA == null) != (ratingB == null)) {
+          return ratingA == null ? 1 : -1;
+        }
+        comparison = (ratingA ?? 0).compareTo(ratingB ?? 0);
         break;
       case ItemSortBy.isfavoriteorliked:
         comparison = a.userData.isFavourite == b.userData.isFavourite

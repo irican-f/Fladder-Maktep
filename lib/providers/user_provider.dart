@@ -12,6 +12,7 @@ import 'package:fladder/models/api_result.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/library_filters_model.dart';
+import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/api_provider.dart';
@@ -406,6 +407,14 @@ class User extends _$User {
     updatedSortOrder[key] = newOrder;
 
     final userSettings = state?.userSettings?.copyWith(filterSortOrder: updatedSortOrder);
+    if (userSettings != null) {
+      updateCustomConfig(userSettings);
+    }
+  }
+
+  /// Saves the sort search and libraries open with.
+  void setDefaultSort(SortingOptions option, SortingOrder order) {
+    final userSettings = state?.userSettings?.copyWith(defaultSortOption: option, defaultSortOrder: order);
     if (userSettings != null) {
       updateCustomConfig(userSettings);
     }

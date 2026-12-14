@@ -13,6 +13,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/library_filters_model.dart';
+import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -189,6 +190,12 @@ abstract class UserSettings with _$UserSettings {
     /// Set once the user reorders the Accueil sections. Older saves lack it and keep enum order, since some were
     /// written in another order by builds that had a different reorder feature.
     @Default(false) bool customDashboardOrder,
+
+    /// The sort search and libraries open with when the caller asks for none; unknown saved values fall back to name.
+    @JsonKey(unknownEnumValue: SortingOptions.sortName)
+    @Default(SortingOptions.sortName)
+    SortingOptions defaultSortOption,
+    @JsonKey(unknownEnumValue: SortingOrder.ascending) @Default(SortingOrder.ascending) SortingOrder defaultSortOrder,
   }) = _UserSettings;
 
   /// Display order (saved order once the user reordered, else enum order); missing sections default to enabled.

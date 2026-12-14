@@ -496,12 +496,19 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
           widget.recursive != null ||
           widget.query != null) {
         final defaultFilter = const LibraryFilterModel();
+        final settings = ref.read(userProvider)?.userSettings;
+        final (sortingOption, sortOrder) = startSort(
+          option: widget.sortingOptions,
+          order: widget.sortOrder,
+          defaultOption: settings?.defaultSortOption ?? SortingOptions.sortName,
+          defaultOrder: settings?.defaultSortOrder ?? SortingOrder.ascending,
+        );
 
         return defaultFilter.copyWith(
           searchQuery: widget.query ?? "",
           favourites: widget.favourites,
-          sortOrder: widget.sortOrder ?? defaultFilter.sortOrder,
-          sortingOption: widget.sortingOptions ?? defaultFilter.sortingOption,
+          sortOrder: sortOrder,
+          sortingOption: sortingOption,
           types: widget.types ?? {},
           genres: widget.genres ?? {},
           itemFilters: widget.itemFilters ?? {},

@@ -21,11 +21,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
   const factory LibraryFilterModel({
     @Default("") String searchQuery,
     @Default({}) Map<String, bool> genres,
-    @Default({
-      ItemFilter.isplayed: false,
-      ItemFilter.isunplayed: false,
-      ItemFilter.isresumable: false,
-    })
+    @Default({ItemFilter.isplayed: false, ItemFilter.isunplayed: false, ItemFilter.isresumable: false})
     @Default({})
     Map<ItemFilter, bool> itemFilters,
     @StudioEncoder() @Default({}) Map<Studio, bool> studios,
@@ -118,14 +114,14 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
   }
 
   LibraryFilterModel get defaultFilter => LibraryFilterModel(
-        genres: genres.setAll(false),
-        tags: tags.setAll(false),
-        officialRatings: officialRatings.setAll(false),
-        years: years.setAll(false),
-        studios: studios.setAll(false),
-        itemFilters: itemFilters.setAll(false),
-        types: types.setAll(false),
-      );
+    genres: genres.setAll(false),
+    tags: tags.setAll(false),
+    officialRatings: officialRatings.setAll(false),
+    years: years.setAll(false),
+    studios: studios.setAll(false),
+    itemFilters: itemFilters.setAll(false),
+    types: types.setAll(false),
+  );
 
   LibraryFilterModel get removeIfFalse {
     return copyWith(
@@ -167,12 +163,13 @@ class StudioEncoder implements JsonConverter<Map<Studio, bool>, String> {
 }
 
 extension LibrarySearchRouteExtension on LibrarySearchRoute {
-  LibrarySearchRoute withFilter(LibraryFilterModel model) {
+  /// Opens search with [model]'s filters; its sort only with [keepSort] (a saved filter), else the user's default.
+  LibrarySearchRoute withFilter(LibraryFilterModel model, {bool keepSort = false}) {
     return LibrarySearchRoute(
       parentId: args?.parentId,
       favourites: model.favourites,
-      sortOrder: model.sortOrder,
-      sortingOptions: model.sortingOption,
+      sortOrder: keepSort ? model.sortOrder : null,
+      sortingOptions: keepSort ? model.sortingOption : null,
       types: model.types,
       genres: model.genres,
       studios: model.studios,

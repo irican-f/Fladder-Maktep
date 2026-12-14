@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/models/library_search/sort_direction_label.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
@@ -120,6 +122,9 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
     final lastUpdateAt = ref.watch(notificationsProvider).updatedAt;
     final dashboardSorting = user?.userSettings?.dashboardSorting ?? DashboardSorting.defaultSorting;
     final dashboardOrder = dashboardSorting.keys.toList();
+    final sortOption = user?.userSettings?.defaultSortOption ?? SortingOptions.sortName;
+    final sortOrder = user?.userSettings?.defaultSortOrder ?? SortingOrder.ascending;
+    final l10n = context.localized;
 
     return SettingsScaffold(
       label: context.localized.settingsProfileTitle,
@@ -157,6 +162,35 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
             subLabel: Text(context.localized.editYourLibraryFilters),
             onTap: () => showFiltersDialogue(context),
           ),
+        ]),
+        const SizedBox(height: 16),
+        ...settingsListGroup(context, SettingsLabelDivider(label: l10n.settingsSearchGroup), [
+          SettingsListTileEnum(
+            label: Text(l10n.defaultSort),
+            current: sortOption.label(context),
+            itemBuilder: (context) => [
+              for (final option in SortingOptions.values)
+                ItemActionButton(
+                  selected: option == sortOption,
+                  label: Text(option.label(context)),
+                  // Like the sort menu: a newly picked field starts in its natural direction.
+                  action: () => ref.read(userProvider.notifier).setDefaultSort(option, naturalOrder(option)),
+                ),
+            ],
+          ),
+          if (sortOption != SortingOptions.random)
+            SettingsListTileEnum(
+              label: Text(l10n.sortOrder),
+              current: sortDirectionLabel(sortOption, sortOrder, l10n),
+              itemBuilder: (context) => [
+                for (final order in {naturalOrder(sortOption), ...SortingOrder.values})
+                  ItemActionButton(
+                    selected: order == sortOrder,
+                    label: Text(sortDirectionLabel(sortOption, order, l10n)),
+                    action: () => ref.read(userProvider.notifier).setDefaultSort(sortOption, order),
+                  ),
+              ],
+            ),
         ]),
         const SizedBox(height: 16),
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.settingsSecurity), [

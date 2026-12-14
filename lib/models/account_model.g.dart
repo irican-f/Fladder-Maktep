@@ -101,6 +101,20 @@ _UserSettings _$UserSettingsFromJson(
       ? const {}
       : const DashboardSortingConverter().fromJson(json['pDashboardSorting']),
   customDashboardOrder: json['customDashboardOrder'] as bool? ?? false,
+  defaultSortOption:
+      $enumDecodeNullable(
+        _$SortingOptionsEnumMap,
+        json['defaultSortOption'],
+        unknownValue: SortingOptions.sortName,
+      ) ??
+      SortingOptions.sortName,
+  defaultSortOrder:
+      $enumDecodeNullable(
+        _$SortingOrderEnumMap,
+        json['defaultSortOrder'],
+        unknownValue: SortingOrder.ascending,
+      ) ??
+      SortingOrder.ascending,
 );
 
 Map<String, dynamic> _$UserSettingsToJson(_UserSettings instance) =>
@@ -118,4 +132,27 @@ Map<String, dynamic> _$UserSettingsToJson(_UserSettings instance) =>
         instance.pDashboardSorting,
       ),
       'customDashboardOrder': instance.customDashboardOrder,
+      'defaultSortOption': _$SortingOptionsEnumMap[instance.defaultSortOption]!,
+      'defaultSortOrder': _$SortingOrderEnumMap[instance.defaultSortOrder]!,
     };
+
+const _$SortingOptionsEnumMap = {
+  SortingOptions.sortName: 'sortName',
+  SortingOptions.communityRating: 'communityRating',
+  SortingOptions.criticRating: 'criticRating',
+  SortingOptions.parentalRating: 'parentalRating',
+  SortingOptions.dateAdded: 'dateAdded',
+  SortingOptions.dateLastContentAdded: 'dateLastContentAdded',
+  SortingOptions.favorite: 'favorite',
+  SortingOptions.datePlayed: 'datePlayed',
+  SortingOptions.folders: 'folders',
+  SortingOptions.playCount: 'playCount',
+  SortingOptions.releaseDate: 'releaseDate',
+  SortingOptions.runTime: 'runTime',
+  SortingOptions.random: 'random',
+};
+
+const _$SortingOrderEnumMap = {
+  SortingOrder.ascending: 'ascending',
+  SortingOrder.descending: 'descending',
+};

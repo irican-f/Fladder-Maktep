@@ -75,6 +75,7 @@ class SortMenu extends ConsumerWidget {
             item(SortingOptions.dateAdded),
             item(SortingOptions.releaseDate),
             item(SortingOptions.communityRating),
+            item(SortingOptions.criticRating),
           ]),
           ItemActionDivider().toPopupMenuItem(),
           ...group(l10n.sortGroupForMe, [
