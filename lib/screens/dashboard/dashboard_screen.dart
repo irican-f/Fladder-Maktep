@@ -16,7 +16,6 @@ import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
-import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
@@ -28,7 +27,6 @@ import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/dashboard/dashboard_states.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
-import 'package:fladder/screens/dashboard/jellybot_additions_row.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
@@ -70,7 +68,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     _lifecycleListener = AppLifecycleListener(onResume: _refreshOnReturn);
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (timer) {
       if (!_canRefresh) return;
-      ref.invalidate(jellybotAdditionsProvider);
       if (!ref.read(jellyfinWebSocketConnectedProvider)) {
         _refresh();
       } else if (!ref.read(musicDashboardModeProvider)) {
@@ -80,7 +77,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   void _refresh() {
-    ref.invalidate(jellybotAdditionsProvider);
     ref.read(musicDashboardModeProvider)
         ? ref.read(musicDashboardProvider.notifier).fetchMusicHome(silent: true)
         : ref.read(dashboardProvider.notifier).refreshLoadedSections();
@@ -116,7 +112,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (!mounted) return;
     _refreshing = true;
     try {
-      ref.invalidate(jellybotAdditionsProvider);
       await ref.read(userProvider.notifier).updateInformation();
       await ref.read(dashboardProvider.notifier).refreshDashboard();
     } finally {
@@ -187,22 +182,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       posters: posters,
     );
 
-    // "En cours d'ajout" sits right after Reprendre; when the Reprendre / À suivre section is hidden, in its own slot.
-    final jellybotAdditions = ref.watch(jellybotHomeAdditionsProvider);
-    final additionsRow = (dashboardSorting[DashboardSorting.jellybotAdditions] ?? true) && jellybotAdditions.isNotEmpty
-        ? JellybotAdditionsRow(additions: jellybotAdditions, contentPadding: padding)
-        : null;
-    final nextUpShown = dashboardSorting[DashboardSorting.nextUp] ?? true;
-
     final rows = <Widget>[
       for (final section in visibleSections)
         ...switch (section) {
           DashboardSorting.nextUp => [
             if (!showsBanner && allResume.isNotEmpty) row(l10n.resumeSection, allResume),
-            ?additionsRow,
             if (upNext.isNotEmpty) row(l10n.upNext, upNext),
           ],
-          DashboardSorting.jellybotAdditions => [if (!nextUpShown) ?additionsRow],
           DashboardSorting.recommendations => [
             for (final recommendation in dashboardData.recommendations)
               if (recommendation.posters.isNotEmpty)

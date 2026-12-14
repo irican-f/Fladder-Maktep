@@ -97,7 +97,6 @@ enum HomeNextUp {
 /// Accueil rows, in display order.
 enum DashboardSorting {
   nextUp,
-  jellybotAdditions,
   recommendations,
   popular,
   recentlyAdded,
@@ -115,7 +114,6 @@ enum DashboardSorting {
   String label(BuildContext context) => switch (this) {
     DashboardSorting.liveTV => context.localized.liveTV,
     DashboardSorting.nextUp => context.localized.nextUp,
-    DashboardSorting.jellybotAdditions => context.localized.homeJellybotAdditions,
     DashboardSorting.recommendations => context.localized.dashboardRecommendations,
     DashboardSorting.popular => context.localized.dashboardPopular,
     DashboardSorting.recentlyAdded => context.localized.recentlyAdded,

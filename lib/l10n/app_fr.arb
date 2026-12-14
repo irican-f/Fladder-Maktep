@@ -2866,7 +2866,6 @@
     "jellybotAllAdds": "Tous les ajouts",
     "jellybotMyAddsEmpty": "Rien en cours. Ce que vous ajoutez apparaît ici.",
     "jellybotMyAddsUnreachable": "JellyBot ne répond pas.",
-    "homeJellybotAdditions": "En cours d'ajout",
     "clearCache": "Vider le cache",
     "@clearCache": {},
     "jellybotAccessTokenId": "ID du jeton d'accès JellyBot",

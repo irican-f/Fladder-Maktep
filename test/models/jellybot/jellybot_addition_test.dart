@@ -71,31 +71,24 @@ void main() {
     });
   });
 
-  group('badge and Accueil inclusion', () {
+  group('Mes ajouts badge', () {
     final recent = now.subtract(const Duration(hours: 47));
     final old = now.subtract(const Duration(days: 2, minutes: 1));
 
-    test('anything not ready counts on both', () {
+    test('anything not ready counts', () {
       for (final state in [AdditionState.waiting, AdditionState.downloading, AdditionState.problem]) {
         expect(countsInMyAddsBadge(film(state), now), isTrue, reason: '$state');
-        expect(showsOnHomeRow(film(state), now), isTrue, reason: '$state');
       }
     });
 
-    test('a ready film leaves the badge but stays on the Accueil for 2 days', () {
+    test('a ready film leaves the badge', () {
       expect(countsInMyAddsBadge(film(AdditionState.ready, readyAt: recent), now), isFalse);
-      expect(showsOnHomeRow(film(AdditionState.ready, readyAt: recent), now), isTrue);
-      expect(showsOnHomeRow(film(AdditionState.ready, readyAt: old), now), isFalse);
-      expect(showsOnHomeRow(film(AdditionState.ready), now), isFalse);
     });
 
     test('a ready series counts while an episode downloads or one became ready less than 2 days ago', () {
       expect(countsInMyAddsBadge(series(newEpisode: true, readyAt: old), now), isTrue);
-      expect(showsOnHomeRow(series(newEpisode: true, readyAt: old), now), isTrue);
       expect(countsInMyAddsBadge(series(readyAt: recent), now), isTrue);
-      expect(showsOnHomeRow(series(readyAt: recent), now), isTrue);
       expect(countsInMyAddsBadge(series(readyAt: old), now), isFalse);
-      expect(showsOnHomeRow(series(readyAt: old), now), isFalse);
     });
 
     test('the badge provider counts the user\'s additions by that rule', () async {
@@ -115,7 +108,6 @@ void main() {
       container.listen(jellybotMyAddsBadgeProvider, (_, _) {});
       await container.read(jellybotAdditionsProvider().future);
       expect(container.read(jellybotMyAddsBadgeProvider), 2);
-      expect(container.read(jellybotHomeAdditionsProvider), hasLength(3));
     });
   });
 

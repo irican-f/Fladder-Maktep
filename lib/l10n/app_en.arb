@@ -3693,7 +3693,6 @@
     "jellybotAllAdds": "All additions",
     "jellybotMyAddsEmpty": "Nothing in progress. What you add shows up here.",
     "jellybotMyAddsUnreachable": "JellyBot is not responding.",
-    "homeJellybotAdditions": "Being added",
   "clearCache": "Clear cache",
   "@clearCache": {},
   "jellybotAccessTokenId": "JellyBot access token ID",

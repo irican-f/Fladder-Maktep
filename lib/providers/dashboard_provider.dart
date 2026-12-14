@@ -237,10 +237,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
             await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
           case DashboardSorting.filters:
             await fetchDashboardFilters();
-          // Its own provider loads it (jellybotHomeAdditionsProvider): never waited on, so JellyBot can't hold the
-          // rows below back.
-          case DashboardSorting.jellybotAdditions ||
-              DashboardSorting.recommendations ||
+          case DashboardSorting.recommendations ||
               DashboardSorting.popular ||
               DashboardSorting.genres ||
               DashboardSorting.topRated:

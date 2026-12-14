@@ -126,51 +126,6 @@ final class JellybotMyAddsBadgeProvider extends $FunctionalProvider<int, int, in
 
 String _$jellybotMyAddsBadgeHash() => r'c757c960baed98e60f995ec7689fc1f61e03ec65';
 
-/// The Accueil row "En cours d'ajout": empty while loading or when JellyBot is unreachable, so it never holds the
-/// home page back.
-
-@ProviderFor(jellybotHomeAdditions)
-final jellybotHomeAdditionsProvider = JellybotHomeAdditionsProvider._();
-
-/// The Accueil row "En cours d'ajout": empty while loading or when JellyBot is unreachable, so it never holds the
-/// home page back.
-
-final class JellybotHomeAdditionsProvider
-    extends $FunctionalProvider<List<AdditionDto>, List<AdditionDto>, List<AdditionDto>>
-    with $Provider<List<AdditionDto>> {
-  /// The Accueil row "En cours d'ajout": empty while loading or when JellyBot is unreachable, so it never holds the
-  /// home page back.
-  JellybotHomeAdditionsProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'jellybotHomeAdditionsProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$jellybotHomeAdditionsHash();
-
-  @$internal
-  @override
-  $ProviderElement<List<AdditionDto>> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
-
-  @override
-  List<AdditionDto> create(Ref ref) {
-    return jellybotHomeAdditions(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(List<AdditionDto> value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<List<AdditionDto>>(value));
-  }
-}
-
-String _$jellybotHomeAdditionsHash() => r'f741873344aaafe198a8fd21af797c43d77f241f';
-
 /// "Tous les ajouts" switch, off by default.
 
 @ProviderFor(JellybotMyAddsShowAll)

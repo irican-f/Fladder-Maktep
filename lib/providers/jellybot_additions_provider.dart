@@ -34,15 +34,6 @@ int jellybotMyAddsBadge(Ref ref) {
   return additions.where((addition) => countsInMyAddsBadge(addition, now)).length;
 }
 
-/// The Accueil row "En cours d'ajout": empty while loading or when JellyBot is unreachable, so it never holds the
-/// home page back.
-@riverpod
-List<AdditionDto> jellybotHomeAdditions(Ref ref) {
-  final additions = ref.watch(jellybotAdditionsProvider()).value ?? const [];
-  final now = DateTime.now();
-  return additions.where((addition) => showsOnHomeRow(addition, now)).toList();
-}
-
 /// "Tous les ajouts" switch, off by default.
 @riverpod
 class JellybotMyAddsShowAll extends _$JellybotMyAddsShowAll {

@@ -199,7 +199,6 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                         ...switch (entry.key) {
                           DashboardSorting.liveTV => <Widget>[],
                           DashboardSorting.nextUp ||
-                          DashboardSorting.jellybotAdditions ||
                           DashboardSorting.recommendations ||
                           DashboardSorting.popular ||
                           DashboardSorting.genres ||

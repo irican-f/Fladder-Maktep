@@ -1,6 +1,6 @@
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 
-/// How long a ready addition stays on the Accueil row (spec §5.4: "ready for less than 2 days").
+/// How long a ready series still counts in the Mes ajouts badge (spec §5.4: "ready for less than 2 days").
 const additionFreshWindow = Duration(days: 2);
 
 enum AdditionStatus { waiting, downloading, ready, problem }
@@ -56,15 +56,6 @@ bool countsInMyAddsBadge(AdditionDto addition, DateTime now) {
     return true;
   }
   return isSeriesAddition(addition) && (addition.newEpisodeDownloading == true || _readyRecently(addition, now));
-}
-
-/// Accueil row "En cours d'ajout": waiting, downloading, in problem, or ready for less than 2 days (a series also
-/// while a new episode downloads).
-bool showsOnHomeRow(AdditionDto addition, DateTime now) {
-  if (additionStatusOf(addition) != AdditionStatus.ready) {
-    return true;
-  }
-  return addition.newEpisodeDownloading == true || _readyRecently(addition, now);
 }
 
 /// Retirer: only the author, only while waiting or in problem (spec §5.5). Without "Tous les ajouts" every row is the
