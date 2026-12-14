@@ -429,7 +429,9 @@ $UserSettingsCopyWith<$Res>? get userSettings {
 /// @nodoc
 mixin _$UserSettings implements DiagnosticableTreeMixin {
 
- Duration get skipForwardDuration; Duration get skipBackDuration; bool get preferOriginalAudio;@LibraryFiltersConverter() List<LibraryFiltersModel> get libraryFilters;@FilterSortOrderConverter() Map<FilterSortKey, List<String>> get filterSortOrder;@DashboardSortingConverter() Map<DashboardSorting, bool> get pDashboardSorting;
+ Duration get skipForwardDuration; Duration get skipBackDuration; bool get preferOriginalAudio;@LibraryFiltersConverter() List<LibraryFiltersModel> get libraryFilters;@FilterSortOrderConverter() Map<FilterSortKey, List<String>> get filterSortOrder;@DashboardSortingConverter() Map<DashboardSorting, bool> get pDashboardSorting;/// Set once the user reorders the Accueil sections. Older saves lack it and keep enum order, since some were
+/// written in another order by builds that had a different reorder feature.
+ bool get customDashboardOrder;
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -444,7 +446,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
   final _this = this as UserSettings;
   properties
     ..add(DiagnosticsProperty('type', 'UserSettings'))
-    ..add(DiagnosticsProperty('skipForwardDuration', _this.skipForwardDuration))..add(DiagnosticsProperty('skipBackDuration', _this.skipBackDuration))..add(DiagnosticsProperty('preferOriginalAudio', _this.preferOriginalAudio))..add(DiagnosticsProperty('libraryFilters', _this.libraryFilters))..add(DiagnosticsProperty('filterSortOrder', _this.filterSortOrder))..add(DiagnosticsProperty('pDashboardSorting', _this.pDashboardSorting));
+    ..add(DiagnosticsProperty('skipForwardDuration', _this.skipForwardDuration))..add(DiagnosticsProperty('skipBackDuration', _this.skipBackDuration))..add(DiagnosticsProperty('preferOriginalAudio', _this.preferOriginalAudio))..add(DiagnosticsProperty('libraryFilters', _this.libraryFilters))..add(DiagnosticsProperty('filterSortOrder', _this.filterSortOrder))..add(DiagnosticsProperty('pDashboardSorting', _this.pDashboardSorting))..add(DiagnosticsProperty('customDashboardOrder', _this.customDashboardOrder));
 }
 
 
@@ -452,7 +454,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as UserSettings;
-  return 'UserSettings(skipForwardDuration: ${_this.skipForwardDuration}, skipBackDuration: ${_this.skipBackDuration}, preferOriginalAudio: ${_this.preferOriginalAudio}, libraryFilters: ${_this.libraryFilters}, filterSortOrder: ${_this.filterSortOrder}, pDashboardSorting: ${_this.pDashboardSorting})';
+  return 'UserSettings(skipForwardDuration: ${_this.skipForwardDuration}, skipBackDuration: ${_this.skipBackDuration}, preferOriginalAudio: ${_this.preferOriginalAudio}, libraryFilters: ${_this.libraryFilters}, filterSortOrder: ${_this.filterSortOrder}, pDashboardSorting: ${_this.pDashboardSorting}, customDashboardOrder: ${_this.customDashboardOrder})';
 }
 
 
@@ -463,7 +465,7 @@ abstract mixin class $UserSettingsCopyWith<$Res>  {
   factory $UserSettingsCopyWith(UserSettings value, $Res Function(UserSettings) _then) = _$UserSettingsCopyWithImpl;
 @useResult
 $Res call({
- Duration skipForwardDuration, Duration skipBackDuration, bool preferOriginalAudio,@LibraryFiltersConverter() List<LibraryFiltersModel> libraryFilters,@FilterSortOrderConverter() Map<FilterSortKey, List<String>> filterSortOrder,@DashboardSortingConverter() Map<DashboardSorting, bool> pDashboardSorting
+ Duration skipForwardDuration, Duration skipBackDuration, bool preferOriginalAudio,@LibraryFiltersConverter() List<LibraryFiltersModel> libraryFilters,@FilterSortOrderConverter() Map<FilterSortKey, List<String>> filterSortOrder,@DashboardSortingConverter() Map<DashboardSorting, bool> pDashboardSorting, bool customDashboardOrder
 });
 
 
@@ -480,7 +482,7 @@ class _$UserSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? skipForwardDuration = null,Object? skipBackDuration = null,Object? preferOriginalAudio = null,Object? libraryFilters = null,Object? filterSortOrder = null,Object? pDashboardSorting = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? skipForwardDuration = null,Object? skipBackDuration = null,Object? preferOriginalAudio = null,Object? libraryFilters = null,Object? filterSortOrder = null,Object? pDashboardSorting = null,Object? customDashboardOrder = null,}) {
   return _then(UserSettings(
 skipForwardDuration: null == skipForwardDuration ? _self.skipForwardDuration : skipForwardDuration // ignore: cast_nullable_to_non_nullable
 as Duration,skipBackDuration: null == skipBackDuration ? _self.skipBackDuration : skipBackDuration // ignore: cast_nullable_to_non_nullable
@@ -488,7 +490,8 @@ as Duration,preferOriginalAudio: null == preferOriginalAudio ? _self.preferOrigi
 as bool,libraryFilters: null == libraryFilters ? _self.libraryFilters : libraryFilters // ignore: cast_nullable_to_non_nullable
 as List<LibraryFiltersModel>,filterSortOrder: null == filterSortOrder ? _self.filterSortOrder : filterSortOrder // ignore: cast_nullable_to_non_nullable
 as Map<FilterSortKey, List<String>>,pDashboardSorting: null == pDashboardSorting ? _self.pDashboardSorting : pDashboardSorting // ignore: cast_nullable_to_non_nullable
-as Map<DashboardSorting, bool>,
+as Map<DashboardSorting, bool>,customDashboardOrder: null == customDashboardOrder ? _self.customDashboardOrder : customDashboardOrder // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -573,10 +576,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Duration skipForwardDuration,  Duration skipBackDuration,  bool preferOriginalAudio, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters, @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Duration skipForwardDuration,  Duration skipBackDuration,  bool preferOriginalAudio, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters, @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting,  bool customDashboardOrder)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UserSettings() when $default != null:
-return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOriginalAudio,_that.libraryFilters,_that.filterSortOrder,_that.pDashboardSorting);case _:
+return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOriginalAudio,_that.libraryFilters,_that.filterSortOrder,_that.pDashboardSorting,_that.customDashboardOrder);case _:
   return orElse();
 
 }
@@ -594,10 +597,10 @@ return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOri
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Duration skipForwardDuration,  Duration skipBackDuration,  bool preferOriginalAudio, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters, @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Duration skipForwardDuration,  Duration skipBackDuration,  bool preferOriginalAudio, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters, @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting,  bool customDashboardOrder)  $default,) {final _that = this;
 switch (_that) {
 case _UserSettings():
-return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOriginalAudio,_that.libraryFilters,_that.filterSortOrder,_that.pDashboardSorting);case _:
+return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOriginalAudio,_that.libraryFilters,_that.filterSortOrder,_that.pDashboardSorting,_that.customDashboardOrder);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -614,10 +617,10 @@ return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOri
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Duration skipForwardDuration,  Duration skipBackDuration,  bool preferOriginalAudio, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters, @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Duration skipForwardDuration,  Duration skipBackDuration,  bool preferOriginalAudio, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters, @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting,  bool customDashboardOrder)?  $default,) {final _that = this;
 switch (_that) {
 case _UserSettings() when $default != null:
-return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOriginalAudio,_that.libraryFilters,_that.filterSortOrder,_that.pDashboardSorting);case _:
+return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOriginalAudio,_that.libraryFilters,_that.filterSortOrder,_that.pDashboardSorting,_that.customDashboardOrder);case _:
   return null;
 
 }
@@ -629,7 +632,7 @@ return $default(_that.skipForwardDuration,_that.skipBackDuration,_that.preferOri
 @JsonSerializable()
 
 class _UserSettings extends UserSettings with DiagnosticableTreeMixin {
-   _UserSettings({this.skipForwardDuration = const Duration(seconds: 30), this.skipBackDuration = const Duration(seconds: 10), this.preferOriginalAudio = false, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters = const [], @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder = const {}, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting = const {}}): _libraryFilters = libraryFilters,_filterSortOrder = filterSortOrder,_pDashboardSorting = pDashboardSorting,super._();
+   _UserSettings({this.skipForwardDuration = const Duration(seconds: 30), this.skipBackDuration = const Duration(seconds: 10), this.preferOriginalAudio = false, @LibraryFiltersConverter()  List<LibraryFiltersModel> libraryFilters = const [], @FilterSortOrderConverter()  Map<FilterSortKey, List<String>> filterSortOrder = const {}, @DashboardSortingConverter()  Map<DashboardSorting, bool> pDashboardSorting = const {}, this.customDashboardOrder = false}): _libraryFilters = libraryFilters,_filterSortOrder = filterSortOrder,_pDashboardSorting = pDashboardSorting,super._();
   factory _UserSettings.fromJson(Map<String, dynamic> json) => _$UserSettingsFromJson(json);
 
 @override@JsonKey() final  Duration skipForwardDuration;
@@ -656,6 +659,9 @@ class _UserSettings extends UserSettings with DiagnosticableTreeMixin {
   return EqualUnmodifiableMapView(_pDashboardSorting);
 }
 
+/// Set once the user reorders the Accueil sections. Older saves lack it and keep enum order, since some were
+/// written in another order by builds that had a different reorder feature.
+@override@JsonKey() final  bool customDashboardOrder;
 
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -671,14 +677,14 @@ Map<String, dynamic> toJson() {
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     properties
     ..add(DiagnosticsProperty('type', 'UserSettings'))
-    ..add(DiagnosticsProperty('skipForwardDuration', skipForwardDuration))..add(DiagnosticsProperty('skipBackDuration', skipBackDuration))..add(DiagnosticsProperty('preferOriginalAudio', preferOriginalAudio))..add(DiagnosticsProperty('libraryFilters', libraryFilters))..add(DiagnosticsProperty('filterSortOrder', filterSortOrder))..add(DiagnosticsProperty('pDashboardSorting', pDashboardSorting));
+    ..add(DiagnosticsProperty('skipForwardDuration', skipForwardDuration))..add(DiagnosticsProperty('skipBackDuration', skipBackDuration))..add(DiagnosticsProperty('preferOriginalAudio', preferOriginalAudio))..add(DiagnosticsProperty('libraryFilters', libraryFilters))..add(DiagnosticsProperty('filterSortOrder', filterSortOrder))..add(DiagnosticsProperty('pDashboardSorting', pDashboardSorting))..add(DiagnosticsProperty('customDashboardOrder', customDashboardOrder));
 }
 
 
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-    return 'UserSettings(skipForwardDuration: $skipForwardDuration, skipBackDuration: $skipBackDuration, preferOriginalAudio: $preferOriginalAudio, libraryFilters: $libraryFilters, filterSortOrder: $filterSortOrder, pDashboardSorting: $pDashboardSorting)';
+    return 'UserSettings(skipForwardDuration: $skipForwardDuration, skipBackDuration: $skipBackDuration, preferOriginalAudio: $preferOriginalAudio, libraryFilters: $libraryFilters, filterSortOrder: $filterSortOrder, pDashboardSorting: $pDashboardSorting, customDashboardOrder: $customDashboardOrder)';
 }
 
 
@@ -689,7 +695,7 @@ abstract mixin class _$UserSettingsCopyWith<$Res> implements $UserSettingsCopyWi
   factory _$UserSettingsCopyWith(_UserSettings value, $Res Function(_UserSettings) _then) = __$UserSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- Duration skipForwardDuration, Duration skipBackDuration, bool preferOriginalAudio,@LibraryFiltersConverter() List<LibraryFiltersModel> libraryFilters,@FilterSortOrderConverter() Map<FilterSortKey, List<String>> filterSortOrder,@DashboardSortingConverter() Map<DashboardSorting, bool> pDashboardSorting
+ Duration skipForwardDuration, Duration skipBackDuration, bool preferOriginalAudio,@LibraryFiltersConverter() List<LibraryFiltersModel> libraryFilters,@FilterSortOrderConverter() Map<FilterSortKey, List<String>> filterSortOrder,@DashboardSortingConverter() Map<DashboardSorting, bool> pDashboardSorting, bool customDashboardOrder
 });
 
 
@@ -706,7 +712,7 @@ class __$UserSettingsCopyWithImpl<$Res>
 
 /// Create a copy of UserSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? skipForwardDuration = null,Object? skipBackDuration = null,Object? preferOriginalAudio = null,Object? libraryFilters = null,Object? filterSortOrder = null,Object? pDashboardSorting = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? skipForwardDuration = null,Object? skipBackDuration = null,Object? preferOriginalAudio = null,Object? libraryFilters = null,Object? filterSortOrder = null,Object? pDashboardSorting = null,Object? customDashboardOrder = null,}) {
   return _then(_UserSettings(
 skipForwardDuration: null == skipForwardDuration ? _self.skipForwardDuration : skipForwardDuration // ignore: cast_nullable_to_non_nullable
 as Duration,skipBackDuration: null == skipBackDuration ? _self.skipBackDuration : skipBackDuration // ignore: cast_nullable_to_non_nullable
@@ -714,7 +720,8 @@ as Duration,preferOriginalAudio: null == preferOriginalAudio ? _self.preferOrigi
 as bool,libraryFilters: null == libraryFilters ? _self._libraryFilters : libraryFilters // ignore: cast_nullable_to_non_nullable
 as List<LibraryFiltersModel>,filterSortOrder: null == filterSortOrder ? _self._filterSortOrder : filterSortOrder // ignore: cast_nullable_to_non_nullable
 as Map<FilterSortKey, List<String>>,pDashboardSorting: null == pDashboardSorting ? _self._pDashboardSorting : pDashboardSorting // ignore: cast_nullable_to_non_nullable
-as Map<DashboardSorting, bool>,
+as Map<DashboardSorting, bool>,customDashboardOrder: null == customDashboardOrder ? _self.customDashboardOrder : customDashboardOrder // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

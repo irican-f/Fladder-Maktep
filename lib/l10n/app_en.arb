@@ -3704,5 +3704,11 @@
   "notConfigured": "Not configured",
   "@notConfigured": {},
   "configured": "Configured",
-  "@configured": {}
+  "@configured": {},
+  "moveUp": "Move up",
+  "@moveUp": {},
+  "moveDown": "Move down",
+  "@moveDown": {},
+  "dashboardResetOrder": "Restore default order",
+  "@dashboardResetOrder": {}
 }

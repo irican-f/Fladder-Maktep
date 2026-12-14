@@ -185,11 +185,16 @@ abstract class UserSettings with _$UserSettings {
     @LibraryFiltersConverter() @Default([]) List<LibraryFiltersModel> libraryFilters,
     @FilterSortOrderConverter() @Default({}) Map<FilterSortKey, List<String>> filterSortOrder,
     @DashboardSortingConverter() @Default({}) Map<DashboardSorting, bool> pDashboardSorting,
+
+    /// Set once the user reorders the Accueil sections. Older saves lack it and keep enum order, since some were
+    /// written in another order by builds that had a different reorder feature.
+    @Default(false) bool customDashboardOrder,
   }) = _UserSettings;
 
-  /// Fixed enum order; stored order is ignored, missing sections default to enabled.
+  /// Display order (saved order once the user reordered, else enum order); missing sections default to enabled.
   Map<DashboardSorting, bool> get dashboardSorting => {
-    for (final sorting in DashboardSorting.values) sorting: pDashboardSorting[sorting] ?? true,
+    for (final sorting in customDashboardOrder ? orderedSections(pDashboardSorting) : DashboardSorting.values)
+      sorting: pDashboardSorting[sorting] ?? true,
   };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) => _$UserSettingsFromJson(json);

@@ -2872,5 +2872,8 @@
     "jellybotAccessToken": "Jeton d'accès JellyBot",
     "jellybotSettingsDescription": "Laissez vide si vous n'utilisez pas JellyBot.",
     "notConfigured": "Non configuré",
-    "configured": "Configuré"
+    "configured": "Configuré",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "dashboardResetOrder": "Rétablir l'ordre par défaut"
 }

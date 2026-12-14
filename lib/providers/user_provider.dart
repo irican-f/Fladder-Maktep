@@ -411,18 +411,16 @@ class User extends _$User {
     }
   }
 
-  void setDashboardEnabled(List<DashboardSorting> enabledItems) {
-    final currentSorting = state?.userSettings?.dashboardSorting ?? {};
-
-    final updatedSorting = <DashboardSorting, bool>{
-      for (final key in currentSorting.keys) key: enabledItems.contains(key),
-    };
-
-    final newUserSettings = state?.userSettings?.copyWith(pDashboardSorting: updatedSorting);
-
-    if (newUserSettings != null) {
-      state = state?.copyWith(userSettings: newUserSettings);
-      updateCustomConfig(newUserSettings);
+  /// Saves the Accueil sections; the map's key order is the display order. [customOrder] marks a user reorder.
+  void setDashboardSorting(Map<DashboardSorting, bool> sorting, {bool? customOrder}) {
+    final settings = state?.userSettings;
+    if (settings == null) {
+      return;
     }
+    final newUserSettings = settings.copyWith(
+      pDashboardSorting: sorting,
+      customDashboardOrder: customOrder ?? settings.customDashboardOrder,
+    );
+    updateCustomConfig(newUserSettings);
   }
 }

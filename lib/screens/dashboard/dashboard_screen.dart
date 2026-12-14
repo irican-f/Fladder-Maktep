@@ -152,12 +152,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       for (final item in showsBanner ? banner : allResume) item.id,
     }, (item) => item.id);
 
-    // Fixed display order (enum order); a row shows once it and every visible row above it has loaded.
+    // The user's order (dashboardSorting's key order); a row shows once it and every visible row above it has loaded.
+    // The banner stays on top wherever "nextUp" sits; its Reprendre / À suivre rows follow "nextUp"'s place.
     final loadedSections = dashboardData.loadedSections;
     final visibleSections = homeBanner && !loadedSections.contains(DashboardSorting.nextUp)
         ? <DashboardSorting>[]
-        : DashboardSorting.values
-              .where((section) => dashboardSorting[section] ?? true)
+        : dashboardSorting.entries
+              .where((entry) => entry.value)
+              .map((entry) => entry.key)
               .takeWhile(loadedSections.contains)
               .toList();
 

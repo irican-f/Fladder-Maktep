@@ -100,6 +100,7 @@ _UserSettings _$UserSettingsFromJson(
   pDashboardSorting: json['pDashboardSorting'] == null
       ? const {}
       : const DashboardSortingConverter().fromJson(json['pDashboardSorting']),
+  customDashboardOrder: json['customDashboardOrder'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$UserSettingsToJson(_UserSettings instance) =>
@@ -116,4 +117,5 @@ Map<String, dynamic> _$UserSettingsToJson(_UserSettings instance) =>
       'pDashboardSorting': const DashboardSortingConverter().toJson(
         instance.pDashboardSorting,
       ),
+      'customDashboardOrder': instance.customDashboardOrder,
     };
