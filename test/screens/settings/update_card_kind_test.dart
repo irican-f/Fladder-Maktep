@@ -35,4 +35,42 @@ void main() {
       UpdateCardKind.failed,
     ]);
   });
+
+  group('UpdateCardFocusHandOver', () {
+    final row = Object();
+    final elsewhere = Object();
+
+    test('Télécharger -> Annuler: the focused old button hands over to the new one', () {
+      final handOver = UpdateCardFocusHandOver()..kindChanged(oldButtonHadFocus: true);
+      expect(handOver.claim(row), isTrue);
+    });
+
+    test('no hand-over when the old button did not have the focus', () {
+      final handOver = UpdateCardFocusHandOver()..kindChanged(oldButtonHadFocus: false);
+      expect(handOver.claim(row), isFalse);
+    });
+
+    test('Annuler -> Vérification -> Installer: carried across the state without a button', () {
+      final handOver = UpdateCardFocusHandOver()
+        ..kindChanged(oldButtonHadFocus: true)
+        ..parked(row)
+        ..kindChanged(oldButtonHadFocus: false);
+      expect(handOver.claim(row), isTrue);
+    });
+
+    test('the user moved away while no button existed: focus is not stolen', () {
+      final handOver = UpdateCardFocusHandOver()
+        ..kindChanged(oldButtonHadFocus: true)
+        ..parked(row)
+        ..kindChanged(oldButtonHadFocus: false);
+      expect(handOver.claim(elsewhere), isFalse);
+    });
+
+    test('a claim is used once', () {
+      final handOver = UpdateCardFocusHandOver()..kindChanged(oldButtonHadFocus: true);
+      expect(handOver.claim(row), isTrue);
+      handOver.kindChanged(oldButtonHadFocus: false);
+      expect(handOver.claim(row), isFalse);
+    });
+  });
 }

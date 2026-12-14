@@ -95,14 +95,60 @@ class _SettingsUpdateInformationAlistState extends ConsumerState<SettingsUpdateI
   }
 }
 
-class _UpdateCard extends ConsumerWidget {
+class _UpdateCard extends ConsumerStatefulWidget {
   final ReleaseInfo? latest;
   final UpdatesModelAlist updates;
 
   const _UpdateCard({required this.latest, required this.updates});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_UpdateCard> createState() => _UpdateCardState();
+}
+
+class _UpdateCardState extends ConsumerState<_UpdateCard> {
+  final Map<UpdateCardKind, FocusNode> _nodes = {};
+  final UpdateCardFocusHandOver _handOver = UpdateCardFocusHandOver();
+  UpdateCardKind? _kind;
+
+  FocusNode _nodeFor(UpdateCardKind kind) => _nodes.putIfAbsent(kind, () => FocusNode(debugLabel: 'update-$kind'));
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  /// The button changes with the state. Removing the focused one sends the focus back to the row above, so the new
+  /// button claims it after the frame (see [UpdateCardFocusHandOver]).
+  void _trackKind(UpdateCardKind kind) {
+    final previous = _kind;
+    _kind = kind;
+    if (previous == null || previous == kind) {
+      return;
+    }
+    _handOver.kindChanged(oldButtonHadFocus: _nodes[previous]?.hasPrimaryFocus ?? false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final current = _kind;
+      if (!mounted || current == null) {
+        return;
+      }
+      final focused = FocusManager.instance.primaryFocus;
+      if (current.hasAction) {
+        if (_handOver.claim(focused)) {
+          _nodeFor(current).requestFocus();
+        }
+      } else {
+        _handOver.parked(focused);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final latest = widget.latest;
+    final updates = widget.updates;
     final l10n = context.localized;
     final download = ref.watch(updateDownloaderProvider);
     final notifier = ref.read(updateDownloaderProvider.notifier);
@@ -113,6 +159,7 @@ class _UpdateCard extends ConsumerWidget {
     final size = extras?.size[_currentPlatformKey];
     final sha256 = extras?.sha256[_currentPlatformKey];
     final kind = updateCardKind(hasNewerDownload: url != null, download: download.kind);
+    _trackKind(kind);
 
     void start() => notifier.start(
       version: release!.version,
@@ -168,27 +215,26 @@ class _UpdateCard extends ConsumerWidget {
       _ => context.colors.surfaceContainer,
     };
 
-    // The button changes with the state; on TV the new one takes the focus the old one had.
-    final autofocus = kind != UpdateCardKind.newVersion;
     final Widget? action = switch (kind) {
       UpdateCardKind.newVersion => FilledButton.icon(
+        focusNode: _nodeFor(kind),
         icon: const Icon(Icons.download),
         label: Text(l10n.updateDownload),
         onPressed: start,
       ),
       UpdateCardKind.downloading => OutlinedButton(
-        autofocus: autofocus,
+        focusNode: _nodeFor(kind),
         onPressed: () => notifier.cancel(),
         child: Text(l10n.cancel),
       ),
       UpdateCardKind.ready => FilledButton.icon(
-        autofocus: autofocus,
+        focusNode: _nodeFor(kind),
         icon: const Icon(Icons.install_mobile),
         label: Text(l10n.updateInstall),
         onPressed: () => notifier.install(),
       ),
       UpdateCardKind.failed => FilledButton.icon(
-        autofocus: autofocus,
+        focusNode: _nodeFor(kind),
         icon: const Icon(Icons.refresh),
         label: Text(l10n.retry),
         onPressed: start,

@@ -1,10 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:fladder/theme.dart';
 
-class FlatButton extends ConsumerWidget {
+class FlatButton extends StatefulWidget {
   final Widget? child;
   final bool autoFocus;
   final FocusNode? focusNode;
@@ -37,39 +35,85 @@ class FlatButton extends ConsumerWidget {
     super.key,
   });
 
-  bool get _hasInteraction => onTap != null || onLongPress != null || onDoubleTap != null;
+  @override
+  State<FlatButton> createState() => _FlatButtonState();
+}
+
+class _FlatButtonState extends State<FlatButton> {
+  bool _hasFocus = false;
+
+  bool get _hasInteraction => widget.onTap != null || widget.onLongPress != null || widget.onDoubleTap != null;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!_hasInteraction) {
-      return child ?? Container();
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    super.dispose();
+  }
+
+  void _onHighlightModeChanged(FocusHighlightMode mode) {
+    if (mounted && _hasFocus) {
+      setState(() {});
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_hasInteraction) {
+      return widget.child ?? Container();
+    }
+    final colors = Theme.of(context).colorScheme;
+    final inkRadius = widget.borderRadiusGeometry ?? BorderRadius.circular(10);
+    // Same D-pad focus style as NavigationButton: primary outline and light tint, only while navigating by keyboard or
+    // D-pad, so mouse and touch look unchanged.
+    final showFocus = _hasFocus && FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        child ?? Container(),
+        widget.child ?? Container(),
         Positioned.fill(
           child: Material(
             color: Colors.transparent,
-            clipBehavior: clipBehavior,
-            borderRadius: borderRadiusGeometry ?? FladderTheme.defaultShape.borderRadius,
+            clipBehavior: widget.clipBehavior,
+            borderRadius: widget.borderRadiusGeometry ?? FladderTheme.defaultShape.borderRadius,
             elevation: 0,
             child: InkWell(
-              autofocus: autoFocus,
-              focusNode: focusNode,
-              onTap: onTap,
-              onLongPress: onLongPress,
-              onFocusChange: onFocusChange,
-              onDoubleTap: onDoubleTap,
-              onSecondaryTapDown: onSecondaryTapDown,
-              borderRadius: borderRadiusGeometry ?? BorderRadius.circular(10),
-              splashColor: splashColor ?? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
-              hoverColor: showFeedback ? null : Colors.transparent,
+              autofocus: widget.autoFocus,
+              focusNode: widget.focusNode,
+              onTap: widget.onTap,
+              onLongPress: widget.onLongPress,
+              onFocusChange: (value) {
+                setState(() => _hasFocus = value);
+                widget.onFocusChange?.call(value);
+              },
+              onDoubleTap: widget.onDoubleTap,
+              onSecondaryTapDown: widget.onSecondaryTapDown,
+              borderRadius: inkRadius,
+              splashColor: widget.splashColor ?? colors.primary.withValues(alpha: 0.5),
+              hoverColor: widget.showFeedback ? null : Colors.transparent,
+              focusColor: Colors.transparent,
               splashFactory: InkSparkle.splashFactory,
             ),
           ),
         ),
-        ...overlays,
+        if (showFocus)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.12),
+                  borderRadius: inkRadius,
+                  border: Border.all(width: 3, strokeAlign: BorderSide.strokeAlignInside, color: colors.primary),
+                ),
+              ),
+            ),
+          ),
+        ...widget.overlays,
       ],
     );
   }

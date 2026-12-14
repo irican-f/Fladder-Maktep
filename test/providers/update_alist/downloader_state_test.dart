@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:fladder/providers/update_downloader_provider.dart';
 import 'package:fladder/util/alist_download_client.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,11 +14,7 @@ class FakeAlistDownloadClient implements AlistDownloadClient {
   bool cancelled = false;
 
   @override
-  Stream<AlistDownloadEvent> download({
-    required String taskId,
-    required String url,
-    required String filename,
-  }) {
+  Stream<AlistDownloadEvent> download({required String taskId, required String url, required String filename}) {
     lastTaskId = taskId;
     lastUrl = url;
     return _controller.stream;
@@ -51,10 +48,12 @@ void main() {
   setUp(() {
     fakeClient = FakeAlistDownloadClient();
     installer = _CapturingInstaller();
-    container = ProviderContainer(overrides: [
-      alistDownloadClientProvider.overrideWithValue(fakeClient),
-      alistInstallerProvider.overrideWithValue(installer.call),
-    ]);
+    container = ProviderContainer(
+      overrides: [
+        alistDownloadClientProvider.overrideWithValue(fakeClient),
+        alistInstallerProvider.overrideWithValue(installer.call),
+      ],
+    );
   });
 
   tearDown(() {
@@ -174,4 +173,51 @@ void main() {
   test('start wipes <cache>/updates/ before downloading', () async {
     // Cannot exercise path_provider in unit tests without MethodChannel mocks.
   }, skip: 'manual: requires real path_provider');
+
+  group('installWasRefused (Android: back in the app after the installer)', () {
+    test('launched + resumed + still the old version: refused', () {
+      expect(
+        installWasRefused(
+          installerLaunched: true,
+          lifecycle: AppLifecycleState.resumed,
+          installedVersion: '0.12.0',
+          targetVersion: '0.12.1',
+        ),
+        isTrue,
+      );
+    });
+
+    test('installed version is the target: not refused', () {
+      expect(
+        installWasRefused(
+          installerLaunched: true,
+          lifecycle: AppLifecycleState.resumed,
+          installedVersion: '0.12.1',
+          targetVersion: '0.12.1',
+        ),
+        isFalse,
+      );
+    });
+
+    test('installer not launched, or app not resumed: not refused', () {
+      expect(
+        installWasRefused(
+          installerLaunched: false,
+          lifecycle: AppLifecycleState.resumed,
+          installedVersion: '0.12.0',
+          targetVersion: '0.12.1',
+        ),
+        isFalse,
+      );
+      expect(
+        installWasRefused(
+          installerLaunched: true,
+          lifecycle: AppLifecycleState.paused,
+          installedVersion: '0.12.0',
+          targetVersion: '0.12.1',
+        ),
+        isFalse,
+      );
+    });
+  });
 }

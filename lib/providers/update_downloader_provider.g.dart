@@ -130,7 +130,7 @@ final class UpdateDownloaderProvider
   }
 }
 
-String _$updateDownloaderHash() => r'87e80af804b08398756f7ed285c8f1b4b998d815';
+String _$updateDownloaderHash() => r'8c19bef46ee817d395784cc6309250b68f5bfc26';
 
 abstract class _$UpdateDownloader extends $Notifier<UpdateDownloadState> {
   UpdateDownloadState build();
