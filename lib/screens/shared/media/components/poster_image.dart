@@ -187,14 +187,16 @@ class PosterImage extends ConsumerWidget {
         ],
         focusedOverlays: [
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer) ...[
-            //  Play Button: in a corner so a click on the poster body opens details.
+            // Play button in the centre; only the button plays, a click elsewhere on the poster opens details.
             if (poster.playAble)
               Align(
-                alignment: Alignment.bottomLeft,
+                alignment: Alignment.center,
                 child: IconButton.filledTonal(
                   tooltip: context.localized.playLabel,
+                  iconSize: 28,
+                  padding: const EdgeInsets.all(12),
                   onPressed: () => playVideo?.call(false),
-                  icon: const Icon(IconsaxPlusBold.play, size: 20),
+                  icon: const Icon(IconsaxPlusBold.play),
                 ),
               ),
             Align(
