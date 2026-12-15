@@ -90,31 +90,47 @@ class ItemBaseModel with ItemBaseModelMappable {
         Text(overview.parentalRating?.toString() ?? "--"),
       ],
     ),
-    SortingOptions.communityRating => Row(
-      children: [
-        const Icon(IconsaxPlusBold.star_1, size: 14, color: Colors.yellowAccent),
-        const SizedBox(width: 6),
-        Text(overview.communityRating?.toStringAsFixed(2) ?? "--"),
-      ],
-    ),
-    // Critics' score (Rotten Tomatoes through OMDb) is a percentage.
-    // Fresh (60 % and up) or rotten, as Jellyfin's web client shows critics' scores; no icon without a score.
-    SortingOptions.criticRating => switch (overview.criticRating) {
-      null => const Text("--"),
-      final score => Row(
-        children: [
-          SvgPicture.asset(
-            score >= 60 ? 'assets/ratings/tomato_fresh.svg' : 'assets/ratings/tomato_rotten.svg',
-            width: 14,
-            height: 14,
-          ),
-          const SizedBox(width: 6),
-          Text('${score.round()} %'),
-        ],
-      ),
-    },
+    SortingOptions.communityRating => _ratingsSubtitle(criticsFirst: false),
+    SortingOptions.criticRating => _ratingsSubtitle(criticsFirst: true),
     _ => null,
   };
+
+  /// Both scores under the poster when sorting by either, the sorted one first; a missing score is left out.
+  Widget _ratingsSubtitle({required bool criticsFirst}) {
+    final community = overview.communityRating;
+    final critics = overview.criticRating;
+    final communityPart = community == null
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(IconsaxPlusBold.star_1, size: 14, color: Colors.yellowAccent),
+              const SizedBox(width: 4),
+              Text(community.toStringAsFixed(1)),
+            ],
+          );
+    // Fresh (60 % and up) or rotten, as Jellyfin's web client shows critics' scores.
+    final criticsPart = critics == null
+        ? null
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SvgPicture.asset(
+                critics >= 60 ? 'assets/ratings/tomato_fresh.svg' : 'assets/ratings/tomato_rotten.svg',
+                width: 14,
+                height: 14,
+              ),
+              const SizedBox(width: 4),
+              Text('${critics.round()} %'),
+            ],
+          );
+    final parts = (criticsFirst ? [criticsPart, communityPart] : [communityPart, criticsPart]).nonNulls.toList();
+    if (parts.isEmpty) {
+      return const Text("--");
+    }
+    // Wrap, not Row: on a narrow poster the second score goes to the next line instead of overflowing.
+    return Wrap(spacing: 10, runSpacing: 2, children: parts);
+  }
 
   String get title => name;
 
