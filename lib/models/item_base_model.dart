@@ -4,6 +4,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
@@ -97,13 +98,21 @@ class ItemBaseModel with ItemBaseModelMappable {
       ],
     ),
     // Critics' score (Rotten Tomatoes through OMDb) is a percentage.
-    SortingOptions.criticRating => Row(
-      children: [
-        const Icon(IconsaxPlusBold.like_1, size: 14, color: Colors.redAccent),
-        const SizedBox(width: 6),
-        Text(overview.criticRating != null ? '${overview.criticRating!.round()} %' : "--"),
-      ],
-    ),
+    // Fresh (60 % and up) or rotten, as Jellyfin's web client shows critics' scores; no icon without a score.
+    SortingOptions.criticRating => switch (overview.criticRating) {
+      null => const Text("--"),
+      final score => Row(
+        children: [
+          SvgPicture.asset(
+            score >= 60 ? 'assets/ratings/tomato_fresh.svg' : 'assets/ratings/tomato_rotten.svg',
+            width: 14,
+            height: 14,
+          ),
+          const SizedBox(width: 6),
+          Text('${score.round()} %'),
+        ],
+      ),
+    },
     _ => null,
   };
 

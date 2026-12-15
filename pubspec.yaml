@@ -238,6 +238,7 @@ flutter:
     - config/
     - assets/mp-font.ttf
     - assets/
+    - assets/ratings/
 
   fonts:
     - family: Rubik
