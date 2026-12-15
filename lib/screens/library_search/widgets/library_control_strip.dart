@@ -11,6 +11,7 @@ import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/screens/library_search/widgets/library_filter_panel.dart';
 import 'package:fladder/screens/library_search/widgets/library_views.dart';
 import 'package:fladder/screens/library_search/widgets/sort_menu.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 
@@ -18,6 +19,8 @@ import 'package:fladder/widgets/shared/item_actions.dart';
 /// on the left, the tools (sort, filters, clear, play all, grid/list) on the right, one thin divider under it.
 /// On narrow widths the tools wrap onto a second line. In selection mode the tools become "{n} sélectionnés"
 /// and [selectionActions].
+/// On phones: tabs on their own row, then one never-wrapping row (sort left, filter + view icons right); the count
+/// moves to the start of the results ([LibraryResultCount]).
 class LibraryControlStrip extends ConsumerWidget {
   final Key uniqueKey;
   final bool isGlobalSearch;
@@ -37,14 +40,18 @@ class LibraryControlStrip extends ConsumerWidget {
     final l10n = context.localized;
     final theme = Theme.of(context);
 
-    final resultCount = model.totalItemCount;
-    // Idle global search (nothing typed, nothing shown): no "0 titre".
-    final showCount =
-        (!model.loading || resultCount > 0) &&
-        !(isGlobalSearch && model.filters.searchQuery.isEmpty && resultCount == 0);
+    final phone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+    final showCount = shouldShowResultCount(model, isGlobalSearch: isGlobalSearch);
     final count = Text(
-      l10n.titlesCount(resultCount),
+      l10n.titlesCount(model.totalItemCount),
       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+    );
+    final divider = Divider(
+      height: 1,
+      thickness: 1,
+      indent: 0,
+      endIndent: 0,
+      color: theme.colorScheme.outlineVariant.withAlpha(90),
     );
 
     final Widget tools;
@@ -64,27 +71,66 @@ class LibraryControlStrip extends ConsumerWidget {
     } else {
       final filterCount = model.activeFilterCount;
       void openFilters() => openLibraryFilterPanel(context, uniqueKey: uniqueKey, isGlobalSearch: isGlobalSearch);
-      tools = Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (isGlobalSearch && showCount) count,
-          SortMenu(uniqueKey: uniqueKey),
-          OutlinedButton.icon(
-            style: _pillStyle(context, active: filterCount > 0),
-            onPressed: openFilters,
-            icon: const Icon(IconsaxPlusLinear.filter, size: 18),
-            label: Text(l10n.filtersCount(filterCount)),
-          ),
-          if (model.hasActiveFilters)
-            OutlinedButton.icon(
-              style: _pillStyle(context),
-              onPressed: notifier.clearAllFilters,
-              icon: const Icon(Icons.close_rounded, size: 18),
-              label: Text(l10n.clearFilters),
+      if (phone) {
+        // One line, never wraps: the sort label ellipsizes first. Clearing filters lives in the filter panel.
+        tools = Row(
+          spacing: 4,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SortMenu(uniqueKey: uniqueKey),
+              ),
             ),
-          const _ViewTypeToggle(),
+            IconButton(
+              tooltip: l10n.filtersCount(filterCount),
+              style: IconButton.styleFrom(minimumSize: const Size.square(44)),
+              color: filterCount > 0 ? theme.colorScheme.primary : null,
+              onPressed: openFilters,
+              icon: Badge.count(
+                count: filterCount,
+                isLabelVisible: filterCount > 0,
+                child: const Icon(IconsaxPlusLinear.filter),
+              ),
+            ),
+            const _ViewTypeToggle(compact: true),
+          ],
+        );
+      } else {
+        tools = Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (isGlobalSearch && showCount) count,
+            SortMenu(uniqueKey: uniqueKey),
+            OutlinedButton.icon(
+              style: _pillStyle(context, active: filterCount > 0),
+              onPressed: openFilters,
+              icon: const Icon(IconsaxPlusLinear.filter, size: 18),
+              label: Text(l10n.filtersCount(filterCount)),
+            ),
+            if (model.hasActiveFilters)
+              OutlinedButton.icon(
+                style: _pillStyle(context),
+                onPressed: notifier.clearAllFilters,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                label: Text(l10n.clearFilters),
+              ),
+            const _ViewTypeToggle(),
+          ],
+        );
+      }
+    }
+
+    if (phone) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (isGlobalSearch) SearchTypeTabs(uniqueKey: uniqueKey),
+          Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: tools),
+          divider,
         ],
       );
     }
@@ -106,14 +152,38 @@ class LibraryControlStrip extends ConsumerWidget {
           spacing: 16,
           children: [leading, tools],
         ),
-        Divider(
-          height: 1,
-          thickness: 1,
-          indent: 0,
-          endIndent: 0,
-          color: theme.colorScheme.outlineVariant.withAlpha(90),
-        ),
+        divider,
       ],
+    );
+  }
+}
+
+/// Whether the "{n} titres" count shows: not while the first page loads, and not on an idle global search.
+bool shouldShowResultCount(LibrarySearchModel model, {required bool isGlobalSearch}) {
+  final resultCount = model.totalItemCount;
+  return (!model.loading || resultCount > 0) &&
+      !(isGlobalSearch && model.filters.searchQuery.isEmpty && resultCount == 0);
+}
+
+/// Phones only: the result count as small muted text at the start of the results (it leaves the control row).
+class LibraryResultCount extends ConsumerWidget {
+  final Key uniqueKey;
+  final bool isGlobalSearch;
+  const LibraryResultCount({required this.uniqueKey, required this.isGlobalSearch, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final model = ref.watch(librarySearchProvider(uniqueKey));
+    if (!shouldShowResultCount(model, isGlobalSearch: isGlobalSearch)) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    return Padding(
+      padding: AdaptiveLayout.adaptivePadding(context).copyWith(top: 0, bottom: 8),
+      child: Text(
+        context.localized.titlesCount(model.totalItemCount),
+        style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
     );
   }
 }
@@ -138,13 +208,24 @@ ButtonStyle _pillStyle(BuildContext context, {bool active = false}) {
 }
 
 /// Grid / list as two joined icon segments, same shape as the sort control (spec §6).
+/// [compact] (phones): one icon button that switches grid ↔ list, showing and naming the target mode.
 class _ViewTypeToggle extends ConsumerWidget {
-  const _ViewTypeToggle();
+  final bool compact;
+  const _ViewTypeToggle({this.compact = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewType = ref.watch(libraryViewTypeProvider);
     final scheme = Theme.of(context).colorScheme;
+    if (compact) {
+      final target = viewType == LibraryViewTypes.list ? LibraryViewTypes.grid : LibraryViewTypes.list;
+      return IconButton(
+        tooltip: target.label(context),
+        style: IconButton.styleFrom(minimumSize: const Size.square(44)),
+        onPressed: () => ref.read(libraryViewTypeProvider.notifier).state = target,
+        icon: Icon(target.icon),
+      );
+    }
     const radius = Radius.circular(20);
 
     Widget segment(LibraryViewTypes type, String tooltip, BorderRadius borderRadius) {
@@ -180,12 +261,39 @@ class _ViewTypeToggle extends ConsumerWidget {
 
 /// Type tabs for the global search screen only (spec §6): Tout · Films · Séries · Épisodes · Personnes.
 /// Text tabs: the active one in the accent colour over a 3 px accent underline, the others muted.
-class SearchTypeTabs extends ConsumerWidget {
+/// On phones the row fades at a clipped edge and scrolls the selected tab into view when it changes.
+class SearchTypeTabs extends ConsumerStatefulWidget {
   final Key uniqueKey;
   const SearchTypeTabs({required this.uniqueKey, super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SearchTypeTabs> createState() => _SearchTypeTabsState();
+}
+
+class _SearchTypeTabsState extends ConsumerState<SearchTypeTabs> {
+  final selectedKey = GlobalKey();
+  ({bool start, bool end}) clipped = (start: false, end: false);
+
+  Key get uniqueKey => widget.uniqueKey;
+
+  bool onMetrics(ScrollMetrics metrics) {
+    final next = (start: metrics.extentBefore > 0, end: metrics.extentAfter > 0);
+    if (next != clipped) {
+      setState(() => clipped = next);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(librarySearchProvider(uniqueKey).select((v) => v.typeTab), (_, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final tabContext = selectedKey.currentContext;
+        if (tabContext != null && tabContext.mounted) {
+          Scrollable.ensureVisible(tabContext, alignment: 0.5, duration: const Duration(milliseconds: 250));
+        }
+      });
+    });
     final current = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.typeTab));
     final libraries = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.videoLibraries));
     final tabs = [
@@ -194,17 +302,40 @@ class SearchTypeTabs extends ConsumerWidget {
       SearchTypeTab.episodes,
       SearchTypeTab.people,
     ];
-    return SingleChildScrollView(
+    final row = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         spacing: 4,
         children: tabs.map((tab) {
           return UnderlineTab(
+            key: tab == current ? selectedKey : null,
             selected: tab == current,
             label: searchTabLabel(context, tab, libraries),
             onPressed: () => ref.read(librarySearchProvider(uniqueKey).notifier).setTypeTab(tab),
           );
         }).toList(),
+      ),
+    );
+    if (AdaptiveLayout.viewSizeOf(context) != ViewSize.phone) {
+      return row;
+    }
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) => onMetrics(notification.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) => onMetrics(notification.metrics),
+        child: ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) => LinearGradient(
+            stops: const [0, 0.1, 0.9, 1],
+            colors: [
+              clipped.start ? Colors.transparent : Colors.white,
+              Colors.white,
+              Colors.white,
+              clipped.end ? Colors.transparent : Colors.white,
+            ],
+          ).createShader(bounds),
+          child: row,
+        ),
       ),
     );
   }

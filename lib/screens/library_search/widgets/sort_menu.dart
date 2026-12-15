@@ -6,6 +6,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/library_search/sort_direction_label.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 
@@ -96,16 +97,21 @@ class SortMenu extends ConsumerWidget {
     }
 
     const radius = Radius.circular(20);
+    // Phones: 44 px touch targets; a long option label ellipsizes instead of pushing the row.
+    final minimumSize = AdaptiveLayout.maybeOf(context)?.data.viewSize == ViewSize.phone ? const Size(0, 44) : null;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Builder(
-          builder: (buttonContext) => FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: radius)),
+        Flexible(
+          child: Builder(
+            builder: (buttonContext) => FilledButton.tonal(
+              style: FilledButton.styleFrom(
+                minimumSize: minimumSize,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: radius)),
+              ),
+              onPressed: () => open(buttonContext),
+              child: Text('${l10n.sortByValue(option.label(context))} ▾', maxLines: 1, overflow: TextOverflow.ellipsis),
             ),
-            onPressed: () => open(buttonContext),
-            child: Text('${l10n.sortByValue(option.label(context))} ▾'),
           ),
         ),
         const SizedBox(width: 2),
@@ -116,6 +122,7 @@ class SortMenu extends ConsumerWidget {
           onTap: () => notifier.setSortOrder(flipped),
           child: FilledButton.tonalIcon(
             style: FilledButton.styleFrom(
+              minimumSize: minimumSize,
               shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: radius)),
             ),
             onPressed: () => notifier.setSortOrder(flipped),

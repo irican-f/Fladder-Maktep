@@ -190,6 +190,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     final adaptiveLayout = AdaptiveLayout.of(context);
 
     final mediaQuery = MediaQuery.of(context);
+    final phone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
 
     final useBlurredBackground = ref.watch(
       clientSettingsProvider.select(
@@ -542,6 +543,26 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
             extendBody: true,
             backgroundColor: Colors.transparent,
             extendBodyBehindAppBar: true,
+            // Phones: scroll-to-top floats bottom-right (above the bottom nav); elsewhere it sits in the header.
+            floatingActionButton: phone && AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad
+                ? ScrollStatePosition(
+                    controller: scrollController,
+                    positionBuilder: (state) => AnimatedFadeSize(
+                      child: state != ScrollState.top
+                          ? FloatingActionButton.small(
+                              heroTag: null,
+                              tooltip: context.localized.scrollToTop,
+                              onPressed: () => scrollController.animateTo(
+                                0,
+                                duration: const Duration(milliseconds: 500),
+                                curve: Curves.easeInOutCubic,
+                              ),
+                              child: const Icon(IconsaxPlusLinear.arrow_up),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  )
+                : null,
             body: PinchPosterZoom(
               scaleDifference: (difference) => ref.read(clientSettingsProvider.notifier).addPosterSize(difference),
               child: FladderScrollbar(
@@ -640,6 +661,10 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             ),
                           ),
                         ),
+                        if (phone && status == LibrarySearchStatus.results)
+                          SliverToBoxAdapter(
+                            child: LibraryResultCount(uniqueKey: uniqueKey, isGlobalSearch: isEmptySearchScreen),
+                          ),
                         if (AdaptiveLayout.of(context).isDesktop)
                           const SliverToBoxAdapter(
                             child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [PosterSizeWidget()]),
@@ -832,7 +857,9 @@ class LibraryAppBar extends ConsumerWidget {
           Row(
             spacing: 6,
             children: [
-              if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+              // On phones the scroll-to-top button floats instead (the screen's FAB), so this row never shifts.
+              if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad &&
+                  AdaptiveLayout.viewSizeOf(context) != ViewSize.phone)
                 ScrollStatePosition(
                   controller: scrollController,
                   positionBuilder: (state) => AnimatedFadeSize(
@@ -910,19 +937,7 @@ class _HeaderBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     const stops = [0.0, 0.8, 1.0];
     final surface = Theme.of(context).colorScheme.surface;
-    if (useBlurredBackground) {
-      return ShaderMask(
-        shaderCallback: (bounds) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: stops,
-          colors: [Colors.white, Colors.white.withAlpha(235), Colors.white.withAlpha(0)],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: const BackgroundImage(),
-      );
-    }
-    return DecoratedBox(
+    final surfaceFade = DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
@@ -931,6 +946,26 @@ class _HeaderBackdrop extends StatelessWidget {
           colors: [surface, surface.withAlpha(235), surface.withAlpha(0)],
         ),
       ),
+    );
+    if (!useBlurredBackground) {
+      return surfaceFade;
+    }
+    // The blurred artwork alone is see-through (it may be missing or translucent): the surface stays under it.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        surfaceFade,
+        ShaderMask(
+          shaderCallback: (bounds) => LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            stops: stops,
+            colors: [Colors.white, Colors.white.withAlpha(235), Colors.white.withAlpha(0)],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: const BackgroundImage(),
+        ),
+      ],
     );
   }
 }
