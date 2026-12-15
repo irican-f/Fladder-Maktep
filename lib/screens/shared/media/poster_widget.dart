@@ -61,8 +61,8 @@ class PosterWidget extends ConsumerWidget {
     final opacity = 0.65;
     final subtitleClick = switch (poster) {
       AlbumModel album => () {
-          album.parentBaseModel.navigateTo(context);
-        },
+        album.parentBaseModel.navigateTo(context);
+      },
       _ => null,
     };
     return AspectRatio(
@@ -97,10 +97,10 @@ class PosterWidget extends ConsumerWidget {
                     child: ClickableText(
                       onTap: AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer
                           ? () => switch (poster) {
-                                ArtistModel artist => artist.navigateTo(context),
-                                AlbumModel album => album.navigateTo(context),
-                                _ => poster.parentBaseModel.navigateTo(context),
-                              }
+                              ArtistModel artist => artist.navigateTo(context),
+                              AlbumModel album => album.navigateTo(context),
+                              _ => poster.parentBaseModel.navigateTo(context),
+                            }
                           : null,
                       text: poster.title,
                       maxLines: 1,
@@ -112,9 +112,8 @@ class PosterWidget extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       if (subTitle != null) ...[
-                        Flexible(
-                          child: subTitle!,
-                        ),
+                        // 3:1, not 1:1: both ratings fit on one line next to a short year on a phone poster.
+                        Flexible(flex: 3, child: subTitle!),
                       ],
                       if (poster.subText?.isNotEmpty ?? false)
                         Flexible(
@@ -161,11 +160,7 @@ class PosterWidget extends ConsumerWidget {
 class PosterPlaceHolder extends StatelessWidget {
   final Function() onTap;
   final double aspectRatio;
-  const PosterPlaceHolder({
-    required this.onTap,
-    required this.aspectRatio,
-    super.key,
-  });
+  const PosterPlaceHolder({required this.onTap, required this.aspectRatio, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -190,14 +185,8 @@ class PosterPlaceHolder extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 8,
                   children: [
-                    const Icon(
-                      IconsaxPlusLinear.more_square,
-                      size: 46,
-                    ),
-                    Text(
-                      context.localized.showMore,
-                      style: Theme.of(context).textTheme.labelMedium,
-                    )
+                    const Icon(IconsaxPlusLinear.more_square, size: 46),
+                    Text(context.localized.showMore, style: Theme.of(context).textTheme.labelMedium),
                   ],
                 ),
               ),

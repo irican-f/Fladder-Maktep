@@ -47,8 +47,9 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      textEditingController.text =
-          ref.read(librarySearchProvider(widget.key!).select((value) => value.filters.searchQuery));
+      textEditingController.text = ref.read(
+        librarySearchProvider(widget.key!).select((value) => value.filters.searchQuery),
+      );
     });
   }
 
@@ -62,19 +63,14 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
       }
     });
     return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-      ),
+      decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerLow),
       child: TypeAheadField<ItemBaseModel>(
         controller: textEditingController,
         focusNode: focusNode,
         hideOnEmpty: isEmpty,
         emptyBuilder: (context) => Padding(
           padding: const EdgeInsets.all(8.0),
-          child: Text(
-            "${context.localized.noSuggestionsFound}...",
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          child: Text("${context.localized.noSuggestionsFound}...", style: Theme.of(context).textTheme.titleMedium),
         ),
         suggestionsController: suggestionsBoxController,
         decorationBuilder: (context, child) => DecoratedBox(
@@ -84,46 +80,53 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
           ),
           child: child,
         ),
-        builder: (context, controller, focusNode) => OutlinedTextField(
-          focusNode: focusNode,
-          autoFocus: widget.autoFocus,
-          controller: controller,
-          onSubmitted: (value) {
-            widget.onSubmited!(value);
-            suggestionsBoxController.close();
-          },
-          onChanged: (value) {
-            setState(() {
-              isEmpty = value.isEmpty;
-            });
-          },
-          searchQuery: (query) async {
-            if (query.isEmpty) return [];
-            if (widget.key != null) {
-              final items =
-                  await ref.read(librarySearchProvider(widget.key!).notifier).fetchSuggestions(query, limit: 5);
-              return items.map((e) => e.name).toList();
-            }
-            return [];
-          },
-          placeHolder: widget.title ?? "${context.localized.search}...",
-          decoration: InputDecoration(
-            hintText: widget.title ?? "${context.localized.search}...",
-            prefixIcon: const Icon(IconsaxPlusLinear.search_normal),
-            contentPadding: const EdgeInsets.only(top: 13),
-            suffixIcon: controller.text.isNotEmpty
-                ? IconButton(
-                    onPressed: () {
-                      widget.onSubmited?.call('');
-                      controller.text = '';
-                      suggestionsBoxController.close();
-                      setState(() {
-                        isEmpty = true;
-                      });
-                    },
-                    icon: const Icon(Icons.clear))
-                : null,
-            border: InputBorder.none,
+        // A tap outside the field (sort, filters, results) drops its focus, so closing a menu doesn't reopen the
+        // keyboard. Suggestions share the text-field tap group, so picking one isn't "outside".
+        builder: (context, controller, focusNode) => TextFieldTapRegion(
+          onTapOutside: (_) => focusNode.unfocus(),
+          child: OutlinedTextField(
+            focusNode: focusNode,
+            autoFocus: widget.autoFocus,
+            controller: controller,
+            onSubmitted: (value) {
+              widget.onSubmited!(value);
+              suggestionsBoxController.close();
+            },
+            onChanged: (value) {
+              setState(() {
+                isEmpty = value.isEmpty;
+              });
+            },
+            searchQuery: (query) async {
+              if (query.isEmpty) return [];
+              if (widget.key != null) {
+                final items = await ref
+                    .read(librarySearchProvider(widget.key!).notifier)
+                    .fetchSuggestions(query, limit: 5);
+                return items.map((e) => e.name).toList();
+              }
+              return [];
+            },
+            placeHolder: widget.title ?? "${context.localized.search}...",
+            decoration: InputDecoration(
+              hintText: widget.title ?? "${context.localized.search}...",
+              prefixIcon: const Icon(IconsaxPlusLinear.search_normal),
+              contentPadding: const EdgeInsets.only(top: 13),
+              suffixIcon: controller.text.isNotEmpty
+                  ? IconButton(
+                      onPressed: () {
+                        widget.onSubmited?.call('');
+                        controller.text = '';
+                        suggestionsBoxController.close();
+                        setState(() {
+                          isEmpty = true;
+                        });
+                      },
+                      icon: const Icon(Icons.clear),
+                    )
+                  : null,
+              border: InputBorder.none,
+            ),
           ),
         ),
         loadingBuilder: (context) => const SizedBox(
@@ -144,10 +147,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
             },
             contentPadding: const EdgeInsets.symmetric(horizontal: 8),
             title: ConstrainedBox(
-              constraints: const BoxConstraints(
-                minHeight: 50,
-                maxHeight: 65,
-              ),
+              constraints: const BoxConstraints(minHeight: 50, maxHeight: 65),
               child: Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Row(
@@ -156,10 +156,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
                       child: AspectRatio(
                         aspectRatio: 0.8,
-                        child: FladderImage(
-                          image: suggestion.images?.primary,
-                          fit: BoxFit.cover,
-                        ),
+                        child: FladderImage(image: suggestion.images?.primary, fit: BoxFit.cover),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -167,16 +164,14 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Flexible(
-                              child: Text(
-                            suggestion.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          )),
+                          Flexible(child: Text(suggestion.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
                           if (suggestion.overview.yearAired.toString().isNotEmpty)
                             Flexible(
-                                child: Opacity(
-                                    opacity: 0.45, child: Text(suggestion.overview.yearAired?.toString() ?? ""))),
+                              child: Opacity(
+                                opacity: 0.45,
+                                child: Text(suggestion.overview.yearAired?.toString() ?? ""),
+                              ),
+                            ),
                         ],
                       ),
                     ),
