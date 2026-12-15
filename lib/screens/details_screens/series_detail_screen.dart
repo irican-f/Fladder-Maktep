@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/mdb_rating.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/providers/items/series_details_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
+import 'package:fladder/providers/moonbase_ratings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
@@ -22,6 +24,7 @@ import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/screens/shared/media/people_row.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
+import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/screens/shared/media/season_row.dart';
 import 'package:fladder/screens/shared/media/special_features_row.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -50,6 +53,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerId);
+    final scored = details == null ? const <MdbRating>[] : scoredRatings(watchItemRatings(ref, details));
     final wrapAlignment = AdaptiveLayout.viewSizeOf(context) != ViewSize.phone
         ? WrapAlignment.start
         : WrapAlignment.center;
@@ -165,6 +169,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                       )
                     : null,
                 communityRating: details.overview.communityRating,
+                ratingsItem: details,
               ),
               if (details.overview.summary.isNotEmpty)
                 Padding(
@@ -181,6 +186,11 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                       );
                     },
                   ),
+                ),
+              if (scored.isNotEmpty)
+                Padding(
+                  padding: padding,
+                  child: RatingsSection(ratings: scored),
                 ),
               if (details.availableEpisodes?.isNotEmpty ?? false)
                 Builder(

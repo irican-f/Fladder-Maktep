@@ -63,6 +63,9 @@ class ServerQueryResult {
   }
 }
 
+/// The TMDB id lets posters sorted by a rating show their main score (see moonbase_ratings_provider.dart).
+const _posterRatingFields = [ItemFields.providerids];
+
 class JellyService {
   JellyService(this.ref, this._api);
 
@@ -350,7 +353,7 @@ class JellyService {
       sortOrder: sortOrder,
       sortBy: sortBy,
       parentId: parentId,
-      fields: {...?fields, ItemFields.candelete, ItemFields.candownload}.toList(),
+      fields: {...?fields, ..._posterRatingFields, ItemFields.candelete, ItemFields.candownload}.toList(),
       excludeItemTypes: excludeItemTypes,
       includeItemTypes: includeItemTypes,
       filters: filters,

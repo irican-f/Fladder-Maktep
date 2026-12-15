@@ -3723,5 +3723,15 @@
   },
   "criticRating": "Critics' rating",
   "@criticRating": {},
-    "dashboardSectionResume": "Continue watching / Next up"
+    "dashboardSectionResume": "Continue watching / Next up",
+  "ratings": "Ratings",
+  "@ratings": {},
+  "ratingsCritics": "Critics",
+  "@ratingsCritics": {},
+  "ratingsAudience": "Audience",
+  "@ratingsAudience": {},
+  "ratingsUsers": "Users",
+  "@ratingsUsers": {},
+  "ratingsVotes": "{count} votes",
+  "@ratingsVotes": {"placeholders": {"count": {"type": "String"}}}
 }

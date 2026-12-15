@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/mdb_rating.dart';
 import 'package:fladder/providers/items/movies_details_provider.dart';
+import 'package:fladder/providers/moonbase_ratings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
@@ -18,6 +20,7 @@ import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/screens/shared/media/people_row.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
+import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/screens/shared/media/special_features_row.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
@@ -44,6 +47,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerInstance);
+    final scored = details == null ? const <MdbRating>[] : scoredRatings(watchItemRatings(ref, details));
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
 
@@ -146,6 +150,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 studios: details.overview.studios,
                 officialRating: details.overview.parentalRating,
                 communityRating: details.overview.communityRating,
+                ratingsItem: details,
                 mediaStreamHelper: details.mediaStreams.isNotEmpty
                     ? MediaStreamHelper(
                         mediaStream: details.mediaStreams,
@@ -159,6 +164,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                 ExpandingText(
                   text: details.overview.summary,
                 ).padding(padding),
+              if (scored.isNotEmpty) RatingsSection(ratings: scored).padding(padding),
               if (details.chapters.isNotEmpty)
                 ChapterRow(
                   chapters: details.chapters,

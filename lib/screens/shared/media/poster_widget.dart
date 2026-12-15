@@ -9,6 +9,7 @@ import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/screens/shared/media/components/poster_image.dart';
+import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -65,6 +66,7 @@ class PosterWidget extends ConsumerWidget {
       },
       _ => null,
     };
+    final scoreLine = showsMainScore(ref, subTitle);
     return AspectRatio(
       aspectRatio: aspectRatio ?? AdaptiveLayout.poster(context).ratio,
       child: Column(
@@ -115,7 +117,10 @@ class PosterWidget extends ConsumerWidget {
                         // 3:1, not 1:1: both ratings fit on one line next to a short year on a phone poster.
                         Flexible(flex: 3, child: subTitle!),
                       ],
-                      if (poster.subText?.isNotEmpty ?? false)
+                      // Sorted by a rating with a main score: that line takes the year's place.
+                      if (scoreLine)
+                        const SizedBox.shrink()
+                      else if (poster.subText?.isNotEmpty ?? false)
                         Flexible(
                           child: ClickableText(
                             onTap: subtitleClick,

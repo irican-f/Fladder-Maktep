@@ -5,13 +5,17 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
+import 'package:fladder/models/items/mdb_rating.dart';
 import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
+import 'package:fladder/providers/moonbase_ratings_provider.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
 import 'package:fladder/screens/shared/media/components/media_header.dart';
 import 'package:fladder/screens/shared/media/components/small_detail_widgets.dart';
+import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/humanize_duration.dart';
@@ -46,6 +50,9 @@ class OverviewHeader extends ConsumerWidget {
   final List<GenreItems> genres;
   final Function(GenreItems value)? onGenreClicked;
   final MediaStreamHelper? mediaStreamHelper;
+
+  /// A movie or series whose Moonbase scores replace the community star, when it has some.
+  final ItemBaseModel? ratingsItem;
   const OverviewHeader({
     required this.name,
     this.minHeight,
@@ -69,6 +76,7 @@ class OverviewHeader extends ConsumerWidget {
     this.studios = const [],
     this.mediaStreamHelper,
     this.onGenreClicked,
+    this.ratingsItem,
     super.key,
   });
 
@@ -85,6 +93,8 @@ class OverviewHeader extends ConsumerWidget {
         (MediaQuery.sizeOf(context).height - (MediaQuery.paddingOf(context).top + 50)).clamp(50, 1250).toDouble();
 
     final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+    final item = ratingsItem;
+    final headline = item == null ? const <MdbRating>[] : headerRatings(watchItemRatings(ref, item));
 
     final crossAlignment = !isPhone ? CrossAxisAlignment.start : CrossAxisAlignment.stretch;
 
@@ -282,7 +292,8 @@ class OverviewHeader extends ConsumerWidget {
                   officialRating: officialRating,
                   productionYear: productionYear,
                   runTime: runTime,
-                  communityRating: communityRating,
+                  communityRating: headline.isEmpty ? communityRating : null,
+                  additionalLabels: headline.map((rating) => _RatingLabel(rating: rating)).toList(),
                 ),
                 if (genres.isNotEmpty)
                   Genres(
@@ -457,6 +468,22 @@ class MetadataLabels extends StatelessWidget {
         radius: 3,
         backgroundColor: Theme.of(context).colorScheme.onSurface,
       )),
+    );
+  }
+}
+
+/// A Moonbase score as a chip like the others in [MetadataLabels], its logo as tall as the text.
+class _RatingLabel extends StatelessWidget {
+  final MdbRating rating;
+  const _RatingLabel({required this.rating});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium;
+    final textHeight = MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) * (style?.height ?? 1.4);
+    return SimpleLabel(
+      iconWidget: RatingLogo(rating: rating, size: textHeight),
+      label: Text(rating.displayValue ?? ""),
     );
   }
 }

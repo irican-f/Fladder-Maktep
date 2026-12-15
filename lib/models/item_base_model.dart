@@ -42,6 +42,7 @@ import 'package:fladder/screens/details_screens/episode_detail_screen.dart';
 import 'package:fladder/screens/details_screens/season_detail_screen.dart';
 import 'package:fladder/screens/library_search/library_search_screen.dart';
 import 'package:fladder/screens/photo_viewer/photo_viewer_screen.dart';
+import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/src/video_player_helper.g.dart' show SimpleItemModel;
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
@@ -90,8 +91,10 @@ class ItemBaseModel with ItemBaseModelMappable {
         Text(overview.parentalRating?.toString() ?? "--"),
       ],
     ),
-    SortingOptions.communityRating => _ratingsSubtitle(criticsFirst: false),
-    SortingOptions.criticRating => _ratingsSubtitle(criticsFirst: true),
+    SortingOptions.communityRating =>
+      MainScorePrefix(item: this, criticsFirst: false, child: _ratingsSubtitle(criticsFirst: false)),
+    SortingOptions.criticRating =>
+      MainScorePrefix(item: this, criticsFirst: true, child: _ratingsSubtitle(criticsFirst: true)),
     _ => null,
   };
 
