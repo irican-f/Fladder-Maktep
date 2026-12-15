@@ -113,7 +113,7 @@ enum DashboardSorting {
 
   String label(BuildContext context) => switch (this) {
     DashboardSorting.liveTV => context.localized.liveTV,
-    DashboardSorting.nextUp => context.localized.nextUp,
+    DashboardSorting.nextUp => context.localized.dashboardSectionResume,
     DashboardSorting.recommendations => context.localized.dashboardRecommendations,
     DashboardSorting.popular => context.localized.dashboardPopular,
     DashboardSorting.recentlyAdded => context.localized.recentlyAdded,

@@ -3722,5 +3722,6 @@
     "description": "Settings > Profile: the sort search and libraries open with"
   },
   "criticRating": "Critics' rating",
-  "@criticRating": {}
+  "@criticRating": {},
+    "dashboardSectionResume": "Continue watching / Next up"
 }

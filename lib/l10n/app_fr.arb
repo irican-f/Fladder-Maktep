@@ -2880,5 +2880,6 @@
     "homeSectionsDescription": "Cochez les sections à afficher et choisissez leur ordre. Enregistré tout de suite.",
     "settingsSearchGroup": "Recherche",
     "defaultSort": "Tri par défaut",
-    "criticRating": "Note des critiques"
+    "criticRating": "Note des critiques",
+    "dashboardSectionResume": "Reprendre / À suivre"
 }
