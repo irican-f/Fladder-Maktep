@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/home_preferences_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
@@ -25,6 +28,11 @@ class LibraryOrderEditor extends ConsumerWidget {
     final includedIds = orderedIds.where((id) => !preferences.latestItemsExcludes.contains(id)).toList();
 
     final hasChanges = ref.watch(homePreferencesProvider.notifier).hasChanges;
+    // Accueil sections save to the user right away; the library settings below wait for Save.
+    final sorting =
+        ref.watch(userProvider.select((user) => user?.userSettings?.dashboardSorting)) ??
+        DashboardSorting.defaultSorting;
+    final sections = sorting.keys.toList();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
@@ -35,91 +43,108 @@ class LibraryOrderEditor extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ...settingsListGroup(
-            context,
-            SettingsLabelDivider(label: context.localized.libraryOrderTitle),
-            [
-              SettingsListTile(
-                label: Text(
-                  context.localized.libraryOrderDescription,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-              SortableItemList<String>(
-                items: orderedIds,
-                included: includedIds,
-                itemBuilder: (id) {
-                  final view = views.firstWhereOrNull((v) => v.id == id);
-                  return Text(view?.name ?? id);
-                },
-                onReorder: (reordered) {
-                  ref.read(homePreferencesProvider.notifier).setOrderedLibraryIds(reordered);
-                },
-                onIncludeChange: (included) {
-                  final excluded = orderedIds.where((id) => !included.contains(id)).toList();
-                  ref.read(homePreferencesProvider.notifier).setLatestItemsExcludes(excluded);
-                },
-              ),
-              SettingsListTileCheckbox(
-                label: Text(context.localized.hidePlayedInLatestTitle),
-                subLabel: Text(context.localized.hidePlayedInLatestDescription),
-                value: preferences.hidePlayedInLatest,
-                onChanged: (value) {
-                  ref.read(homePreferencesProvider.notifier).setHidePlayedInLatest(value ?? false);
-                },
-              ),
-              SettingsLabelDivider(label: context.localized.groupedFoldersTitle),
-              SettingsListTile(
-                label: Text(
-                  context.localized.groupedFoldersDescription,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-              ...preferences.availableFolders.map((folder) {
-                final isGrouped = preferences.groupedFolders.contains(folder.id);
-                return SettingsListTileCheckbox(
-                  label: Text(folder.name),
-                  value: isGrouped,
-                  onChanged: (value) {
-                    final updated = [...preferences.groupedFolders];
-                    if (value == true) {
-                      if (!updated.contains(folder.id)) updated.add(folder.id);
-                    } else {
-                      updated.remove(folder.id);
-                    }
-                    ref.read(homePreferencesProvider.notifier).setGroupedFolders(updated);
-                  },
-                );
+          ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.libraryOrderTitle), [
+            SettingsLabelDivider(label: context.localized.homeSectionsTitle),
+            SettingsListTile(
+              label: Text(context.localized.homeSectionsDescription, style: Theme.of(context).textTheme.bodyMedium),
+            ),
+            SortableItemList<DashboardSorting>(
+              items: sections,
+              included: sections.where((section) => sorting[section] ?? true).toList(),
+              itemBuilder: (section) => Text(section.label(context)),
+              onReorder: (reordered) => ref.read(userProvider.notifier).setDashboardSorting({
+                for (final section in reordered) section: sorting[section] ?? true,
+              }, customOrder: true),
+              onIncludeChange: (included) => ref.read(userProvider.notifier).setDashboardSorting({
+                for (final section in sections) section: included.contains(section),
               }),
-              SettingsListTile(
-                label: Row(
-                  spacing: 16,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    FilledButtonAwait(
-                      onPressed: hasChanges
-                          ? () async {
-                              ref.read(homePreferencesProvider.notifier).revert();
-                            }
-                          : null,
-                      child: Text(context.localized.cancel),
-                    ),
-                    FilledButtonAwait(
-                      onPressed: hasChanges
-                          ? () async {
-                              await FladderSnack.showResponse(
-                                ref.read(homePreferencesProvider.notifier).save(),
-                                successTitle: context.localized.saved,
-                              );
-                            }
-                          : null,
-                      child: Text(context.localized.save),
-                    )
-                  ],
-                ),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: listEquals(sections, DashboardSorting.values)
+                    ? null
+                    : () => ref.read(userProvider.notifier).setDashboardSorting({
+                        for (final section in DashboardSorting.values) section: sorting[section] ?? true,
+                      }, customOrder: false),
+                child: Text(context.localized.dashboardResetOrder),
               ),
-            ],
-          ),
+            ),
+            SettingsLabelDivider(label: context.localized.library(2)),
+            SettingsListTile(
+              label: Text(context.localized.libraryOrderDescription, style: Theme.of(context).textTheme.bodyMedium),
+            ),
+            SortableItemList<String>(
+              items: orderedIds,
+              included: includedIds,
+              itemBuilder: (id) {
+                final view = views.firstWhereOrNull((v) => v.id == id);
+                return Text(view?.name ?? id);
+              },
+              onReorder: (reordered) {
+                ref.read(homePreferencesProvider.notifier).setOrderedLibraryIds(reordered);
+              },
+              onIncludeChange: (included) {
+                final excluded = orderedIds.where((id) => !included.contains(id)).toList();
+                ref.read(homePreferencesProvider.notifier).setLatestItemsExcludes(excluded);
+              },
+            ),
+            SettingsListTileCheckbox(
+              label: Text(context.localized.hidePlayedInLatestTitle),
+              subLabel: Text(context.localized.hidePlayedInLatestDescription),
+              value: preferences.hidePlayedInLatest,
+              onChanged: (value) {
+                ref.read(homePreferencesProvider.notifier).setHidePlayedInLatest(value ?? false);
+              },
+            ),
+            SettingsLabelDivider(label: context.localized.groupedFoldersTitle),
+            SettingsListTile(
+              label: Text(context.localized.groupedFoldersDescription, style: Theme.of(context).textTheme.bodyMedium),
+            ),
+            ...preferences.availableFolders.map((folder) {
+              final isGrouped = preferences.groupedFolders.contains(folder.id);
+              return SettingsListTileCheckbox(
+                label: Text(folder.name),
+                value: isGrouped,
+                onChanged: (value) {
+                  final updated = [...preferences.groupedFolders];
+                  if (value == true) {
+                    if (!updated.contains(folder.id)) updated.add(folder.id);
+                  } else {
+                    updated.remove(folder.id);
+                  }
+                  ref.read(homePreferencesProvider.notifier).setGroupedFolders(updated);
+                },
+              );
+            }),
+            SettingsListTile(
+              label: Row(
+                spacing: 16,
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FilledButtonAwait(
+                    onPressed: hasChanges
+                        ? () async {
+                            ref.read(homePreferencesProvider.notifier).revert();
+                          }
+                        : null,
+                    child: Text(context.localized.cancel),
+                  ),
+                  FilledButtonAwait(
+                    onPressed: hasChanges
+                        ? () async {
+                            await FladderSnack.showResponse(
+                              ref.read(homePreferencesProvider.notifier).save(),
+                              successTitle: context.localized.saved,
+                            );
+                          }
+                        : null,
+                    child: Text(context.localized.save),
+                  ),
+                ],
+              ),
+            ),
+          ]),
         ],
       ),
     );

@@ -4,8 +4,9 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/list_extensions.dart';
+import 'package:fladder/util/localization_helper.dart';
 
-class SortableItemList<T> extends StatelessWidget {
+class SortableItemList<T> extends StatefulWidget {
   final T? selected;
   final List<T> items;
   final List<T>? included;
@@ -25,7 +26,47 @@ class SortableItemList<T> extends StatelessWidget {
   });
 
   @override
+  State<SortableItemList<T>> createState() => _SortableItemListState<T>();
+}
+
+class _SortableItemListState<T> extends State<SortableItemList<T>> {
+  // One node per item and direction, so focus can stay on the pressed arrow once its item has moved.
+  final Map<(T, int), FocusNode> _moveFocus = {};
+
+  FocusNode _moveFocusNode(T item, int by) =>
+      _moveFocus.putIfAbsent((item, by), () => FocusNode(debugLabel: 'move $item $by'));
+
+  void _move(int index, int by) {
+    final items = widget.items;
+    final item = items[index];
+    final to = index + by;
+    widget.onReorder?.call(
+      List<T>.from(items)
+        ..[index] = items[to]
+        ..[to] = item,
+    );
+    // At an end the pressed arrow turns disabled: focus the other one instead.
+    final atEnd = by < 0 ? to == 0 : to == items.length - 1;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _moveFocusNode(item, atEnd ? -by : by).requestFocus();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final node in _moveFocus.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final items = widget.items;
+    final included = widget.included;
+    final onReorder = widget.onReorder;
     final bigDragHandles = AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer;
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
     final list = ReorderableListView.builder(
@@ -51,45 +92,33 @@ class SortableItemList<T> extends StatelessWidget {
                 children: [
                   if (included != null)
                     Checkbox(
-                      value: included?.contains(item) ?? false,
+                      value: included.contains(item),
                       onChanged: (value) {
-                        final updatedIncluded = List<T>.from(included ?? []);
+                        final updatedIncluded = List<T>.from(included);
                         if (value == true) {
                           updatedIncluded.add(item);
                         } else {
                           updatedIncluded.remove(item);
                         }
-                        onIncludeChange?.call(updatedIncluded);
+                        widget.onIncludeChange?.call(updatedIncluded);
                       },
                     ),
-                  Expanded(child: itemBuilder(item)),
+                  Expanded(child: widget.itemBuilder(item)),
                   if (items.length > 1 && onReorder != null)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
+                          focusNode: _moveFocusNode(item, -1),
+                          tooltip: context.localized.moveUp,
                           icon: const Icon(IconsaxPlusBold.arrow_up_1),
-                          onPressed: index > 0
-                              ? () {
-                                  final updatedList = List<T>.from(items);
-                                  final temp = updatedList[index - 1];
-                                  updatedList[index - 1] = updatedList[index];
-                                  updatedList[index] = temp;
-                                  onReorder?.call(updatedList);
-                                }
-                              : null,
+                          onPressed: index > 0 ? () => _move(index, -1) : null,
                         ),
                         IconButton(
+                          focusNode: _moveFocusNode(item, 1),
+                          tooltip: context.localized.moveDown,
                           icon: const Icon(IconsaxPlusBold.arrow_down),
-                          onPressed: index < items.length - 1
-                              ? () {
-                                  final updatedList = List<T>.from(items);
-                                  final temp = updatedList[index + 1];
-                                  updatedList[index + 1] = updatedList[index];
-                                  updatedList[index] = temp;
-                                  onReorder?.call(updatedList);
-                                }
-                              : null,
+                          onPressed: index < items.length - 1 ? () => _move(index, 1) : null,
                         ),
                         if (!isDpad)
                           ReorderableDragStartListener(
@@ -107,14 +136,10 @@ class SortableItemList<T> extends StatelessWidget {
         );
       },
     );
-    if (maxHeight != null) {
+    if (widget.maxHeight != null) {
       return ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: maxHeight ?? 150,
-        ),
-        child: SingleChildScrollView(
-          child: list,
-        ),
+        constraints: BoxConstraints(maxHeight: widget.maxHeight ?? 150),
+        child: SingleChildScrollView(child: list),
       );
     }
     return list;

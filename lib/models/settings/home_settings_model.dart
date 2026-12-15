@@ -126,17 +126,3 @@ enum DashboardSorting {
 /// Saved sections in saved order, then any section missing from the save (a new one) in enum order.
 List<DashboardSorting> orderedSections(Map<DashboardSorting, bool>? saved) =>
     {...?saved?.keys, ...DashboardSorting.values}.toList();
-
-/// [sorting] with [section] moved [by] places (-1 up, 1 down), on/off kept; unchanged when it would leave the list.
-Map<DashboardSorting, bool> moveSection(Map<DashboardSorting, bool> sorting, DashboardSorting section, int by) {
-  final order = sorting.keys.toList();
-  final from = order.indexOf(section);
-  final to = from + by;
-  if (from < 0 || to < 0 || to >= order.length) {
-    return sorting;
-  }
-  order
-    ..removeAt(from)
-    ..insert(to, section);
-  return {for (final item in order) item: sorting[item]!};
-}

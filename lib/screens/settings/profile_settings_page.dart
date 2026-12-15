@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/library_search/sort_direction_label.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
-import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/home_preferences_provider.dart';
 import 'package:fladder/providers/seerr_user_provider.dart';
@@ -92,26 +91,8 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
 
   @override
   void dispose() {
-    for (final node in _moveFocus.values) {
-      node.dispose();
-    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  // One node per section and direction, so focus can go back to the button the user pressed once its row has moved.
-  final Map<(DashboardSorting, int), FocusNode> _moveFocus = {};
-
-  FocusNode _moveFocusNode(DashboardSorting section, int by) =>
-      _moveFocus.putIfAbsent((section, by), () => FocusNode(debugLabel: 'move ${section.name} $by'));
-
-  void _moveDashboardSection(Map<DashboardSorting, bool> sorting, DashboardSorting section, int by) {
-    final moved = moveSection(sorting, section, by);
-    ref.read(userProvider.notifier).setDashboardSorting(moved, customOrder: true);
-    // At an end the pressed button turns disabled: focus its sibling instead.
-    final index = moved.keys.toList().indexOf(section);
-    final atEnd = by < 0 ? index == 0 : index == moved.length - 1;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _moveFocusNode(section, atEnd ? -by : by).requestFocus());
   }
 
   @override
@@ -120,8 +101,6 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
     final seerrUser = ref.watch(seerrUserProvider);
     final clientSettings = ref.watch(clientSettingsProvider);
     final lastUpdateAt = ref.watch(notificationsProvider).updatedAt;
-    final dashboardSorting = user?.userSettings?.dashboardSorting ?? DashboardSorting.defaultSorting;
-    final dashboardOrder = dashboardSorting.keys.toList();
     final sortOption = user?.userSettings?.defaultSortOption ?? SortingOptions.sortName;
     final sortOrder = user?.userSettings?.defaultSortOrder ?? SortingOrder.ascending;
     final l10n = context.localized;
@@ -129,34 +108,9 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
     return SettingsScaffold(
       label: context.localized.settingsProfileTitle,
       items: [
+        const LibraryOrderEditor(),
+        const SizedBox(height: 16),
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.general), [
-          for (final (index, section) in dashboardOrder.indexed)
-            _DashboardSectionRow(
-              key: ValueKey(section),
-              label: section.label(context),
-              enabled: dashboardSorting[section] ?? true,
-              onToggle: () => ref.read(userProvider.notifier).setDashboardSorting({
-                ...dashboardSorting,
-                section: !(dashboardSorting[section] ?? true),
-              }),
-              upFocusNode: _moveFocusNode(section, -1),
-              downFocusNode: _moveFocusNode(section, 1),
-              onUp: index > 0 ? () => _moveDashboardSection(dashboardSorting, section, -1) : null,
-              onDown: index < dashboardOrder.length - 1
-                  ? () => _moveDashboardSection(dashboardSorting, section, 1)
-                  : null,
-            ),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: listEquals(dashboardOrder, DashboardSorting.values)
-                  ? null
-                  : () => ref.read(userProvider.notifier).setDashboardSorting({
-                      for (final section in DashboardSorting.values) section: dashboardSorting[section] ?? true,
-                    }, customOrder: false),
-              child: Text(context.localized.dashboardResetOrder),
-            ),
-          ),
           SettingsListTile(
             label: Text(context.localized.libraryFilters),
             subLabel: Text(context.localized.editYourLibraryFilters),
@@ -344,8 +298,6 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
         // Not behind supportsNotificationsProvider: the in-app list and tab dot also work on web.
         const JellybotNotificationSettings(),
         const SizedBox(height: 16),
-        const LibraryOrderEditor(),
-        const SizedBox(height: 16),
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.advanced), [
           SettingsListTile(
             label: Text(context.localized.server),
@@ -408,56 +360,6 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
             onChanged: (value) => ref.read(userProvider.notifier).toggleIncognitoMode(),
           ),
         ]),
-      ],
-    );
-  }
-}
-
-/// An Accueil section: its on/off switch row, then move up / down buttons (D-pad reaches them in that order).
-class _DashboardSectionRow extends StatelessWidget {
-  final String label;
-  final bool enabled;
-  final VoidCallback onToggle;
-  final FocusNode upFocusNode;
-  final FocusNode downFocusNode;
-  final VoidCallback? onUp;
-  final VoidCallback? onDown;
-
-  const _DashboardSectionRow({
-    required this.label,
-    required this.enabled,
-    required this.onToggle,
-    required this.upFocusNode,
-    required this.downFocusNode,
-    this.onUp,
-    this.onDown,
-    super.key,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: SettingsListTile(
-            label: Text(label),
-            onTap: onToggle,
-            trailing: Switch(value: enabled, onChanged: (_) => onToggle()),
-          ),
-        ),
-        IconButton(
-          focusNode: upFocusNode,
-          tooltip: context.localized.moveUp,
-          onPressed: onUp,
-          icon: const Icon(Icons.arrow_upward_rounded),
-        ),
-        IconButton(
-          focusNode: downFocusNode,
-          tooltip: context.localized.moveDown,
-          onPressed: onDown,
-          icon: const Icon(Icons.arrow_downward_rounded),
-        ),
-        const SizedBox(width: 8),
       ],
     );
   }

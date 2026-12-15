@@ -2876,6 +2876,8 @@
     "moveUp": "Monter",
     "moveDown": "Descendre",
     "dashboardResetOrder": "Rétablir l'ordre par défaut",
+    "homeSectionsTitle": "Sections de l'accueil",
+    "homeSectionsDescription": "Cochez les sections à afficher et choisissez leur ordre. Enregistré tout de suite.",
     "settingsSearchGroup": "Recherche",
     "defaultSort": "Tri par défaut",
     "criticRating": "Note des critiques"

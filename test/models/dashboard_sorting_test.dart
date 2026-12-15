@@ -68,22 +68,4 @@ void main() {
       expect(orderedSections(saved), hasLength(values.length));
     });
   });
-
-  group('moveSection', () {
-    final sorting = {for (final v in values) v: v != DashboardSorting.popular};
-
-    test('moves up and down, keeping on/off', () {
-      final up = moveSection(sorting, DashboardSorting.popular, -1);
-      expect(up.keys.take(3), [DashboardSorting.nextUp, DashboardSorting.popular, DashboardSorting.recommendations]);
-      expect(up[DashboardSorting.popular], isFalse);
-
-      final down = moveSection(sorting, DashboardSorting.nextUp, 1);
-      expect(down.keys.take(2), [DashboardSorting.recommendations, DashboardSorting.nextUp]);
-    });
-
-    test('does nothing past either end', () {
-      expect(moveSection(sorting, values.first, -1).keys, values);
-      expect(moveSection(sorting, values.last, 1).keys, values);
-    });
-  });
 }
