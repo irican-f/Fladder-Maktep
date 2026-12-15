@@ -82,30 +82,30 @@ class ItemBaseModel with ItemBaseModelMappable {
   }
 
   Widget? subTitle(SortingOptions options) => switch (options) {
-        SortingOptions.parentalRating => Row(
-            children: [
-              const Icon(
-                IconsaxPlusBold.star_1,
-                size: 14,
-                color: Colors.yellowAccent,
-              ),
-              const SizedBox(width: 6),
-              Text(overview.parentalRating?.toString() ?? "--"),
-            ],
-          ),
-        SortingOptions.communityRating => Row(
-            children: [
-              const Icon(
-                IconsaxPlusBold.star_1,
-                size: 14,
-                color: Colors.yellowAccent,
-              ),
-              const SizedBox(width: 6),
-              Text(overview.communityRating?.toStringAsFixed(2) ?? "--"),
-            ],
-          ),
-        _ => null,
-      };
+    SortingOptions.parentalRating => Row(
+      children: [
+        const Icon(IconsaxPlusBold.star_1, size: 14, color: Colors.yellowAccent),
+        const SizedBox(width: 6),
+        Text(overview.parentalRating?.toString() ?? "--"),
+      ],
+    ),
+    SortingOptions.communityRating => Row(
+      children: [
+        const Icon(IconsaxPlusBold.star_1, size: 14, color: Colors.yellowAccent),
+        const SizedBox(width: 6),
+        Text(overview.communityRating?.toStringAsFixed(2) ?? "--"),
+      ],
+    ),
+    // Critics' score (Rotten Tomatoes through OMDb) is a percentage.
+    SortingOptions.criticRating => Row(
+      children: [
+        const Icon(IconsaxPlusBold.like_1, size: 14, color: Colors.redAccent),
+        const SizedBox(width: 6),
+        Text(overview.criticRating != null ? '${overview.criticRating!.round()} %' : "--"),
+      ],
+    ),
+    _ => null,
+  };
 
   String get title => name;
 
@@ -163,7 +163,9 @@ class ItemBaseModel with ItemBaseModelMappable {
   Widget get detailScreenWidget {
     switch (this) {
       case PersonModel _:
-        return PersonDetailScreen(person: Person(id: id, image: images?.primary));
+        return PersonDetailScreen(
+          person: Person(id: id, image: images?.primary),
+        );
       case SeasonModel _:
         return SeasonDetailScreen(item: this);
       case FolderModel _:
@@ -173,9 +175,7 @@ class ItemBaseModel with ItemBaseModelMappable {
         return LibrarySearchScreen(parentId: [id]);
       case PhotoModel _:
         final photo = this as PhotoModel;
-        return PhotoViewerScreen(
-          items: [photo],
-        );
+        return PhotoViewerScreen(items: [photo]);
       case BookModel book:
         return BookDetailScreen(item: book);
       case MovieModel _:
@@ -198,35 +198,20 @@ class ItemBaseModel with ItemBaseModelMappable {
   Future<void> navigateTo(BuildContext context, {WidgetRef? ref, Object? tag}) async {
     switch (this) {
       case FolderModel _:
-        LibrarySearchRoute(parentId: [id])
-            .withFilter(
-              CollectionType.folders.defaultFilters,
-            )
-            .push(context);
+        LibrarySearchRoute(parentId: [id]).withFilter(CollectionType.folders.defaultFilters).push(context);
         break;
       case BoxSetModel _:
       case PlaylistModel _:
-        LibrarySearchRoute(parentId: [id, "folder"])
-            .withFilter(
-              CollectionType.folders.defaultFilters,
-            )
-            .push(context);
+        LibrarySearchRoute(parentId: [id, "folder"]).withFilter(CollectionType.folders.defaultFilters).push(context);
         break;
       case PhotoAlbumModel _:
-        LibrarySearchRoute(parentId: [id, "photo-album"])
-            .withFilter(
-              CollectionType.photos.defaultFilters,
-            )
-            .push(context);
+        LibrarySearchRoute(
+          parentId: [id, "photo-album"],
+        ).withFilter(CollectionType.photos.defaultFilters).push(context);
         break;
       case PhotoModel _:
         final photo = this as PhotoModel;
-        context.router.push(
-          PhotoViewerRoute(
-            items: [photo],
-            selected: photo.id,
-          ),
-        );
+        context.router.push(PhotoViewerRoute(items: [photo], selected: photo.id));
         break;
       case EpisodeModel model:
         context.router.push(DetailsRoute(id: model.parentId ?? id, item: this, tag: tag));
@@ -248,8 +233,7 @@ class ItemBaseModel with ItemBaseModelMappable {
       BaseItemKind.photoalbum => PhotoAlbumModel.fromBaseDto(item, ref),
       BaseItemKind.folder ||
       BaseItemKind.collectionfolder ||
-      BaseItemKind.aggregatefolder =>
-        FolderModel.fromBaseDto(item, ref),
+      BaseItemKind.aggregatefolder => FolderModel.fromBaseDto(item, ref),
       BaseItemKind.episode => EpisodeModel.fromBaseDto(item, ref),
       BaseItemKind.movie => MovieModel.fromBaseDto(item, ref),
       BaseItemKind.series => SeriesModel.fromBaseDto(item, ref),
@@ -262,7 +246,7 @@ class ItemBaseModel with ItemBaseModelMappable {
       BaseItemKind.musicartist => ArtistModel.fromBaseDto(item, ref),
       BaseItemKind.audio => AudioModel.fromBaseDto(item, ref),
       BaseItemKind.tvchannel => ChannelModel.fromBaseDto(item, ref),
-      _ => ItemBaseModel._fromBaseDto(item, ref)
+      _ => ItemBaseModel._fromBaseDto(item, ref),
     };
   }
 
@@ -295,20 +279,20 @@ class ItemBaseModel with ItemBaseModelMappable {
   }
 
   FladderItemType get type => switch (this) {
-        MovieModel _ => FladderItemType.movie,
-        SeriesModel _ => FladderItemType.series,
-        SeasonModel _ => FladderItemType.season,
-        PhotoAlbumModel _ => FladderItemType.photoAlbum,
-        PhotoModel model => model.internalType,
-        EpisodeModel _ => FladderItemType.episode,
-        BookModel _ => FladderItemType.book,
-        PlaylistModel _ => FladderItemType.playlist,
-        FolderModel _ => FladderItemType.folder,
-        AlbumModel _ => FladderItemType.musicAlbum,
-        ArtistModel _ => FladderItemType.musicArtist,
-        AudioModel _ => FladderItemType.audio,
-        ItemBaseModel _ => FladderItemType.baseType,
-      };
+    MovieModel _ => FladderItemType.movie,
+    SeriesModel _ => FladderItemType.series,
+    SeasonModel _ => FladderItemType.season,
+    PhotoAlbumModel _ => FladderItemType.photoAlbum,
+    PhotoModel model => model.internalType,
+    EpisodeModel _ => FladderItemType.episode,
+    BookModel _ => FladderItemType.book,
+    PlaylistModel _ => FladderItemType.playlist,
+    FolderModel _ => FladderItemType.folder,
+    AlbumModel _ => FladderItemType.musicAlbum,
+    ArtistModel _ => FladderItemType.musicArtist,
+    AudioModel _ => FladderItemType.audio,
+    ItemBaseModel _ => FladderItemType.baseType,
+  };
 
   @override
   bool operator ==(covariant ItemBaseModel other) {
@@ -324,164 +308,101 @@ class ItemBaseModel with ItemBaseModelMappable {
 
 // Currently supported types
 enum FladderItemType {
-  baseType(
-    icon: IconsaxPlusLinear.folder_2,
-    selectedicon: IconsaxPlusBold.folder_2,
-  ),
-  audio(
-    icon: IconsaxPlusLinear.music,
-    selectedicon: IconsaxPlusBold.music,
-  ),
-  musicAlbum(
-    icon: IconsaxPlusLinear.music_dashboard,
-    selectedicon: IconsaxPlusBold.music_dashboard,
-  ),
-  musicArtist(
-    icon: IconsaxPlusLinear.music,
-    selectedicon: IconsaxPlusBold.music,
-  ),
-  musicVideo(
-    icon: IconsaxPlusLinear.music,
-    selectedicon: IconsaxPlusBold.music,
-  ),
-  collectionFolder(
-    icon: IconsaxPlusLinear.music,
-    selectedicon: IconsaxPlusBold.music,
-  ),
-  video(
-    icon: IconsaxPlusLinear.video,
-    selectedicon: IconsaxPlusBold.video,
-  ),
-  movie(
-    icon: IconsaxPlusLinear.video_horizontal,
-    selectedicon: IconsaxPlusBold.video_horizontal,
-  ),
-  series(
-    icon: IconsaxPlusLinear.video_vertical,
-    selectedicon: IconsaxPlusBold.video_vertical,
-  ),
-  season(
-    icon: IconsaxPlusLinear.video_vertical,
-    selectedicon: IconsaxPlusBold.video_vertical,
-  ),
-  episode(
-    icon: IconsaxPlusLinear.video_vertical,
-    selectedicon: IconsaxPlusBold.video_vertical,
-  ),
-  photo(
-    icon: IconsaxPlusLinear.picture_frame,
-    selectedicon: IconsaxPlusBold.picture_frame,
-  ),
-  person(
-    icon: IconsaxPlusLinear.user,
-    selectedicon: IconsaxPlusBold.user,
-  ),
-  photoAlbum(
-    icon: IconsaxPlusLinear.gallery,
-    selectedicon: IconsaxPlusBold.gallery,
-  ),
-  folder(
-    icon: IconsaxPlusLinear.folder,
-    selectedicon: IconsaxPlusBold.folder,
-  ),
-  boxset(
-    icon: IconsaxPlusLinear.bookmark,
-    selectedicon: IconsaxPlusBold.bookmark,
-  ),
-  playlist(
-    icon: IconsaxPlusLinear.archive_book,
-    selectedicon: IconsaxPlusBold.archive_book,
-  ),
-  book(
-    icon: IconsaxPlusLinear.book,
-    selectedicon: IconsaxPlusBold.book,
-  ),
-  tvchannel(
-    icon: IconsaxPlusLinear.slider_horizontal,
-    selectedicon: IconsaxPlusBold.slider_horizontal,
-  );
+  baseType(icon: IconsaxPlusLinear.folder_2, selectedicon: IconsaxPlusBold.folder_2),
+  audio(icon: IconsaxPlusLinear.music, selectedicon: IconsaxPlusBold.music),
+  musicAlbum(icon: IconsaxPlusLinear.music_dashboard, selectedicon: IconsaxPlusBold.music_dashboard),
+  musicArtist(icon: IconsaxPlusLinear.music, selectedicon: IconsaxPlusBold.music),
+  musicVideo(icon: IconsaxPlusLinear.music, selectedicon: IconsaxPlusBold.music),
+  collectionFolder(icon: IconsaxPlusLinear.music, selectedicon: IconsaxPlusBold.music),
+  video(icon: IconsaxPlusLinear.video, selectedicon: IconsaxPlusBold.video),
+  movie(icon: IconsaxPlusLinear.video_horizontal, selectedicon: IconsaxPlusBold.video_horizontal),
+  series(icon: IconsaxPlusLinear.video_vertical, selectedicon: IconsaxPlusBold.video_vertical),
+  season(icon: IconsaxPlusLinear.video_vertical, selectedicon: IconsaxPlusBold.video_vertical),
+  episode(icon: IconsaxPlusLinear.video_vertical, selectedicon: IconsaxPlusBold.video_vertical),
+  photo(icon: IconsaxPlusLinear.picture_frame, selectedicon: IconsaxPlusBold.picture_frame),
+  person(icon: IconsaxPlusLinear.user, selectedicon: IconsaxPlusBold.user),
+  photoAlbum(icon: IconsaxPlusLinear.gallery, selectedicon: IconsaxPlusBold.gallery),
+  folder(icon: IconsaxPlusLinear.folder, selectedicon: IconsaxPlusBold.folder),
+  boxset(icon: IconsaxPlusLinear.bookmark, selectedicon: IconsaxPlusBold.bookmark),
+  playlist(icon: IconsaxPlusLinear.archive_book, selectedicon: IconsaxPlusBold.archive_book),
+  book(icon: IconsaxPlusLinear.book, selectedicon: IconsaxPlusBold.book),
+  tvchannel(icon: IconsaxPlusLinear.slider_horizontal, selectedicon: IconsaxPlusBold.slider_horizontal);
 
   const FladderItemType({required this.icon, required this.selectedicon});
 
   double get aspectRatio => switch (this) {
-        FladderItemType.video => 0.8,
-        FladderItemType.photo => 0.8,
-        FladderItemType.photoAlbum => 0.8,
-        FladderItemType.folder => 0.8,
-        FladderItemType.musicAlbum => 0.8,
-        FladderItemType.musicArtist => 0.8,
-        FladderItemType.audio => 0.8,
-        FladderItemType.baseType => 0.8,
-        FladderItemType.tvchannel => 0.8,
-        _ => 0.55,
-      };
+    FladderItemType.video => 0.8,
+    FladderItemType.photo => 0.8,
+    FladderItemType.photoAlbum => 0.8,
+    FladderItemType.folder => 0.8,
+    FladderItemType.musicAlbum => 0.8,
+    FladderItemType.musicArtist => 0.8,
+    FladderItemType.audio => 0.8,
+    FladderItemType.baseType => 0.8,
+    FladderItemType.tvchannel => 0.8,
+    _ => 0.55,
+  };
 
   static Set<FladderItemType> get playable => {
-        FladderItemType.series,
-        FladderItemType.episode,
-        FladderItemType.season,
-        FladderItemType.movie,
-        FladderItemType.musicVideo,
-        FladderItemType.tvchannel,
-      };
+    FladderItemType.series,
+    FladderItemType.episode,
+    FladderItemType.season,
+    FladderItemType.movie,
+    FladderItemType.musicVideo,
+    FladderItemType.tvchannel,
+  };
 
   static Set<FladderItemType> get musicPlayable => {
-        FladderItemType.audio,
-        FladderItemType.musicAlbum,
-        FladderItemType.musicArtist,
-      };
+    FladderItemType.audio,
+    FladderItemType.musicAlbum,
+    FladderItemType.musicArtist,
+  };
 
-  static Set<FladderItemType> get galleryItem => {
-        FladderItemType.photo,
-        FladderItemType.video,
-      };
+  static Set<FladderItemType> get galleryItem => {FladderItemType.photo, FladderItemType.video};
 
   String label(AppLocalizations l10n, {int count = 1}) => switch (this) {
-        FladderItemType.baseType => l10n.mediaTypeBase,
-        FladderItemType.audio => l10n.audio(count),
-        FladderItemType.collectionFolder => l10n.collectionFolder(count),
-        FladderItemType.musicAlbum => l10n.musicAlbum(count),
-        FladderItemType.musicArtist => l10n.mediaTypeArtists(count),
-        FladderItemType.musicVideo => l10n.mediaTypeMusicVideo(count),
-        FladderItemType.video => l10n.video(count),
-        FladderItemType.movie => l10n.mediaTypeMovie(count),
-        FladderItemType.series => l10n.mediaTypeSeries(count),
-        FladderItemType.season => l10n.mediaTypeSeason(count),
-        FladderItemType.episode => l10n.mediaTypeEpisode(count),
-        FladderItemType.photo => l10n.mediaTypePhoto(count),
-        FladderItemType.person => l10n.mediaTypePerson(count),
-        FladderItemType.photoAlbum => l10n.mediaTypePhotoAlbum(count),
-        FladderItemType.folder => l10n.mediaTypeFolder(count),
-        FladderItemType.boxset => l10n.mediaTypeBoxset(count),
-        FladderItemType.playlist => l10n.mediaTypePlaylist(count),
-        FladderItemType.book => l10n.mediaTypeBook(count),
-        FladderItemType.tvchannel => l10n.mediaTypeTV(count),
-      };
+    FladderItemType.baseType => l10n.mediaTypeBase,
+    FladderItemType.audio => l10n.audio(count),
+    FladderItemType.collectionFolder => l10n.collectionFolder(count),
+    FladderItemType.musicAlbum => l10n.musicAlbum(count),
+    FladderItemType.musicArtist => l10n.mediaTypeArtists(count),
+    FladderItemType.musicVideo => l10n.mediaTypeMusicVideo(count),
+    FladderItemType.video => l10n.video(count),
+    FladderItemType.movie => l10n.mediaTypeMovie(count),
+    FladderItemType.series => l10n.mediaTypeSeries(count),
+    FladderItemType.season => l10n.mediaTypeSeason(count),
+    FladderItemType.episode => l10n.mediaTypeEpisode(count),
+    FladderItemType.photo => l10n.mediaTypePhoto(count),
+    FladderItemType.person => l10n.mediaTypePerson(count),
+    FladderItemType.photoAlbum => l10n.mediaTypePhotoAlbum(count),
+    FladderItemType.folder => l10n.mediaTypeFolder(count),
+    FladderItemType.boxset => l10n.mediaTypeBoxset(count),
+    FladderItemType.playlist => l10n.mediaTypePlaylist(count),
+    FladderItemType.book => l10n.mediaTypeBook(count),
+    FladderItemType.tvchannel => l10n.mediaTypeTV(count),
+  };
 
   Set<BaseItemKind> get dtoKind => switch (this) {
-        FladderItemType.baseType => {BaseItemKind.userrootfolder},
-        FladderItemType.audio => {BaseItemKind.audio},
-        FladderItemType.collectionFolder => {BaseItemKind.collectionfolder},
-        FladderItemType.musicAlbum => {BaseItemKind.musicalbum},
-        FladderItemType.musicArtist => {BaseItemKind.musicartist},
-        FladderItemType.musicVideo => {BaseItemKind.musicvideo},
-        FladderItemType.video => {BaseItemKind.video},
-        FladderItemType.movie => {BaseItemKind.movie},
-        FladderItemType.series => {BaseItemKind.series},
-        FladderItemType.season => {BaseItemKind.season},
-        FladderItemType.episode => {BaseItemKind.episode},
-        FladderItemType.photo => {BaseItemKind.photo},
-        FladderItemType.person => {
-            BaseItemKind.person,
-            BaseItemKind.musicartist,
-          },
-        FladderItemType.photoAlbum => {BaseItemKind.photoalbum},
-        FladderItemType.folder => {BaseItemKind.folder},
-        FladderItemType.boxset => {BaseItemKind.boxset},
-        FladderItemType.playlist => {BaseItemKind.playlist},
-        FladderItemType.book => {BaseItemKind.book},
-        FladderItemType.tvchannel => {BaseItemKind.tvchannel},
-      };
+    FladderItemType.baseType => {BaseItemKind.userrootfolder},
+    FladderItemType.audio => {BaseItemKind.audio},
+    FladderItemType.collectionFolder => {BaseItemKind.collectionfolder},
+    FladderItemType.musicAlbum => {BaseItemKind.musicalbum},
+    FladderItemType.musicArtist => {BaseItemKind.musicartist},
+    FladderItemType.musicVideo => {BaseItemKind.musicvideo},
+    FladderItemType.video => {BaseItemKind.video},
+    FladderItemType.movie => {BaseItemKind.movie},
+    FladderItemType.series => {BaseItemKind.series},
+    FladderItemType.season => {BaseItemKind.season},
+    FladderItemType.episode => {BaseItemKind.episode},
+    FladderItemType.photo => {BaseItemKind.photo},
+    FladderItemType.person => {BaseItemKind.person, BaseItemKind.musicartist},
+    FladderItemType.photoAlbum => {BaseItemKind.photoalbum},
+    FladderItemType.folder => {BaseItemKind.folder},
+    FladderItemType.boxset => {BaseItemKind.boxset},
+    FladderItemType.playlist => {BaseItemKind.playlist},
+    FladderItemType.book => {BaseItemKind.book},
+    FladderItemType.tvchannel => {BaseItemKind.tvchannel},
+  };
 
   final IconData icon;
   final IconData selectedicon;
