@@ -52,6 +52,7 @@ final List<AutoRoute> homeRoutes = [
   AutoRoute(page: JellybotAdministrationRoute.page, path: 'jellybot-admin', children: _jellybotAdminChildren),
   AutoRoute(page: JellybotNotificationsRoute.page, path: 'jellybot-notifications'),
   AutoRoute(page: JellybotLiveTvChannelsRoute.page, path: 'jellybot-live-tv'),
+  AutoRoute(page: MyReviewsRoute.page, path: 'my-reviews'),
 ];
 
 final List<AutoRoute> _jellybotAdminChildren = [

@@ -12,6 +12,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
+import 'package:fladder/screens/reviews/review_button.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
 import 'package:fladder/screens/shared/media/chapter_row.dart';
@@ -118,6 +119,7 @@ class _ItemDetailScreenState extends ConsumerState<MovieDetailScreen> {
                       selectedIcon: IconsaxPlusBold.tick_circle,
                       icon: IconsaxPlusLinear.tick_circle,
                     ),
+                    ReviewButton(item: details),
                     SelectableIconButton(
                       refreshOnEnd: false,
                       onPressed: () async {

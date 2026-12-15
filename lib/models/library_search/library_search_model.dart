@@ -7,6 +7,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
+import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/library_search/library_search_status.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/util/list_extensions.dart';
@@ -67,7 +68,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
     bool differs<T>(Map<T, bool> a, Map<T, bool> c) =>
         !const SetEquality().equals(a.included.toSet(), c.included.toSet());
     final kinds = [
-      f.favourites != b.favourites || differs(f.itemFilters, b.itemFilters),
+      f.favourites != b.favourites || f.rated != b.rated || differs(f.itemFilters, b.itemFilters),
       differs(f.genres, b.genres),
       differs(f.years, b.years),
       differs(f.studios, b.studios),
@@ -77,6 +78,22 @@ extension LibrarySearchModelX on LibrarySearchModel {
       f.recursive != b.recursive || f.hideEmptyShows != b.hideEmptyShows || f.groupBy != b.groupBy,
     ];
     return kinds.where((changed) => changed).length;
+  }
+
+  /// The one movie or series library this screen pages through, where "Ma note" and the rated filters apply:
+  /// a library opened on its own or a global-search library tab. Null in Tout, folder/collection mode and group-by,
+  /// which page several sources at once.
+  ViewModel? get reviewLibrary {
+    if (folderOverwrite.isNotEmpty || filters.groupBy != GroupBy.none) {
+      return null;
+    }
+    final included = views.included.toList();
+    final view = views.hasEnabled
+        ? (included.length == 1 ? included.first : null)
+        : (typeTab.kind == SearchTabKind.library
+              ? videoLibraries.firstWhereOrNull((view) => view.id == typeTab.libraryId)
+              : null);
+    return const {CollectionType.movies, CollectionType.tvshows}.contains(view?.collectionType) ? view : null;
   }
 
   /// A load that ran with [loadedWith] must run again: the filters, query or tab changed while it was running.

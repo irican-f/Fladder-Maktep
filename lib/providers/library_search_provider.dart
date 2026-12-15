@@ -27,6 +27,7 @@ import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
+import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -403,6 +404,20 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     return response.body?.items?.map((e) => int.tryParse(e.name.toString())).whereType<int>().toList() ?? [];
   }
 
+  /// "Ma note" or a rated filter in a single library: the plugin's `/JellyMaktep/Items`, which takes the same
+  /// parameters plus the review ones; Jellyfin's `/Items` otherwise, or without the plugin.
+  Future<JellyService> _itemsService() async {
+    final filters = state.filters;
+    final byScore = filters.sortingOption == SortingOptions.myScore;
+    if (state.reviewLibrary == null || (!byScore && filters.rated == null)) {
+      return api;
+    }
+    if (await ref.read(myScoresProvider.future) == null) {
+      return api;
+    }
+    return ref.read(reviewItemsServiceProvider(filters.rated, byScore));
+  }
+
   Future<ServerQueryResult?> _loadLibrary({
     ViewModel? viewModel,
     bool? recursive,
@@ -414,7 +429,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     Set<FladderItemType>? types,
   }) async {
     final searchString = searchTerm ?? (state.filters.searchQuery.isNotEmpty ? state.filters.searchQuery : null);
-    final response = await api.itemsGet(
+    final response = await (await _itemsService()).itemsGet(
       parentId: viewModel?.id ?? id,
       searchTerm: searchString,
       genres: state.filters.genres.included,
@@ -523,6 +538,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   void setFavourites(bool? value) => state = state.copyWith(filters: state.filters.copyWith(favourites: value));
+  void setRated(bool? value) => state = state.copyWith(filters: state.filters.copyWith(rated: value));
   void toggleRecursive() =>
       state = state.copyWith(filters: state.filters.copyWith(recursive: state.filters.recursive == false));
   void toggleType(FladderItemType type) =>

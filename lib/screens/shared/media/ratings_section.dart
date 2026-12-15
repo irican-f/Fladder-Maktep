@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/mdb_rating.dart';
+import 'package:fladder/models/reviews/review_model.dart';
 import 'package:fladder/providers/moonbase_ratings_provider.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -170,6 +171,48 @@ class MainScorePrefix extends ConsumerWidget {
   }
 }
 
-/// Whether [subTitle] is a rating sort's line that shows a main score, which then takes the year's place.
-bool showsMainScore(WidgetRef ref, Widget? subTitle) =>
-    subTitle is MainScorePrefix && mainRating(watchItemRatings(ref, subTitle.item)) != null;
+/// Whether [subTitle] is a rating sort's line that shows a score, which then takes the year's place.
+bool showsMainScore(WidgetRef ref, Widget? subTitle) => switch (subTitle) {
+  MainScorePrefix(:final item) => mainRating(watchItemRatings(ref, item)) != null,
+  MyScoreLine() => true,
+  _ => false,
+};
+
+/// Under a poster in the "Ma note" sort: `★ 9 • [IMDb] 8.3`, my score then the main score with its logo, in the
+/// year's place. Only built for a rated title; an unrated one has no line and keeps its year.
+class MyScoreLine extends ConsumerWidget {
+  final ItemBaseModel item;
+  const MyScoreLine({required this.item, super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final score = item.myScore ?? 0;
+    final main = mainRating(watchItemRatings(ref, item));
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: myScoreLabel(score), style: const TextStyle(fontWeight: FontWeight.bold)),
+          if (main != null) const TextSpan(text: ' • '),
+          if (main != null) ...[
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: RatingLogo(rating: main, size: 14),
+              ),
+            ),
+            TextSpan(text: main.displayValue),
+          ],
+        ],
+      ),
+      semanticsLabel: myScoreLine(score, mainLabel: main?.label, mainValue: main?.displayValue),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+extension on ItemBaseModel {
+  /// My score from the item's own user data (the plugin mirrors it there), so posters need no cache.
+  int? get myScore => userData.rating?.round();
+}

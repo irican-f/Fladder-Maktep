@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/library_search/sort_direction_label.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
@@ -21,6 +23,9 @@ class SortMenu extends ConsumerWidget {
     final option = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.filters.sortingOption));
     final order = ref.watch(librarySearchProvider(uniqueKey).select((v) => v.filters.sortOrder));
     final notifier = ref.read(librarySearchProvider(uniqueKey).notifier);
+    // Ma note: single libraries with the JellyMaktep plugin only.
+    final myScore =
+        watchReviewsAvailable(ref) && ref.watch(librarySearchProvider(uniqueKey).select((v) => v.reviewLibrary != null));
     final l10n = context.localized;
     final direction = sortDirectionLabel(option, order, l10n);
     final flipped = order == SortingOrder.ascending ? SortingOrder.descending : SortingOrder.ascending;
@@ -83,6 +88,7 @@ class SortMenu extends ConsumerWidget {
             item(SortingOptions.datePlayed),
             item(SortingOptions.playCount),
             item(SortingOptions.favorite),
+            if (myScore) item(SortingOptions.myScore),
           ]),
           ItemActionDivider().toPopupMenuItem(),
           ...group(l10n.sortGroupOther, [

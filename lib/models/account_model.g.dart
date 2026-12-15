@@ -150,6 +150,7 @@ const _$SortingOptionsEnumMap = {
   SortingOptions.releaseDate: 'releaseDate',
   SortingOptions.runTime: 'runTime',
   SortingOptions.random: 'random',
+  SortingOptions.myScore: 'myScore',
 };
 
 const _$SortingOrderEnumMap = {

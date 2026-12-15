@@ -73,6 +73,7 @@ _LibraryFilterModel _$LibraryFilterModelFromJson(Map<String, dynamic> json) =>
           $enumDecodeNullable(_$SortingOrderEnumMap, json['sortOrder']) ??
           SortingOrder.ascending,
       favourites: json['favourites'] as bool?,
+      rated: json['rated'] as bool?,
       hideEmptyShows: json['hideEmptyShows'] as bool? ?? true,
       recursive: json['recursive'] as bool? ?? false,
       groupBy:
@@ -98,6 +99,7 @@ Map<String, dynamic> _$LibraryFilterModelToJson(_LibraryFilterModel instance) =>
       'sortingOption': _$SortingOptionsEnumMap[instance.sortingOption]!,
       'sortOrder': _$SortingOrderEnumMap[instance.sortOrder]!,
       'favourites': instance.favourites,
+      'rated': instance.rated,
       'hideEmptyShows': instance.hideEmptyShows,
       'recursive': instance.recursive,
       'groupBy': _$GroupByEnumMap[instance.groupBy]!,
@@ -153,6 +155,7 @@ const _$SortingOptionsEnumMap = {
   SortingOptions.releaseDate: 'releaseDate',
   SortingOptions.runTime: 'runTime',
   SortingOptions.random: 'random',
+  SortingOptions.myScore: 'myScore',
 };
 
 const _$SortingOrderEnumMap = {

@@ -18,7 +18,10 @@ enum SortingOptions {
   playCount([ItemSortBy.playcount]),
   releaseDate([ItemSortBy.productionyear, ItemSortBy.premieredate]),
   runTime([ItemSortBy.runtime]),
-  random([ItemSortBy.random]);
+  random([ItemSortBy.random]),
+
+  /// My JellyMaktep score: no server sort, the library search loads rated titles itself (single libraries only).
+  myScore([]);
 
   const SortingOptions(this.value);
   final List<ItemSortBy> value;
@@ -39,6 +42,7 @@ enum SortingOptions {
     releaseDate => context.localized.releaseDate,
     runTime => context.localized.runTime,
     random => context.localized.random,
+    myScore => context.localized.sortMyScore,
   };
 }
 

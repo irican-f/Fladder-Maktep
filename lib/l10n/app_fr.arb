@@ -2886,5 +2886,18 @@
     "ratingsCritics": "Critiques",
     "ratingsAudience": "Public",
     "ratingsUsers": "Utilisateurs",
-    "ratingsVotes": "{count} votes"
+    "ratingsVotes": "{count} votes",
+    "reviewRate": "Noter",
+    "reviewYourScore": "Ta note",
+    "reviewPrivate": "visible seulement par toi",
+    "myReviews": "Mes critiques",
+    "sortMyScore": "Ma note",
+    "filterRatedByMe": "Notés par moi",
+    "filterNotRatedYet": "Pas encore notés",
+    "reviewOrderRecent": "Récentes",
+    "reviewOrderBest": "Meilleures notes",
+    "reviewNoComment": "Pas de commentaire",
+    "reviewSaved": "Note enregistrée",
+    "reviewDeleted": "Note supprimée",
+    "reviewsEmpty": "Aucune critique pour l'instant"
 }

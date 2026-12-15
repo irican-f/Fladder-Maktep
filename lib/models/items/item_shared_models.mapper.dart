@@ -69,6 +69,12 @@ class UserDataMapper extends ClassMapperBase<UserData> {
     opt: true,
     def: false,
   );
+  static double? _$rating(UserData v) => v.rating;
+  static const Field<UserData, double> _f$rating = Field(
+    'rating',
+    _$rating,
+    opt: true,
+  );
 
   @override
   final MappableFields<UserData> fields = const {
@@ -79,6 +85,7 @@ class UserDataMapper extends ClassMapperBase<UserData> {
     #progress: _f$progress,
     #lastPlayed: _f$lastPlayed,
     #played: _f$played,
+    #rating: _f$rating,
   };
   @override
   final bool ignoreNull = true;
@@ -92,6 +99,7 @@ class UserDataMapper extends ClassMapperBase<UserData> {
       progress: data.dec(_f$progress),
       lastPlayed: data.dec(_f$lastPlayed),
       played: data.dec(_f$played),
+      rating: data.dec(_f$rating),
     );
   }
 
@@ -143,6 +151,7 @@ abstract class UserDataCopyWith<$R, $In extends UserData, $Out>
     double? progress,
     DateTime? lastPlayed,
     bool? played,
+    double? rating,
   });
   UserDataCopyWith<$R2, $In, $Out2> $chain<$R2, $Out2>(Then<$Out2, $R2> t);
 }
@@ -164,6 +173,7 @@ class _UserDataCopyWithImpl<$R, $Out>
     double? progress,
     Object? lastPlayed = $none,
     bool? played,
+    Object? rating = $none,
   }) => $apply(
     FieldCopyWithData({
       if (isFavourite != null) #isFavourite: isFavourite,
@@ -174,6 +184,7 @@ class _UserDataCopyWithImpl<$R, $Out>
       if (progress != null) #progress: progress,
       if (lastPlayed != $none) #lastPlayed: lastPlayed,
       if (played != null) #played: played,
+      if (rating != $none) #rating: rating,
     }),
   );
   @override
@@ -191,6 +202,7 @@ class _UserDataCopyWithImpl<$R, $Out>
     progress: data.get(#progress, or: $value.progress),
     lastPlayed: data.get(#lastPlayed, or: $value.lastPlayed),
     played: data.get(#played, or: $value.played),
+    rating: data.get(#rating, or: $value.rating),
   );
 
   @override

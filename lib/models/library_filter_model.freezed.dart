@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LibraryFilterModel implements DiagnosticableTreeMixin {
 
- String get searchQuery; Map<String, bool> get genres; Map<ItemFilter, bool> get itemFilters;@StudioEncoder() Map<Studio, bool> get studios; Map<String, bool> get tags; Map<int, bool> get years; Map<String, bool> get officialRatings; Map<FladderItemType, bool> get types; SortingOptions get sortingOption; SortingOrder get sortOrder; bool? get favourites; bool get hideEmptyShows; bool? get recursive; GroupBy get groupBy; bool get isDefault;
+ String get searchQuery; Map<String, bool> get genres; Map<ItemFilter, bool> get itemFilters;@StudioEncoder() Map<Studio, bool> get studios; Map<String, bool> get tags; Map<int, bool> get years; Map<String, bool> get officialRatings; Map<FladderItemType, bool> get types; SortingOptions get sortingOption; SortingOrder get sortOrder; bool? get favourites;/// Rated by me (JellyMaktep reviews): only rated, only not rated, or both (null).
+ bool? get rated; bool get hideEmptyShows; bool? get recursive; GroupBy get groupBy; bool get isDefault;
 /// Create a copy of LibraryFilterModel
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -31,7 +32,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
   final _this = this as LibraryFilterModel;
   properties
     ..add(DiagnosticsProperty('type', 'LibraryFilterModel'))
-    ..add(DiagnosticsProperty('searchQuery', _this.searchQuery))..add(DiagnosticsProperty('genres', _this.genres))..add(DiagnosticsProperty('itemFilters', _this.itemFilters))..add(DiagnosticsProperty('studios', _this.studios))..add(DiagnosticsProperty('tags', _this.tags))..add(DiagnosticsProperty('years', _this.years))..add(DiagnosticsProperty('officialRatings', _this.officialRatings))..add(DiagnosticsProperty('types', _this.types))..add(DiagnosticsProperty('sortingOption', _this.sortingOption))..add(DiagnosticsProperty('sortOrder', _this.sortOrder))..add(DiagnosticsProperty('favourites', _this.favourites))..add(DiagnosticsProperty('hideEmptyShows', _this.hideEmptyShows))..add(DiagnosticsProperty('recursive', _this.recursive))..add(DiagnosticsProperty('groupBy', _this.groupBy))..add(DiagnosticsProperty('isDefault', _this.isDefault));
+    ..add(DiagnosticsProperty('searchQuery', _this.searchQuery))..add(DiagnosticsProperty('genres', _this.genres))..add(DiagnosticsProperty('itemFilters', _this.itemFilters))..add(DiagnosticsProperty('studios', _this.studios))..add(DiagnosticsProperty('tags', _this.tags))..add(DiagnosticsProperty('years', _this.years))..add(DiagnosticsProperty('officialRatings', _this.officialRatings))..add(DiagnosticsProperty('types', _this.types))..add(DiagnosticsProperty('sortingOption', _this.sortingOption))..add(DiagnosticsProperty('sortOrder', _this.sortOrder))..add(DiagnosticsProperty('favourites', _this.favourites))..add(DiagnosticsProperty('rated', _this.rated))..add(DiagnosticsProperty('hideEmptyShows', _this.hideEmptyShows))..add(DiagnosticsProperty('recursive', _this.recursive))..add(DiagnosticsProperty('groupBy', _this.groupBy))..add(DiagnosticsProperty('isDefault', _this.isDefault));
 }
 
 
@@ -39,7 +40,7 @@ void debugFillProperties(DiagnosticPropertiesBuilder properties) {
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
   final _this = this as LibraryFilterModel;
-  return 'LibraryFilterModel(searchQuery: ${_this.searchQuery}, genres: ${_this.genres}, itemFilters: ${_this.itemFilters}, studios: ${_this.studios}, tags: ${_this.tags}, years: ${_this.years}, officialRatings: ${_this.officialRatings}, types: ${_this.types}, sortingOption: ${_this.sortingOption}, sortOrder: ${_this.sortOrder}, favourites: ${_this.favourites}, hideEmptyShows: ${_this.hideEmptyShows}, recursive: ${_this.recursive}, groupBy: ${_this.groupBy}, isDefault: ${_this.isDefault})';
+  return 'LibraryFilterModel(searchQuery: ${_this.searchQuery}, genres: ${_this.genres}, itemFilters: ${_this.itemFilters}, studios: ${_this.studios}, tags: ${_this.tags}, years: ${_this.years}, officialRatings: ${_this.officialRatings}, types: ${_this.types}, sortingOption: ${_this.sortingOption}, sortOrder: ${_this.sortOrder}, favourites: ${_this.favourites}, rated: ${_this.rated}, hideEmptyShows: ${_this.hideEmptyShows}, recursive: ${_this.recursive}, groupBy: ${_this.groupBy}, isDefault: ${_this.isDefault})';
 }
 
 
@@ -50,7 +51,7 @@ abstract mixin class $LibraryFilterModelCopyWith<$Res>  {
   factory $LibraryFilterModelCopyWith(LibraryFilterModel value, $Res Function(LibraryFilterModel) _then) = _$LibraryFilterModelCopyWithImpl;
 @useResult
 $Res call({
- String searchQuery, Map<String, bool> genres, Map<ItemFilter, bool> itemFilters,@StudioEncoder() Map<Studio, bool> studios, Map<String, bool> tags, Map<int, bool> years, Map<String, bool> officialRatings, Map<FladderItemType, bool> types, SortingOptions sortingOption, SortingOrder sortOrder, bool? favourites, bool hideEmptyShows, bool? recursive, GroupBy groupBy, bool isDefault
+ String searchQuery, Map<String, bool> genres, Map<ItemFilter, bool> itemFilters,@StudioEncoder() Map<Studio, bool> studios, Map<String, bool> tags, Map<int, bool> years, Map<String, bool> officialRatings, Map<FladderItemType, bool> types, SortingOptions sortingOption, SortingOrder sortOrder, bool? favourites, bool? rated, bool hideEmptyShows, bool? recursive, GroupBy groupBy, bool isDefault
 });
 
 
@@ -67,7 +68,7 @@ class _$LibraryFilterModelCopyWithImpl<$Res>
 
 /// Create a copy of LibraryFilterModel
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? searchQuery = null,Object? genres = null,Object? itemFilters = null,Object? studios = null,Object? tags = null,Object? years = null,Object? officialRatings = null,Object? types = null,Object? sortingOption = null,Object? sortOrder = null,Object? favourites = freezed,Object? hideEmptyShows = null,Object? recursive = freezed,Object? groupBy = null,Object? isDefault = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? searchQuery = null,Object? genres = null,Object? itemFilters = null,Object? studios = null,Object? tags = null,Object? years = null,Object? officialRatings = null,Object? types = null,Object? sortingOption = null,Object? sortOrder = null,Object? favourites = freezed,Object? rated = freezed,Object? hideEmptyShows = null,Object? recursive = freezed,Object? groupBy = null,Object? isDefault = null,}) {
   return _then(LibraryFilterModel(
 searchQuery: null == searchQuery ? _self.searchQuery : searchQuery // ignore: cast_nullable_to_non_nullable
 as String,genres: null == genres ? _self.genres : genres // ignore: cast_nullable_to_non_nullable
@@ -80,6 +81,7 @@ as Map<String, bool>,types: null == types ? _self.types : types // ignore: cast_
 as Map<FladderItemType, bool>,sortingOption: null == sortingOption ? _self.sortingOption : sortingOption // ignore: cast_nullable_to_non_nullable
 as SortingOptions,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
 as SortingOrder,favourites: freezed == favourites ? _self.favourites : favourites // ignore: cast_nullable_to_non_nullable
+as bool?,rated: freezed == rated ? _self.rated : rated // ignore: cast_nullable_to_non_nullable
 as bool?,hideEmptyShows: null == hideEmptyShows ? _self.hideEmptyShows : hideEmptyShows // ignore: cast_nullable_to_non_nullable
 as bool,recursive: freezed == recursive ? _self.recursive : recursive // ignore: cast_nullable_to_non_nullable
 as bool?,groupBy: null == groupBy ? _self.groupBy : groupBy // ignore: cast_nullable_to_non_nullable
@@ -169,10 +171,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String searchQuery,  Map<String, bool> genres,  Map<ItemFilter, bool> itemFilters, @StudioEncoder()  Map<Studio, bool> studios,  Map<String, bool> tags,  Map<int, bool> years,  Map<String, bool> officialRatings,  Map<FladderItemType, bool> types,  SortingOptions sortingOption,  SortingOrder sortOrder,  bool? favourites,  bool hideEmptyShows,  bool? recursive,  GroupBy groupBy,  bool isDefault)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String searchQuery,  Map<String, bool> genres,  Map<ItemFilter, bool> itemFilters, @StudioEncoder()  Map<Studio, bool> studios,  Map<String, bool> tags,  Map<int, bool> years,  Map<String, bool> officialRatings,  Map<FladderItemType, bool> types,  SortingOptions sortingOption,  SortingOrder sortOrder,  bool? favourites,  bool? rated,  bool hideEmptyShows,  bool? recursive,  GroupBy groupBy,  bool isDefault)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LibraryFilterModel() when $default != null:
-return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_that.tags,_that.years,_that.officialRatings,_that.types,_that.sortingOption,_that.sortOrder,_that.favourites,_that.hideEmptyShows,_that.recursive,_that.groupBy,_that.isDefault);case _:
+return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_that.tags,_that.years,_that.officialRatings,_that.types,_that.sortingOption,_that.sortOrder,_that.favourites,_that.rated,_that.hideEmptyShows,_that.recursive,_that.groupBy,_that.isDefault);case _:
   return orElse();
 
 }
@@ -190,10 +192,10 @@ return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String searchQuery,  Map<String, bool> genres,  Map<ItemFilter, bool> itemFilters, @StudioEncoder()  Map<Studio, bool> studios,  Map<String, bool> tags,  Map<int, bool> years,  Map<String, bool> officialRatings,  Map<FladderItemType, bool> types,  SortingOptions sortingOption,  SortingOrder sortOrder,  bool? favourites,  bool hideEmptyShows,  bool? recursive,  GroupBy groupBy,  bool isDefault)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String searchQuery,  Map<String, bool> genres,  Map<ItemFilter, bool> itemFilters, @StudioEncoder()  Map<Studio, bool> studios,  Map<String, bool> tags,  Map<int, bool> years,  Map<String, bool> officialRatings,  Map<FladderItemType, bool> types,  SortingOptions sortingOption,  SortingOrder sortOrder,  bool? favourites,  bool? rated,  bool hideEmptyShows,  bool? recursive,  GroupBy groupBy,  bool isDefault)  $default,) {final _that = this;
 switch (_that) {
 case _LibraryFilterModel():
-return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_that.tags,_that.years,_that.officialRatings,_that.types,_that.sortingOption,_that.sortOrder,_that.favourites,_that.hideEmptyShows,_that.recursive,_that.groupBy,_that.isDefault);case _:
+return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_that.tags,_that.years,_that.officialRatings,_that.types,_that.sortingOption,_that.sortOrder,_that.favourites,_that.rated,_that.hideEmptyShows,_that.recursive,_that.groupBy,_that.isDefault);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -210,10 +212,10 @@ return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String searchQuery,  Map<String, bool> genres,  Map<ItemFilter, bool> itemFilters, @StudioEncoder()  Map<Studio, bool> studios,  Map<String, bool> tags,  Map<int, bool> years,  Map<String, bool> officialRatings,  Map<FladderItemType, bool> types,  SortingOptions sortingOption,  SortingOrder sortOrder,  bool? favourites,  bool hideEmptyShows,  bool? recursive,  GroupBy groupBy,  bool isDefault)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String searchQuery,  Map<String, bool> genres,  Map<ItemFilter, bool> itemFilters, @StudioEncoder()  Map<Studio, bool> studios,  Map<String, bool> tags,  Map<int, bool> years,  Map<String, bool> officialRatings,  Map<FladderItemType, bool> types,  SortingOptions sortingOption,  SortingOrder sortOrder,  bool? favourites,  bool? rated,  bool hideEmptyShows,  bool? recursive,  GroupBy groupBy,  bool isDefault)?  $default,) {final _that = this;
 switch (_that) {
 case _LibraryFilterModel() when $default != null:
-return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_that.tags,_that.years,_that.officialRatings,_that.types,_that.sortingOption,_that.sortOrder,_that.favourites,_that.hideEmptyShows,_that.recursive,_that.groupBy,_that.isDefault);case _:
+return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_that.tags,_that.years,_that.officialRatings,_that.types,_that.sortingOption,_that.sortOrder,_that.favourites,_that.rated,_that.hideEmptyShows,_that.recursive,_that.groupBy,_that.isDefault);case _:
   return null;
 
 }
@@ -225,7 +227,7 @@ return $default(_that.searchQuery,_that.genres,_that.itemFilters,_that.studios,_
 @JsonSerializable()
 
 class _LibraryFilterModel extends LibraryFilterModel with DiagnosticableTreeMixin {
-  const _LibraryFilterModel({this.searchQuery = "",  Map<String, bool> genres = const {},  Map<ItemFilter, bool> itemFilters = const {ItemFilter.isplayed : false, ItemFilter.isunplayed : false, ItemFilter.isresumable : false}, @StudioEncoder()  Map<Studio, bool> studios = const {},  Map<String, bool> tags = const {},  Map<int, bool> years = const {},  Map<String, bool> officialRatings = const {},  Map<FladderItemType, bool> types = const {FladderItemType.audio : false, FladderItemType.boxset : false, FladderItemType.book : false, FladderItemType.collectionFolder : false, FladderItemType.episode : false, FladderItemType.folder : false, FladderItemType.movie : false, FladderItemType.musicAlbum : false, FladderItemType.musicVideo : false, FladderItemType.photo : false, FladderItemType.person : false, FladderItemType.photoAlbum : false, FladderItemType.series : false, FladderItemType.video : false}, this.sortingOption = SortingOptions.sortName, this.sortOrder = SortingOrder.ascending, this.favourites, this.hideEmptyShows = true, this.recursive = false, this.groupBy = GroupBy.none, this.isDefault = false}): _genres = genres,_itemFilters = itemFilters,_studios = studios,_tags = tags,_years = years,_officialRatings = officialRatings,_types = types,super._();
+  const _LibraryFilterModel({this.searchQuery = "",  Map<String, bool> genres = const {},  Map<ItemFilter, bool> itemFilters = const {ItemFilter.isplayed : false, ItemFilter.isunplayed : false, ItemFilter.isresumable : false}, @StudioEncoder()  Map<Studio, bool> studios = const {},  Map<String, bool> tags = const {},  Map<int, bool> years = const {},  Map<String, bool> officialRatings = const {},  Map<FladderItemType, bool> types = const {FladderItemType.audio : false, FladderItemType.boxset : false, FladderItemType.book : false, FladderItemType.collectionFolder : false, FladderItemType.episode : false, FladderItemType.folder : false, FladderItemType.movie : false, FladderItemType.musicAlbum : false, FladderItemType.musicVideo : false, FladderItemType.photo : false, FladderItemType.person : false, FladderItemType.photoAlbum : false, FladderItemType.series : false, FladderItemType.video : false}, this.sortingOption = SortingOptions.sortName, this.sortOrder = SortingOrder.ascending, this.favourites, this.rated, this.hideEmptyShows = true, this.recursive = false, this.groupBy = GroupBy.none, this.isDefault = false}): _genres = genres,_itemFilters = itemFilters,_studios = studios,_tags = tags,_years = years,_officialRatings = officialRatings,_types = types,super._();
   factory _LibraryFilterModel.fromJson(Map<String, dynamic> json) => _$LibraryFilterModelFromJson(json);
 
 @override@JsonKey() final  String searchQuery;
@@ -281,6 +283,8 @@ class _LibraryFilterModel extends LibraryFilterModel with DiagnosticableTreeMixi
 @override@JsonKey() final  SortingOptions sortingOption;
 @override@JsonKey() final  SortingOrder sortOrder;
 @override final  bool? favourites;
+/// Rated by me (JellyMaktep reviews): only rated, only not rated, or both (null).
+@override final  bool? rated;
 @override@JsonKey() final  bool hideEmptyShows;
 @override@JsonKey() final  bool? recursive;
 @override@JsonKey() final  GroupBy groupBy;
@@ -300,14 +304,14 @@ Map<String, dynamic> toJson() {
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     properties
     ..add(DiagnosticsProperty('type', 'LibraryFilterModel'))
-    ..add(DiagnosticsProperty('searchQuery', searchQuery))..add(DiagnosticsProperty('genres', genres))..add(DiagnosticsProperty('itemFilters', itemFilters))..add(DiagnosticsProperty('studios', studios))..add(DiagnosticsProperty('tags', tags))..add(DiagnosticsProperty('years', years))..add(DiagnosticsProperty('officialRatings', officialRatings))..add(DiagnosticsProperty('types', types))..add(DiagnosticsProperty('sortingOption', sortingOption))..add(DiagnosticsProperty('sortOrder', sortOrder))..add(DiagnosticsProperty('favourites', favourites))..add(DiagnosticsProperty('hideEmptyShows', hideEmptyShows))..add(DiagnosticsProperty('recursive', recursive))..add(DiagnosticsProperty('groupBy', groupBy))..add(DiagnosticsProperty('isDefault', isDefault));
+    ..add(DiagnosticsProperty('searchQuery', searchQuery))..add(DiagnosticsProperty('genres', genres))..add(DiagnosticsProperty('itemFilters', itemFilters))..add(DiagnosticsProperty('studios', studios))..add(DiagnosticsProperty('tags', tags))..add(DiagnosticsProperty('years', years))..add(DiagnosticsProperty('officialRatings', officialRatings))..add(DiagnosticsProperty('types', types))..add(DiagnosticsProperty('sortingOption', sortingOption))..add(DiagnosticsProperty('sortOrder', sortOrder))..add(DiagnosticsProperty('favourites', favourites))..add(DiagnosticsProperty('rated', rated))..add(DiagnosticsProperty('hideEmptyShows', hideEmptyShows))..add(DiagnosticsProperty('recursive', recursive))..add(DiagnosticsProperty('groupBy', groupBy))..add(DiagnosticsProperty('isDefault', isDefault));
 }
 
 
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-    return 'LibraryFilterModel(searchQuery: $searchQuery, genres: $genres, itemFilters: $itemFilters, studios: $studios, tags: $tags, years: $years, officialRatings: $officialRatings, types: $types, sortingOption: $sortingOption, sortOrder: $sortOrder, favourites: $favourites, hideEmptyShows: $hideEmptyShows, recursive: $recursive, groupBy: $groupBy, isDefault: $isDefault)';
+    return 'LibraryFilterModel(searchQuery: $searchQuery, genres: $genres, itemFilters: $itemFilters, studios: $studios, tags: $tags, years: $years, officialRatings: $officialRatings, types: $types, sortingOption: $sortingOption, sortOrder: $sortOrder, favourites: $favourites, rated: $rated, hideEmptyShows: $hideEmptyShows, recursive: $recursive, groupBy: $groupBy, isDefault: $isDefault)';
 }
 
 
@@ -318,7 +322,7 @@ abstract mixin class _$LibraryFilterModelCopyWith<$Res> implements $LibraryFilte
   factory _$LibraryFilterModelCopyWith(_LibraryFilterModel value, $Res Function(_LibraryFilterModel) _then) = __$LibraryFilterModelCopyWithImpl;
 @override @useResult
 $Res call({
- String searchQuery, Map<String, bool> genres, Map<ItemFilter, bool> itemFilters,@StudioEncoder() Map<Studio, bool> studios, Map<String, bool> tags, Map<int, bool> years, Map<String, bool> officialRatings, Map<FladderItemType, bool> types, SortingOptions sortingOption, SortingOrder sortOrder, bool? favourites, bool hideEmptyShows, bool? recursive, GroupBy groupBy, bool isDefault
+ String searchQuery, Map<String, bool> genres, Map<ItemFilter, bool> itemFilters,@StudioEncoder() Map<Studio, bool> studios, Map<String, bool> tags, Map<int, bool> years, Map<String, bool> officialRatings, Map<FladderItemType, bool> types, SortingOptions sortingOption, SortingOrder sortOrder, bool? favourites, bool? rated, bool hideEmptyShows, bool? recursive, GroupBy groupBy, bool isDefault
 });
 
 
@@ -335,7 +339,7 @@ class __$LibraryFilterModelCopyWithImpl<$Res>
 
 /// Create a copy of LibraryFilterModel
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? searchQuery = null,Object? genres = null,Object? itemFilters = null,Object? studios = null,Object? tags = null,Object? years = null,Object? officialRatings = null,Object? types = null,Object? sortingOption = null,Object? sortOrder = null,Object? favourites = freezed,Object? hideEmptyShows = null,Object? recursive = freezed,Object? groupBy = null,Object? isDefault = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? searchQuery = null,Object? genres = null,Object? itemFilters = null,Object? studios = null,Object? tags = null,Object? years = null,Object? officialRatings = null,Object? types = null,Object? sortingOption = null,Object? sortOrder = null,Object? favourites = freezed,Object? rated = freezed,Object? hideEmptyShows = null,Object? recursive = freezed,Object? groupBy = null,Object? isDefault = null,}) {
   return _then(_LibraryFilterModel(
 searchQuery: null == searchQuery ? _self.searchQuery : searchQuery // ignore: cast_nullable_to_non_nullable
 as String,genres: null == genres ? _self._genres : genres // ignore: cast_nullable_to_non_nullable
@@ -348,6 +352,7 @@ as Map<String, bool>,types: null == types ? _self._types : types // ignore: cast
 as Map<FladderItemType, bool>,sortingOption: null == sortingOption ? _self.sortingOption : sortingOption // ignore: cast_nullable_to_non_nullable
 as SortingOptions,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
 as SortingOrder,favourites: freezed == favourites ? _self.favourites : favourites // ignore: cast_nullable_to_non_nullable
+as bool?,rated: freezed == rated ? _self.rated : rated // ignore: cast_nullable_to_non_nullable
 as bool?,hideEmptyShows: null == hideEmptyShows ? _self.hideEmptyShows : hideEmptyShows // ignore: cast_nullable_to_non_nullable
 as bool,recursive: freezed == recursive ? _self.recursive : recursive // ignore: cast_nullable_to_non_nullable
 as bool?,groupBy: null == groupBy ? _self.groupBy : groupBy // ignore: cast_nullable_to_non_nullable

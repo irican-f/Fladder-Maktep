@@ -16,6 +16,7 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_subscription_bell.dart';
+import 'package:fladder/screens/reviews/review_button.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
@@ -123,6 +124,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                       selectedIcon: IconsaxPlusBold.tick_circle,
                       icon: IconsaxPlusLinear.tick_circle,
                     ),
+                    ReviewButton(item: details),
                     JellybotSubscriptionBell(seriesId: details.id),
                     SelectableIconButton(
                       onPressed: () {

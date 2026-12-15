@@ -23,6 +23,9 @@ class UserData with UserDataMappable {
   final double progress;
   final bool played;
   final DateTime? lastPlayed;
+
+  /// The user's 1-10 score (the JellyMaktep plugin mirrors reviews here).
+  final double? rating;
   const UserData({
     this.isFavourite = false,
     this.playCount = 0,
@@ -31,6 +34,7 @@ class UserData with UserDataMappable {
     this.progress = 0,
     this.lastPlayed,
     this.played = false,
+    this.rating,
   });
 
   factory UserData.fromDto(dto.UserItemDataDto? dto) {
@@ -45,6 +49,7 @@ class UserData with UserDataMappable {
       unPlayedItemCount: dto.unplayedItemCount ?? 0,
       lastPlayed: dto.lastPlayedDate,
       progress: dto.playedPercentage ?? 0,
+      rating: dto.rating,
     );
   }
 
@@ -60,6 +65,7 @@ class UserData with UserDataMappable {
       unplayedItemCount: data.unPlayedItemCount,
       lastPlayedDate: data.lastPlayed,
       playedPercentage: data.progress,
+      rating: data.rating,
     );
   }
 

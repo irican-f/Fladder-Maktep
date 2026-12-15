@@ -48,6 +48,8 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
     @Default(SortingOptions.sortName) SortingOptions sortingOption,
     @Default(SortingOrder.ascending) SortingOrder sortOrder,
     bool? favourites,
+    /// Rated by me (JellyMaktep reviews): only rated, only not rated, or both (null).
+    bool? rated,
     @Default(true) bool hideEmptyShows,
     @Default(false) bool? recursive,
     @Default(GroupBy.none) GroupBy groupBy,
@@ -69,6 +71,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
       sortingOption: model.sortingOption,
       sortOrder: model.sortOrder,
       favourites: model.favourites,
+      rated: model.rated,
       hideEmptyShows: model.hideEmptyShows,
       recursive: model.recursive,
       groupBy: model.groupBy,
@@ -90,6 +93,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
         other.sortingOption == sortingOption &&
         other.sortOrder == sortOrder &&
         other.favourites == favourites &&
+        other.rated == rated &&
         other.recursive == recursive &&
         other.groupBy == groupBy &&
         other.hideEmptyShows == hideEmptyShows &&
@@ -108,6 +112,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
         sortingOption.hashCode ^
         sortOrder.hashCode ^
         favourites.hashCode ^
+        rated.hashCode ^
         recursive.hashCode ^
         groupBy.hashCode ^
         hideEmptyShows.hashCode;

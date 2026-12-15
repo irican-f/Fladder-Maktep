@@ -91,10 +91,15 @@ class ItemBaseModel with ItemBaseModelMappable {
         Text(overview.parentalRating?.toString() ?? "--"),
       ],
     ),
+    // No score: no line, so the poster keeps its year under the title like the Name sort.
+    SortingOptions.communityRating || SortingOptions.criticRating
+        when overview.communityRating == null && overview.criticRating == null =>
+      null,
     SortingOptions.communityRating =>
       MainScorePrefix(item: this, criticsFirst: false, child: _ratingsSubtitle(criticsFirst: false)),
     SortingOptions.criticRating =>
       MainScorePrefix(item: this, criticsFirst: true, child: _ratingsSubtitle(criticsFirst: true)),
+    SortingOptions.myScore when userData.rating != null => MyScoreLine(item: this),
     _ => null,
   };
 
@@ -128,9 +133,6 @@ class ItemBaseModel with ItemBaseModelMappable {
             ],
           );
     final parts = (criticsFirst ? [criticsPart, communityPart] : [communityPart, criticsPart]).nonNulls.toList();
-    if (parts.isEmpty) {
-      return const Text("--");
-    }
     // Wrap, not Row: on a narrow poster the second score goes to the next line instead of overflowing.
     return Wrap(spacing: 10, runSpacing: 2, children: parts);
   }

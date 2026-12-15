@@ -7,6 +7,7 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/library_search_provider.dart';
+import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_filter_dialogs.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -129,6 +130,13 @@ class _FilterPanelBody extends ConsumerWidget {
               itemFilterChip(ItemFilter.isplayed, l10n.filterWatched),
               itemFilterChip(ItemFilter.isunplayed, l10n.filterUnwatched),
               itemFilterChip(ItemFilter.isresumable, l10n.filterInProgress),
+              if (watchReviewsAvailable(ref) && model.reviewLibrary != null)
+                for (final (value, label) in [(true, l10n.filterRatedByMe), (false, l10n.filterNotRatedYet)])
+                  FilterChip(
+                    label: Text(label),
+                    selected: filters.rated == value,
+                    onSelected: (on) => notifier.setRated(on ? value : null),
+                  ),
             ],
           ),
           if (filters.genres.isNotEmpty)

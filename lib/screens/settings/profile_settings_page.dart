@@ -123,7 +123,8 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
             label: Text(l10n.defaultSort),
             current: sortOption.label(context),
             itemBuilder: (context) => [
-              for (final option in SortingOptions.values)
+              // Ma note only works in a single library with the plugin: not a default for every search.
+              for (final option in SortingOptions.values.where((option) => option != SortingOptions.myScore))
                 ItemActionButton(
                   selected: option == sortOption,
                   label: Text(option.label(context)),

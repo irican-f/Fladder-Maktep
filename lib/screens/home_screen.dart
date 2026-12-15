@@ -10,6 +10,7 @@ import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
+import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
@@ -32,6 +33,7 @@ enum HomeTabs {
   favorites,
   sync,
   jellybot,
+  myReviews,
   jellybotLiveTv;
 
   const HomeTabs();
@@ -41,6 +43,7 @@ enum HomeTabs {
     HomeTabs.favorites => IconsaxPlusLinear.heart,
     HomeTabs.sync => IconsaxPlusLinear.cloud,
     HomeTabs.jellybot => IconsaxPlusLinear.import_3,
+    HomeTabs.myReviews => IconsaxPlusLinear.star_1,
     HomeTabs.jellybotLiveTv => IconsaxPlusLinear.monitor,
   };
 
@@ -49,6 +52,7 @@ enum HomeTabs {
     HomeTabs.favorites => IconsaxPlusBold.heart,
     HomeTabs.sync => IconsaxPlusBold.cloud,
     HomeTabs.jellybot => IconsaxPlusBold.import_3,
+    HomeTabs.myReviews => IconsaxPlusBold.star_1,
     HomeTabs.jellybotLiveTv => IconsaxPlusBold.monitor,
   };
 
@@ -57,6 +61,7 @@ enum HomeTabs {
     HomeTabs.favorites => const FavouritesRoute(),
     HomeTabs.sync => const SyncedRoute(),
     HomeTabs.jellybot => const JellybotRoute(),
+    HomeTabs.myReviews => const MyReviewsRoute(),
     HomeTabs.jellybotLiveTv => const JellybotLiveTvChannelsRoute(),
   };
 
@@ -73,6 +78,7 @@ enum HomeTabs {
     HomeTabs.favorites => context.localized.favorites,
     HomeTabs.sync => context.localized.sync,
     HomeTabs.jellybot => context.localized.jellybot,
+    HomeTabs.myReviews => context.localized.myReviews,
     HomeTabs.jellybotLiveTv => context.localized.liveTv,
   };
 }
@@ -188,6 +194,17 @@ class HomeScreen extends ConsumerWidget {
                   icon: _JellybotTabIcon(e.icon),
                   selectedIcon: _JellybotTabIcon(e.selectedIcon),
                   route: const JellybotRoute(),
+                  action: () => e.navigate(context),
+                );
+              }
+            case HomeTabs.myReviews:
+              // Only with the JellyMaktep plugin; independent of JellyBot.
+              if (watchReviewsAvailable(ref)) {
+                return DestinationModel(
+                  label: e.label(context),
+                  icon: Icon(e.icon),
+                  selectedIcon: Icon(e.selectedIcon),
+                  route: e.route,
                   action: () => e.navigate(context),
                 );
               }
