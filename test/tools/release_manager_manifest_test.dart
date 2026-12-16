@@ -22,6 +22,19 @@ void main() {
       expect(m['latest'], '0.10.4');
     });
 
+    test('a rerun for other platforms keeps the earlier downloads', () {
+      final m = emptyManifest();
+      upsertRelease(m, _release('0.13.0'), maxReleases: 10);
+      upsertRelease(m, {
+        ..._release('0.13.0'),
+        'downloads': {'tizen': 'https://x/t.wgt'},
+        'sha256': {'tizen': 'def'},
+      }, maxReleases: 10);
+      final release = (m['releases'] as List).single as Map;
+      expect((release['downloads'] as Map).keys, containsAll(['android', 'tizen']));
+      expect(release['sha256'], {'android': 'abc', 'tizen': 'def'});
+    });
+
     test('replaces an existing entry with the same version', () {
       final m = emptyManifest();
       upsertRelease(m, _release('0.10.4', changelog: 'first'), maxReleases: 10);
@@ -58,11 +71,7 @@ void main() {
 
     test('preserves arbitrary unknown fields on a release', () {
       final m = emptyManifest();
-      (m['releases'] as List).add({
-        'version': '0.10.4',
-        'futureField': 'preserved',
-        'downloads': {},
-      });
+      (m['releases'] as List).add({'version': '0.10.4', 'futureField': 'preserved', 'downloads': {}});
       upsertRelease(m, _release('0.10.4', changelog: 'updated'), maxReleases: 10);
       final entry = (m['releases'] as List).first as Map;
       expect(entry['futureField'], isNull, reason: 'replacement is full overwrite for the matching version');
@@ -86,11 +95,7 @@ Map<String, dynamic> _release(String version, {String changelog = ''}) {
     'version': version,
     'publishedAt': '2026-05-09T10:00:00.000Z',
     'changelog': changelog,
-    'downloads': {
-      'android': 'https://x/$version/Fladder-Android.apk',
-    },
-    'sha256': {
-      'android': 'abc',
-    },
+    'downloads': {'android': 'https://x/$version/Fladder-Android.apk'},
+    'sha256': {'android': 'abc'},
   };
 }

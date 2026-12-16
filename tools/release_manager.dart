@@ -57,6 +57,13 @@ void upsertRelease(Map<String, dynamic> manifest, Map<String, dynamic> release, 
   final version = release['version'] as String;
   final list = (manifest['releases'] as List).cast<Map<String, dynamic>>();
 
+  // A rerun for some platforms (e.g. --platforms tv) keeps the downloads the earlier run published.
+  final previous = list.where((r) => r['version'] == version).firstOrNull;
+  if (previous != null) {
+    for (final key in ['downloads', 'sha256', 'size']) {
+      release[key] = {...?(previous[key] as Map?), ...?(release[key] as Map?)};
+    }
+  }
   list.removeWhere((r) => r['version'] == version);
   list.insert(0, release);
   list.sort((a, b) => compareSemverStrings(b['version'] as String, a['version'] as String));
