@@ -3776,7 +3776,7 @@
   "@extensionsDesc": {},
   "extensionsEmpty": "No plugins installed",
   "@extensionsEmpty": {},
-  "extensionOpen": "Open ↗",
+  "extensionOpen": "Open",
   "@extensionOpen": {},
   "extensionRestartNeeded": "Restart needed",
   "@extensionRestartNeeded": {},
@@ -3981,5 +3981,17 @@
   "clearRatingsFilters": "Clear filters",
   "@clearRatingsFilters": {},
   "ratingsLoadError": "Couldn't load the ratings.",
-  "@ratingsLoadError": {}
+  "@ratingsLoadError": {},
+  "changeProfilePicture": "Change",
+  "@changeProfilePicture": {
+    "description": "Button that picks a new profile picture"
+  },
+  "removeProfilePicture": "Remove",
+  "@removeProfilePicture": {
+    "description": "Button that deletes the profile picture"
+  },
+  "noUsersFound": "No users",
+  "@noUsersFound": {
+    "description": "Shown when the user search in the control panel matches nobody"
+  }
 }

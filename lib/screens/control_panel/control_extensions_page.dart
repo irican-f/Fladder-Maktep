@@ -81,14 +81,14 @@ class _PluginTile extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (onOpen != null)
-            TextButton(
-              onPressed: onOpen,
-              child: Text(
-                info.name?.toLowerCase() == 'jellymaktep'
-                    ? context.localized.settings
-                    : context.localized.extensionOpen,
-              ),
-            ),
+            info.name?.toLowerCase() == 'jellymaktep'
+                ? TextButton(onPressed: onOpen, child: Text(context.localized.settings))
+                : TextButton.icon(
+                    onPressed: onOpen,
+                    icon: const Icon(IconsaxPlusLinear.export_3, size: 18),
+                    iconAlignment: IconAlignment.end,
+                    label: Text(context.localized.extensionOpen),
+                  ),
           Switch(
             value: info.status != PluginStatus.disabled,
             onChanged: (value) async {

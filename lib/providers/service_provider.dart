@@ -813,7 +813,7 @@ class JellyService {
     final response = await api.usersPublicGet();
     return response.copyWith(
       body: response.body?.map((e) {
-        var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "");
+        var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "", tag: e.primaryImageTag);
         return AccountModel(
           name: e.name ?? "",
           credentials: credentials,
@@ -829,7 +829,7 @@ class JellyService {
     return api.usersGet().then(
       (response) => response.copyWith(
         body: response.body?.map((e) {
-          var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "");
+          var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(e.id ?? "", tag: e.primaryImageTag);
           return AccountModel(
             name: e.name ?? "",
             credentials: CredentialsModel.createNewCredentials(),

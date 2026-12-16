@@ -13,6 +13,7 @@ import 'package:fladder/screens/control_panel/control_user_edit/control_user_edi
 import 'package:fladder/screens/control_panel/control_user_edit/control_user_edit_password.dart';
 import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/screens/shared/user_avatar_editor.dart';
 import 'package:fladder/screens/shared/user_icon.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/filled_button_await.dart';
@@ -100,6 +101,16 @@ class _ControlUserEditPageState extends ConsumerState<ControlUserEditPage> {
                       icon: const Icon(IconsaxPlusBold.close_square),
                     )
                   ],
+                ),
+                const Divider(),
+                UserAvatarEditor(
+                  user: currentUser,
+                  onChanged: () async {
+                    await provider.fetchUsers();
+                    final users = ref.read(controlUsersProvider).users;
+                    final updated = users.firstWhereOrNull((u) => u.id == currentUser.id);
+                    if (updated != null) await provider.startEditingUser(updated);
+                  },
                 ),
                 const Divider(),
                 SegmentedButton(

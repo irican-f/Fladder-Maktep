@@ -2908,7 +2908,7 @@
     "extensions": "Extensions",
     "extensionsDesc": "Plugins installés sur le serveur",
     "extensionsEmpty": "Aucun plugin installé",
-    "extensionOpen": "Ouvrir ↗",
+    "extensionOpen": "Ouvrir",
     "extensionRestartNeeded": "Redémarrage requis",
     "serverMessages": "Messages",
     "serverMessagesEmpty": "Aucun message",
@@ -2991,5 +2991,8 @@
   "ratingsEmptyMe": "Tu n'as encore rien noté",
   "ratingsNoMatch": "Aucun titre ne correspond à ces filtres",
   "clearRatingsFilters": "Effacer les filtres",
-  "ratingsLoadError": "Impossible de charger les notes."
+  "ratingsLoadError": "Impossible de charger les notes.",
+  "changeProfilePicture": "Changer",
+  "removeProfilePicture": "Retirer",
+  "noUsersFound": "Aucun utilisateur"
 }

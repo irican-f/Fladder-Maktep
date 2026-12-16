@@ -56,7 +56,9 @@ class User extends _$User {
 
       final customConfig = await api.getCustomConfig();
 
-      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(response.body?.id ?? "");
+      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
+          response.body?.id ?? "",
+          tag: response.body?.primaryImageTag);
 
       final user = response.body;
       if (user == null) return null;

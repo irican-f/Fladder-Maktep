@@ -23,15 +23,26 @@ import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:fladder/widgets/shared/search_picker_field.dart';
 
 @RoutePage()
-class ControlUsersPage extends ConsumerWidget {
+class ControlUsersPage extends ConsumerStatefulWidget {
   const ControlUsersPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ControlUsersPage> createState() => _ControlUsersPageState();
+}
+
+class _ControlUsersPageState extends ConsumerState<ControlUsersPage> {
+  String query = '';
+
+  @override
+  Widget build(BuildContext context) {
     final currentUser = ref.watch(userProvider);
-    final users = ref.watch(controlUsersProvider.select((value) => value.users));
+    final allUsers = ref.watch(controlUsersProvider.select((value) => value.users));
+    final users = query.trim().isEmpty
+        ? allUsers
+        : matchOptions(allUsers, query, (user) => user.name, limit: allUsers.length);
     final provider = ref.read(controlUsersProvider.notifier);
     return PullToRefresh(
       child: (context) => SettingsScaffold(
@@ -39,6 +50,21 @@ class ControlUsersPage extends ConsumerWidget {
         itemSpacing: 12,
         items: [
           SettingsLabelDivider(label: context.localized.users),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: TextField(
+              onChanged: (value) => setState(() => query = value),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(IconsaxPlusLinear.search_normal_1),
+                hintText: context.localized.search,
+              ),
+            ),
+          ),
+          if (users.isEmpty && query.trim().isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(context.localized.noUsersFound),
+            ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Column(

@@ -29,6 +29,7 @@ import 'package:fladder/screens/settings/widgets/settings_message_box.dart';
 import 'package:fladder/screens/shared/authenticate_button_options.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/input_fields.dart';
+import 'package:fladder/screens/shared/user_avatar_editor.dart';
 import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/services/battery_optimization.dart';
 import 'package:fladder/services/notification_service.dart';
@@ -110,6 +111,8 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
     return SettingsScaffold(
       label: context.localized.settingsProfileTitle,
       items: [
+        if (user != null) UserAvatarEditor(user: user),
+        const SizedBox(height: 16),
         const LibraryOrderEditor(),
         const SizedBox(height: 16),
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.general), [

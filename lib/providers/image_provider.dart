@@ -21,9 +21,9 @@ class ImageNotifier {
     return ref.read(serverUrlProvider) ?? "";
   }
 
-  String getUserImageUrl(String id) {
+  String getUserImageUrl(String id, {String? tag}) {
     final typeValue = ImageType.primary.value ?? 'Primary';
-    return buildServerUrl(ref, pathSegments: ['Users', id, 'Images', typeValue]);
+    return buildServerUrl(ref, pathSegments: ['Users', id, 'Images', typeValue], queryParameters: {'tag': tag});
   }
 
   String getItemsImageUrl(String? itemId,
