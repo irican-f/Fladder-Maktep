@@ -3802,7 +3802,7 @@
   "@serverMessageDeliveryBanner": {},
   "serverMessageAudienceAll": "Everyone",
   "@serverMessageAudienceAll": {},
-  "serverMessageAudienceUsers": "Some users",
+  "serverMessageAudienceUsers": "Selection",
   "@serverMessageAudienceUsers": {},
   "serverMessageAudienceAdmins": "Admins",
   "@serverMessageAudienceAdmins": {},
@@ -3828,6 +3828,16 @@
   "@serverMessageLinkItem": {},
   "serverMessageSearchItem": "Search a movie or series",
   "@serverMessageSearchItem": {},
+  "serverMessageAddUser": "Add a user…",
+  "@serverMessageAddUser": {},
+  "serverMessageUserCount": "{count, plural, one{1 user} other{{count} users}}",
+  "@serverMessageUserCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "serverMessageViewItem": "View title",
   "@serverMessageViewItem": {},
   "serverMessageEmpty": "Add a title or a message",

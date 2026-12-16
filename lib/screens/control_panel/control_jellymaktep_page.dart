@@ -15,9 +15,11 @@ import 'package:fladder/screens/settings/settings_scaffold.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/shared/default_alert_dialog.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/screens/shared/user_icon.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/filled_button_await.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:fladder/widgets/shared/search_picker_field.dart';
 
 /// JellyMaktep's settings: server messages (list in display order, create, edit, delete, reorder, broadcast).
 @RoutePage()
@@ -226,12 +228,10 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
   late bool linkItem = widget.message.itemId != null;
   late String? itemId = widget.message.itemId;
   late String? itemName = widget.message.itemName;
-  final search = TextEditingController();
-  List<ItemBaseModel> results = const [];
 
   @override
   void dispose() {
-    for (final controller in [title, body, actionLabel, actionUrl, search]) {
+    for (final controller in [title, body, actionLabel, actionUrl]) {
       controller.dispose();
     }
     super.dispose();
@@ -257,18 +257,23 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
   }
 
   /// Movies and series matching [query], with the app's search call.
-  Future<void> _search(String query) async {
-    if (query.trim().isEmpty) return;
+  Future<List<ItemBaseModel>> _search(String query) async {
     final response = await ref
         .read(jellyApiProvider)
         .itemsGet(
           recursive: true,
-          searchTerm: query.trim(),
+          searchTerm: query,
           includeItemTypes: [BaseItemKind.movie, BaseItemKind.series],
           limit: 8,
         );
-    if (mounted) setState(() => results = response.body?.items ?? const []);
+    return response.body?.items ?? const [];
   }
+
+  /// The user's avatar without its Hero, which the chip and the dropdown would both carry.
+  Widget _userAvatar(AccountModel user) => HeroMode(
+    enabled: false,
+    child: SizedBox.square(dimension: 32, child: UserIcon(user: user, cornerRadius: 16)),
+  );
 
   Future<DateTime?> _pickDate(DateTime? current) async {
     final now = DateTime.now();
@@ -360,21 +365,31 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
                 selected: {audience},
                 onSelectionChanged: (value) => setState(() => audience = value.first),
               ),
-              if (audience == 'users')
+              if (audience == 'users') ...[
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
                   children: [
                     for (final user in widget.users)
-                      FilterChip(
-                        label: Text(user.name),
-                        selected: targets.contains(_plainId(user.id)),
-                        onSelected: (selected) => setState(
-                          () => selected ? targets.add(_plainId(user.id)) : targets.remove(_plainId(user.id)),
+                      if (targets.contains(_plainId(user.id)))
+                        InputChip(
+                          avatar: _userAvatar(user),
+                          label: Text(user.name),
+                          onDeleted: () => setState(() => targets.remove(_plainId(user.id))),
                         ),
-                      ),
                   ],
                 ),
+                Text(l10n.serverMessageUserCount(targets.length)),
+                SearchPickerField<AccountModel>(
+                  labelText: l10n.serverMessageAddUser,
+                  debounce: Duration.zero,
+                  search: (query) async => matchOptions(widget.users, query, (user) => user.name),
+                  title: (user) => user.name,
+                  leading: _userAvatar,
+                  isChosen: (user) => targets.contains(_plainId(user.id)),
+                  onPicked: (user) => setState(() => targets.add(_plainId(user.id))),
+                ),
+              ],
               dateTile(l10n.serverMessageStart, start, l10n.serverMessageNow, (value) => start = value),
               dateTile(l10n.serverMessageEnd, end, l10n.serverMessageNever, (value) => end = value),
               SegmentedButton<bool>(
@@ -408,32 +423,32 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
                     onDeleted: () => setState(() => itemId = itemName = null),
                   ),
                 )
-              else ...[
-                TextField(
-                  controller: search,
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: _search,
-                  decoration: InputDecoration(
-                    labelText: l10n.serverMessageSearchItem,
-                    suffixIcon: IconButton(
-                      onPressed: () => _search(search.text),
-                      icon: const Icon(IconsaxPlusLinear.search_normal_1),
+              else
+                SearchPickerField<ItemBaseModel>(
+                  labelText: l10n.serverMessageSearchItem,
+                  search: _search,
+                  title: (item) => item.name,
+                  subtitle: (item) => [
+                    if ((item.overview.yearAired ?? item.overview.productionYear) case final year?) '$year',
+                    item.type.label(l10n),
+                  ].join(' · '),
+                  leading: (item) => ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.network(
+                      item.images?.primary?.path ?? '',
+                      width: 32,
+                      height: 48,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) =>
+                          const SizedBox(width: 32, height: 48, child: Icon(IconsaxPlusLinear.video_play)),
                     ),
                   ),
+                  onPicked: (item) => setState(() {
+                    itemId = item.id;
+                    itemName = item.name;
+                    actionUrl.clear();
+                  }),
                 ),
-                for (final item in results)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(item.detailedName(l10n) ?? item.name),
-                    onTap: () => setState(() {
-                      itemId = item.id;
-                      itemName = item.name;
-                      results = const [];
-                      search.clear();
-                      actionUrl.clear();
-                    }),
-                  ),
-              ],
             ],
           ),
         ),
