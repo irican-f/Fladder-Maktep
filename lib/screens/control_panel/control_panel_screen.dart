@@ -137,6 +137,13 @@ class _ControlPanelScreenState extends ConsumerState<ControlPanelScreen> {
               icon: IconsaxPlusLinear.timer_1,
               onTap: () => navigateTo(const ControlActiveTasksRoute()),
             ),
+            SettingsListTile(
+              label: Text(context.localized.extensions),
+              subLabel: Text(context.localized.extensionsDesc),
+              selected: containsRoute(const ControlExtensionsRoute()) || containsRoute(const ControlJellyMaktepRoute()),
+              icon: IconsaxPlusLinear.box_1,
+              onTap: () => navigateTo(const ControlExtensionsRoute()),
+            ),
           ],
         ),
       ),

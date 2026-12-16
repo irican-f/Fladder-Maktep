@@ -179,3 +179,80 @@ class FeedCursorStore {
     return true;
   }
 }
+
+/// An admin message as the plugin stores it (`/JellyMaktep/Admin/Messages`). Empty [id] creates on save.
+class ServerMessage {
+  final String id;
+  final String title;
+  final String body;
+  final String color;
+  final String delivery;
+  final String audience;
+  final List<String> targetUserIds;
+  final DateTime? startUtc;
+  final DateTime? endUtc;
+  final String? actionLabel;
+  final String? actionUrl;
+
+  const ServerMessage({
+    this.id = '',
+    this.title = '',
+    this.body = '',
+    this.color = 'white',
+    this.delivery = 'inbox',
+    this.audience = 'all',
+    this.targetUserIds = const [],
+    this.startUtc,
+    this.endUtc,
+    this.actionLabel,
+    this.actionUrl,
+  });
+
+  static const colors = ['white', 'green', 'blue', 'yellow', 'red'];
+  static const deliveries = ['inbox', 'popup'];
+  static const audiences = ['all', 'users', 'admins'];
+
+  factory ServerMessage.fromJson(Map<String, dynamic> json) {
+    Object? field(String key) => json[key] ?? json['${key[0].toLowerCase()}${key.substring(1)}'];
+    String? text(String key) => field(key)?.toString();
+    return ServerMessage(
+      id: text('Id') ?? '',
+      title: text('Title') ?? '',
+      body: text('Body') ?? '',
+      color: text('Color') ?? 'white',
+      delivery: text('Delivery') ?? 'inbox',
+      audience: text('Audience') ?? 'all',
+      targetUserIds: [...?(field('TargetUserIds') as List?)?.map((id) => '$id')],
+      startUtc: DateTime.tryParse(text('StartUtc') ?? ''),
+      endUtc: DateTime.tryParse(text('EndUtc') ?? ''),
+      actionLabel: text('ActionLabel'),
+      actionUrl: text('ActionUrl'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'Id': id,
+    'Title': title,
+    'Body': body,
+    'Color': color,
+    'Delivery': delivery,
+    'Audience': audience,
+    'TargetUserIds': audience == 'users' ? targetUserIds : const <String>[],
+    'StartUtc': startUtc?.toUtc().toIso8601String(),
+    'EndUtc': endUtc?.toUtc().toIso8601String(),
+    'ActionLabel': actionLabel,
+    'ActionUrl': actionUrl,
+  };
+
+  /// As the inbox shows it, for the editor's preview.
+  FeedItem get asFeedItem => FeedItem(
+    id: id,
+    type: FeedItem.message,
+    title: title,
+    body: body,
+    color: color,
+    delivery: delivery,
+    actionLabel: actionLabel,
+    actionUrl: actionUrl,
+  );
+}
