@@ -3892,13 +3892,25 @@
   "@friends": {},
   "friendSearchHint": "Search for a user…",
   "@friendSearchHint": {},
-  "friendSearchNone": "No one found",
-  "@friendSearchNone": {},
+  "friendSearchNone": "No one is called “{query}”",
+  "@friendSearchNone": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "friendSearchMinChars": "Type at least 2 letters",
+  "@friendSearchMinChars": {},
+  "friendSearchResults": "Results",
+  "@friendSearchResults": {},
+  "friendsEmptyTitle": "Discover how the people close to you rate",
+  "@friendsEmptyTitle": {},
   "friendsReceived": "Requests received",
   "@friendsReceived": {},
   "friendsSent": "Pending",
   "@friendsSent": {},
-  "friendsEmpty": "Add a friend to discover their ratings",
+  "friendsEmpty": "Search for someone by name to send them a request. Once they accept, you see their ratings and they see yours.",
   "@friendsEmpty": {},
   "friendPending": "pending",
   "@friendPending": {},

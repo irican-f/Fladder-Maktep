@@ -10,6 +10,7 @@ import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/reviews/review_model.dart';
 import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/screens/shared/outlined_text_field.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/selectable_icon_button.dart';
@@ -129,14 +130,15 @@ class _ReviewFormState extends ConsumerState<_ReviewForm> {
         const SizedBox(height: 12),
         _ScoreRow(score: score, onChanged: busy ? null : (value) => setState(() => this.score = value)),
         const SizedBox(height: 12),
-        TextField(
+        // The app's field: on TV, OK opens its keyboard and Down moves on to Save (a raw TextField keeps the arrows).
+        OutlinedTextField(
           controller: comment,
           enabled: !busy,
-          minLines: 2,
           maxLines: 5,
-          maxLength: reviewMaxComment,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          placeHolder: l10n.reviewComment,
+          inputFormatters: [LengthLimitingTextInputFormatter(reviewMaxComment)],
         ),
+        const SizedBox(height: 8),
         Row(
           children: [
             if (widget.review != null)

@@ -540,7 +540,11 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.friendRemoveConfirm(profile.name)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: Text(l10n.cancel)),
+          TextButton(
+            autofocus: AdaptiveLayout.inputDeviceOf(dialogContext) == InputDevice.dPad,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
           FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: Text(l10n.friendActionRemove)),
         ],
       ),
@@ -657,6 +661,8 @@ class _SortPills extends StatelessWidget {
         Flexible(
           child: Builder(
             builder: (buttonContext) => FilledButton.tonal(
+              // The page's first stop on TV, so the remote starts somewhere visible.
+              autofocus: AdaptiveLayout.inputDeviceOf(buttonContext) == InputDevice.dPad,
               style: FilledButton.styleFrom(
                 minimumSize: minimumSize,
                 shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: radius)),

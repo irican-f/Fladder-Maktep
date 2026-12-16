@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -12,10 +14,11 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/friends_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/home_screen.dart';
-import 'package:fladder/screens/shared/flat_button.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
+import 'package:fladder/screens/shared/outlined_text_field.dart';
+import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/custom_cache_manager.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -34,7 +37,8 @@ class FriendsPage extends ConsumerStatefulWidget {
 }
 
 class _FriendsPageState extends ConsumerState<FriendsPage> {
-  final search = TextEditingController();
+  // The app's TV keyboard changes the text without onChanged: rebuild on the controller itself.
+  late final search = TextEditingController()..addListener(() => setState(() {}));
 
   @override
   void dispose() {
@@ -46,120 +50,239 @@ class _FriendsPageState extends ConsumerState<FriendsPage> {
   Widget build(BuildContext context) {
     final l10n = context.localized;
     final theme = Theme.of(context);
-    final padding = AdaptiveLayout.adaptivePadding(context);
+    final basePadding = AdaptiveLayout.adaptivePadding(context);
     final overview = ref.watch(friendsOverviewProvider).value ?? const FriendsOverview();
     final query = search.text.trim();
     final searching = query.length >= friendSearchMinLength;
     final results = searching ? ref.watch(friendSearchProvider(query)) : null;
     final nobody = overview.friends.isEmpty && overview.received.isEmpty && overview.sent.isEmpty;
     return PullToRefresh(
-      refreshOnStart: false,
+      // Fresh on every visit: a request seen in the inbox must be here, and a remote cannot pull to refresh.
+      refreshOnStart: true,
       contextRefresh: false,
       onRefresh: () async => ref.invalidate(friendsOverviewProvider),
       child: (context) => NestedScaffold(
-        body: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          controller: AdaptiveLayout.scrollOf(context, HomeTabs.friends),
-          slivers: [
-            if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
-              NestedSliverAppBar(parent: context, route: LibrarySearchRoute())
-            else
-              const DefaultSliverTopBadding(),
-            SliverPadding(
-              padding: padding,
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 16,
-                  children: [
-                    Text(l10n.friends, style: theme.textTheme.headlineSmall),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 560),
-                      child: TextField(
-                        controller: search,
-                        autofocus: nobody,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: l10n.friendSearchHint,
-                          prefixIcon: const Icon(IconsaxPlusLinear.search_normal_1),
-                          suffixIcon: query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: l10n.clearFilters,
-                                  onPressed: () => setState(search.clear),
-                                  icon: const Icon(Icons.close_rounded),
-                                ),
-                          border: const OutlineInputBorder(),
-                        ),
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (results != null)
-              SliverPadding(
-                padding: padding.copyWith(top: 8),
-                sliver: switch (results) {
-                  AsyncValue(:final value?) when value.isEmpty => SliverToBoxAdapter(
-                    child: Text(
-                      l10n.friendSearchNone,
-                      style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                  AsyncValue(:final value?) => SliverList.list(
-                    children: [
-                      for (final user in value)
-                        FriendRow(
-                          user: user,
-                          showState: true,
-                          onChanged: () => ref.invalidate(friendSearchProvider(query)),
-                        ),
-                    ],
-                  ),
-                  AsyncValue(:final error?) => SliverToBoxAdapter(
-                    child: SelectableText.rich(
-                      TextSpan(
-                        text: '$error',
-                        style: TextStyle(color: theme.colorScheme.error),
-                      ),
-                    ),
-                  ),
-                  _ => const SliverToBoxAdapter(child: LinearProgressIndicator()),
-                },
-              ),
-            for (final (title, users, emphasized) in [
-              (l10n.friendsReceived, overview.received, true),
-              (l10n.friendsSent, overview.sent, false),
-              (l10n.myFriends, overview.friends, false),
-            ])
-              if (users.isNotEmpty)
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            // One centred column: the search, results, lists and empty state share their edges.
+            final side = (constraints.maxWidth - _columnWidth) / 2;
+            final padding = basePadding.copyWith(
+              left: math.max(basePadding.left, side),
+              right: math.max(basePadding.right, side),
+            );
+            return CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              controller: AdaptiveLayout.scrollOf(context, HomeTabs.friends),
+              slivers: [
+                if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
+                  NestedSliverAppBar(parent: context, route: LibrarySearchRoute())
+                else
+                  const DefaultSliverTopBadding(),
                 SliverPadding(
-                  padding: padding.copyWith(top: 24),
-                  sliver: SliverList.list(
-                    children: [
-                      _SectionTitle(title: title, count: users.length, emphasized: emphasized),
-                      for (final user in users) FriendRow(user: user),
-                    ],
+                  padding: padding,
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 16,
+                      children: [
+                        Text(l10n.friends, style: theme.textTheme.headlineSmall),
+                        // The app's text field (TV focus and on-screen keyboard), styled like the library search.
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 6,
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                                borderRadius: FladderTheme.smallShape.borderRadius,
+                              ),
+                              child: OutlinedTextField(
+                                controller: search,
+                                autoFocus: nobody || AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                                textInputAction: TextInputAction.search,
+                                decoration: InputDecoration(
+                                  hintText: l10n.friendSearchHint,
+                                  prefixIcon: const Icon(IconsaxPlusLinear.search_normal),
+                                  contentPadding: const EdgeInsets.only(top: 13),
+                                  suffixIcon: query.isEmpty
+                                      ? null
+                                      : IconButton(
+                                          tooltip: l10n.clearFilters,
+                                          onPressed: () => setState(search.clear),
+                                          icon: const Icon(Icons.clear),
+                                        ),
+                                  border: InputBorder.none,
+                                ),
+                              ),
+                            ),
+                            if (query.isNotEmpty && !searching)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                child: Text(
+                                  l10n.friendSearchMinChars,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-            if (nobody && results == null)
-              SliverPadding(
-                padding: padding.copyWith(top: 32),
-                sliver: SliverToBoxAdapter(
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      Icon(IconsaxPlusLinear.profile_2user, size: 32, color: theme.colorScheme.onSurfaceVariant),
-                      Flexible(child: Text(l10n.friendsEmpty, style: theme.textTheme.titleMedium)),
-                    ],
+                if (results != null)
+                  SliverPadding(
+                    padding: padding.copyWith(top: 24),
+                    sliver: switch (results) {
+                      AsyncValue(:final value?) when value.isEmpty => SliverToBoxAdapter(
+                        child: Text(
+                          l10n.friendSearchNone(query),
+                          style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                      AsyncValue(:final value?) => SliverList.list(
+                        children: [
+                          _SectionTitle(title: l10n.friendSearchResults, count: value.length),
+                          _Group(
+                            children: [
+                              for (final user in value)
+                                FriendRow(
+                                  user: user,
+                                  showState: true,
+                                  onChanged: () => ref.invalidate(friendSearchProvider(query)),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      AsyncValue(:final error?) => SliverToBoxAdapter(
+                        child: SelectableText.rich(
+                          TextSpan(
+                            text: '$error',
+                            style: TextStyle(color: theme.colorScheme.error),
+                          ),
+                        ),
+                      ),
+                      _ => const SliverToBoxAdapter(child: _Group(children: [_RowSkeleton(), _RowSkeleton()])),
+                    },
                   ),
-                ),
-              ),
-            const DefaultSliverBottomPadding(),
-          ],
+                for (final (title, users, emphasized) in [
+                  (l10n.friendsReceived, overview.received, true),
+                  (l10n.friendsSent, overview.sent, false),
+                  (l10n.myFriends, overview.friends, false),
+                ])
+                  // While searching, only the results: the same people would show twice.
+                  if (users.isNotEmpty && results == null)
+                    SliverPadding(
+                      padding: padding.copyWith(top: 24),
+                      sliver: SliverList.list(
+                        children: [
+                          _SectionTitle(title: title, count: users.length, emphasized: emphasized),
+                          _Group(children: [for (final user in users) FriendRow(user: user)]),
+                        ],
+                      ),
+                    ),
+                if (nobody && results == null)
+                  SliverPadding(
+                    padding: padding.copyWith(top: 56),
+                    sliver: SliverToBoxAdapter(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 460),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary.withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: SizedBox.square(
+                                dimension: 64,
+                                child: Icon(
+                                  IconsaxPlusLinear.profile_2user,
+                                  size: 30,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              l10n.friendsEmptyTitle,
+                              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.friendsEmpty,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                const DefaultSliverBottomPadding(),
+              ],
+            );
+          },
         ),
+      ),
+    );
+  }
+}
+
+/// The Amis page's content width.
+const _columnWidth = 720.0;
+
+/// A row's padding inside its [_Group].
+const _rowPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+
+/// A section's rows on one rounded surface, a hairline between them.
+class _Group extends StatelessWidget {
+  const _Group({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: theme.colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final (index, child) in children.indexed) ...[
+            if (index > 0) Divider(height: 1, thickness: 1, color: theme.colorScheme.onSurface.withValues(alpha: 0.05)),
+            child,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A search result row while the search runs: avatar and name placeholders, the size of a [FriendRow].
+class _RowSkeleton extends StatelessWidget {
+  const _RowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Padding(
+      padding: _rowPadding,
+      child: Row(
+        spacing: 16,
+        children: [
+          CircleAvatar(radius: 24, backgroundColor: color),
+          DecoratedBox(
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+            child: const SizedBox(width: 140, height: 14),
+          ),
+        ],
       ),
     );
   }
@@ -177,7 +300,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Text.rich(
         TextSpan(
           text: '$title · ',
@@ -223,15 +346,18 @@ class _FriendRowState extends ConsumerState<FriendRow> {
     final user = widget.user;
     final friend = user.state == FriendState.friend;
     final subtitle = switch (user.state) {
-      FriendState.friend when user.since != null && !widget.showState => l10n.friendsSince(
-        DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(user.since!.toLocal()),
-      ),
+      FriendState.friend when user.since != null && !widget.showState => [
+        if (user.ratingCount case final count?) l10n.profileRatingCount(count),
+        l10n.friendsSince(
+          DateFormat.yMMMd(Localizations.localeOf(context).toLanguageTag()).format(user.since!.toLocal()),
+        ),
+      ].join(' · '),
       FriendState.friend when widget.showState => l10n.friendIsFriend,
       FriendState.sent when widget.showState => l10n.friendPending,
       _ => null,
     };
     final row = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: _rowPadding,
       child: Row(
         spacing: 16,
         children: [
@@ -254,25 +380,27 @@ class _FriendRowState extends ConsumerState<FriendRow> {
           else
             for (final action in friendActions(user.state))
               action == FriendAction.decline || action == FriendAction.cancel
-                  ? TextButton(onPressed: busy ? null : () => run(action), child: Text(friendActionLabel(action, l10n)))
-                  : FilledButton.tonal(
-                      onPressed: busy ? null : () => run(action),
-                      child: Text(friendActionLabel(action, l10n)),
-                    ),
+                  ? TextButton(onPressed: () => run(action), child: Text(friendActionLabel(action, l10n)))
+                  : FilledButton.tonal(onPressed: () => run(action), child: Text(friendActionLabel(action, l10n))),
         ],
       ),
     );
     if (!friend) {
       return row;
     }
-    return FlatButton(
-      borderRadiusGeometry: BorderRadius.circular(12),
+    // A tint over the whole row on the group's surface: FlatButton's outline did not show there on TV.
+    return InkWell(
+      focusColor: theme.colorScheme.primary.withValues(alpha: 0.25),
       onTap: () => context.router.push(FriendProfileRoute(userId: user.userId)),
       child: row,
     );
   }
 
+  // The button stays enabled while busy: disabling it would drop the remote's focus.
   Future<void> run(FriendAction action) async {
+    if (busy) {
+      return;
+    }
     setState(() => busy = true);
     await runFriendAction(context, ref, action, widget.user);
     widget.onChanged?.call();

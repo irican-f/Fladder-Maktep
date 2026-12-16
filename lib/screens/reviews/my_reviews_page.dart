@@ -145,6 +145,9 @@ class _ReviewRow extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         color: theme.colorScheme.surfaceContainerLow,
         child: InkWell(
+          // TV: the first row takes focus, with a tint strong enough to see from the couch.
+          autofocus: FocusProvider.autoFocusOf(context) && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+          focusColor: theme.colorScheme.primary.withValues(alpha: 0.35),
           onTap: () => item.navigateTo(context, ref: ref),
           child: Padding(
             padding: const EdgeInsets.all(8),

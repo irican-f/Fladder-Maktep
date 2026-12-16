@@ -15,6 +15,7 @@ import 'package:fladder/providers/jellybot_tab_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
+import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/horizontal_list.dart';
 
@@ -81,8 +82,10 @@ class ExternalPosterCard extends ConsumerWidget {
       _ => null,
     };
 
-    return InkWell(
-      autofocus: autofocus,
+    // The app's focus outline on TV; its ExcludeFocus keeps "+ Ajouter" (touch) from being a second stop, OK on the
+    // card already adds.
+    return FocusButton(
+      autoFocus: autofocus,
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Column(

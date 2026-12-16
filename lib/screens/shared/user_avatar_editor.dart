@@ -15,6 +15,7 @@ import 'package:fladder/providers/image_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/user_icon.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/custom_cache_manager.dart';
 import 'package:fladder/util/localization_helper.dart';
 
@@ -47,12 +48,20 @@ class _UserAvatarEditorState extends ConsumerState<UserAvatarEditor> {
   Future<void> _change() async {
     final mobile =
         !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
-    final file = await FilePicker.pickFile(
-      type: mobile ? FileType.image : FileType.custom,
-      allowedExtensions: mobile ? null : const ['jpg', 'jpeg', 'png', 'webp'],
-    );
+    final PlatformFile? file;
+    try {
+      file = await FilePicker.pickFile(
+        type: mobile ? FileType.image : FileType.custom,
+        allowedExtensions: mobile ? null : const ['jpg', 'jpeg', 'png', 'webp'],
+      );
+    } catch (e, stackTrace) {
+      // No picker on the device (some Android TVs): say so instead of doing nothing.
+      if (mounted) FladderSnack.showException(e, stackTrace: stackTrace, context: context);
+      return;
+    }
     if (file == null) return;
-    final bytes = await file.readAsBytes();
+    final picked = file;
+    final bytes = await picked.readAsBytes();
     // Jellyfin wants the picture base64 encoded; raw bytes get a 500.
     await _run(
       (api) => api.client.send(
@@ -62,7 +71,7 @@ class _UserAvatarEditorState extends ConsumerState<UserAvatarEditor> {
           api.client.baseUrl,
           parameters: {'userId': widget.user.id},
           body: base64Encode(bytes),
-          headers: {'Content-Type': imageMimeType(file.name)},
+          headers: {'Content-Type': imageMimeType(picked.name)},
         ),
       ),
     );
@@ -96,7 +105,9 @@ class _UserAvatarEditorState extends ConsumerState<UserAvatarEditor> {
         if (busy)
           const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3))
         else ...[
-          FilledButton.tonal(onPressed: _change, child: Text(context.localized.changeProfilePicture)),
+          // A TV has no photos to pick from: only Retirer there.
+          if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad)
+            FilledButton.tonal(onPressed: _change, child: Text(context.localized.changeProfilePicture)),
           if (hasProfilePicture(widget.user.avatar))
             TextButton(
               onPressed: () => _run((api) => api.userImageDelete(userId: widget.user.id)),

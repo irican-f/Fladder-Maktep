@@ -7,6 +7,7 @@ import 'package:markdown_widget/widget/markdown.dart';
 
 import 'package:fladder/models/notifications/notification_feed.dart';
 import 'package:fladder/providers/notification_feed_provider.dart';
+import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/home_screen.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
@@ -65,7 +66,7 @@ class NotificationInboxPage extends ConsumerWidget {
                 padding: padding,
                 sliver: SliverList.builder(
                   itemCount: items.length,
-                  itemBuilder: (context, index) => _InboxRow(item: items[index]),
+                  itemBuilder: (context, index) => _InboxRow(item: items[index], autofocus: index == 0),
                 ),
               ),
             const DefaultSliverBottomPadding(),
@@ -77,9 +78,12 @@ class NotificationInboxPage extends ConsumerWidget {
 }
 
 class _InboxRow extends ConsumerWidget {
-  const _InboxRow({required this.item});
+  const _InboxRow({required this.item, this.autofocus = false});
 
   final FeedItem item;
+
+  /// The first row takes focus on TV, so the remote has somewhere to start.
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -90,6 +94,8 @@ class _InboxRow extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(vertical: 4),
       color: unread ? colors.primaryContainer : null,
       child: ListTile(
+        autofocus: autofocus && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+        focusColor: colors.primary.withValues(alpha: 0.35),
         leading: Icon(switch (item.type) {
           FeedItem.message => IconsaxPlusLinear.message_text,
           FeedItem.jellybotReady => IconsaxPlusLinear.import_3,
@@ -142,6 +148,10 @@ Color? messageColor(String? color, ColorScheme colors) => switch (color) {
       open: () => context.router.push(DetailsRoute(id: itemId)),
     );
   }
+  // A TV has no browser: no web-link button there.
+  if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad) {
+    return null;
+  }
   if ((label, item.actionUrl) case (final label?, final url?)) {
     return (label: label, open: () => launchUrl(context, url));
   }
@@ -152,6 +162,7 @@ Color? messageColor(String? color, ColorScheme colors) => switch (color) {
 Future<void> showMessageDialog(BuildContext context, FeedItem item) {
   final action = messageAction(context, item);
   final text = feedItemText(item, context.localized);
+  final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
   return showDialog<void>(
     context: context,
     builder: (dialogContext) {
@@ -169,13 +180,18 @@ Future<void> showMessageDialog(BuildContext context, FeedItem item) {
         actions: [
           if (action != null)
             FilledButton.tonal(
+              autofocus: dPad,
               onPressed: () {
                 if (item.itemId != null) Navigator.of(dialogContext).pop();
                 action.open();
               },
               child: Text(action.label),
             ),
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(dialogContext.localized.close)),
+          TextButton(
+            autofocus: dPad && action == null,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(dialogContext.localized.close),
+          ),
         ],
       );
     },
@@ -188,7 +204,8 @@ final _shownPopups = <String>{};
 /// Shows the next unread "popup" message of [page], then marks it read on the server (every device).
 Future<void> showNextPopup(BuildContext context, WidgetRef ref, FeedPage? page) async {
   final item = popupToShow(page?.items ?? const [], _shownPopups);
-  if (item == null) {
+  // Never over a film: it shows at the next feed reload instead.
+  if (item == null || ref.read(isVideoPlayerRouteOpenProvider)) {
     return;
   }
   _shownPopups.add(item.id);
@@ -221,6 +238,7 @@ class _MessageBannerState extends ConsumerState<MessageBanner> {
     final color = messageColor(item.color, theme.colorScheme) ?? theme.colorScheme.primary;
     final action = messageAction(context, item);
     final body = markdownPreview(item.body ?? '');
+    final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
     return Padding(
       padding: widget.padding,
       child: Card(
@@ -232,9 +250,11 @@ class _MessageBannerState extends ConsumerState<MessageBanner> {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          // D-pad: the button and the close are the focus targets; the strip never takes focus.
-          canRequestFocus: false,
-          onTap: () => showMessageDialog(context, item),
+          // D-pad: the button and the close are the focus targets; the strip only when there is no button, so the
+          // full message stays reachable.
+          canRequestFocus: action == null && dPad,
+          // With a button on TV the strip is not a target at all (it still caught OK): the button and close only.
+          onTap: dPad && action != null ? null : () => showMessageDialog(context, item),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
             child: Row(
@@ -254,7 +274,7 @@ class _MessageBannerState extends ConsumerState<MessageBanner> {
                         Text(item.title!, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                       // ponytail: plain-text preview on 2 lines; the full Markdown is in the dialog on tap.
                       if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      if (action != null)
+                      if (action != null && !dPad)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
                           child: FilledButton.tonal(onPressed: action.open, child: Text(action.label)),
@@ -262,6 +282,8 @@ class _MessageBannerState extends ConsumerState<MessageBanner> {
                     ],
                   ),
                 ),
+                // TV: the button on the close's line, so Left from the close reaches it.
+                if (action != null && dPad) FilledButton.tonal(onPressed: action.open, child: Text(action.label)),
                 IconButton(
                   tooltip: context.localized.close,
                   onPressed: () {
