@@ -93,6 +93,7 @@ class _InboxRow extends ConsumerWidget {
         leading: Icon(switch (item.type) {
           FeedItem.message => IconsaxPlusLinear.message_text,
           FeedItem.jellybotReady => IconsaxPlusLinear.import_3,
+          _ when item.isFriend => IconsaxPlusLinear.profile_2user,
           _ when item.kind == 'Movie' => IconsaxPlusLinear.video_play,
           _ => IconsaxPlusLinear.video_vertical,
         }, color: item.isMessage ? messageColor(item.color, colors) : (unread ? colors.onPrimaryContainer : null)),
@@ -110,7 +111,9 @@ class _InboxRow extends ConsumerWidget {
           if (unread) {
             ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
           }
-          if (item.itemId case final itemId?) {
+          if (item.isFriend) {
+            context.router.push(const FriendsRoute());
+          } else if (item.itemId case final itemId?) {
             context.router.push(DetailsRoute(id: itemId));
           } else if (item.isMessage) {
             showMessageDialog(context, item);

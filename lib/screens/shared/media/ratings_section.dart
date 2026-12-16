@@ -182,11 +182,14 @@ bool showsMainScore(WidgetRef ref, Widget? subTitle) => switch (subTitle) {
 /// year's place. Only built for a rated title; an unrated one has no line and keeps its year.
 class MyScoreLine extends ConsumerWidget {
   final ItemBaseModel item;
-  const MyScoreLine({required this.item, super.key});
+
+  /// Someone else's score (a friend's profile); mine by default.
+  final int? score;
+  const MyScoreLine({required this.item, this.score, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final score = item.myScore ?? 0;
+    final score = this.score ?? item.myScore ?? 0;
     final main = mainRating(watchItemRatings(ref, item));
     return Text.rich(
       TextSpan(

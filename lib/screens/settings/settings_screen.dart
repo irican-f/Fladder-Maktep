@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
+import 'package:fladder/providers/friends_provider.dart';
 import 'package:fladder/providers/update_provider_routed.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -166,6 +167,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               icon: IconsaxPlusLinear.security_user,
               onTap: () => navigateTo(const ProfileSettingsRoute()),
             ),
+            // My profile as my friends see it, with the JellyMaktep plugin's friends.
+            if (watchFriendsAvailable(ref))
+              SettingsListTile(
+                label: Text(context.localized.myProfile),
+                icon: IconsaxPlusLinear.profile_circle,
+                onTap: () => context.router.push(FriendProfileRoute(userId: ref.read(userProvider)?.id ?? '')),
+              ),
             SettingsListTile(
               label: Text(context.localized.settingsPlayerTitle),
               subLabel: Text(context.localized.settingsPlayerDesc),

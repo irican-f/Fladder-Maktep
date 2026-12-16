@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
+import 'package:fladder/providers/friends_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
@@ -37,6 +38,7 @@ enum HomeTabs {
   jellybot,
   myReviews,
   notifications,
+  friends,
   jellybotLiveTv;
 
   const HomeTabs();
@@ -48,6 +50,7 @@ enum HomeTabs {
     HomeTabs.jellybot => IconsaxPlusLinear.import_3,
     HomeTabs.myReviews => IconsaxPlusLinear.star_1,
     HomeTabs.notifications => IconsaxPlusLinear.notification,
+    HomeTabs.friends => IconsaxPlusLinear.profile_2user,
     HomeTabs.jellybotLiveTv => IconsaxPlusLinear.monitor,
   };
 
@@ -58,6 +61,7 @@ enum HomeTabs {
     HomeTabs.jellybot => IconsaxPlusBold.import_3,
     HomeTabs.myReviews => IconsaxPlusBold.star_1,
     HomeTabs.notifications => IconsaxPlusBold.notification,
+    HomeTabs.friends => IconsaxPlusBold.profile_2user,
     HomeTabs.jellybotLiveTv => IconsaxPlusBold.monitor,
   };
 
@@ -68,6 +72,7 @@ enum HomeTabs {
     HomeTabs.jellybot => const JellybotRoute(),
     HomeTabs.myReviews => const MyReviewsRoute(),
     HomeTabs.notifications => const NotificationInboxRoute(),
+    HomeTabs.friends => const FriendsRoute(),
     HomeTabs.jellybotLiveTv => const JellybotLiveTvChannelsRoute(),
   };
 
@@ -86,6 +91,7 @@ enum HomeTabs {
     HomeTabs.jellybot => context.localized.jellybot,
     HomeTabs.myReviews => context.localized.myReviews,
     HomeTabs.notifications => context.localized.notifications,
+    HomeTabs.friends => context.localized.friends,
     HomeTabs.jellybotLiveTv => context.localized.liveTv,
   };
 }
@@ -224,6 +230,17 @@ class HomeScreen extends ConsumerWidget {
                   label: e.label(context),
                   icon: _NotificationsTabIcon(e.icon),
                   selectedIcon: _NotificationsTabIcon(e.selectedIcon),
+                  route: e.route,
+                  action: () => e.navigate(context),
+                );
+              }
+            case HomeTabs.friends:
+              // Only with the JellyMaktep plugin's friends.
+              if (watchFriendsAvailable(ref)) {
+                return DestinationModel(
+                  label: e.label(context),
+                  icon: Icon(e.icon),
+                  selectedIcon: Icon(e.selectedIcon),
                   route: e.route,
                   action: () => e.navigate(context),
                 );

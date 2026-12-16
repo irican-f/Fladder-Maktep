@@ -193,11 +193,6 @@ class _ScoreRowState extends State<_ScoreRow> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    Color bandColor(int value) => switch (scoreBandOf(value)) {
-      ScoreBand.low => Colors.redAccent,
-      ScoreBand.mid => Colors.amber,
-      ScoreBand.high => Colors.greenAccent,
-    };
     return Focus(
       autofocus: true,
       onKeyEvent: onKey,
@@ -217,7 +212,7 @@ class _ScoreRowState extends State<_ScoreRow> {
                   child: _ScoreCell(
                     value: value,
                     selected: value == widget.score,
-                    color: bandColor(value),
+                    color: scoreBandColor(value),
                     onTap: widget.onChanged == null ? null : () => widget.onChanged!(value),
                   ),
                 ),
@@ -258,3 +253,10 @@ class _ScoreCell extends StatelessWidget {
     );
   }
 }
+
+/// A score's colour on the 1-10 row and wherever a score is shown: 1-4 red, 5-6 yellow, 7-10 green.
+Color scoreBandColor(int value) => switch (scoreBandOf(value)) {
+  ScoreBand.low => Colors.redAccent,
+  ScoreBand.mid => Colors.amber,
+  ScoreBand.high => Colors.greenAccent,
+};
