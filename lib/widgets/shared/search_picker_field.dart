@@ -173,34 +173,40 @@ class _SearchPickerFieldState<T extends Object> extends State<SearchPickerField<
         clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 320),
-          child: ListView.builder(
+          // ponytail: every row is built (8 at most) so the keyboard highlight can scroll to rows off screen;
+          // a lazy ListView.builder never builds them, so ensureVisible never runs.
+          child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 4),
             shrinkWrap: true,
-            itemCount: options.length,
-            itemBuilder: (context, index) {
-              final value = options.elementAt(index).value;
-              if (value == null) {
-                return ListTile(dense: true, title: Text(context.localized.noResults));
-              }
-              final chosen = _chosen(value);
-              final subtitle = widget.subtitle?.call(value);
-              final highlighted = AutocompleteHighlightedOption.of(context) == index;
-              if (highlighted) {
-                SchedulerBinding.instance.addPostFrameCallback((_) {
-                  if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.5);
-                });
-              }
-              return ListTile(
-                selected: highlighted,
-                selectedTileColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
-                enabled: !chosen,
-                leading: widget.leading?.call(value),
-                title: Text(widget.title(value), maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: subtitle == null ? null : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: chosen ? const Icon(IconsaxPlusLinear.tick_circle) : null,
-                onTap: () => onSelected(options.elementAt(index)),
-              );
-            },
+            children: List.generate(
+              options.length,
+              (index) => Builder(
+                builder: (context) {
+                  final value = options.elementAt(index).value;
+                  if (value == null) {
+                    return ListTile(dense: true, title: Text(context.localized.noResults));
+                  }
+                  final chosen = _chosen(value);
+                  final subtitle = widget.subtitle?.call(value);
+                  final highlighted = AutocompleteHighlightedOption.of(context) == index;
+                  if (highlighted) {
+                    SchedulerBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) Scrollable.ensureVisible(context, alignment: 0.5);
+                    });
+                  }
+                  return ListTile(
+                    selected: highlighted,
+                    selectedTileColor: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                    enabled: !chosen,
+                    leading: widget.leading?.call(value),
+                    title: Text(widget.title(value), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: subtitle == null ? null : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: chosen ? const Icon(IconsaxPlusLinear.tick_circle) : null,
+                    onTap: () => onSelected(options.elementAt(index)),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),
