@@ -69,6 +69,14 @@ final jellyfinSyncPlayMessagesProvider = Provider<StreamController<Map<String, d
   return messages;
 });
 
+/// The JellyMaktep plugin's `JellyMaktepNotifications` general command: my feed changed (Reason `Notification` or
+/// `Message`, a hint only). Apart from [JellyfinWebSocketEvent] so the library listeners' switches stay as they are.
+final jellyMaktepNotificationsSignalProvider = Provider<StreamController<void>>((ref) {
+  final signals = StreamController<void>.broadcast();
+  ref.onDispose(signals.close);
+  return signals;
+});
+
 final jellyfinWebSocketProvider = StreamProvider<JellyfinWebSocketEvent>((ref) {
   if (ref.watch(offlineStateProvider)) return const Stream.empty();
   final serverUrl = ref.watch(serverUrlProvider);
@@ -79,11 +87,13 @@ final jellyfinWebSocketProvider = StreamProvider<JellyfinWebSocketEvent>((ref) {
   if (uri == null || credentials == null) return const Stream.empty();
   final connected = ref.read(jellyfinWebSocketConnectedProvider.notifier);
   final syncPlayMessages = ref.read(jellyfinSyncPlayMessagesProvider);
+  final jellyMaktepSignals = ref.read(jellyMaktepNotificationsSignalProvider);
   final socket = _JellyfinWebSocket(
     uri,
     credentials.header(ref),
     (value) => connected.state = value,
     syncPlayMessages.add,
+    () => jellyMaktepSignals.add(null),
   );
   // A phone's socket often dies in the background; don't wait out the backoff when the app comes back.
   final lifecycle = AppLifecycleListener(onResume: socket.ensureConnected);
@@ -111,7 +121,13 @@ Uri? jellyfinWebSocketUri(String? serverUrl, CredentialsModel? credentials) {
 }
 
 class _JellyfinWebSocket {
-  _JellyfinWebSocket(this.uri, this.headers, this.onConnectionChanged, this.onSyncPlayMessage) {
+  _JellyfinWebSocket(
+    this.uri,
+    this.headers,
+    this.onConnectionChanged,
+    this.onSyncPlayMessage,
+    this.onJellyMaktepNotifications,
+  ) {
     _connect();
   }
 
@@ -119,6 +135,7 @@ class _JellyfinWebSocket {
   final Map<String, String> headers;
   final void Function(bool connected) onConnectionChanged;
   final void Function(Map<String, dynamic> message) onSyncPlayMessage;
+  final void Function() onJellyMaktepNotifications;
   final _events = StreamController<JellyfinWebSocketEvent>();
 
   WebSocketChannel? _channel;
@@ -183,6 +200,11 @@ class _JellyfinWebSocket {
           if (data != null) _events.add(_userDataChanged(data));
         case SessionMessageType.syncplaycommand || SessionMessageType.syncplaygroupupdate:
           onSyncPlayMessage(json);
+        // Read raw: the command's Name is not in Jellyfin's GeneralCommandType enum.
+        case SessionMessageType.generalcommand:
+          if ((json['Data'] as Map?)?['Name'] == 'JellyMaktepNotifications') {
+            onJellyMaktepNotifications();
+          }
         default:
       }
     } catch (_) {}

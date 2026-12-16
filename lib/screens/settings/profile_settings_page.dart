@@ -11,6 +11,7 @@ import 'package:fladder/models/library_search/sort_direction_label.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/home_preferences_provider.dart';
+import 'package:fladder/providers/notification_feed_provider.dart';
 import 'package:fladder/providers/seerr_user_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
@@ -26,6 +27,7 @@ import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
 import 'package:fladder/screens/settings/widgets/settings_message_box.dart';
 import 'package:fladder/screens/shared/authenticate_button_options.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/input_fields.dart';
 import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/services/battery_optimization.dart';
@@ -230,16 +232,29 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
             ),
             SettingsListTileCheckbox(
               label: Text(context.localized.showNewItemNotificationTitle),
-              value: user?.updateNotificationsEnabled ?? false,
+              // With the JellyMaktep plugin "new in the library" is the server's preference (every device); this
+              // device's switch still follows it, so the background check runs here.
+              value: ref.watch(newMediaPreferenceProvider).value ?? user?.updateNotificationsEnabled ?? false,
               onChanged: (val) async {
                 final current = ref.read(userProvider);
                 if (current == null || val == null) return;
 
+                if (ref.read(newMediaPreferenceProvider).value != null) {
+                  try {
+                    await ref.read(newMediaPreferenceProvider.notifier).set(val);
+                  } catch (_) {
+                    if (context.mounted) {
+                      FladderSnack.show(context.localized.somethingWentWrong, context: context);
+                    }
+                    return;
+                  }
+                }
                 ref.read(userProvider.notifier).userState = current.copyWith(updateNotificationsEnabled: val);
 
                 if (val) {
-                  await NotificationService.requestPermission();
+                  // Registered first: the permission dialog may stay open (or be dismissed) for a long time.
                   await ref.read(updateNotificationsProvider).registerBackgroundTask();
+                  await NotificationService.requestPermission();
                 } else {
                   await ref.read(updateNotificationsProvider).conditionallyUnregisterBackgroundTask();
                 }

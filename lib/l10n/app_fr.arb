@@ -1893,6 +1893,10 @@
     "showNewItemNotificationTitle": "Notifications pour les éléments de bibliothèque",
     "notificationChannelDescription": "Notifications pour les nouveaux éléments ajoutés",
     "seerrRequestNotifications": "Notifications pour les demandes Seerr",
+    "justNow": "À l'instant",
+    "notificationNewInLibrary": "Nouveau dans la bibliothèque",
+    "notificationMarkAllRead": "Tout marquer comme lu",
+    "notificationInboxEmpty": "Aucune notification",
     "notificationNewEpisodes": "Nouveaux épisodes ajoutés",
     "notificationNewItems": "{count, plural, one{{count} nouvel élément} other{{count} nouveaux éléments}}",
     "@notificationNewItems": {

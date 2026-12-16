@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/providers/seerr_api_provider.dart';
@@ -14,20 +16,20 @@ class SeerrUser extends _$SeerrUser {
   }
 
   Future<void> _fetchUser() async {
-    final api = ref.read(seerrApiProvider);
-    final response = await api.me();
-    if (!ref.mounted) return;
-    if (response.isSuccessful && response.body is SeerrUserModel) {
-      state = response.body as SeerrUserModel;
-    }
+    await refreshUser();
   }
 
+  /// Null when Seerr is not configured (the request interceptor throws), unreachable or refuses.
   Future<SeerrUserModel?> refreshUser() async {
-    final api = ref.read(seerrApiProvider);
-    final response = await api.me();
-    if (response.isSuccessful && response.body is SeerrUserModel) {
-      if (ref.mounted) state = response.body as SeerrUserModel;
-      return response.body as SeerrUserModel;
+    try {
+      final api = ref.read(seerrApiProvider);
+      final response = await api.me();
+      if (response.isSuccessful && response.body is SeerrUserModel) {
+        if (ref.mounted) state = response.body as SeerrUserModel;
+        return response.body as SeerrUserModel;
+      }
+    } catch (e) {
+      log('Seerr user unavailable: $e');
     }
     return null;
   }

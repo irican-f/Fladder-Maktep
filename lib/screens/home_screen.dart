@@ -10,6 +10,7 @@ import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
+import 'package:fladder/providers/notification_feed_provider.dart';
 import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -17,6 +18,7 @@ import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/notifications/notification_inbox_page.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/global_hotkeys.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -34,6 +36,7 @@ enum HomeTabs {
   sync,
   jellybot,
   myReviews,
+  notifications,
   jellybotLiveTv;
 
   const HomeTabs();
@@ -44,6 +47,7 @@ enum HomeTabs {
     HomeTabs.sync => IconsaxPlusLinear.cloud,
     HomeTabs.jellybot => IconsaxPlusLinear.import_3,
     HomeTabs.myReviews => IconsaxPlusLinear.star_1,
+    HomeTabs.notifications => IconsaxPlusLinear.notification,
     HomeTabs.jellybotLiveTv => IconsaxPlusLinear.monitor,
   };
 
@@ -53,6 +57,7 @@ enum HomeTabs {
     HomeTabs.sync => IconsaxPlusBold.cloud,
     HomeTabs.jellybot => IconsaxPlusBold.import_3,
     HomeTabs.myReviews => IconsaxPlusBold.star_1,
+    HomeTabs.notifications => IconsaxPlusBold.notification,
     HomeTabs.jellybotLiveTv => IconsaxPlusBold.monitor,
   };
 
@@ -62,6 +67,7 @@ enum HomeTabs {
     HomeTabs.sync => const SyncedRoute(),
     HomeTabs.jellybot => const JellybotRoute(),
     HomeTabs.myReviews => const MyReviewsRoute(),
+    HomeTabs.notifications => const NotificationInboxRoute(),
     HomeTabs.jellybotLiveTv => const JellybotLiveTvChannelsRoute(),
   };
 
@@ -79,6 +85,7 @@ enum HomeTabs {
     HomeTabs.sync => context.localized.sync,
     HomeTabs.jellybot => context.localized.jellybot,
     HomeTabs.myReviews => context.localized.myReviews,
+    HomeTabs.notifications => context.localized.notifications,
     HomeTabs.jellybotLiveTv => context.localized.liveTv,
   };
 }
@@ -132,6 +139,8 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final canDownload = ref.watch(showSyncButtonProviderProvider);
     final isMusicDashboardMode = ref.watch(musicDashboardModeProvider);
+    // Admin "popup" messages: on open (first load) and live (the plugin's websocket signal reloads the feed).
+    ref.listen(notificationFeedProvider, (_, next) => showNextPopup(context, ref, next.value));
     final destinations = HomeTabs.values
         .map((e) {
           switch (e) {
@@ -208,6 +217,17 @@ class HomeScreen extends ConsumerWidget {
                   action: () => e.navigate(context),
                 );
               }
+            case HomeTabs.notifications:
+              // The JellyMaktep inbox, only with the plugin.
+              if (watchNotificationFeedAvailable(ref)) {
+                return DestinationModel(
+                  label: e.label(context),
+                  icon: _NotificationsTabIcon(e.icon),
+                  selectedIcon: _NotificationsTabIcon(e.selectedIcon),
+                  route: e.route,
+                  action: () => e.navigate(context),
+                );
+              }
             case HomeTabs.jellybotLiveTv:
               // Only show Live TV if channels are available
               final hasChannels = ref.watch(hasJellybotLiveTvChannelsProvider);
@@ -258,7 +278,8 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// JellyBot tab icon with a dot while JellyBot has unread "ready to watch" events.
+/// JellyBot tab icon with a dot while JellyBot has unread "ready to watch" events; none with the JellyMaktep inbox,
+/// whose bell counts them.
 class _JellybotTabIcon extends ConsumerWidget {
   const _JellybotTabIcon(this.icon);
 
@@ -266,8 +287,23 @@ class _JellybotTabIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final hasUnread = ref.watch(jellybotUnreadNotificationsProvider.select((value) => (value.value ?? 0) > 0));
+    final hasUnread =
+        !watchNotificationFeedAvailable(ref) &&
+        ref.watch(jellybotUnreadNotificationsProvider.select((value) => (value.value ?? 0) > 0));
     return Badge(isLabelVisible: hasUnread, child: Icon(icon));
+  }
+}
+
+/// The inbox bell with my unread count.
+class _NotificationsTabIcon extends ConsumerWidget {
+  const _NotificationsTabIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = ref.watch(notificationFeedProvider.select((value) => value.value?.unreadCount ?? 0));
+    return Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: Icon(icon));
   }
 }
 

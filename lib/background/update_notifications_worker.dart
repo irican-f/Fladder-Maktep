@@ -12,7 +12,9 @@ import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/last_seen_notifications_model.dart';
 import 'package:fladder/models/notification_model.dart';
+import 'package:fladder/models/notifications/notification_feed.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/providers/notification_feed_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/seerr/seerr_chopper_service.dart';
 import 'package:fladder/seerr/seerr_models.dart';
@@ -46,10 +48,11 @@ void callbackDispatcher() {
   });
 }
 
-/// Whether the background check has anything to do for [account]: one of its switches is on, or JellyBot
-/// notifications apply to it.
+/// Whether the background check has anything to do for [account]: one of its switches is on, its server has the
+/// JellyMaktep feed, or JellyBot notifications apply to it.
 bool accountWantsUpdateNotifications(AccountModel account, SharedPreferences prefs) =>
     account.updateNotificationsEnabled ||
+    FeedCursorStore(prefs).present(account.id) ||
     account.seerrRequestsEnabled ||
     shouldPollJellybot(
       JellybotNotificationStore(prefs),
@@ -129,15 +132,23 @@ Future<LastSeenNotificationsModel?> _performHeadlessUpdateCheck({
 
         final List<NotificationModel> accountNotifications = [];
 
+        // With the JellyMaktep plugin, its feed replaces the JellyBot and latest-items sources.
+        final feedNotifications = baseUrl.isEmpty
+            ? null
+            : await _fetchAndNotifyFeedForAccount(account, l10n, baseUrl, prefs, lastSeenStore.updatedAt);
+        accountNotifications.addAll(feedNotifications ?? const []);
+
         // JellyBot runs first so the latest-items batch can drop what it already announced.
         var jellybotIds = const <String>{};
-        if (jellybotBaseUrl != null && shouldPollJellybot(jellybotStore, account.id, jellybotConfigured: true)) {
+        if (feedNotifications == null &&
+            jellybotBaseUrl != null &&
+            shouldPollJellybot(jellybotStore, account.id, jellybotConfigured: true)) {
           final jellybotEvents = await _fetchAndNotifyJellybotForAccount(account, l10n, jellybotBaseUrl, jellybotStore);
           jellybotIds = jellybotReportedIds(jellybotEvents.map((e) => e.event));
           accountNotifications.addAll(jellybotEvents.map((e) => e.notification));
         }
 
-        if (account.updateNotificationsEnabled) {
+        if (feedNotifications == null && account.updateNotificationsEnabled) {
           final newNotifications = await _fetchAndNotifyLatestItemsForAccount(
             account,
             l10n,
@@ -245,6 +256,71 @@ Future<List<NotificationModel>> _fetchAndNotifyLatestItemsForAccount(
     log('Error fetching latest items for account ${account.id}: $e');
     return [];
   }
+}
+
+/// Shows the JellyMaktep feed rows past this device's cursor for [account] and moves the cursor; null when the
+/// plugin is missing (the old sources run instead). The first contact also carries this device's "new items" switch
+/// over to the server's preference (only ever turning it on), and announces only what came after [lastCheck].
+Future<List<NotificationModel>?> _fetchAndNotifyFeedForAccount(
+  AccountModel account,
+  AppLocalizations l10n,
+  String baseUrl,
+  SharedPreferences prefs,
+  DateTime? lastCheck,
+) async {
+  final api = NotificationHelpers.createJellyfinApi(baseUrl, account.credentials.token);
+  try {
+    final client = NotificationsClient(api.client);
+    final store = FeedCursorStore(prefs);
+    final storedCursor = store.cursor(account.id);
+    final page = await client.feed(after: storedCursor);
+    await store.setPresent(account.id, page != null);
+    if (page == null) {
+      return null;
+    }
+    if (storedCursor == null && account.updateNotificationsEnabled) {
+      await client.setNewMedia(true);
+    }
+    final result = newFeedItems(storedCursor, page, since: lastCheck);
+    final notifications = [for (final item in result.items) _feedNotification(item, l10n, account)];
+    if (notifications.isNotEmpty) {
+      final serverName = account.credentials.serverName.isNotEmpty
+          ? account.credentials.serverName
+          : account.credentials.serverId;
+      await NotificationService.showGroupedNotifications(
+        '${account.id}_feed',
+        serverName,
+        notifications,
+        l10n.notificationNewItems(notifications.length),
+      );
+    }
+    if (result.cursor != null) {
+      await store.setCursor(account.id, result.cursor!);
+    }
+    return notifications;
+  } catch (e) {
+    // The plugin answered before or may be there: a failure is retried next check, never a fallback burst.
+    log('Error fetching JellyMaktep notifications for account ${account.id}: $e');
+    return const [];
+  } finally {
+    api.client.dispose();
+  }
+}
+
+/// A feed row as an OS notification: a title opens its details, anything else the inbox.
+NotificationModel _feedNotification(FeedItem item, AppLocalizations l10n, AccountModel account) {
+  final text = feedItemText(item, l10n);
+  final userId = account.id;
+  final serverId = account.credentials.serverId;
+  return NotificationModel(
+    key: 'feed-${item.id}',
+    id: item.itemId ?? item.id,
+    title: text.title,
+    subtitle: text.body.isEmpty ? null : markdownPreview(text.body),
+    payLoad: item.itemId != null
+        ? NotificationHelpers.buildDetailsDeepLink(item.itemId!, userId: userId, serverId: serverId)
+        : NotificationHelpers.buildInboxDeepLink(userId: userId, serverId: serverId),
+  );
 }
 
 /// Shows the JellyBot "ready to watch" events after this device's cursor for [account] and moves the cursor.

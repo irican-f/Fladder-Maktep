@@ -68,11 +68,13 @@ class DeepLinkTarget {
           userId: userId,
           serverId: serverId,
         );
+      case 'notifications':
+        return DeepLinkTarget(route: const NotificationInboxRoute(), userId: userId, serverId: serverId);
     }
     return null;
   }
 
-  static const _knownRoots = {'login', 'details', 'seerr'};
+  static const _knownRoots = {'login', 'details', 'seerr', 'notifications'};
 }
 
 /// Builds a `fladder://<path>?<query>` link, `path` being e.g. `details` or `seerr/movie/123`.

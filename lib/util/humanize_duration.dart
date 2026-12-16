@@ -76,8 +76,7 @@ extension DateTimeExtension on DateTime? {
     final now = reference ?? DateTime.now();
     final difference = now.difference(this!);
     if (difference.inSeconds < 60) {
-      final s = difference.inSeconds;
-      return context.localized.timeAgo('$s ${context.localized.seconds(s).toLowerCase()}');
+      return context.localized.justNow;
     }
     if (difference.inMinutes < 60) {
       final m = difference.inMinutes;

@@ -24,6 +24,9 @@ class NotificationHelpers {
   static String buildSeerrRootDeepLink({String? userId, String? serverId}) =>
       buildDeepLink('seerr', {'userId': userId, 'serverId': serverId});
 
+  static String buildInboxDeepLink({String? userId, String? serverId}) =>
+      buildDeepLink('notifications', {'userId': userId, 'serverId': serverId});
+
   static List<LastSeenModel> replaceOrAppendLastSeen(List<LastSeenModel> servers, LastSeenModel saved) {
     final exists = servers.any((s) => s.userId == saved.userId);
     if (exists) return servers.map((s) => s.userId == saved.userId ? saved : s).toList();
@@ -77,6 +80,12 @@ class NotificationHelpers {
       return [];
     }
   }
+
+  /// A Jellyfin client for the background isolate, which has no providers; the caller disposes its `client`.
+  static dto.JellyfinOpenApi createJellyfinApi(String baseUrl, String token) => dto.JellyfinOpenApi.create(
+    baseUrl: Uri.parse(baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl),
+    interceptors: [_WorkerAuthInterceptor(token)],
+  );
 
   static Future<List<dto.BaseItemDto>> fetchLatestItems(
     String baseUrl,

@@ -7,6 +7,7 @@ import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/jellybot_tab_provider.dart';
+import 'package:fladder/providers/notification_feed_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
@@ -68,7 +69,11 @@ class JellybotTabsHeader extends ConsumerWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isAdmin = ref.watch(userProvider.select((value) => value?.policy?.isAdministrator));
-    final unread = ref.watch(jellybotUnreadNotificationsProvider).value ?? 0;
+    // With the JellyMaktep plugin the inbox replaces JellyBot's notifications page.
+    final inbox = watchNotificationFeedAvailable(ref);
+    final unread = inbox
+        ? ref.watch(notificationFeedProvider.select((value) => value.value?.unreadCount ?? 0))
+        : ref.watch(jellybotUnreadNotificationsProvider).value ?? 0;
     final compact = AdaptiveLayout.layoutModeOf(context) == LayoutMode.single;
 
     final myAddsCount = ref.watch(jellybotMyAddsBadgeProvider);
@@ -123,7 +128,8 @@ class JellybotTabsHeader extends ConsumerWidget {
             ),
             IconButton(
               tooltip: l10n.notifications,
-              onPressed: () => context.router.push(const JellybotNotificationsRoute()),
+              onPressed: () =>
+                  context.router.push(inbox ? const NotificationInboxRoute() : const JellybotNotificationsRoute()),
               icon: Badge(
                 isLabelVisible: unread > 0,
                 child: Icon(unread > 0 ? IconsaxPlusBold.notification : IconsaxPlusLinear.notification),
