@@ -4,7 +4,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/notifications/notification_feed.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/control_panel/control_extensions_provider.dart';
@@ -79,10 +81,11 @@ class _ControlJellyMaktepPageState extends ConsumerState<ControlJellyMaktepPage>
               if (value.isEmpty) ListTile(title: Text(context.localized.serverMessagesEmpty)),
               for (final (index, message) in value.indexed)
                 ListTile(
-                  leading: Icon(
-                    message.delivery == 'popup' ? IconsaxPlusBold.message_notif : IconsaxPlusBold.message_text,
-                    color: messageColor(message.color, Theme.of(context).colorScheme),
-                  ),
+                  leading: Icon(switch (message.delivery) {
+                    'popup' => IconsaxPlusBold.message_notif,
+                    'banner' => IconsaxPlusBold.flag,
+                    _ => IconsaxPlusBold.message_text,
+                  }, color: messageColor(message.color, Theme.of(context).colorScheme)),
                   title: Text(message.title.isEmpty ? markdownPreview(message.body) : message.title),
                   subtitle: Text(_status(context, message), maxLines: 2, overflow: TextOverflow.ellipsis),
                   onTap: () => _edit(context, message),
@@ -146,7 +149,7 @@ class _ControlJellyMaktepPageState extends ConsumerState<ControlJellyMaktepPage>
     final now = DateTime.now();
     return [
       _audienceLabel(context, message.audience),
-      message.delivery == 'popup' ? l10n.serverMessageDeliveryPopup : l10n.serverMessageDeliveryInbox,
+      _deliveryLabel(context, message.delivery),
       if (message.endUtc?.isBefore(now) == true)
         l10n.serverMessageEnded
       else if (message.startUtc?.isAfter(now) == true)
@@ -177,6 +180,12 @@ Future<void> _run(BuildContext context, Future<void> Function() action) async {
   }
 }
 
+String _deliveryLabel(BuildContext context, String delivery) => switch (delivery) {
+  'popup' => context.localized.serverMessageDeliveryPopup,
+  'banner' => context.localized.serverMessageDeliveryBanner,
+  _ => context.localized.serverMessageDeliveryInbox,
+};
+
 String _audienceLabel(BuildContext context, String audience) => switch (audience) {
   'users' => context.localized.serverMessageAudienceUsers,
   'admins' => context.localized.serverMessageAudienceAdmins,
@@ -192,16 +201,16 @@ String _date(BuildContext context, DateTime? date) => date == null
 String _plainId(String id) => id.replaceAll('-', '').toLowerCase();
 
 /// Create or edit one message; pops the edited message, or null on cancel.
-class _MessageEditor extends StatefulWidget {
+class _MessageEditor extends ConsumerStatefulWidget {
   final ServerMessage message;
   final List<AccountModel> users;
   const _MessageEditor({required this.message, required this.users});
 
   @override
-  State<_MessageEditor> createState() => _MessageEditorState();
+  ConsumerState<_MessageEditor> createState() => _MessageEditorState();
 }
 
-class _MessageEditorState extends State<_MessageEditor> {
+class _MessageEditorState extends ConsumerState<_MessageEditor> {
   late final title = TextEditingController(text: widget.message.title);
   late final body = TextEditingController(text: widget.message.body);
   late final actionLabel = TextEditingController(text: widget.message.actionLabel);
@@ -213,9 +222,16 @@ class _MessageEditorState extends State<_MessageEditor> {
   late DateTime? start = widget.message.startUtc?.toLocal();
   late DateTime? end = widget.message.endUtc?.toLocal();
 
+  /// The button opens a title in the app ([itemId]) instead of a web link.
+  late bool linkItem = widget.message.itemId != null;
+  late String? itemId = widget.message.itemId;
+  late String? itemName = widget.message.itemName;
+  final search = TextEditingController();
+  List<ItemBaseModel> results = const [];
+
   @override
   void dispose() {
-    for (final controller in [title, body, actionLabel, actionUrl]) {
+    for (final controller in [title, body, actionLabel, actionUrl, search]) {
       controller.dispose();
     }
     super.dispose();
@@ -234,8 +250,24 @@ class _MessageEditorState extends State<_MessageEditor> {
       startUtc: start,
       endUtc: end,
       actionLabel: text(actionLabel),
-      actionUrl: text(actionUrl),
+      actionUrl: linkItem ? null : text(actionUrl),
+      itemId: linkItem ? itemId : null,
+      itemName: linkItem ? itemName : null,
     );
+  }
+
+  /// Movies and series matching [query], with the app's search call.
+  Future<void> _search(String query) async {
+    if (query.trim().isEmpty) return;
+    final response = await ref
+        .read(jellyApiProvider)
+        .itemsGet(
+          recursive: true,
+          searchTerm: query.trim(),
+          includeItemTypes: [BaseItemKind.movie, BaseItemKind.series],
+          limit: 8,
+        );
+    if (mounted) setState(() => results = response.body?.items ?? const []);
   }
 
   Future<DateTime?> _pickDate(DateTime? current) async {
@@ -314,8 +346,8 @@ class _MessageEditorState extends State<_MessageEditor> {
               ),
               SegmentedButton<String>(
                 segments: [
-                  ButtonSegment(value: 'inbox', label: Text(l10n.serverMessageDeliveryInbox)),
-                  ButtonSegment(value: 'popup', label: Text(l10n.serverMessageDeliveryPopup)),
+                  for (final value in ServerMessage.deliveries)
+                    ButtonSegment(value: value, label: Text(_deliveryLabel(context, value))),
                 ],
                 selected: {delivery},
                 onSelectionChanged: (value) => setState(() => delivery = value.first),
@@ -345,16 +377,63 @@ class _MessageEditorState extends State<_MessageEditor> {
                 ),
               dateTile(l10n.serverMessageStart, start, l10n.serverMessageNow, (value) => start = value),
               dateTile(l10n.serverMessageEnd, end, l10n.serverMessageNever, (value) => end = value),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: false, label: Text(l10n.serverMessageLinkWeb)),
+                  ButtonSegment(value: true, label: Text(l10n.serverMessageLinkItem)),
+                ],
+                selected: {linkItem},
+                onSelectionChanged: (value) => setState(() => linkItem = value.first),
+              ),
               TextField(
                 controller: actionLabel,
                 maxLength: 40,
-                decoration: InputDecoration(labelText: l10n.serverMessageLinkLabel),
+                decoration: InputDecoration(
+                  labelText: l10n.serverMessageLinkLabel,
+                  hintText: linkItem ? l10n.serverMessageViewItem : null,
+                ),
               ),
-              TextField(
-                controller: actionUrl,
-                keyboardType: TextInputType.url,
-                decoration: InputDecoration(labelText: l10n.serverMessageLinkUrl),
-              ),
+              if (!linkItem)
+                TextField(
+                  controller: actionUrl,
+                  keyboardType: TextInputType.url,
+                  decoration: InputDecoration(labelText: l10n.serverMessageLinkUrl),
+                )
+              else if (itemId != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    avatar: const Icon(IconsaxPlusLinear.video_play),
+                    label: Text(itemName ?? l10n.unknown),
+                    onDeleted: () => setState(() => itemId = itemName = null),
+                  ),
+                )
+              else ...[
+                TextField(
+                  controller: search,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _search,
+                  decoration: InputDecoration(
+                    labelText: l10n.serverMessageSearchItem,
+                    suffixIcon: IconButton(
+                      onPressed: () => _search(search.text),
+                      icon: const Icon(IconsaxPlusLinear.search_normal_1),
+                    ),
+                  ),
+                ),
+                for (final item in results)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(item.detailedName(l10n) ?? item.name),
+                    onTap: () => setState(() {
+                      itemId = item.id;
+                      itemName = item.name;
+                      results = const [];
+                      search.clear();
+                      actionUrl.clear();
+                    }),
+                  ),
+              ],
             ],
           ),
         ),

@@ -63,6 +63,9 @@ class FeedItem {
   /// An active admin message marked "popup" that the user has not dismissed yet.
   bool get isUnreadPopup => isMessage && delivery == 'popup' && !read;
 
+  /// An active admin message marked "banner" that the user has not closed yet.
+  bool get isUnreadBanner => isMessage && delivery == 'banner' && !read;
+
   /// The plugin writes PascalCase; camelCase is accepted too, like the reviews model.
   factory FeedItem.fromJson(Map<String, dynamic> json) {
     Object? field(String key) => json[key] ?? json['${key[0].toLowerCase()}${key.substring(1)}'];
@@ -166,6 +169,12 @@ String markdownPreview(String markdown) => markdown
 FeedItem? popupToShow(Iterable<FeedItem> items, Set<String> shown) =>
     items.firstWhereOrNull((item) => item.isUnreadPopup && !shown.contains(item.id));
 
+/// The banner for the home page: the newest unread "banner" message (the feed is newest first and only carries
+/// active messages). [closed] holds the ids closed in this session, so one does not flash back while its "read"
+/// call is in flight.
+FeedItem? bannerToShow(Iterable<FeedItem> items, Set<String> closed) =>
+    items.firstWhereOrNull((item) => item.isUnreadBanner && !closed.contains(item.id));
+
 /// Per-account, per-device feed cursor for the background check, apart from [AccountModel] like
 /// [JellybotNotificationStore].
 class FeedCursorStore {
@@ -207,6 +216,12 @@ class ServerMessage {
   final String? actionLabel;
   final String? actionUrl;
 
+  /// The title the button opens in the app; when set the plugin clears [actionUrl].
+  final String? itemId;
+
+  /// [itemId]'s name, from the admin list only (null when the item is gone).
+  final String? itemName;
+
   const ServerMessage({
     this.id = '',
     this.title = '',
@@ -219,10 +234,12 @@ class ServerMessage {
     this.endUtc,
     this.actionLabel,
     this.actionUrl,
+    this.itemId,
+    this.itemName,
   });
 
   static const colors = ['white', 'green', 'blue', 'yellow', 'red'];
-  static const deliveries = ['inbox', 'popup'];
+  static const deliveries = ['inbox', 'popup', 'banner'];
   static const audiences = ['all', 'users', 'admins'];
 
   factory ServerMessage.fromJson(Map<String, dynamic> json) {
@@ -240,6 +257,8 @@ class ServerMessage {
       endUtc: DateTime.tryParse(text('EndUtc') ?? ''),
       actionLabel: text('ActionLabel'),
       actionUrl: text('ActionUrl'),
+      itemId: text('ItemId'),
+      itemName: text('ItemName'),
     );
   }
 
@@ -254,7 +273,8 @@ class ServerMessage {
     'StartUtc': startUtc?.toUtc().toIso8601String(),
     'EndUtc': endUtc?.toUtc().toIso8601String(),
     'ActionLabel': actionLabel,
-    'ActionUrl': actionUrl,
+    'ActionUrl': itemId == null ? actionUrl : null,
+    'ItemId': itemId,
   };
 
   /// As the inbox shows it, for the editor's preview.
@@ -266,6 +286,7 @@ class ServerMessage {
     color: color,
     delivery: delivery,
     actionLabel: actionLabel,
-    actionUrl: actionUrl,
+    actionUrl: itemId == null ? actionUrl : null,
+    itemId: itemId,
   );
 }

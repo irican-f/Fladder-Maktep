@@ -113,10 +113,10 @@ class _InboxRow extends ConsumerWidget {
           }
           if (item.isFriend) {
             context.router.push(const FriendsRoute());
-          } else if (item.itemId case final itemId?) {
-            context.router.push(DetailsRoute(id: itemId));
           } else if (item.isMessage) {
             showMessageDialog(context, item);
+          } else if (item.itemId case final itemId?) {
+            context.router.push(DetailsRoute(id: itemId));
           }
         },
       ),
@@ -133,8 +133,24 @@ Color? messageColor(String? color, ColorScheme colors) => switch (color) {
   _ => null,
 };
 
-/// An admin message in full: Markdown body, colour, link button.
+/// A message's one button: its title in the app when it has one ([FeedItem.itemId]), else its web link; null without.
+({String label, VoidCallback open})? messageAction(BuildContext context, FeedItem item) {
+  final label = item.actionLabel?.isNotEmpty == true ? item.actionLabel : null;
+  if (item.itemId case final itemId?) {
+    return (
+      label: label ?? context.localized.serverMessageViewItem,
+      open: () => context.router.push(DetailsRoute(id: itemId)),
+    );
+  }
+  if ((label, item.actionUrl) case (final label?, final url?)) {
+    return (label: label, open: () => launchUrl(context, url));
+  }
+  return null;
+}
+
+/// An admin message in full: Markdown body, colour, button.
 Future<void> showMessageDialog(BuildContext context, FeedItem item) {
+  final action = messageAction(context, item);
   final text = feedItemText(item, context.localized);
   return showDialog<void>(
     context: context,
@@ -151,8 +167,14 @@ Future<void> showMessageDialog(BuildContext context, FeedItem item) {
               ),
         content: SizedBox(width: 480, child: MarkdownWidget(data: text.body, shrinkWrap: true)),
         actions: [
-          if (item.actionUrl case final url? when item.actionLabel != null)
-            FilledButton.tonal(onPressed: () => launchUrl(dialogContext, url), child: Text(item.actionLabel!)),
+          if (action != null)
+            FilledButton.tonal(
+              onPressed: () {
+                if (item.itemId != null) Navigator.of(dialogContext).pop();
+                action.open();
+              },
+              child: Text(action.label),
+            ),
           TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: Text(dialogContext.localized.close)),
         ],
       );
@@ -172,4 +194,87 @@ Future<void> showNextPopup(BuildContext context, WidgetRef ref, FeedPage? page) 
   _shownPopups.add(item.id);
   await showMessageDialog(context, item);
   await ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
+}
+
+/// Banner ids closed in this session, so one does not come back while its "read" call is in flight.
+final _closedBanners = <String>{};
+
+/// The newest unread "banner" message, as a strip above the home rows: tap = the full message, button, close = read on
+/// every device (the next banner then shows). Nothing without the plugin or a banner.
+class MessageBanner extends ConsumerStatefulWidget {
+  const MessageBanner({super.key, this.padding = EdgeInsets.zero});
+
+  final EdgeInsets padding;
+
+  @override
+  ConsumerState<MessageBanner> createState() => _MessageBannerState();
+}
+
+class _MessageBannerState extends ConsumerState<MessageBanner> {
+  @override
+  Widget build(BuildContext context) {
+    final item = bannerToShow(ref.watch(notificationFeedProvider).value?.items ?? const [], _closedBanners);
+    if (item == null) {
+      return const SizedBox.shrink();
+    }
+    final theme = Theme.of(context);
+    final color = messageColor(item.color, theme.colorScheme) ?? theme.colorScheme.primary;
+    final action = messageAction(context, item);
+    final body = markdownPreview(item.body ?? '');
+    return Padding(
+      padding: widget.padding,
+      child: Card(
+        margin: EdgeInsets.zero,
+        color: Color.alphaBlend(color.withValues(alpha: 0.16), theme.colorScheme.surfaceContainerHigh),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: color.withValues(alpha: 0.6)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // D-pad: the button and the close are the focus targets; the strip never takes focus.
+          canRequestFocus: false,
+          onTap: () => showMessageDialog(context, item),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(IconsaxPlusBold.message_text, color: color),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      if (item.title?.isNotEmpty == true)
+                        Text(item.title!, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                      // ponytail: plain-text preview on 2 lines; the full Markdown is in the dialog on tap.
+                      if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (action != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: FilledButton.tonal(onPressed: action.open, child: Text(action.label)),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: context.localized.close,
+                  onPressed: () {
+                    setState(() => _closedBanners.add(item.id));
+                    ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
+                  },
+                  icon: const Icon(IconsaxPlusLinear.close_circle),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

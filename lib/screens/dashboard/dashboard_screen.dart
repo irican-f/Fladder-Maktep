@@ -30,6 +30,7 @@ import 'package:fladder/screens/dashboard/external_list_row.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/home_screen.dart';
+import 'package:fladder/screens/notifications/notification_inbox_page.dart';
 import 'package:fladder/screens/shared/media/poster_row.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
@@ -302,6 +303,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             slivers: [
               if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
               if (viewSize == ViewSize.phone) NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
+              SliverToBoxAdapter(
+                child: MessageBanner(
+                  padding: padding.copyWith(
+                    top: bannerType == HomeBanner.detailedBanner ? MediaQuery.paddingOf(context).top + 8 : 0,
+                    bottom: 16,
+                  ),
+                ),
+              ),
               if (showsBanner)
                 SliverToBoxAdapter(
                   child: Padding(

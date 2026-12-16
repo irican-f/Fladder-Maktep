@@ -57,6 +57,36 @@ void main() {
     });
   });
 
+  group('home banner', () {
+    test('the newest unread banner not closed in this session', () {
+      final page = FeedPage.fromJson({
+        'Items': [
+          {'Id': 'p', 'Type': 'message', 'Delivery': 'popup'},
+          {'Id': 'b2', 'Type': 'message', 'Delivery': 'banner', 'ItemId': 'abc'},
+          {'Id': 'b1', 'Type': 'message', 'Delivery': 'banner'},
+          {'Id': 'b0', 'Type': 'message', 'Delivery': 'banner', 'Read': true},
+        ],
+      });
+      expect(bannerToShow(page.items, {})?.id, 'b2');
+      expect(bannerToShow(page.items, {})?.itemId, 'abc');
+      expect(bannerToShow(page.items, {'b2'})?.id, 'b1');
+      expect(bannerToShow(page.items, {'b2', 'b1'}), isNull);
+    });
+
+    test('a title replaces the web link on save', () {
+      final message = ServerMessage.fromJson({
+        'Delivery': 'banner',
+        'ItemId': 'abc',
+        'ItemName': 'Dune',
+        'ActionUrl': 'https://example.com/',
+      });
+      expect(message.itemName, 'Dune');
+      expect(message.toJson()['ItemId'], 'abc');
+      expect(message.toJson()['ActionUrl'], isNull);
+      expect(message.asFeedItem.isUnreadBanner, isTrue);
+    });
+  });
+
   group('cursor migration', () {
     final lastCheck = DateTime.utc(2026, 12, 16, 10);
     final page = FeedPage(
