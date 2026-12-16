@@ -18,6 +18,7 @@ import 'package:fladder/screens/reviews/review_button.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
 import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
+import 'package:fladder/screens/shared/user_avatar_editor.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/router_extension.dart';
@@ -257,6 +258,17 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
                 ],
               ),
               Text(meta, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+              // My own profile: change my picture where I see it.
+              if (isMe)
+                if (ref.watch(userProvider) case final me?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: UserAvatarEditor(
+                      user: me,
+                      showAvatar: false,
+                      onChanged: () async => ref.invalidate(friendProfileProvider(widget.userId)),
+                    ),
+                  ),
             ],
           ),
         ),

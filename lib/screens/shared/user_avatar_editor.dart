@@ -32,7 +32,10 @@ String imageMimeType(String fileName) {
 class UserAvatarEditor extends ConsumerStatefulWidget {
   final AccountModel user;
   final Future<void> Function()? onChanged;
-  const UserAvatarEditor({required this.user, this.onChanged, super.key});
+
+  /// False where the page already shows the avatar (my friends profile): buttons only.
+  final bool showAvatar;
+  const UserAvatarEditor({required this.user, this.onChanged, this.showAvatar = true, super.key});
 
   @override
   ConsumerState<UserAvatarEditor> createState() => _UserAvatarEditorState();
@@ -89,7 +92,7 @@ class _UserAvatarEditorState extends ConsumerState<UserAvatarEditor> {
     return Row(
       spacing: 12,
       children: [
-        SizedBox.square(dimension: 64, child: UserIcon(user: widget.user)),
+        if (widget.showAvatar) SizedBox.square(dimension: 64, child: UserIcon(user: widget.user)),
         if (busy)
           const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3))
         else ...[

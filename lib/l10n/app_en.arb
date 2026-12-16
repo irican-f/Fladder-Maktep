@@ -3993,5 +3993,7 @@
   "noUsersFound": "No users",
   "@noUsersFound": {
     "description": "Shown when the user search in the control panel matches nobody"
-  }
+  },
+  "profilePicture": "Profile picture",
+  "@profilePicture": {}
 }

@@ -2994,5 +2994,6 @@
   "ratingsLoadError": "Impossible de charger les notes.",
   "changeProfilePicture": "Changer",
   "removeProfilePicture": "Retirer",
-  "noUsersFound": "Aucun utilisateur"
+  "noUsersFound": "Aucun utilisateur",
+  "profilePicture": "Photo de profil"
 }

@@ -111,7 +111,10 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
     return SettingsScaffold(
       label: context.localized.settingsProfileTitle,
       items: [
-        if (user != null) UserAvatarEditor(user: user),
+        if (user != null)
+          ...settingsListGroup(context, SettingsLabelDivider(label: l10n.profilePicture), [
+            Padding(padding: const EdgeInsets.all(12), child: UserAvatarEditor(user: user)),
+          ]),
         const SizedBox(height: 16),
         const LibraryOrderEditor(),
         const SizedBox(height: 16),
