@@ -100,6 +100,8 @@ final List<AutoRoute> _controlPanelRoutes = [
   AutoRoute(page: ControlUserEditRoute.page, path: 'edit-user', maintainState: false),
   AutoRoute(page: ControlLibrariesRoute.page, path: 'library-management', maintainState: false),
   AutoRoute(page: ControlLiveTvRoute.page, path: 'live-tv', maintainState: false),
+  AutoRoute(page: ControlExtensionsRoute.page, path: 'extensions', maintainState: false),
+  AutoRoute(page: ControlJellyMaktepRoute.page, path: 'jellymaktep', maintainState: false),
 ];
 
 class LockScreenGuard extends AutoRouteGuard {

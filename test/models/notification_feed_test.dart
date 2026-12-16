@@ -88,4 +88,25 @@ void main() {
       expect(newFeedItems('c1', const FeedPage()).cursor, 'c1');
     });
   });
+
+  test('ServerMessage reads the plugin JSON and writes it back', () {
+    final message = ServerMessage.fromJson({
+      'Id': 'm1',
+      'Title': 'Maintenance',
+      'Body': 'Tonight',
+      'Color': 'red',
+      'Delivery': 'popup',
+      'Audience': 'users',
+      'TargetUserIds': ['u1'],
+      'StartUtc': '2026-12-16T20:00:00Z',
+    });
+    final json = message.toJson();
+    expect(json['Id'], 'm1');
+    expect(json['Color'], 'red');
+    expect(json['TargetUserIds'], ['u1']);
+    expect(json['StartUtc'], '2026-12-16T20:00:00.000Z');
+    expect(json['EndUtc'], isNull);
+    expect(const ServerMessage(targetUserIds: ['u1']).toJson()['TargetUserIds'], isEmpty);
+    expect(ServerMessage.fromJson({}).delivery, 'inbox');
+  });
 }

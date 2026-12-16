@@ -59,6 +59,46 @@ class NotificationsClient {
     await client.put<String, String>(Uri.parse('$_base/Prefs'), headers: _json, body: jsonEncode({'NewMedia': value})),
   );
 
+  static const _admin = '/JellyMaktep/Admin';
+
+  /// Every admin message in display order, scheduled and ended ones included (admins only).
+  Future<List<ServerMessage>> messages() async {
+    final response = await client.get<String, String>(Uri.parse('$_admin/Messages'));
+    _check(response);
+    final json = jsonDecode(response.bodyString);
+    final items = json is Map<String, dynamic> ? (json['Items'] ?? json['items']) : null;
+    return (items is List ? items : const []).whereType<Map<String, dynamic>>().map(ServerMessage.fromJson).toList();
+  }
+
+  /// Creates [message] (empty id) or replaces it in place.
+  Future<void> saveMessage(ServerMessage message) async => _check(
+    await client.post<String, String>(
+      Uri.parse('$_admin/Messages'),
+      headers: _json,
+      body: jsonEncode(message.toJson()),
+    ),
+  );
+
+  Future<void> orderMessages(List<String> ids) async => _check(
+    await client.post<String, String>(
+      Uri.parse('$_admin/Messages/Order'),
+      headers: _json,
+      body: jsonEncode({'Ids': ids}),
+    ),
+  );
+
+  Future<void> deleteMessage(String id) async =>
+      _check(await client.delete<String, String>(Uri.parse('$_admin/Messages/$id')));
+
+  /// A popup to everyone, body only.
+  Future<void> broadcast(String text) async => _check(
+    await client.post<String, String>(
+      Uri.parse('$_admin/Broadcast'),
+      headers: _json,
+      body: jsonEncode({'Message': text}),
+    ),
+  );
+
   void _check(Response response) {
     if (!response.isSuccessful) {
       throw Exception('JellyMaktep notifications request failed (${response.statusCode}): ${response.error}');
