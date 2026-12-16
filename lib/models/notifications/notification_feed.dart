@@ -26,6 +26,9 @@ class FeedItem {
   final String? actionLabel;
   final String? actionUrl;
 
+  /// `friend.*`: the other user.
+  final String? userId;
+
   const FeedItem({
     required this.id,
     required this.type,
@@ -44,11 +47,16 @@ class FeedItem {
     this.delivery,
     this.actionLabel,
     this.actionUrl,
+    this.userId,
   });
 
   static const message = 'message';
   static const jellybotReady = 'jellybot.ready';
   static const libraryNew = 'library.new';
+  static const friendRequest = 'friend.request';
+  static const friendAccepted = 'friend.accepted';
+
+  bool get isFriend => type == friendRequest || type == friendAccepted;
 
   bool get isMessage => type == message;
 
@@ -59,6 +67,8 @@ class FeedItem {
   factory FeedItem.fromJson(Map<String, dynamic> json) {
     Object? field(String key) => json[key] ?? json['${key[0].toLowerCase()}${key.substring(1)}'];
     String? text(String key) => field(key)?.toString();
+    final data = field('Data');
+    String? dataText(String key) => data is Map<String, dynamic> ? data[key]?.toString() : null;
     return FeedItem(
       id: text('Id') ?? '',
       type: text('Type') ?? '',
@@ -66,7 +76,7 @@ class FeedItem {
       read: field('Read') == true,
       itemId: text('ItemId'),
       seriesId: text('SeriesId'),
-      name: text('Name'),
+      name: text('Name') ?? dataText('UserName'),
       kind: text('Kind'),
       seasonNumber: (field('SeasonNumber') as num?)?.toInt(),
       episodeNumbers: [...?(field('EpisodeNumbers') as List?)?.whereType<num>().map((n) => n.toInt())],
@@ -77,6 +87,7 @@ class FeedItem {
       delivery: text('Delivery'),
       actionLabel: text('ActionLabel'),
       actionUrl: text('ActionUrl'),
+      userId: text('UserId') ?? dataText('UserId'),
     );
   }
 }
@@ -113,6 +124,8 @@ class FeedPage {
     FeedItem.libraryNew when item.kind == 'Summary' => (title: l10n.notificationNewItems(item.count ?? 0), body: ''),
     FeedItem.libraryNew when item.kind == 'Movie' => (title: name, body: l10n.notificationNewInLibrary),
     FeedItem.libraryNew || FeedItem.jellybotReady => (title: name, body: jellybotKindLine(_asReady(item), l10n)),
+    FeedItem.friendRequest => (title: l10n.notificationFriendRequest(name), body: ''),
+    FeedItem.friendAccepted => (title: l10n.notificationFriendAccepted(name), body: ''),
     _ => (title: name, body: ''),
   };
 }
