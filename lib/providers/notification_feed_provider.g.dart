@@ -91,7 +91,7 @@ final class NotificationFeedProvider
   NotificationFeed create() => NotificationFeed();
 }
 
-String _$notificationFeedHash() => r'6839af0f111c12d60a6c582aa9fd14af48ba5ece';
+String _$notificationFeedHash() => r'7ebc95ee3a029a35070528cfb5cdb4278e882430';
 
 /// My feed's newest page: the inbox, the bell count and the popups. It is also the plugin check: null (no plugin,
 /// or the server could not answer) hides the bell and keeps JellyBot's own notifications page.

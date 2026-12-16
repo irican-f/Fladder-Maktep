@@ -41,7 +41,7 @@ final class SeerrUserProvider
   }
 }
 
-String _$seerrUserHash() => r'64a92f24beadc4c2200dedaa45baab16eceec15e';
+String _$seerrUserHash() => r'952018a490c2bd752f529cf69d5455a1f9f54c89';
 
 abstract class _$SeerrUser extends $Notifier<SeerrUserModel?> {
   SeerrUserModel? build();

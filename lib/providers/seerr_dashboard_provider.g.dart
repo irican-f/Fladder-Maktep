@@ -41,7 +41,7 @@ final class SeerrDashboardProvider
   }
 }
 
-String _$seerrDashboardHash() => r'e04260df2673014d673f2bf6a715ac638c6bdc4e';
+String _$seerrDashboardHash() => r'c62ecb8bdd8852ac133f40c899d6c71dde11d0ce';
 
 abstract class _$SeerrDashboard extends $Notifier<SeerrDashboardModel> {
   SeerrDashboardModel build();

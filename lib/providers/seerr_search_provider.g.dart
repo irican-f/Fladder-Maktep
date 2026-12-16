@@ -41,7 +41,7 @@ final class SeerrSearchProvider
   }
 }
 
-String _$seerrSearchHash() => r'0b0594e7f0c9eb802298ee850551b50fc0586d8f';
+String _$seerrSearchHash() => r'7b9e32da8becb386e4c9b1d9f9ac99fdd667c655';
 
 abstract class _$SeerrSearch extends $Notifier<SeerrSearchModel> {
   SeerrSearchModel build();

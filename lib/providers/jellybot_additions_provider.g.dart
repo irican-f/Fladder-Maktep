@@ -18,18 +18,27 @@ final jellybotAdditionsProvider = JellybotAdditionsFamily._();
 /// configured; throws [JellybotAdditionsException] when JellyBot does not answer.
 
 final class JellybotAdditionsProvider
-    extends $FunctionalProvider<AsyncValue<List<AdditionDto>>, List<AdditionDto>, FutureOr<List<AdditionDto>>>
-    with $FutureModifier<List<AdditionDto>>, $FutureProvider<List<AdditionDto>> {
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<AdditionDto>>,
+          List<AdditionDto>,
+          FutureOr<List<AdditionDto>>
+        >
+    with
+        $FutureModifier<List<AdditionDto>>,
+        $FutureProvider<List<AdditionDto>> {
   /// Mes ajouts (`GET /api/me/additions`): the user's additions, or everyone's with [all]. Empty when JellyBot is not
   /// configured; throws [JellybotAdditionsException] when JellyBot does not answer.
-  JellybotAdditionsProvider._({required JellybotAdditionsFamily super.from, required bool super.argument})
-    : super(
-        retry: null,
-        name: r'jellybotAdditionsProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
+  JellybotAdditionsProvider._({
+    required JellybotAdditionsFamily super.from,
+    required bool super.argument,
+  }) : super(
+         retry: null,
+         name: r'jellybotAdditionsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
 
   @override
   String debugGetCreateSourceHash() => _$jellybotAdditionsHash();
@@ -43,7 +52,9 @@ final class JellybotAdditionsProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<AdditionDto>> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
+  $FutureProviderElement<List<AdditionDto>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<List<AdditionDto>> create(Ref ref) {
@@ -67,7 +78,8 @@ String _$jellybotAdditionsHash() => r'5d23d98e7ef7b9b004d1be53b3c704e142f6c28a';
 /// Mes ajouts (`GET /api/me/additions`): the user's additions, or everyone's with [all]. Empty when JellyBot is not
 /// configured; throws [JellybotAdditionsException] when JellyBot does not answer.
 
-final class JellybotAdditionsFamily extends $Family with $FunctionalFamilyOverride<FutureOr<List<AdditionDto>>, bool> {
+final class JellybotAdditionsFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<AdditionDto>>, bool> {
   JellybotAdditionsFamily._()
     : super(
         retry: null,
@@ -80,7 +92,8 @@ final class JellybotAdditionsFamily extends $Family with $FunctionalFamilyOverri
   /// Mes ajouts (`GET /api/me/additions`): the user's additions, or everyone's with [all]. Empty when JellyBot is not
   /// configured; throws [JellybotAdditionsException] when JellyBot does not answer.
 
-  JellybotAdditionsProvider call({bool all = false}) => JellybotAdditionsProvider._(argument: all, from: this);
+  JellybotAdditionsProvider call({bool all = false}) =>
+      JellybotAdditionsProvider._(argument: all, from: this);
 
   @override
   String toString() => r'jellybotAdditionsProvider';
@@ -93,7 +106,9 @@ final jellybotMyAddsBadgeProvider = JellybotMyAddsBadgeProvider._();
 
 /// The Mes ajouts tab badge: the user's additions not yet ready (series rule in [countsInMyAddsBadge]).
 
-final class JellybotMyAddsBadgeProvider extends $FunctionalProvider<int, int, int> with $Provider<int> {
+final class JellybotMyAddsBadgeProvider
+    extends $FunctionalProvider<int, int, int>
+    with $Provider<int> {
   /// The Mes ajouts tab badge: the user's additions not yet ready (series rule in [countsInMyAddsBadge]).
   JellybotMyAddsBadgeProvider._()
     : super(
@@ -111,7 +126,8 @@ final class JellybotMyAddsBadgeProvider extends $FunctionalProvider<int, int, in
 
   @$internal
   @override
-  $ProviderElement<int> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+  $ProviderElement<int> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
 
   @override
   int create(Ref ref) {
@@ -120,11 +136,15 @@ final class JellybotMyAddsBadgeProvider extends $FunctionalProvider<int, int, in
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(int value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<int>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int>(value),
+    );
   }
 }
 
-String _$jellybotMyAddsBadgeHash() => r'c757c960baed98e60f995ec7689fc1f61e03ec65';
+String _$jellybotMyAddsBadgeHash() =>
+    r'c757c960baed98e60f995ec7689fc1f61e03ec65';
 
 /// "Tous les ajouts" switch, off by default.
 
@@ -132,7 +152,8 @@ String _$jellybotMyAddsBadgeHash() => r'c757c960baed98e60f995ec7689fc1f61e03ec65
 final jellybotMyAddsShowAllProvider = JellybotMyAddsShowAllProvider._();
 
 /// "Tous les ajouts" switch, off by default.
-final class JellybotMyAddsShowAllProvider extends $NotifierProvider<JellybotMyAddsShowAll, bool> {
+final class JellybotMyAddsShowAllProvider
+    extends $NotifierProvider<JellybotMyAddsShowAll, bool> {
   /// "Tous les ajouts" switch, off by default.
   JellybotMyAddsShowAllProvider._()
     : super(
@@ -154,11 +175,15 @@ final class JellybotMyAddsShowAllProvider extends $NotifierProvider<JellybotMyAd
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
   }
 }
 
-String _$jellybotMyAddsShowAllHash() => r'5c781c9a38bf406717a9fc2c34c9bb9bedf0aafc';
+String _$jellybotMyAddsShowAllHash() =>
+    r'5c781c9a38bf406717a9fc2c34c9bb9bedf0aafc';
 
 /// "Tous les ajouts" switch, off by default.
 
@@ -168,7 +193,14 @@ abstract class _$JellybotMyAddsShowAll extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }
@@ -181,7 +213,8 @@ final jellybotAdditionActionsProvider = JellybotAdditionActionsProvider._();
 
 /// Retirer (`DELETE /api/me/additions/{id}`) and, for admins, Réessayer (un-parks the link with the existing admin
 /// update). Both refresh the list; both return whether JellyBot accepted.
-final class JellybotAdditionActionsProvider extends $NotifierProvider<JellybotAdditionActions, void> {
+final class JellybotAdditionActionsProvider
+    extends $NotifierProvider<JellybotAdditionActions, void> {
   /// Retirer (`DELETE /api/me/additions/{id}`) and, for admins, Réessayer (un-parks the link with the existing admin
   /// update). Both refresh the list; both return whether JellyBot accepted.
   JellybotAdditionActionsProvider._()
@@ -204,11 +237,15 @@ final class JellybotAdditionActionsProvider extends $NotifierProvider<JellybotAd
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(void value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<void>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
   }
 }
 
-String _$jellybotAdditionActionsHash() => r'0dcf5009fc85a0582301efc9ff8702533e5dbf8c';
+String _$jellybotAdditionActionsHash() =>
+    r'0dcf5009fc85a0582301efc9ff8702533e5dbf8c';
 
 /// Retirer (`DELETE /api/me/additions/{id}`) and, for admins, Réessayer (un-parks the link with the existing admin
 /// update). Both refresh the list; both return whether JellyBot accepted.
@@ -219,7 +256,14 @@ abstract class _$JellybotAdditionActions extends $Notifier<void> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<void, void>;
-    final element = ref.element as $ClassProviderElement<AnyNotifier<void, void>, void, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<void, void>,
+              void,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

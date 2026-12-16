@@ -14,7 +14,8 @@ part of 'jellybot_tab_provider.dart';
 final jellybotActiveTabProvider = JellybotActiveTabProvider._();
 
 /// The JellyBot page's active tab, kept across visits so "Voir mes ajouts" can open Mes ajouts from anywhere.
-final class JellybotActiveTabProvider extends $NotifierProvider<JellybotActiveTab, JellybotTab> {
+final class JellybotActiveTabProvider
+    extends $NotifierProvider<JellybotActiveTab, JellybotTab> {
   /// The JellyBot page's active tab, kept across visits so "Voir mes ajouts" can open Mes ajouts from anywhere.
   JellybotActiveTabProvider._()
     : super(
@@ -36,7 +37,10 @@ final class JellybotActiveTabProvider extends $NotifierProvider<JellybotActiveTa
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(JellybotTab value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<JellybotTab>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<JellybotTab>(value),
+    );
   }
 }
 
@@ -51,7 +55,13 @@ abstract class _$JellybotActiveTab extends $Notifier<JellybotTab> {
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<JellybotTab, JellybotTab>;
     final element =
-        ref.element as $ClassProviderElement<AnyNotifier<JellybotTab, JellybotTab>, JellybotTab, Object?, Object?>;
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<JellybotTab, JellybotTab>,
+              JellybotTab,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

@@ -32,7 +32,8 @@ final jellybotAddFlowProvider = JellybotAddFlowProvider._();
 /// keepAlive because the flow is started via `ref.read` before the sheet mounts — with autoDispose the provider
 /// would be disposed in that listener gap. Lifecycle is managed manually: `showAddFlowSheet` calls `cancel()` when
 /// the sheet closes.
-final class JellybotAddFlowProvider extends $NotifierProvider<JellybotAddFlow, JellybotAddFlowState?> {
+final class JellybotAddFlowProvider
+    extends $NotifierProvider<JellybotAddFlow, JellybotAddFlowState?> {
   /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
   ///
   /// Two entries:
@@ -63,7 +64,10 @@ final class JellybotAddFlowProvider extends $NotifierProvider<JellybotAddFlow, J
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(JellybotAddFlowState? value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<JellybotAddFlowState?>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<JellybotAddFlowState?>(value),
+    );
   }
 }
 
@@ -109,8 +113,14 @@ final jellybotAddSearchProvider = JellybotAddSearchFamily._();
 
 final class JellybotAddSearchProvider
     extends
-        $FunctionalProvider<AsyncValue<AddSearchResponseDto?>, AddSearchResponseDto?, FutureOr<AddSearchResponseDto?>>
-    with $FutureModifier<AddSearchResponseDto?>, $FutureProvider<AddSearchResponseDto?> {
+        $FunctionalProvider<
+          AsyncValue<AddSearchResponseDto?>,
+          AddSearchResponseDto?,
+          FutureOr<AddSearchResponseDto?>
+        >
+    with
+        $FutureModifier<AddSearchResponseDto?>,
+        $FutureProvider<AddSearchResponseDto?> {
   /// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
   /// when no JellyBot is configured, so a retry that can never succeed is not offered.
   JellybotAddSearchProvider._({
@@ -136,8 +146,9 @@ final class JellybotAddSearchProvider
 
   @$internal
   @override
-  $FutureProviderElement<AddSearchResponseDto?> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<AddSearchResponseDto?> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<AddSearchResponseDto?> create(Ref ref) {
@@ -162,7 +173,11 @@ String _$jellybotAddSearchHash() => r'0db949ca8c5ee63b75715a4ef545ab9ac59870ce';
 /// when no JellyBot is configured, so a retry that can never succeed is not offered.
 
 final class JellybotAddSearchFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<AddSearchResponseDto?>, (String, AddSearchTab)> {
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<AddSearchResponseDto?>,
+          (String, AddSearchTab)
+        > {
   JellybotAddSearchFamily._()
     : super(
         retry: null,
