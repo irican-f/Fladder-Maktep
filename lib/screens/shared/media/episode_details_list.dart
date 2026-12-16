@@ -5,6 +5,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/screens/shared/media/anime_badges.dart';
 import 'package:fladder/screens/shared/media/episode_posters.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/humanize_duration.dart';
@@ -84,6 +85,7 @@ class EpisodeDetailsList extends ConsumerWidget {
                                 SelectableText(" - ${episode.overview.runTime!.humanize!}", style: textStyle),
                             ],
                           ),
+                          AnimeBadges(episode: episode),
                           SelectableText(
                             episode.name,
                             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),

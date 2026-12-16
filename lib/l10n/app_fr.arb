@@ -2933,5 +2933,13 @@
     "serverMessageBroadcast": "Diffusion rapide",
     "serverMessageBroadcastHint": "Une fenêtre pour tout le monde, maintenant",
     "serverMessageSent": "Envoyé",
-    "serverMessageDeleteTitle": "Supprimer ce message ?"
+    "serverMessageDeleteTitle": "Supprimer ce message ?",
+  "animeFiller": "Filler",
+  "animeMixed": "Mixte",
+  "animeRecap": "Récap",
+  "animeSubbed": "VO",
+  "animeDubbed": "VF",
+  "hideFillers": "Masquer les fillers",
+  "hiddenEpisodes": "{count, plural, one{1 épisode masqué} other{{count} épisodes masqués}}",
+  "showHiddenEpisodes": "Afficher"
 }

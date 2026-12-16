@@ -9,6 +9,7 @@ import 'package:fladder/models/items/season_model.dart';
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
+import 'package:fladder/screens/shared/media/anime_badges.dart';
 import 'package:fladder/screens/syncing/sync_button.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -387,6 +388,7 @@ class EpisodePoster extends ConsumerWidget {
                     ),
                   ),
                 Flexible(child: Text(episode.episodeLabel(context.localized), maxLines: 1)),
+                Padding(padding: const EdgeInsets.only(left: 4), child: AnimeBadges(episode: episode)),
               ],
             ),
           },

@@ -3827,5 +3827,27 @@
   "serverMessageSent": "Sent",
   "@serverMessageSent": {},
   "serverMessageDeleteTitle": "Delete this message?",
-  "@serverMessageDeleteTitle": {}
+  "@serverMessageDeleteTitle": {},
+  "animeFiller": "Filler",
+  "@animeFiller": {},
+  "animeMixed": "Mixed",
+  "@animeMixed": {},
+  "animeRecap": "Recap",
+  "@animeRecap": {},
+  "animeSubbed": "Sub",
+  "@animeSubbed": {},
+  "animeDubbed": "Dub",
+  "@animeDubbed": {},
+  "hideFillers": "Hide fillers",
+  "@hideFillers": {},
+  "hiddenEpisodes": "{count, plural, one{1 episode hidden} other{{count} episodes hidden}}",
+  "@hiddenEpisodes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "showHiddenEpisodes": "Show",
+  "@showHiddenEpisodes": {}
 }
