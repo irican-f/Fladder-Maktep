@@ -2941,5 +2941,13 @@
   "animeDubbed": "VF",
   "hideFillers": "Masquer les fillers",
   "hiddenEpisodes": "{count, plural, one{1 épisode masqué} other{{count} épisodes masqués}}",
-  "showHiddenEpisodes": "Afficher"
+  "showHiddenEpisodes": "Afficher",
+  "externalRowLetterboxdTop250": "Top 250 Letterboxd",
+  "externalRowImdbTop250": "IMDb Top 250",
+  "externalRowTmdbTrendingWeek": "Tendances TMDB (semaine)",
+  "externalRowNetflix": "Populaire sur Netflix",
+  "externalRowPrimeVideo": "Populaire sur Prime Video",
+  "externalRowDisneyPlus": "Populaire sur Disney+",
+  "externalAvailable": "Disponible",
+  "externalAdding": "En cours d'ajout"
 }

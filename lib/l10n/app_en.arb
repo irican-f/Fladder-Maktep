@@ -3849,5 +3849,21 @@
     }
   },
   "showHiddenEpisodes": "Show",
-  "@showHiddenEpisodes": {}
+  "@showHiddenEpisodes": {},
+  "externalRowLetterboxdTop250": "Letterboxd Top 250",
+  "@externalRowLetterboxdTop250": {},
+  "externalRowImdbTop250": "IMDb Top 250",
+  "@externalRowImdbTop250": {},
+  "externalRowTmdbTrendingWeek": "TMDB trending this week",
+  "@externalRowTmdbTrendingWeek": {},
+  "externalRowNetflix": "Popular on Netflix",
+  "@externalRowNetflix": {},
+  "externalRowPrimeVideo": "Popular on Prime Video",
+  "@externalRowPrimeVideo": {},
+  "externalRowDisneyPlus": "Popular on Disney+",
+  "@externalRowDisneyPlus": {},
+  "externalAvailable": "Available",
+  "@externalAvailable": {},
+  "externalAdding": "Being added",
+  "@externalAdding": {}
 }

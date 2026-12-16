@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/external_list_provider.dart';
 import 'package:fladder/providers/home_preferences_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
@@ -32,7 +33,8 @@ class LibraryOrderEditor extends ConsumerWidget {
     final sorting =
         ref.watch(userProvider.select((user) => user?.userSettings?.dashboardSorting)) ??
         DashboardSorting.defaultSorting;
-    final sections = sorting.keys.toList();
+    // External rows are offered only when Moonbase can resolve their list.
+    final sections = sorting.keys.where((section) => watchSectionOffered(ref, section)).toList();
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
@@ -62,7 +64,7 @@ class LibraryOrderEditor extends ConsumerWidget {
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
-                onPressed: listEquals(sections, DashboardSorting.values)
+                onPressed: listEquals(sections, DashboardSorting.values.where(sections.contains).toList())
                     ? null
                     : () => ref.read(userProvider.notifier).setDashboardSorting({
                         for (final section in DashboardSorting.values) section: sorting[section] ?? true,
