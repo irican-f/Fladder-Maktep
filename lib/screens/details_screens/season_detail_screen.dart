@@ -6,10 +6,12 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/season_model.dart';
+import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/items/season_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
+import 'package:fladder/screens/shared/media/anime_badges.dart';
 import 'package:fladder/screens/shared/media/episode_details_list.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
@@ -41,6 +43,7 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final details = ref.watch(providerId);
+    final kept = watchKeptEpisodes(ref, details?.episodes ?? []);
 
     return DetailScaffold(
       label: details?.localizedName(context.localized) ?? "",
@@ -150,9 +153,11 @@ class _SeasonDetailScreenState extends ConsumerState<SeasonDetailScreen> {
               if (details.episodes.isNotEmpty)
                 EpisodeDetailsList(
                   viewType: viewOptions.first,
-                  episodes: details.episodes,
+                  episodes: kept,
                   padding: padding,
                 ),
+              if (kept.length < details.episodes.length)
+                HiddenEpisodesNote(episodes: details.episodes, kept: kept, padding: padding),
               if (details.overview.people.mainCast.isNotEmpty)
                 PeopleRow(
                   people: details.overview.people.mainCast,

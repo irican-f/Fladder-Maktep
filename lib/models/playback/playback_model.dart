@@ -31,6 +31,7 @@ import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/models/syncplay/syncplay_models.dart';
 import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/profiles/default_profile.dart';
+import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
@@ -657,7 +658,9 @@ class PlaybackModelHelper {
       case SeasonModel _:
         List<EpisodeModel> episodeList = ((await fetchEpisodesFromSeries(model.streamId)).body ?? [])
           ..removeWhere((element) => element.status != EpisodeStatus.available);
-        return episodeList;
+        // A masked series plays on without its fillers; the episode the user picked stays.
+        final hidden = await hiddenEpisodesNow(ref, model.streamId);
+        return keptEpisodes(episodeList, hidden, keep: model.id);
       default:
         return [];
     }

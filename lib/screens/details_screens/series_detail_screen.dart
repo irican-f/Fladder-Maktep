@@ -7,7 +7,9 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/mdb_rating.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/series_model.dart';
+import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/items/series_details_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/moonbase_ratings_provider.dart';
@@ -19,6 +21,7 @@ import 'package:fladder/screens/jellybot/widgets/jellybot_subscription_bell.dart
 import 'package:fladder/screens/reviews/review_button.dart';
 import 'package:fladder/screens/seerr/widgets/seerr_poster_row.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
+import 'package:fladder/screens/shared/media/anime_badges.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/episode_posters.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
@@ -59,7 +62,11 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
         ? WrapAlignment.start
         : WrapAlignment.center;
 
-    final currentEpisode = details?.nextUp;
+    final episodes = details?.availableEpisodes ?? <EpisodeModel>[];
+    final kept = watchKeptEpisodes(ref, episodes);
+    final hidden = ref.watch(hiddenEpisodesProvider(widget.item.id)).value ?? const <String>{};
+    final currentEpisode = keptEpisodes(episodes, hidden).nextUp ?? details?.nextUp;
+    final hideFiller = hideFillerAction(context, ref, widget.item.id);
 
     return DetailScaffold(
       label: details?.name ?? "",
@@ -67,6 +74,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
       actions: (context) => details?.generateActions(
         context,
         ref,
+        otherActions: [?hideFiller],
         exclude: {ItemActions.play, ItemActions.playFromStart, ItemActions.details},
         onDeleteSuccesFully: (item) {
           if (context.mounted) {
@@ -76,6 +84,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
       ),
       onRefresh: () {
         ref.invalidate(jellybotSeriesSubscriptionProvider(jellybotSeriesKey(widget.item.id)));
+        ref.invalidate(animeMarkersProvider(widget.item.id));
         return ref.read(providerId.notifier).fetchDetails(widget.item);
       },
       backDrops: details?.images,
@@ -138,6 +147,7 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                                 .generateActions(
                                   detailsContext,
                                   ref,
+                                  otherActions: [?hideFiller],
                                   exclude: {ItemActions.openParent, ItemActions.details},
                                 )
                                 .listTileItems(context, useIcons: true),
@@ -213,10 +223,11 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
                         await episode.play(context, ref);
                         ref.read(providerId.notifier).fetchDetails(widget.item);
                       },
-                      episodes: details.availableEpisodes ?? [],
+                      episodes: kept,
                     );
                   },
                 ),
+              if (kept.length < episodes.length) HiddenEpisodesNote(episodes: episodes, kept: kept, padding: padding),
               if (details.seasons?.isNotEmpty ?? false) SeasonsRow(contentPadding: padding, seasons: details.seasons),
               if (details.overview.people.isNotEmpty)
                 PeopleRow(people: details.overview.people, contentPadding: padding),

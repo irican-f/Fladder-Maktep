@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/items/episode_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -14,6 +15,7 @@ import 'package:fladder/screens/details_screens/components/media_stream_informat
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/screens/shared/media/anime_badges.dart';
 import 'package:fladder/screens/shared/media/chapter_row.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/episode_posters.dart';
@@ -49,6 +51,8 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
     final details = ref.watch(providerInstance);
     final seasonDetails = details.series;
     final episodeDetails = details.episode;
+    final seasonEpisodes = details.episodes.where((element) => element.season == episodeDetails?.season).toList();
+    final keptSeason = watchKeptEpisodes(ref, seasonEpisodes);
     final wrapAlignment =
         AdaptiveLayout.viewSizeOf(context) != ViewSize.phone ? WrapAlignment.start : WrapAlignment.center;
 
@@ -143,6 +147,7 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                       selected: false,
                       icon: IconsaxPlusLinear.more,
                     ),
+                    AnimeBadges(episode: episodeDetails),
                   ].nonNulls.toList(),
                 ),
                 padding: padding,
@@ -216,8 +221,10 @@ class _ItemDetailScreenState extends ConsumerState<EpisodeDetailScreen> {
                     detailsContext,
                     ref,
                   ),
-                  episodes: details.episodes.where((element) => element.season == episodeDetails.season).toList(),
+                  episodes: keptSeason,
                 ),
+              if (keptSeason.length < seasonEpisodes.length)
+                HiddenEpisodesNote(episodes: seasonEpisodes, kept: keptSeason, padding: padding),
               if (details.series?.overview.externalUrls?.isNotEmpty == true)
                 Padding(
                   padding: padding,

@@ -2903,5 +2903,13 @@
     "reviewNoComment": "Pas de commentaire",
     "reviewSaved": "Note enregistrée",
     "reviewDeleted": "Note supprimée",
-    "reviewsEmpty": "Aucune critique pour l'instant"
+    "reviewsEmpty": "Aucune critique pour l'instant",
+    "animeFiller": "Filler",
+    "animeMixed": "Mixte",
+    "animeRecap": "Récap",
+    "animeSubbed": "VO",
+    "animeDubbed": "VF",
+    "hideFillers": "Masquer les fillers",
+    "hiddenEpisodes": "{count, plural, one{1 épisode masqué} other{{count} épisodes masqués}}",
+    "showHiddenEpisodes": "Afficher"
 }

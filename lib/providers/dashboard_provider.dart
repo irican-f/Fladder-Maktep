@@ -14,6 +14,7 @@ import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/library_filters_model.dart';
 import 'package:fladder/models/recommended_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/dashboard_filters_mixin.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
@@ -345,7 +346,10 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       limit: _limit,
     );
 
-    final next = nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [];
+    final next = await skipHiddenNextUp(
+      ref,
+      nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
+    );
 
     if (!requests.isLatest(DashboardSorting.nextUp, revision)) return;
 
