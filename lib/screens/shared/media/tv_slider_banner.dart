@@ -100,6 +100,10 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
       _navigateRight();
       return KeyEventResult.handled;
     } else if (event.logicalKey == LogicalKeyboardKey.arrowUp) {
+      // Maktep: something focusable just above the slider (the home message banner) comes first.
+      if (FocusScope.of(context).focusInDirection(TraversalDirection.up)) {
+        return KeyEventResult.handled;
+      }
       if (_focusTopBar()) {
         return KeyEventResult.handled;
       }

@@ -50,6 +50,15 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
   String? genre;
   bool notSeen = false;
 
+  /// The "···" button, focused again when its dialog is cancelled, so the remote is not left on nothing.
+  final menuFocus = FocusNode();
+
+  @override
+  void dispose() {
+    menuFocus.dispose();
+    super.dispose();
+  }
+
   final items = <ItemBaseModel>[];
   final reviews = <String, Review>{};
   int? total;
@@ -242,18 +251,28 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
                     ),
                   ),
                   if (!isMe && profile != null)
-                    PopupMenuButton<void>(
-                      tooltip: l10n.moreOptions,
-                      icon: const Icon(IconsaxPlusLinear.more),
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          onTap: () => _remove(profile),
-                          child: ListTile(
-                            leading: const Icon(IconsaxPlusLinear.user_remove),
-                            title: Text(l10n.friendActionRemove),
+                    // A wrapper that never takes focus itself: on cancel, its button (the child) gets it back.
+                    Focus(
+                      focusNode: menuFocus,
+                      canRequestFocus: false,
+                      skipTraversal: true,
+                      child: PopupMenuButton<void>(
+                        tooltip: l10n.moreOptions,
+                        icon: const Icon(IconsaxPlusLinear.more),
+                        itemBuilder: (context) => [
+                          PopupMenuItem(
+                            onTap: () => _remove(profile),
+                            // The item is the focus stop: a ListTile takes focus on TV even without onTap, and OK
+                            // then did nothing.
+                            child: ExcludeFocus(
+                              child: ListTile(
+                                leading: const Icon(IconsaxPlusLinear.user_remove),
+                                title: Text(l10n.friendActionRemove),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -549,7 +568,11 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
         ],
       ),
     );
-    if (confirmed == true && mounted && await runFriendAction(context, ref, FriendAction.remove, profile) && mounted) {
+    if (confirmed != true) {
+      menuFocus.descendants.firstOrNull?.requestFocus();
+      return;
+    }
+    if (mounted && await runFriendAction(context, ref, FriendAction.remove, profile) && mounted) {
       context.router.maybePop();
     }
   }

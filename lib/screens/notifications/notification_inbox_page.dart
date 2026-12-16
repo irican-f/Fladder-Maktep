@@ -18,6 +18,7 @@ import 'package:fladder/util/humanize_duration.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:fladder/widgets/shared/tv_focus_card.dart';
 
 /// The JellyMaktep inbox: every source, newest first. A row opens its title or its message and marks it read.
 @RoutePage()
@@ -90,41 +91,42 @@ class _InboxRow extends ConsumerWidget {
     final colors = Theme.of(context).colorScheme;
     final text = feedItemText(item, context.localized);
     final unread = !item.read;
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 4),
+    return TvFocusCard(
       color: unread ? colors.primaryContainer : null,
-      child: ListTile(
-        autofocus: autofocus && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-        focusColor: colors.primary.withValues(alpha: 0.35),
-        leading: Icon(switch (item.type) {
-          FeedItem.message => IconsaxPlusLinear.message_text,
-          FeedItem.jellybotReady => IconsaxPlusLinear.import_3,
-          _ when item.isFriend => IconsaxPlusLinear.profile_2user,
-          _ when item.kind == 'Movie' => IconsaxPlusLinear.video_play,
-          _ => IconsaxPlusLinear.video_vertical,
-        }, color: item.isMessage ? messageColor(item.color, colors) : (unread ? colors.onPrimaryContainer : null)),
-        title: Text(
-          text.title,
-          style: TextStyle(fontWeight: unread ? FontWeight.bold : null),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+      autofocus: autofocus,
+      onTap: () {
+        if (unread) {
+          ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
+        }
+        if (item.isFriend) {
+          context.router.push(const FriendsRoute());
+        } else if (item.isMessage) {
+          showMessageDialog(context, item);
+        } else if (item.itemId case final itemId?) {
+          context.router.push(DetailsRoute(id: itemId));
+        }
+      },
+      // The card is the one focus stop (a ListTile is focusable on TV even without onTap).
+      child: ExcludeFocus(
+        child: ListTile(
+          leading: Icon(switch (item.type) {
+            FeedItem.message => IconsaxPlusLinear.message_text,
+            FeedItem.jellybotReady => IconsaxPlusLinear.import_3,
+            _ when item.isFriend => IconsaxPlusLinear.profile_2user,
+            _ when item.kind == 'Movie' => IconsaxPlusLinear.video_play,
+            _ => IconsaxPlusLinear.video_vertical,
+          }, color: item.isMessage ? messageColor(item.color, colors) : (unread ? colors.onPrimaryContainer : null)),
+          title: Text(
+            text.title,
+            style: TextStyle(fontWeight: unread ? FontWeight.bold : null),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: text.body.isEmpty
+              ? null
+              : Text(markdownPreview(text.body), maxLines: 1, overflow: TextOverflow.ellipsis),
+          trailing: Text(item.date?.timeAgo(context) ?? '', style: Theme.of(context).textTheme.labelSmall),
         ),
-        subtitle: text.body.isEmpty
-            ? null
-            : Text(markdownPreview(text.body), maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: Text(item.date?.timeAgo(context) ?? '', style: Theme.of(context).textTheme.labelSmall),
-        onTap: () {
-          if (unread) {
-            ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
-          }
-          if (item.isFriend) {
-            context.router.push(const FriendsRoute());
-          } else if (item.isMessage) {
-            showMessageDialog(context, item);
-          } else if (item.itemId case final itemId?) {
-            context.router.push(DetailsRoute(id: itemId));
-          }
-        },
       ),
     );
   }
@@ -239,62 +241,69 @@ class _MessageBannerState extends ConsumerState<MessageBanner> {
     final action = messageAction(context, item);
     final body = markdownPreview(item.body ?? '');
     final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
-    return Padding(
-      padding: widget.padding,
-      child: Card(
-        margin: EdgeInsets.zero,
-        color: Color.alphaBlend(color.withValues(alpha: 0.16), theme.colorScheme.surfaceContainerHigh),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: color.withValues(alpha: 0.6)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // D-pad: the button and the close are the focus targets; the strip only when there is no button, so the
-          // full message stays reachable.
-          canRequestFocus: action == null && dPad,
-          // With a button on TV the strip is not a target at all (it still caught OK): the button and close only.
-          onTap: dPad && action != null ? null : () => showMessageDialog(context, item),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-            child: Row(
+    void close() {
+      setState(() => _closedBanners.add(item.id));
+      ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
+    }
+
+    // Same layout everywhere: the text, then the button and "Fermer" side by side, left-aligned like the slider's
+    // play button above, so on TV Down/Up land on them and Left/Right move between them.
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(IconsaxPlusBold.message_text, color: color),
+          ),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 12,
+              spacing: 4,
               children: [
+                if (item.title?.isNotEmpty == true)
+                  Text(item.title!, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                // ponytail: plain-text preview on 2 lines; the full Markdown is in the dialog on tap.
+                if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
                 Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Icon(IconsaxPlusBold.message_text, color: color),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    spacing: 8,
                     children: [
-                      if (item.title?.isNotEmpty == true)
-                        Text(item.title!, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                      // ponytail: plain-text preview on 2 lines; the full Markdown is in the dialog on tap.
-                      if (body.isNotEmpty) Text(body, maxLines: 2, overflow: TextOverflow.ellipsis),
-                      if (action != null && !dPad)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: FilledButton.tonal(onPressed: action.open, child: Text(action.label)),
-                        ),
+                      if (action != null) FilledButton.tonal(onPressed: action.open, child: Text(action.label)),
+                      TextButton(onPressed: close, child: Text(context.localized.close)),
                     ],
                   ),
-                ),
-                // TV: the button on the close's line, so Left from the close reaches it.
-                if (action != null && dPad) FilledButton.tonal(onPressed: action.open, child: Text(action.label)),
-                IconButton(
-                  tooltip: context.localized.close,
-                  onPressed: () {
-                    setState(() => _closedBanners.add(item.id));
-                    ref.read(notificationFeedProvider.notifier).markRead(ids: [item.id]);
-                  },
-                  icon: const Icon(IconsaxPlusLinear.close_circle),
                 ),
               ],
             ),
           ),
+        ],
+      ),
+    );
+
+    // Focus on one of its buttons (TV) scrolls the whole banner into view, not just the button.
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) {
+        if (focused) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 200));
+      },
+      child: Padding(
+        padding: widget.padding,
+        child: Card(
+          margin: EdgeInsets.zero,
+          color: Color.alphaBlend(color.withValues(alpha: 0.16), theme.colorScheme.surfaceContainerHigh),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: color.withValues(alpha: 0.6)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          // TV: no InkWell at all. In directional navigation an InkWell takes focus even disabled, and the strip then
+          // caught the remote with nothing to do; the buttons are the targets, the full message stays in the inbox.
+          child: dPad ? content : InkWell(onTap: () => showMessageDialog(context, item), child: content),
         ),
       ),
     );

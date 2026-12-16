@@ -25,6 +25,7 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:fladder/widgets/shared/tv_focus_card.dart';
 
 /// "Amis": a search field for users of the server (results in place), then requests received (Accepter /
 /// Refuser), requests sent (cancellable) and my friends. A friend's row opens their profile.
@@ -388,9 +389,11 @@ class _FriendRowState extends ConsumerState<FriendRow> {
     if (!friend) {
       return row;
     }
-    // A tint over the whole row on the group's surface: FlatButton's outline did not show there on TV.
-    return InkWell(
-      focusColor: theme.colorScheme.primary.withValues(alpha: 0.25),
+    // The app's outline on TV, a row of its group (a tint did not show there).
+    return TvFocusCard(
+      margin: EdgeInsets.zero,
+      radius: 0,
+      color: Colors.transparent,
       onTap: () => context.router.push(FriendProfileRoute(userId: user.userId)),
       child: row,
     );

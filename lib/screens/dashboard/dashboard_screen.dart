@@ -303,16 +303,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             slivers: [
               if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
               if (viewSize == ViewSize.phone) NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
-              // On TV the slider takes Up for the top bar: the message goes below it, where Down reaches it.
-              if (!dPad)
-                SliverToBoxAdapter(
-                  child: MessageBanner(
-                    padding: padding.copyWith(
-                      top: bannerType == HomeBanner.detailedBanner ? MediaQuery.paddingOf(context).top + 8 : 0,
-                      bottom: 16,
-                    ),
+              SliverToBoxAdapter(
+                child: MessageBanner(
+                  padding: padding.copyWith(
+                    top: bannerType == HomeBanner.detailedBanner ? MediaQuery.paddingOf(context).top + 8 : 0,
+                    bottom: 16,
                   ),
                 ),
+              ),
               if (showsBanner)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -320,7 +318,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     child: HomeBannerWidget(posters: banner, onSelect: (poster) => selectedPoster.value = poster),
                   ),
                 ),
-              if (dPad) SliverToBoxAdapter(child: MessageBanner(padding: padding.copyWith(top: 16, bottom: 16))),
               if (!hasContent)
                 if (dashboardData.loading || firstLoad)
                   DashboardSkeletonSliver(padding: padding)

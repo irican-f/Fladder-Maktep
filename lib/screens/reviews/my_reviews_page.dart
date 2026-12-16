@@ -17,6 +17,7 @@ import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:fladder/widgets/shared/tv_focus_card.dart';
 
 /// "Mes critiques": my reviews, newest first or best first. A row opens the title's details page, where the review
 /// is edited.
@@ -139,67 +140,61 @@ class _ReviewRow extends ConsumerWidget {
     final firstLine = review.firstLine;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Card(
-        elevation: 0,
-        margin: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
+      // TV: the first row takes focus, with the app's outline.
+      child: TvFocusCard(
         color: theme.colorScheme.surfaceContainerLow,
-        child: InkWell(
-          // TV: the first row takes focus, with a tint strong enough to see from the couch.
-          autofocus: FocusProvider.autoFocusOf(context) && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-          focusColor: theme.colorScheme.primary.withValues(alpha: 0.35),
-          onTap: () => item.navigateTo(context, ref: ref),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 12,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SizedBox(
-                    width: 52,
-                    height: 78,
-                    child: FladderImage(
-                      image: item.images?.primary,
-                      imageErrorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+        autofocus: FocusProvider.autoFocusOf(context),
+        onTap: () => item.navigateTo(context, ref: ref),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  width: 52,
+                  height: 78,
+                  child: FladderImage(
+                    image: item.images?.primary,
+                    imageErrorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(item.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(meta, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                        child: Text(
+                          myScoreLabel(review.score),
+                          style: TextStyle(fontWeight: FontWeight.w800, color: theme.colorScheme.onPrimaryContainer),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
-                    children: [
-                      Text(item.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                      Text(meta, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                          child: Text(
-                            myScoreLabel(review.score),
-                            style: TextStyle(fontWeight: FontWeight.w800, color: theme.colorScheme.onPrimaryContainer),
-                          ),
-                        ),
+                    Text(
+                      firstLine == null ? l10n.reviewNoComment : '« $firstLine »',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontStyle: FontStyle.italic,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      Text(
-                        firstLine == null ? l10n.reviewNoComment : '« $firstLine »',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontStyle: FontStyle.italic,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
