@@ -1,4 +1,3 @@
-import 'package:collection/collection.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
@@ -26,6 +25,9 @@ class FeedItem {
   final String? actionLabel;
   final String? actionUrl;
 
+  /// A message's position in the admin list (0 = top): the lowest shows first among popups and banners.
+  final int? order;
+
   /// `friend.*`: the other user.
   final String? userId;
 
@@ -47,6 +49,7 @@ class FeedItem {
     this.delivery,
     this.actionLabel,
     this.actionUrl,
+    this.order,
     this.userId,
   });
 
@@ -90,6 +93,7 @@ class FeedItem {
       delivery: text('Delivery'),
       actionLabel: text('ActionLabel'),
       actionUrl: text('ActionUrl'),
+      order: (field('Order') as num?)?.toInt(),
       userId: text('UserId') ?? dataText('UserId'),
     );
   }
@@ -164,16 +168,22 @@ String markdownPreview(String markdown) => markdown
   return (items: fresh.toList(), cursor: page.cursor ?? storedCursor);
 }
 
-/// The popup to show now: the newest unread "popup" message not already shown in this session ([shown], so a
-/// popup closed while its "read" call is in flight does not come back).
-FeedItem? popupToShow(Iterable<FeedItem> items, Set<String> shown) =>
-    items.firstWhereOrNull((item) => item.isUnreadPopup && !shown.contains(item.id));
+/// The first of [items] by admin list order; on a tie (or no order) the first in feed order, the newest.
+FeedItem? _byPriority(Iterable<FeedItem> items) => items.fold<FeedItem?>(
+  null,
+  (best, item) => best == null || (item.order ?? 1 << 30) < (best.order ?? 1 << 30) ? item : best,
+);
 
-/// The banner for the home page: the newest unread "banner" message (the feed is newest first and only carries
+/// The popup to show now: the unread "popup" message highest in the admin list, not already shown in this session
+/// ([shown], so a popup closed while its "read" call is in flight does not come back).
+FeedItem? popupToShow(Iterable<FeedItem> items, Set<String> shown) =>
+    _byPriority(items.where((item) => item.isUnreadPopup && !shown.contains(item.id)));
+
+/// The banner for the home page: the unread "banner" message highest in the admin list (the feed only carries
 /// active messages). [closed] holds the ids closed in this session, so one does not flash back while its "read"
 /// call is in flight.
 FeedItem? bannerToShow(Iterable<FeedItem> items, Set<String> closed) =>
-    items.firstWhereOrNull((item) => item.isUnreadBanner && !closed.contains(item.id));
+    _byPriority(items.where((item) => item.isUnreadBanner && !closed.contains(item.id)));
 
 /// Per-account, per-device feed cursor for the background check, apart from [AccountModel] like
 /// [JellybotNotificationStore].

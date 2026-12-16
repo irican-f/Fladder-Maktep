@@ -73,6 +73,20 @@ void main() {
       expect(bannerToShow(page.items, {'b2', 'b1'}), isNull);
     });
 
+    test('the admin list order wins over the date', () {
+      final page = FeedPage.fromJson({
+        'Items': [
+          {'Id': 'new', 'Type': 'message', 'Delivery': 'banner', 'Order': 2},
+          {'Id': 'top', 'Type': 'message', 'Delivery': 'banner', 'Order': 0},
+          {'Id': 'pop', 'Type': 'message', 'Delivery': 'popup', 'Order': 1},
+          {'Id': 'pop0', 'Type': 'message', 'Delivery': 'popup', 'Order': 3},
+        ],
+      });
+      expect(bannerToShow(page.items, {})?.id, 'top');
+      expect(bannerToShow(page.items, {'top'})?.id, 'new');
+      expect(popupToShow(page.items, {})?.id, 'pop');
+    });
+
     test('a title replaces the web link on save', () {
       final message = ServerMessage.fromJson({
         'Delivery': 'banner',
