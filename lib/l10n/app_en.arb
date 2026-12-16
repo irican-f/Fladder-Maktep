@@ -3762,6 +3762,8 @@
   "@reviewOrderBest": {},
   "reviewNoComment": "No comment",
   "@reviewNoComment": {},
+  "reviewComment": "Comment",
+  "@reviewComment": {},
   "reviewSaved": "Score saved",
   "@reviewSaved": {},
   "reviewDeleted": "Score removed",

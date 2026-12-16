@@ -139,7 +139,7 @@ class _FladderApp extends ConsumerWidget {
           themeMode: themeMode,
           routerConfig: autoRouter.config(
             navigatorObservers: () => [PopupBackGestureObserver()],
-            deepLinkBuilder: (deepLink) => deepLinkBuilder(deepLink.uri),
+            deepLinkBuilder: deepLinkBuilder,
           ),
         ),
       ),

@@ -2,16 +2,20 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
-import 'package:auto_route/auto_route.dart' show DeepLink, PageRouteInfo;
+import 'package:auto_route/auto_route.dart' show DeepLink, PageRouteInfo, PlatformDeepLink;
 
 import 'package:fladder/routes/auto_router.gr.dart';
 
 const String deepLinkScheme = 'fladder';
 
-FutureOr<DeepLink> deepLinkBuilder(Uri? payload) {
-  final route = payloadToRoute(payload);
+FutureOr<DeepLink> deepLinkBuilder(PlatformDeepLink deepLink) {
+  final route = payloadToRoute(deepLink.uri);
   if (route != null) {
     return DeepLink.path(pageRouteInfoToPath(route));
+  }
+  // An app path (a web URL, the browser's Back) stays as is: sending it to / made Back land on Accueil.
+  if (deepLink.uri.scheme != deepLinkScheme && deepLink.isValid) {
+    return deepLink;
   }
   return DeepLink.defaultPath;
 }
@@ -158,6 +162,7 @@ String pageRouteInfoToPath(PageRouteInfo route) {
       DetailsRoute() => '/details?id=${route.queryParams.get('id')}',
       SeerrDetailsRoute(:final args) => '/seerr/${args?.mediaType}/${args?.tmdbId}',
       SeerrRoute() => '/seerr',
+      NotificationInboxRoute() => '/notifications',
       LoginRoute() => '/login?authLink=${route.queryParams.get('authLink')}',
       _ => '/',
     };

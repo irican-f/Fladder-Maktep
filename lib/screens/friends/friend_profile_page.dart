@@ -20,6 +20,7 @@ import 'package:fladder/screens/shared/media/ratings_section.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
@@ -190,7 +191,9 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
                   final review = reviews[item.id];
                   return PosterWidget(
                     poster: item,
-                    subTitle: review == null ? null : MyScoreLine(item: item, score: review.score),
+                    subTitle: review == null
+                        ? null
+                        : MyScoreLine(item: item, score: review.score, hasComment: review.comment != null),
                     onPressed: (_, item) => _showReview(item, review),
                   );
                 },
@@ -219,6 +222,7 @@ class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
     return Row(
       spacing: 16,
       children: [
+        if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) ?context.router.backButton(),
         if (profile != null) FriendAvatar(user: profile, radius: 36),
         Flexible(
           child: Column(

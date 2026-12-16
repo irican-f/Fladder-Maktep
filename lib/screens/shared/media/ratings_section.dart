@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
 
 import 'package:fladder/models/item_base_model.dart';
@@ -185,7 +186,10 @@ class MyScoreLine extends ConsumerWidget {
 
   /// Someone else's score (a friend's profile); mine by default.
   final int? score;
-  const MyScoreLine({required this.item, this.score, super.key});
+
+  /// Ends the line with a comment icon: the score comes with a comment.
+  final bool hasComment;
+  const MyScoreLine({required this.item, this.score, this.hasComment = false, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -206,9 +210,25 @@ class MyScoreLine extends ConsumerWidget {
             ),
             TextSpan(text: main.displayValue),
           ],
+          if (hasComment) ...[
+            const TextSpan(text: ' • '),
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: Icon(
+                IconsaxPlusLinear.message,
+                size: DefaultTextStyle.of(context).style.fontSize ?? 14,
+                color: DefaultTextStyle.of(context).style.color,
+              ),
+            ),
+          ],
         ],
       ),
-      semanticsLabel: myScoreLine(score, mainLabel: main?.label, mainValue: main?.displayValue),
+      semanticsLabel: myScoreLine(
+        score,
+        mainLabel: main?.label,
+        mainValue: main?.displayValue,
+        comment: hasComment ? context.localized.reviewComment : null,
+      ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );

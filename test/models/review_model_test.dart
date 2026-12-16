@@ -18,6 +18,7 @@ void main() {
     });
     test('my score alone without Moonbase data', () {
       expect(myScoreLine(9), '★ 9');
+      expect(myScoreLine(9, mainLabel: 'IMDb', mainValue: '8.4', comment: 'Comment'), '★ 9 • IMDb 8.4 • Comment');
     });
     test('an unrated title shows the main score alone, or nothing', () {
       expect(myScoreLine(null, mainLabel: 'MAL', mainValue: '7.7'), 'MAL 7.7');

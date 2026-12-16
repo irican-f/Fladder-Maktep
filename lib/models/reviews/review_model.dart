@@ -55,9 +55,9 @@ ScoreBand scoreBandOf(int score) => switch (score) {
 String myScoreLabel(int score) => '★ $score';
 
 /// The "Ma note" poster line in text: `★ 9 • IMDb 8.3`, `★ 9` without a main score, the main score alone for an
-/// unrated title, null when there is neither.
-String? myScoreLine(int? myScore, {String? mainLabel, String? mainValue}) {
+/// unrated title, null when there is neither. [comment] ("Commentaire") ends the line when the review has one.
+String? myScoreLine(int? myScore, {String? mainLabel, String? mainValue, String? comment}) {
   final main = mainValue == null ? null : [mainLabel, mainValue].nonNulls.join(' ');
-  final parts = [if (myScore != null) myScoreLabel(myScore), ?main];
+  final parts = [if (myScore != null) myScoreLabel(myScore), ?main, ?comment];
   return parts.isEmpty ? null : parts.join(' • ');
 }

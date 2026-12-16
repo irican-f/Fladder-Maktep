@@ -2901,6 +2901,7 @@
     "reviewOrderRecent": "Récentes",
     "reviewOrderBest": "Meilleures notes",
     "reviewNoComment": "Pas de commentaire",
+    "reviewComment": "Commentaire",
     "reviewSaved": "Note enregistrée",
     "reviewDeleted": "Note supprimée",
     "reviewsEmpty": "Aucune critique pour l'instant",

@@ -283,7 +283,12 @@ class HomeScreen extends ConsumerWidget {
               return CustomKeyboardWrapper(
                 child: NavigationScaffold(
                   destinations: destinations,
-                  currentRouteName: context.router.current.name,
+                  // A profile opened from Amis keeps Amis selected.
+                  currentRouteName:
+                      context.router.current.name == FriendProfileRoute.name &&
+                          context.router.stack.any((page) => page.name == FriendsRoute.name)
+                      ? FriendsRoute.name
+                      : context.router.current.name,
                   nestedChild: child,
                 ),
               );
