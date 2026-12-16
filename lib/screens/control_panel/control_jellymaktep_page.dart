@@ -229,6 +229,19 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
   late String? itemId = widget.message.itemId;
   late String? itemName = widget.message.itemName;
 
+  /// The linked title's details (poster, year, type); fetched once for a saved message.
+  ItemBaseModel? item;
+
+  @override
+  void initState() {
+    super.initState();
+    if (itemId case final id?) {
+      ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: id).then((response) {
+        if (mounted && itemId == id && response.body != null) setState(() => item = response.body);
+      });
+    }
+  }
+
   @override
   void dispose() {
     for (final controller in [title, body, actionLabel, actionUrl]) {
@@ -268,6 +281,25 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
         );
     return response.body?.items ?? const [];
   }
+
+  /// A title's poster, for the dropdown rows and the picked title.
+  Widget _poster(ItemBaseModel item, {double width = 32}) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: Image.network(
+      item.images?.primary?.path ?? '',
+      width: width,
+      height: width * 1.5,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) =>
+          SizedBox(width: width, height: width * 1.5, child: const Icon(IconsaxPlusLinear.video_play)),
+    ),
+  );
+
+  /// `2002 · Film`.
+  String _itemSubtitle(ItemBaseModel item) => [
+    if ((item.overview.yearAired ?? item.overview.productionYear) case final year?) '$year',
+    item.type.label(context.localized),
+  ].join(' · ');
 
   /// The user's avatar without its Hero, which the chip and the dropdown would both carry.
   Widget _userAvatar(AccountModel user) => HeroMode(
@@ -406,6 +438,8 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
                 decoration: InputDecoration(
                   labelText: l10n.serverMessageLinkLabel,
                   hintText: linkItem ? l10n.serverMessageViewItem : null,
+                  // Keeps the default label visible while the field is empty.
+                  floatingLabelBehavior: linkItem ? FloatingLabelBehavior.always : null,
                 ),
               ),
               if (!linkItem)
@@ -415,12 +449,22 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
                   decoration: InputDecoration(labelText: l10n.serverMessageLinkUrl),
                 )
               else if (itemId != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: InputChip(
-                    avatar: const Icon(IconsaxPlusLinear.video_play),
-                    label: Text(itemName ?? l10n.unknown),
-                    onDeleted: () => setState(() => itemId = itemName = null),
+                Card(
+                  margin: EdgeInsets.zero,
+                  child: ListTile(
+                    leading: item != null
+                        ? _poster(item!, width: 40)
+                        : const SizedBox(width: 40, child: Icon(IconsaxPlusLinear.video_play)),
+                    title: Text(item?.name ?? itemName ?? l10n.unknown, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: item != null ? Text(_itemSubtitle(item!)) : null,
+                    trailing: IconButton(
+                      tooltip: l10n.clear,
+                      icon: const Icon(IconsaxPlusLinear.close_circle),
+                      onPressed: () => setState(() {
+                        itemId = itemName = null;
+                        item = null;
+                      }),
+                    ),
                   ),
                 )
               else
@@ -428,24 +472,12 @@ class _MessageEditorState extends ConsumerState<_MessageEditor> {
                   labelText: l10n.serverMessageSearchItem,
                   search: _search,
                   title: (item) => item.name,
-                  subtitle: (item) => [
-                    if ((item.overview.yearAired ?? item.overview.productionYear) case final year?) '$year',
-                    item.type.label(l10n),
-                  ].join(' · '),
-                  leading: (item) => ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.network(
-                      item.images?.primary?.path ?? '',
-                      width: 32,
-                      height: 48,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) =>
-                          const SizedBox(width: 32, height: 48, child: Icon(IconsaxPlusLinear.video_play)),
-                    ),
-                  ),
-                  onPicked: (item) => setState(() {
-                    itemId = item.id;
-                    itemName = item.name;
+                  subtitle: _itemSubtitle,
+                  leading: _poster,
+                  onPicked: (picked) => setState(() {
+                    item = picked;
+                    itemId = picked.id;
+                    itemName = picked.name;
                     actionUrl.clear();
                   }),
                 ),
