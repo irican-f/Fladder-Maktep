@@ -198,10 +198,10 @@ abstract class UserSettings with _$UserSettings {
     @JsonKey(unknownEnumValue: SortingOrder.ascending) @Default(SortingOrder.ascending) SortingOrder defaultSortOrder,
   }) = _UserSettings;
 
-  /// Display order (saved order once the user reordered, else enum order); missing sections default to enabled.
+  /// Display order (saved order once the user reordered, else enum order); missing sections take their default.
   Map<DashboardSorting, bool> get dashboardSorting => {
     for (final sorting in customDashboardOrder ? orderedSections(pDashboardSorting) : DashboardSorting.values)
-      sorting: pDashboardSorting[sorting] ?? true,
+      sorting: pDashboardSorting[sorting] ?? sorting.enabledByDefault,
   };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) => _$UserSettingsFromJson(json);

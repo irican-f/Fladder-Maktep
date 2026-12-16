@@ -73,6 +73,7 @@ final List<AutoRoute> detailsRoutes = [
   AutoRoute(page: LibrarySearchRoute.page, path: 'library', usesPathAsKey: true),
   // Pushed over the library search by "Ajouter « X »", so Back returns to the search.
   AutoRoute(page: JellybotAddRoute.page, path: 'jellybot-add'),
+  AutoRoute(page: ExternalListRoute.page, path: 'external-list'),
   AutoRoute(page: LiveTvRoute.page, path: 'live-tv'),
   AutoRoute(page: SeerrSearchRoute.page, path: 'seerr-search'),
   AutoRoute(page: SeerrDetailsRoute.page, path: 'seerr/:mediaType/:tmdbId'),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'package:fladder/models/external_list.dart';
 import 'package:fladder/models/settings/arguments_model.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -103,12 +104,28 @@ enum DashboardSorting {
   genres,
   topRated,
   filters,
-  liveTV;
+  liveTV,
 
-  const DashboardSorting();
+  // Ready-made rows from Moonbase lists, off until the user ticks them.
+  // MDBList's public dynamic mirror (list 10526); Moonbase's mdblist source takes user + slug, not the id.
+  letterboxdTop250(
+    ExternalList('mdblist', 'user_list', {'username': 'slugfest201', 'listname': 'letterboxd-top-250'}, true),
+  ),
+  imdbTop250(ExternalList('imdb', 'imdb_top_250_movies', {}, true)),
+  tmdbTrendingWeek(ExternalList('tmdb_chart', 'trending/all/week')),
+  netflixFr(ExternalList('tmdb_discover', 'provider_netflix', {'region': 'FR'})),
+  primeVideoFr(ExternalList('tmdb_discover', 'provider_prime_video', {'region': 'FR'})),
+  disneyPlusFr(ExternalList('tmdb_discover', 'provider_disney_plus', {'region': 'FR'}));
+
+  const DashboardSorting([this.externalList]);
+
+  final ExternalList? externalList;
+
+  /// Built-in sections start shown, external rows hidden.
+  bool get enabledByDefault => externalList == null;
 
   static Map<DashboardSorting, bool> get defaultSorting => {
-    for (final sorting in DashboardSorting.values) sorting: true,
+    for (final sorting in DashboardSorting.values) sorting: sorting.enabledByDefault,
   };
 
   String label(BuildContext context) => switch (this) {
@@ -120,6 +137,12 @@ enum DashboardSorting {
     DashboardSorting.genres => context.localized.dashboardGenres,
     DashboardSorting.topRated => context.localized.dashboardTopRated,
     DashboardSorting.filters => context.localized.filter(2),
+    DashboardSorting.letterboxdTop250 => context.localized.externalRowLetterboxdTop250,
+    DashboardSorting.imdbTop250 => context.localized.externalRowImdbTop250,
+    DashboardSorting.tmdbTrendingWeek => context.localized.externalRowTmdbTrendingWeek,
+    DashboardSorting.netflixFr => context.localized.externalRowNetflix,
+    DashboardSorting.primeVideoFr => context.localized.externalRowPrimeVideo,
+    DashboardSorting.disneyPlusFr => context.localized.externalRowDisneyPlus,
   };
 }
 

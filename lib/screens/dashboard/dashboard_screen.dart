@@ -26,6 +26,7 @@ import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/dashboard/dashboard_states.dart';
+import 'package:fladder/screens/dashboard/external_list_row.dart';
 import 'package:fladder/screens/dashboard/home_banner_widget.dart';
 import 'package:fladder/screens/dashboard/music_dashboard_screen.dart';
 import 'package:fladder/screens/home_screen.dart';
@@ -263,6 +264,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 onLabelClick: () => LiveTvRoute().navigate(context),
               ),
           ],
+          DashboardSorting.letterboxdTop250 ||
+          DashboardSorting.imdbTop250 ||
+          DashboardSorting.tmdbTrendingWeek ||
+          DashboardSorting.netflixFr ||
+          DashboardSorting.primeVideoFr ||
+          DashboardSorting.disneyPlusFr => [ExternalListRow(section: section, contentPadding: padding)],
         },
     ];
 

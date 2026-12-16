@@ -202,7 +202,13 @@ class _MusicDashboardScreenState extends ConsumerState<MusicDashboardScreen> {
                           DashboardSorting.recommendations ||
                           DashboardSorting.popular ||
                           DashboardSorting.genres ||
-                          DashboardSorting.topRated => <Widget>[],
+                          DashboardSorting.topRated ||
+                          DashboardSorting.letterboxdTop250 ||
+                          DashboardSorting.imdbTop250 ||
+                          DashboardSorting.tmdbTrendingWeek ||
+                          DashboardSorting.netflixFr ||
+                          DashboardSorting.primeVideoFr ||
+                          DashboardSorting.disneyPlusFr => <Widget>[],
                           DashboardSorting.recentlyAdded => [
                             if (musicDashboard.playlists.isNotEmpty)
                               MusicPlaylistRow(

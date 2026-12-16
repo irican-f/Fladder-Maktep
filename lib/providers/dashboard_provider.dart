@@ -16,6 +16,7 @@ import 'package:fladder/models/recommended_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/dashboard_filters_mixin.dart';
+import 'package:fladder/providers/external_list_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
@@ -242,6 +243,14 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
               DashboardSorting.genres ||
               DashboardSorting.topRated:
             break;
+          // External rows load on their own; a refresh asks Moonbase and the lookup again.
+          case DashboardSorting.letterboxdTop250 ||
+              DashboardSorting.imdbTop250 ||
+              DashboardSorting.tmdbTrendingWeek ||
+              DashboardSorting.netflixFr ||
+              DashboardSorting.primeVideoFr ||
+              DashboardSorting.disneyPlusFr:
+            ref.invalidate(externalListProvider(section));
         }
         state = state.copyWith(loadedSections: {...state.loadedSections, section});
       }
