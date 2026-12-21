@@ -17,9 +17,8 @@ import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/library_search/library_search_status.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
-import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/library_search_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -244,7 +243,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     }
 
     final seerrConfigured = ref.watch(userProvider.select((user) => user?.seerrCredentials?.isConfigured ?? false));
-    final jellybotConfigured = configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) != null;
+    final canAddTitles = ref.watch(jellybotCanAddProvider).value ?? false;
 
     List<ItemAction> menuActions = [
       ItemActionButton(
@@ -687,7 +686,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     onSearch: runSearch,
                                     onClearFilters: libraryProvider.clearAllFilters,
                                     onRetry: () => refreshKey.currentState?.show(),
-                                    onRequest: jellybotConfigured
+                                    onRequest: canAddTitles
                                         ? (query) => context.pushRoute(JellybotAddRoute(query: query))
                                         : null,
                                   )
@@ -715,7 +714,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                         ),
                         if (status == LibrarySearchStatus.results &&
                             isEmptySearchScreen &&
-                            jellybotConfigured &&
+                            canAddTitles &&
                             librarySearchResults.filters.searchQuery.isNotEmpty)
                           SliverToBoxAdapter(
                             child: Padding(

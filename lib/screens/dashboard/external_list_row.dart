@@ -9,10 +9,9 @@ import 'package:fladder/models/external_list.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/external_list_provider.dart';
 import 'package:fladder/providers/image_provider.dart';
+import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
-import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_tab_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -55,7 +54,7 @@ class ExternalListRow extends ConsumerWidget {
 }
 
 /// A list title: ✓ Disponible opens it, ⏳ En cours d'ajout opens Mes ajouts, absent is subdued with "Ajouter"
-/// (JellyBot's Ajouter search on its title) when JellyBot is configured.
+/// (JellyBot's Ajouter search on its title) when the user can add titles with JellyBot.
 class ExternalPosterCard extends ConsumerWidget {
   final ExternalEntry entry;
   final bool autofocus;
@@ -64,7 +63,7 @@ class ExternalPosterCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.localized;
-    final jellybot = configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) != null;
+    final jellybot = ref.watch(jellybotCanAddProvider).value ?? false;
     final additions = jellybot
         ? ref.watch(jellybotAdditionsProvider()).value ?? const <AdditionDto>[]
         : const <AdditionDto>[];

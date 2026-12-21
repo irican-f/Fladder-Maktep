@@ -1440,6 +1440,32 @@ already on the server and the release JellyBot would add. Release details and ot
     ),
   });
 
+  ///
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response<MyAccessDto>> apiMeAccessGet({String? xJellyfinToken}) {
+    generatedMapping.putIfAbsent(MyAccessDto, () => MyAccessDto.fromJsonFactory);
+
+    return _apiMeAccessGet(xJellyfinToken: xJellyfinToken?.toString());
+  }
+
+  ///
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  @GET(path: '/api/me/access')
+  Future<chopper.Response<MyAccessDto>> _apiMeAccessGet({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'MyAccess_GetAccess',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["MyAccess"],
+      deprecated: false,
+    ),
+  });
+
   ///Removes one of the caller's additions while it is still waiting or in problem.
   ///@param id
   ///@param X-Jellyfin-Token The caller's Jellyfin access token.
@@ -6612,6 +6638,43 @@ extension $AdditionDtoExtension on AdditionDto {
       problem: (problem != null ? problem.value : this.problem),
       retrying: (retrying != null ? retrying.value : this.retrying),
     );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class MyAccessDto {
+  const MyAccessDto({this.canAdd});
+
+  factory MyAccessDto.fromJson(Map<String, dynamic> json) => _$MyAccessDtoFromJson(json);
+
+  static const toJsonFactory = _$MyAccessDtoToJson;
+  Map<String, dynamic> toJson() => _$MyAccessDtoToJson(this);
+
+  @JsonKey(name: 'canAdd', includeIfNull: false)
+  final bool? canAdd;
+  static const fromJsonFactory = _$MyAccessDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is MyAccessDto &&
+            (identical(other.canAdd, canAdd) || const DeepCollectionEquality().equals(other.canAdd, canAdd)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode => const DeepCollectionEquality().hash(canAdd) ^ runtimeType.hashCode;
+}
+
+extension $MyAccessDtoExtension on MyAccessDto {
+  MyAccessDto copyWith({bool? canAdd}) {
+    return MyAccessDto(canAdd: canAdd ?? this.canAdd);
+  }
+
+  MyAccessDto copyWithWrapped({Wrapped<bool?>? canAdd}) {
+    return MyAccessDto(canAdd: (canAdd != null ? canAdd.value : this.canAdd));
   }
 }
 

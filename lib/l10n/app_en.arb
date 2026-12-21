@@ -3631,6 +3631,7 @@
     "@jellybotAddNoResults": {"placeholders": {"query": {"type": "String"}}},
     "jellybotAddSearchFailed": "The search did not go through. Try again later.",
     "jellybotAddButton": "Add",
+    "jellybotAddNotAllowed": "You can't add titles. Ask your administrator for access.",
     "jellybotAddAvailable": "Already available",
     "jellybotAddOtherVersions": "Other versions ({count})",
     "@jellybotAddOtherVersions": {"placeholders": {"count": {"type": "int"}}},

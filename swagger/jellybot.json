@@ -2244,6 +2244,50 @@
         }
       }
     },
+    "/api/me/access": {
+      "get": {
+        "tags": [
+          "MyAccess"
+        ],
+        "operationId": "MyAccess_GetAccess",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": ""
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAccessDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/additions/{id}": {
       "delete": {
         "tags": [
@@ -4177,6 +4221,16 @@
           "ready",
           "problem"
         ]
+      },
+      "MyAccessDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "canAdd": {
+            "type": "boolean",
+            "description": "Whether the user can search for and add titles."
+          }
+        }
       },
       "AddTitleType": {
         "type": "string",

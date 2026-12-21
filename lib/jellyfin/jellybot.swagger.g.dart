@@ -1046,6 +1046,10 @@ Map<String, dynamic> _$AdditionDtoToJson(AdditionDto instance) => <String, dynam
   'retrying': ?instance.retrying,
 };
 
+MyAccessDto _$MyAccessDtoFromJson(Map<String, dynamic> json) => MyAccessDto(canAdd: json['canAdd'] as bool?);
+
+Map<String, dynamic> _$MyAccessDtoToJson(MyAccessDto instance) => <String, dynamic>{'canAdd': ?instance.canAdd};
+
 AddSearchResponseDto _$AddSearchResponseDtoFromJson(Map<String, dynamic> json) => AddSearchResponseDto(
   groups:
       (json['groups'] as List<dynamic>?)?.map((e) => AddTitleDto.fromJson(e as Map<String, dynamic>)).toList() ?? [],

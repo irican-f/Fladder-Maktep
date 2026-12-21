@@ -2809,6 +2809,7 @@
     "jellybotAddNoResults": "Aucun titre trouvé pour « {query} ».",
     "jellybotAddSearchFailed": "La recherche n'a pas abouti. Réessayez plus tard.",
     "jellybotAddButton": "Ajouter",
+    "jellybotAddNotAllowed": "Vous ne pouvez pas ajouter de titres. Demandez l'accès à votre administrateur.",
     "jellybotAddAvailable": "Déjà disponible",
     "jellybotAddOtherVersions": "Autres versions ({count})",
     "jellybotAddSeasonCount": "{count, plural, =1{1 saison} other{{count} saisons}}",

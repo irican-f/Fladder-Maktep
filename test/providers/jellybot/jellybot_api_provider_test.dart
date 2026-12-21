@@ -15,5 +15,18 @@ void main() {
 
       expect(jellyfinTokenAsAuthorization(original), same(original));
     });
+
+    test("gives calls that don't name a token the signed-in user's, so admin calls are identified too", () {
+      expect(jellyfinTokenAsAuthorization({'Accept': 'application/json'}, fallbackToken: 'user'), {
+        'Accept': 'application/json',
+        'Authorization': 'MediaBrowser Token="user"',
+      });
+    });
+
+    test('keeps the token a call names over the signed-in one', () {
+      expect(jellyfinTokenAsAuthorization({'X-Jellyfin-Token': 'account'}, fallbackToken: 'user'), {
+        'Authorization': 'MediaBrowser Token="account"',
+      });
+    });
   });
 }

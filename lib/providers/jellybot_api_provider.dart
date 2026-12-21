@@ -10,7 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/fladder_config.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
 part 'jellybot_api_provider.g.dart';
@@ -25,12 +27,14 @@ String? configuredJellybotBaseUrl(SharedPreferences prefs) {
   return url == null || url.isEmpty ? null : url;
 }
 
-/// Builds a JellyBot client that sends the Pangolin access-token headers. Also used by the background worker.
-Jellybot createJellybotClient(String baseUrl) => Jellybot.create(
+/// Builds a JellyBot client that sends the Pangolin access-token headers and, on calls that don't name one, the
+/// [userToken] of the signed-in Jellyfin user: JellyBot checks who calls every endpoint, admin ones included. Also
+/// used by the background worker.
+Jellybot createJellybotClient(String baseUrl, {String? userToken}) => Jellybot.create(
   baseUrl: Uri.parse(baseUrl),
   httpClient: _createHttpClient(),
   interceptors: [
-    const _AccessTokenInterceptor(),
+    _AccessTokenInterceptor(userToken),
     // Level.headers would log the access tokens — keep at basic.
     HttpLoggingInterceptor(level: Level.basic),
   ],
@@ -72,7 +76,10 @@ class JellybotBaseUrlNotifier extends StateNotifier<String> {
 class JellybotApi extends _$JellybotApi {
   @override
   Jellybot build() {
-    return createJellybotClient(ref.watch(jellybotBaseUrlProvider));
+    return createJellybotClient(
+      ref.watch(jellybotBaseUrlProvider),
+      userToken: ref.watch(userProvider.select((user) => user?.credentials.token)),
+    );
   }
 }
 
@@ -83,11 +90,14 @@ class JellybotApi extends _$JellybotApi {
 /// (e.g. addedCrawlLinkUrlsProvider) can pin this client alive from before that
 /// load until process exit.
 class _AccessTokenInterceptor implements Interceptor {
-  const _AccessTokenInterceptor();
+  final String? userToken;
+  const _AccessTokenInterceptor(this.userToken);
 
   @override
   FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) {
-    final request = chain.request.copyWith(headers: jellyfinTokenAsAuthorization(chain.request.headers));
+    final request = chain.request.copyWith(
+      headers: jellyfinTokenAsAuthorization(chain.request.headers, fallbackToken: userToken),
+    );
     final tokenId = FladderConfig.jellybotAccessTokenId;
     final token = FladderConfig.jellybotAccessToken;
     if (tokenId == null || token == null) {
@@ -100,10 +110,12 @@ class _AccessTokenInterceptor implements Interceptor {
 /// Moves the user's Jellyfin token from the generated client's `X-Jellyfin-Token` header into
 /// `Authorization: MediaBrowser Token="…"`: Pangolin answers the browser's CORS preflight with a fixed header list
 /// that allows Authorization but not custom headers, so on web the custom header would block every call.
+/// Calls without that header (the generated client only declares it on user endpoints) get [fallbackToken].
 @visibleForTesting
-Map<String, String> jellyfinTokenAsAuthorization(Map<String, String> headers) {
-  final token = headers['X-Jellyfin-Token'];
-  if (token == null) {
+Map<String, String> jellyfinTokenAsAuthorization(Map<String, String> headers, {String? fallbackToken}) {
+  final named = headers['X-Jellyfin-Token'];
+  final token = named == null || named.isEmpty ? fallbackToken : named;
+  if (token == null || token.isEmpty) {
     return headers;
   }
   return {

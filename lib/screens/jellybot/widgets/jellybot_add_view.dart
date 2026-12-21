@@ -5,6 +5,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_add_flow_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -140,6 +141,20 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     final l10n = context.localized;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    // Every entry to this view is hidden then; still reachable by its address.
+    if (ref.watch(jellybotCanAddProvider).value == false) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ?widget.leading,
+          Expanded(
+            child: Center(
+              child: Text(l10n.jellybotAddNotAllowed, style: muted, textAlign: TextAlign.center),
+            ),
+          ),
+        ],
+      );
+    }
     final isAdmin = ref.watch(userProvider.select((user) => user?.policy?.isAdministrator ?? false));
     final advanced = ref.watch(jellybotAddAdvancedSearchProvider);
     if (advanced) {

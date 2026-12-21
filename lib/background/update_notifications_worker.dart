@@ -330,7 +330,7 @@ Future<List<({ReadyNotificationDto event, NotificationModel notification})>> _fe
   String jellybotBaseUrl,
   JellybotNotificationStore store,
 ) async {
-  final api = createJellybotClient(jellybotBaseUrl);
+  final api = createJellybotClient(jellybotBaseUrl, userToken: account.credentials.token);
   try {
     final storedCursor = store.cursor(account.id);
     final response = await api.apiNotificationsGet(

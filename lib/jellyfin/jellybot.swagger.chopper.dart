@@ -1436,6 +1436,34 @@ already on the server and the release JellyBot would add. Release details and ot
   }
 
   @override
+  Future<Response<MyAccessDto>> _apiMeAccessGet({
+    String? xJellyfinToken,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '',
+      operationId: 'MyAccess_GetAccess',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["MyAccess"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/me/access');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<MyAccessDto, MyAccessDto>($request);
+  }
+
+  @override
   Future<Response<dynamic>> _apiMeAdditionsIdDelete({
     required String? id,
     String? xJellyfinToken,

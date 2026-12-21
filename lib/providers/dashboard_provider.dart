@@ -18,6 +18,7 @@ import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/dashboard_filters_mixin.dart';
 import 'package:fladder/providers/external_list_provider.dart';
+import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
@@ -201,6 +202,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       return;
     }
     state = state.copyWith(clearError: true);
+    ref.invalidate(jellybotCanAddProvider);
 
     final error = await runGuarded(() async {
       await ref.read(viewsProvider.notifier).fetchViews();
