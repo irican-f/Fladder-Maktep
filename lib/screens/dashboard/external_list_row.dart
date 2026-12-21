@@ -11,7 +11,9 @@ import 'package:fladder/providers/external_list_provider.dart';
 import 'package:fladder/providers/image_provider.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
+import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_tab_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -63,7 +65,9 @@ class ExternalPosterCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.localized;
-    final jellybot = ref.watch(jellybotCanAddProvider).value ?? false;
+    // Mes ajouts stays for users who can no longer add; adding itself needs the permission.
+    final jellybot = configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) != null;
+    final canAdd = canAddTitles(ref.watch(jellybotCanAddProvider));
     final additions = jellybot
         ? ref.watch(jellybotAdditionsProvider()).value ?? const <AdditionDto>[]
         : const <AdditionDto>[];
@@ -77,7 +81,7 @@ class ExternalPosterCard extends ConsumerWidget {
         ref.read(jellybotActiveTabProvider.notifier).select(JellybotTab.myAdds);
         context.router.navigate(const JellybotRoute());
       },
-      ExternalAvailability.missing when jellybot => add,
+      ExternalAvailability.missing when canAdd => add,
       _ => null,
     };
 
@@ -115,7 +119,7 @@ class ExternalPosterCard extends ConsumerWidget {
                     },
                   ),
                 ),
-                if (state == ExternalAvailability.missing && jellybot)
+                if (state == ExternalAvailability.missing && canAdd)
                   Padding(
                     padding: const EdgeInsets.all(8),
                     child: FilledButton.tonalIcon(

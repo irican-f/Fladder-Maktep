@@ -8,11 +8,12 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/friends_provider.dart';
-import 'package:fladder/providers/jellybot_access_provider.dart';
+import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/notification_feed_provider.dart';
 import 'package:fladder/providers/reviews_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -201,8 +202,8 @@ class HomeScreen extends ConsumerWidget {
               }
             case HomeTabs.jellybot:
               // Builds without a JellyBot address (the TV packages) show it once one is set in the settings.
-              // Hidden from users who aren't allowed to add titles.
-              if (ref.watch(jellybotCanAddProvider).value ?? false) {
+              ref.watch(jellybotBaseUrlProvider);
+              if (configuredJellybotBaseUrl(ref.watch(sharedPreferencesProvider)) != null) {
                 return DestinationModel(
                   label: context.localized.jellybot,
                   icon: _JellybotTabIcon(e.icon),

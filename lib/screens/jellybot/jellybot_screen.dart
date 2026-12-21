@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/jellybot_tab_provider.dart';
@@ -24,7 +25,9 @@ class JellybotScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tab = ref.watch(jellybotActiveTabProvider);
+    // Users who can't add only get Mes ajouts (and the notifications).
+    final canAdd = canAddTitles(ref.watch(jellybotCanAddProvider));
+    final tab = canAdd ? ref.watch(jellybotActiveTabProvider) : JellybotTab.myAdds;
     final tabs = ref.read(jellybotActiveTabProvider.notifier);
     return NestedScaffold(
       body: Padding(
@@ -34,7 +37,7 @@ class JellybotScreen extends ConsumerWidget {
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              JellybotTabsHeader(current: tab, onSelect: tabs.select),
+              JellybotTabsHeader(current: tab, onSelect: tabs.select, canAdd: canAdd),
               Expanded(
                 child: IndexedStack(
                   index: tab.index,
@@ -61,7 +64,8 @@ class JellybotScreen extends ConsumerWidget {
 class JellybotTabsHeader extends ConsumerWidget {
   final JellybotTab current;
   final ValueChanged<JellybotTab> onSelect;
-  const JellybotTabsHeader({required this.current, required this.onSelect, super.key});
+  final bool canAdd;
+  const JellybotTabsHeader({required this.current, required this.onSelect, this.canAdd = true, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -120,7 +124,7 @@ class JellybotTabsHeader extends ConsumerWidget {
                 child: Row(
                   spacing: 16,
                   children: [
-                    tab(JellybotTab.add, l10n.jellybotTabAdd),
+                    if (canAdd) tab(JellybotTab.add, l10n.jellybotTabAdd),
                     tab(JellybotTab.myAdds, l10n.jellybotTabMyAdds, count: myAddsCount),
                   ],
                 ),

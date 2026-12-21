@@ -23,6 +23,12 @@ void main() {
       });
     });
 
+    test('drops an empty Jellyfin token header when there is no token to send', () {
+      expect(jellyfinTokenAsAuthorization({'X-Jellyfin-Token': '', 'Accept': 'application/json'}), {
+        'Accept': 'application/json',
+      });
+    });
+
     test('keeps the token a call names over the signed-in one', () {
       expect(jellyfinTokenAsAuthorization({'X-Jellyfin-Token': 'account'}, fallbackToken: 'user'), {
         'Authorization': 'MediaBrowser Token="account"',

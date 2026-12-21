@@ -67,7 +67,8 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
 
   /// Hands the field's query and the tab to the per-provider search, starting on "Tous les fournisseurs".
   void _syncAdvanced() {
-    if (!mounted) {
+    // No provider search for a user who can't add: JellyBot would refuse it.
+    if (!mounted || !canAddTitles(ref.read(jellybotCanAddProvider))) {
       return;
     }
     final ctrl = _advanced;
@@ -142,7 +143,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     // Every entry to this view is hidden then; still reachable by its address.
-    if (ref.watch(jellybotCanAddProvider).value == false) {
+    if (!canAddTitles(ref.watch(jellybotCanAddProvider))) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

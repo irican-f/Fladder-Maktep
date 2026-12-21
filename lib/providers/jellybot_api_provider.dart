@@ -116,7 +116,9 @@ Map<String, String> jellyfinTokenAsAuthorization(Map<String, String> headers, {S
   final named = headers['X-Jellyfin-Token'];
   final token = named == null || named.isEmpty ? fallbackToken : named;
   if (token == null || token.isEmpty) {
-    return headers;
+    // An empty custom header would still fail Pangolin's CORS preflight on web.
+    return named == null ? headers : {...headers}
+      ..remove('X-Jellyfin-Token');
   }
   return {
     for (final entry in headers.entries)

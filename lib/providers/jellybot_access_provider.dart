@@ -9,6 +9,10 @@ import 'package:fladder/providers/user_provider.dart';
 
 part 'jellybot_access_provider.g.dart';
 
+/// Whether to offer adding, from [jellybotCanAddProvider]'s state: not while it answers for another account or
+/// JellyBot address (a dependency changed), but through a refresh, which keeps the last answer.
+bool canAddTitles(AsyncValue<bool> access) => !access.isReloading && (access.value ?? false);
+
 /// Whether the current user can add titles with JellyBot (`GET /api/me/access`); false when JellyBot is not
 /// configured. When JellyBot can't say (unreachable, or older than this endpoint) adding stays offered: the server
 /// refuses it anyway. Refreshed with the dashboard.

@@ -243,7 +243,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
     }
 
     final seerrConfigured = ref.watch(userProvider.select((user) => user?.seerrCredentials?.isConfigured ?? false));
-    final canAddTitles = ref.watch(jellybotCanAddProvider).value ?? false;
+    final offerAdding = canAddTitles(ref.watch(jellybotCanAddProvider));
 
     List<ItemAction> menuActions = [
       ItemActionButton(
@@ -686,7 +686,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     onSearch: runSearch,
                                     onClearFilters: libraryProvider.clearAllFilters,
                                     onRetry: () => refreshKey.currentState?.show(),
-                                    onRequest: canAddTitles
+                                    onRequest: offerAdding
                                         ? (query) => context.pushRoute(JellybotAddRoute(query: query))
                                         : null,
                                   )
@@ -714,7 +714,7 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                         ),
                         if (status == LibrarySearchStatus.results &&
                             isEmptySearchScreen &&
-                            canAddTitles &&
+                            offerAdding &&
                             librarySearchResults.filters.searchQuery.isNotEmpty)
                           SliverToBoxAdapter(
                             child: Padding(
