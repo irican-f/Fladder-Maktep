@@ -8,6 +8,7 @@ import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/playlist_model.dart';
 import 'package:fladder/models/items/season_model.dart';
@@ -224,6 +225,9 @@ class SyncSubtitle extends ConsumerWidget {
                   '${context.localized.mediaTypePhoto(2)}: ${photos.length} | ${context.localized.syncStatusSynced}: $syncedPhotos',
                 );
               },
+            ),
+            FolderModel _ => Text(
+              context.localized.bookOnDeviceShort(children.where((element) => element.videoFile.existsSync()).length),
             ),
             _ => Text(syncStatus.name(context)),
           },

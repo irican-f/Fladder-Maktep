@@ -7,7 +7,9 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/screens/details_screens/components/book_cover_placeholder.dart';
+import 'package:fladder/screens/syncing/book_downloads.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/books/book_labels.dart';
 import 'package:fladder/util/books/reading_progress.dart';
@@ -27,7 +29,19 @@ class BookSeriesList extends StatefulWidget {
   final ReadingProgress progress;
   final void Function(BuildContext context, BookModel book) onOpen;
 
-  const BookSeriesList({required this.progress, required this.onOpen, super.key});
+  /// What is on this device or on its way.
+  final Map<String, SyncedItem> downloads;
+
+  /// False offline for a book that is not on this device.
+  final bool Function(BookModel book)? canOpen;
+
+  const BookSeriesList({
+    required this.progress,
+    required this.onOpen,
+    this.downloads = const {},
+    this.canOpen,
+    super.key,
+  });
 
   @override
   State<BookSeriesList> createState() => BookSeriesListState();
@@ -81,7 +95,10 @@ class BookSeriesListState extends State<BookSeriesList> {
         title(l10n.mediaTypeBook(progress.unnumbered.length)),
         ...progress.unnumbered.map(row),
       ],
-      if (progress.tomes.isNotEmpty) ...[title(l10n.bookTomes), ...progress.tomes.map(row)],
+      if (progress.tomes.isNotEmpty) ...[
+        title(l10n.bookTomes),
+        for (final tome in progress.tomes) ...[row(tome), ...progress.repairedOf(tome).map(row)],
+      ],
       if (progress.chapters.isNotEmpty || progress.foldedChapters.isNotEmpty) ...[
         title(l10n.bookChapters),
         ...progress.chapters.map(row),
@@ -178,6 +195,9 @@ class BookSeriesListState extends State<BookSeriesList> {
       current: book == widget.progress.resume.book,
       focusNode: book == _target ? _targetFocus : null,
       onOpen: (context) => widget.onOpen(context, book),
+      download: widget.downloads[book.id],
+      isRepaired: widget.progress.tomeOf(book) != null,
+      canOpen: widget.canOpen?.call(book) ?? true,
     );
   }
 
@@ -270,6 +290,11 @@ class BookRow extends ConsumerWidget {
   final bool current;
   final FocusNode? focusNode;
   final void Function(BuildContext context) onOpen;
+  final SyncedItem? download;
+  final bool canOpen;
+
+  /// A chapter shown under the tome it was repaired for.
+  final bool isRepaired;
 
   const BookRow({
     required this.book,
@@ -277,6 +302,9 @@ class BookRow extends ConsumerWidget {
     required this.onOpen,
     this.current = false,
     this.focusNode,
+    this.download,
+    this.canOpen = true,
+    this.isRepaired = false,
     super.key,
   });
 
@@ -297,12 +325,14 @@ class BookRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final unsupported = book.unsupportedLabel(context.localized);
-    final range = book.rangeLabel(context.localized, short: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone);
+    final range = isRepaired
+        ? context.localized.bookRepaired
+        : book.rangeLabel(context.localized, short: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone);
     final numbered = book.unit.kind != BookUnitKind.unnumbered;
     final placeholder = BookCoverPlaceholder(text: numbered ? book.unit.numberText(context.localized) : book.name);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: EdgeInsetsDirectional.only(top: 2, bottom: 2, start: isRepaired ? 32 : 0),
       child: Material(
         color: current
             ? theme.colorScheme.surfaceContainerHighest
@@ -331,79 +361,83 @@ class BookRow extends ConsumerWidget {
                     context.ensureVisible();
                   }
                 },
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(
-                    spacing: 12,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: SizedBox(
-                          width: 44,
-                          height: _coverHeight,
-                          child: FladderImage(
-                            image: book.getPosters?.primary,
-                            placeHolder: placeholder,
-                            imageErrorBuilder: (_, _, _) => placeholder,
+                child: Opacity(
+                  opacity: canOpen ? 1 : 0.45,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Row(
+                      spacing: 12,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: SizedBox(
+                            width: 44,
+                            height: _coverHeight,
+                            child: FladderImage(
+                              image: book.getPosters?.primary,
+                              placeHolder: placeholder,
+                              imageErrorBuilder: (_, _, _) => placeholder,
+                            ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              book.unitTitle(context.localized),
-                              maxLines: numbered ? 1 : 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(color: read ? muted : null),
-                            ),
-                            if (range != null || unsupported != null)
-                              Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(text: range),
-                                    if (range != null && unsupported != null) const TextSpan(text: ' · '),
-                                    TextSpan(
-                                      text: unsupported,
-                                      style: TextStyle(color: theme.colorScheme.error),
-                                    ),
-                                  ],
-                                ),
-                                maxLines: numbered ? 2 : 1,
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                book.unitTitle(context.localized),
+                                maxLines: numbered ? 1 : 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                                style: theme.textTheme.titleMedium?.copyWith(color: read ? muted : null),
                               ),
-                          ],
+                              if (range != null || unsupported != null)
+                                Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(text: range),
+                                      if (range != null && unsupported != null) const TextSpan(text: ' · '),
+                                      TextSpan(
+                                        text: unsupported,
+                                        style: TextStyle(color: theme.colorScheme.error),
+                                      ),
+                                    ],
+                                  ),
+                                  maxLines: numbered ? 2 : 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+                                ),
+                            ],
+                          ),
                         ),
-                      ),
-                      if (book.userData.isFavourite)
-                        Icon(
-                          IconsaxPlusBold.heart,
-                          size: 18,
-                          color: Colors.red,
-                          semanticLabel: context.localized.favorite,
-                        ),
-                      if (ReadingProgress.isUnfinished(book))
-                        Text(
-                          book.positionLabel(context.localized),
-                          style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
-                        )
-                      else if (read)
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 4,
-                          children: [
-                            Icon(Icons.check_rounded, size: 18, color: muted),
-                            Text(
-                              context.localized.bookStateRead,
-                              style: theme.textTheme.labelLarge?.copyWith(color: muted),
-                            ),
-                          ],
-                        ),
-                    ],
+                        if (download case final download?) BookDownloadIcon(item: download),
+                        if (book.userData.isFavourite)
+                          Icon(
+                            IconsaxPlusBold.heart,
+                            size: 18,
+                            color: Colors.red,
+                            semanticLabel: context.localized.favorite,
+                          ),
+                        if (ReadingProgress.isUnfinished(book))
+                          Text(
+                            book.positionLabel(context.localized),
+                            style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.primary),
+                          )
+                        else if (read)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 4,
+                            children: [
+                              Icon(Icons.check_rounded, size: 18, color: muted),
+                              Text(
+                                context.localized.bookStateRead,
+                                style: theme.textTheme.labelLarge?.copyWith(color: muted),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

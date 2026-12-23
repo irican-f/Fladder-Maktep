@@ -9,6 +9,9 @@ enum EpubProblem {
 
   /// The server doesn't let this user download files.
   forbidden,
+
+  /// Neither a connection nor the file on the device.
+  offline,
 }
 
 class EpubException implements Exception {

@@ -59,7 +59,31 @@ Future<void> _hold(Directory folder) async {
   }
 }
 
-Future<BookSource> openBookFolder(Directory folder, File file) async {
+/// Opens a book downloaded for offline reading, which stays as it is. Pages are unpacked as for any other.
+Future<BookSource> openLocalBook(File file) async {
+  final head = BytesBuilder();
+  await file.openRead(0, bookHeadLength).forEach(head.add);
+  if (sniffBook(head.takeBytes()) == BookContainer.pdf) {
+    openLocalBooks.add(file.path);
+    void release() => openLocalBooks.remove(file.path);
+    try {
+      return await openPdf(() => PdfDocument.openFile(file.path), onDispose: () async => release());
+    } catch (_) {
+      release();
+      rethrow;
+    }
+  }
+  final folder = await (await getTemporaryDirectory()).createTemp('$_folderPrefix${pid}_');
+  try {
+    await _hold(folder);
+    return await openBookFolder(folder, file, keepFile: true);
+  } catch (_) {
+    await _delete(folder);
+    rethrow;
+  }
+}
+
+Future<BookSource> openBookFolder(Directory folder, File file, {bool keepFile = false}) async {
   final head = BytesBuilder();
   await file.openRead(0, bookHeadLength).forEach(head.add);
   final container = sniffBook(head.takeBytes());
@@ -69,15 +93,18 @@ Future<BookSource> openBookFolder(Directory folder, File file) async {
 
   final (folderPath, filePath) = (folder.path, file.path);
   final files = await Isolate.run(() => _extract(filePath, folderPath, container));
-  await file.delete();
+  if (!keepFile) {
+    await file.delete();
+  }
   return BookSource(
-    pages: [for (final (path, size, damage) in files) FilePage(path, size, damage: damage)],
+    pages: [for (final (path, size, damage, _) in files) FilePage(path, size, damage: damage)],
+    names: [for (final (_, _, _, name) in files) name],
     dispose: () => _delete(folder),
   );
 }
 
 /// Pages are written under their rank: archive names come from outside and could leave the folder.
-List<(String, PixelSize, PageDamage)> _extract(String file, String folder, BookContainer container) {
+List<(String, PixelSize, PageDamage, String)> _extract(String file, String folder, BookContainer container) {
   final input = InputFileStream(file);
   final budget = UnpackBudget();
   try {
@@ -87,7 +114,7 @@ List<(String, PixelSize, PageDamage)> _extract(String file, String folder, BookC
           final (:bytes, :size, :damage) = checkPage(readEntry(entry, budget));
           final path = '$folder/$index';
           File(path).writeAsBytesSync(bytes);
-          return (path, size, damage);
+          return (path, size, damage, entry.name);
         }(),
     ];
   } finally {

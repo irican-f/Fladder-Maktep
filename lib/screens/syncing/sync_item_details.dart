@@ -4,7 +4,9 @@ import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
@@ -12,6 +14,7 @@ import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/screens/shared/adaptive_dialog.dart';
 import 'package:fladder/screens/shared/default_alert_dialog.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
+import 'package:fladder/screens/syncing/book_downloads.dart';
 import 'package:fladder/screens/syncing/sync_child_item.dart';
 import 'package:fladder/screens/syncing/sync_widgets.dart';
 import 'package:fladder/screens/syncing/widgets/sync_file_button.dart';
@@ -28,6 +31,11 @@ import 'package:fladder/widgets/shared/icon_button_await.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
 Future<void> showSyncItemDetails(BuildContext context, SyncedItem syncItem, WidgetRef ref) async {
+  if (syncItem.itemModel case final item? when item is BookModel || item is FolderModel) {
+    await showBookDownloads(context, item);
+    context.refreshData();
+    return;
+  }
   await showDialogAdaptive(
     context: context,
     builder: (context) => SyncItemDetails(syncItem: syncItem),

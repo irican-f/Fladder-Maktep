@@ -15,13 +15,17 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
+import 'package:fladder/providers/sync/sync_provider_books.dart';
+import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/books/book_file_io.dart'
     if (dart.library.js_interop) 'package:fladder/util/books/book_file_web.dart';
 import 'package:fladder/util/books/book_source.dart';
+import 'package:fladder/util/books/page_chapters.dart';
 
 /// Bytes received, and how many there are when the server says it.
 typedef BookDownload = ({int received, int? total});
@@ -46,6 +50,9 @@ class BookViewerModel {
   /// Type of the series, when it is known.
   final BookType? type;
 
+  /// The chapter of each page, when the names in the file say it.
+  final List<int?>? pageChapters;
+
   /// Why [book] can't be shown.
   final BookOpenException? error;
   BookViewerModel({
@@ -57,6 +64,7 @@ class BookViewerModel {
     this.error,
     this.series,
     this.type,
+    this.pageChapters,
   });
 
   /// What Jellyfin stores.
@@ -75,6 +83,7 @@ class BookViewerModel {
     ValueGetter<BookOpenException?>? error,
     String? series,
     BookType? type,
+    List<int?>? pageChapters,
   }) {
     return BookViewerModel(
       book: book != null ? book.call() : this.book,
@@ -85,6 +94,7 @@ class BookViewerModel {
       error: error != null ? error.call() : this.error,
       series: series ?? this.series,
       type: type ?? this.type,
+      pageChapters: pageChapters ?? this.pageChapters,
     );
   }
 }
@@ -141,7 +151,13 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   }
 
   /// Opens [book] at [startPage], or where the user stopped. [series] holds the known books of its series.
-  Future<void> fetchBook(BookModel? book, {int? startPage, Iterable<BookModel> series = const []}) async {
+  /// [readChapters] are the repaired chapters of this tome that were read: their pages are passed over.
+  Future<void> fetchBook(
+    BookModel? book, {
+    int? startPage,
+    Iterable<BookModel> series = const [],
+    Set<int> readChapters = const {},
+  }) async {
     final opening = _nextOpening();
     final saving = _saveProgress(leaving: true);
     final oldSource = _source;
@@ -169,10 +185,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       if (current.format case BookFormat.unsupported || BookFormat.epub) {
         throw const BookOpenException(BookFailure.unsupported);
       }
-      final source = await openBookFile(
-        _download(current, opening, abort.future),
-        isCancelled: () => opening != _opening,
-      );
+      final source = await _open(current, opening, abort.future);
       if (opening != _opening) {
         await source.dispose();
         return;
@@ -180,7 +193,10 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       _source = source;
       _reported = current.isReread ? null : current;
       // A shorter file can have replaced the one the position was saved in.
-      final page = (startPage ?? current.currentPage).clamp(1, source.pages.length).toInt();
+      final saved = (startPage ?? current.currentPage).clamp(1, source.pages.length).toInt();
+      final unit = current.unit;
+      final chapters = chaptersOfPages(source.names, tome: unit.kind == BookUnitKind.tome ? unit.number : null);
+      final page = startPage == null ? pageAfterChapters(saved, chapters, readChapters) : saved;
       final isSaved = startPage == null && page == current.currentPage;
       _spot = _start = (page: page, fraction: isSaved ? current.userData.playbackPositionTicks % 10000 / 9999 : 0);
       _reportedTicks = _ticks;
@@ -189,7 +205,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       if (type == null) {
         modes.guess(modeKey, source.pages);
       }
-      state = state.copyWith(pages: source.pages, currentPage: page, loading: false);
+      state = state.copyWith(pages: source.pages, currentPage: page, loading: false, pageChapters: chapters);
     } catch (e) {
       if (opening != _opening) {
         return;
@@ -206,6 +222,31 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
         },
       );
     }
+  }
+
+  /// The file on this device when there is one, online too, else the one of the server.
+  Future<BookSource> _open(BookModel book, int opening, Future<void> abort) async {
+    final local = await ref.read(localBookProvider)(book.id);
+    final offline = ref.read(offlineStateProvider);
+    var isDamaged = false;
+    if (local != null) {
+      try {
+        return await openLocalBook(local);
+      } catch (e) {
+        log('Unable to open the local file: $e');
+        if (offline) {
+          rethrow;
+        }
+        isDamaged = true;
+      }
+    } else if (offline) {
+      throw const BookOpenException(BookFailure.offline);
+    }
+    final source = await openBookFile(_download(book, opening, abort), isCancelled: () => opening != _opening);
+    if (isDamaged) {
+      unawaited(ref.read(syncProvider.notifier).downloadBookAgain(book.id));
+    }
+    return source;
   }
 
   Future<ItemBaseModel?> _seriesFolder(BookModel book) async {

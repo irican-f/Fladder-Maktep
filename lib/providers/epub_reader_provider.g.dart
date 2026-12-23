@@ -58,7 +58,7 @@ final class EpubFileProvider extends $FunctionalProvider<AsyncValue<EpubFile>, E
   }
 }
 
-String _$epubFileHash() => r'e34c6288c311767b265c88c258faf2b5f294ed0b';
+String _$epubFileHash() => r'43f34797c896d8219a1933a923b0531ecd1223aa';
 
 /// Downloads and parses a book, in memory only. Fails with an [EpubException] when the file itself is the problem.
 

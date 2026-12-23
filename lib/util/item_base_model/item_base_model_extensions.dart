@@ -182,8 +182,10 @@ extension ItemBaseModelExtensions on ItemBaseModel {
     Function(ItemBaseModel item)? onDeleteSuccesFully,
   }) {
     final isAdmin = ref.read(userProvider)?.policy?.isAdministrator ?? false;
+    final isBookSeries = !kIsWeb && this is FolderModel && BookType.fromTags(overview.tags) != null;
     final downloadEnabled =
-        ref.read(userProvider.select((value) => value?.canDownload ?? false)) && syncAble && (canDownload ?? false);
+        ref.read(userProvider.select((value) => value?.canDownload ?? false)) &&
+        (isBookSeries || syncAble && (canDownload ?? false));
     final downloadUrl = ref.read(userProvider.notifier).createDownloadUrl(this);
     final syncedItemFuture = ref.read(syncProvider.notifier).getSyncedItem(id);
     // A series folder is known by its type, the only thing that tells it from any other folder.
@@ -454,6 +456,9 @@ extension ItemBaseModelExtensions on ItemBaseModel {
               future: syncedItemFuture,
               builder: (context, snapshot) {
                 final syncedItem = snapshot.data;
+                if (isBook) {
+                  return Text(syncedItem != null ? context.localized.bookOnDevice : context.localized.bookDownload);
+                }
                 if (syncedItem != null) {
                   return Text(context.localized.syncDetails);
                 }

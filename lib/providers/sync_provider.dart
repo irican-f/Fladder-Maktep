@@ -17,11 +17,13 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/api_result.dart';
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/media_streams_model.dart';
@@ -43,10 +45,13 @@ import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/background_download_provider.dart';
+import 'package:fladder/providers/sync/sync_provider_books.dart';
 import 'package:fladder/providers/sync/sync_provider_media.dart';
 import 'package:fladder/providers/sync/sync_provider_overlay.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/screens/syncing/book_downloads.dart';
+import 'package:fladder/util/books/book_downloads.dart';
 import 'package:fladder/util/duration_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
@@ -62,7 +67,9 @@ final activeDownloadTasksProvider = StateProvider<List<DownloadTask>>((ref) {
 const syncPathKey = "syncPathKey";
 
 class SyncNotifier extends StateNotifier<SyncSettingsModel> {
-  SyncNotifier(this.ref, this.mobileDirectory) : _db = AppDatabase(ref), super(SyncSettingsModel()) {
+  SyncNotifier(this.ref, this.mobileDirectory, {@visibleForTesting AppDatabase? database})
+    : _db = database ?? AppDatabase(ref),
+      super(SyncSettingsModel()) {
     _init();
   }
 
@@ -72,6 +79,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   final String subPath = "Synced";
 
   bool updatingSyncStatus = false;
+
+  /// The running comparison of the downloaded books with the server.
+  Future<void>? booksCheck;
 
   StreamSubscription<List<SyncedItem>>? _subscription;
 
@@ -90,6 +100,15 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     try {
       for (final item in lastState) {
         if (item.userData == null) continue;
+        if (item.itemModel is BookModel) {
+          // Compared first: a book can have been read elsewhere meanwhile. Its position goes through BookPositions.
+          final server = (await api.api.itemsItemIdGet(userId: item.userId, itemId: item.id)).bodyOrThrow.userData;
+          final body = bookMarkToSend(item.id, item.userData!, server);
+          final sent = await api.api.userItemsItemIdUserDataPost(userId: item.userId, itemId: item.id, body: body);
+          if (!sent.isSuccessful) break;
+          await _db.insertItem(item.copyWith(unSyncedData: false));
+          continue;
+        }
         final updatedItem = await ref
             .read(jellyApiProvider)
             .userItemsItemIdUserDataPost(itemId: item.id, body: item.userData);
@@ -120,6 +139,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     ref.listen(connectivityStatusProvider, (_, next) {
       if (next != ConnectionState.offline) {
         updateSyncStates();
+        lookAfterBooks();
       }
     });
     _initializeQueryStream();
@@ -142,6 +162,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     _subscription = queryStream.listen((items) {
       state = state.copyWith(items: items);
     });
+    unawaited(lookAfterBooks());
   }
 
   List<SyncedItem> _rootSyncItems(List<SyncedItem> items) {
@@ -151,6 +172,8 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<void> cleanupTemporaryFiles() async {
     final activeDownloads = ref.read(activeDownloadTasksProvider);
     if (activeDownloads.isNotEmpty) return;
+    // Downloads go on without the app on Android: a new start doesn't know them yet.
+    if ((await ref.read(backgroundDownloaderProvider)?.allTasks())?.isNotEmpty ?? false) return;
 
     // List of directories to check
     final directories = [
@@ -259,6 +282,32 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   Future<void> refresh() async => state = state.copyWith(items: _rootSyncItems(await _db.getAllItems.get()));
 
+  Future<List<SyncedItem>> allItems() => _db.getAllItems.get();
+
+  Stream<List<SyncedItem>> watchItems({String? parentId, List<String> ids = const []}) =>
+      (parentId == null ? _db.getItems(ids) : _db.getChildren(parentId)).watch();
+
+  /// On this device only: nothing is sent.
+  Future<void> saveItems(List<SyncedItem> items) => _db.insertMultipleEntries(items);
+
+  Future<void> deleteItems(List<SyncedItem> items) => _db.deleteAllItems(items);
+
+  /// Asks where to put the downloads the first time, on a computer. False when there is no place for them.
+  Future<bool> chooseSaveDirectory(BuildContext context) async {
+    if (saveDirectory != null) return true;
+    final selectedDirectory = await FilePicker.getDirectoryPath(
+      dialogTitle: context.localized.syncSelectDownloadsFolder,
+    );
+    if (selectedDirectory == null || selectedDirectory.isEmpty) {
+      if (context.mounted) {
+        FladderSnack.show(context.localized.syncNoFolderSetup, context: context);
+      }
+      return false;
+    }
+    ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
+    return true;
+  }
+
   Future<List<SyncedItem>> getNestedChildren(SyncedItem? item) async {
     if (item == null) return [];
     if (item.itemModel?.type == FladderItemType.playlist) {
@@ -343,18 +392,12 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     try {
       if (context == null) return;
 
-      if (saveDirectory == null) {
-        String? selectedDirectory = await FilePicker.getDirectoryPath(
-          dialogTitle: context.localized.syncSelectDownloadsFolder,
-        );
-        if (selectedDirectory == null || selectedDirectory.isEmpty) {
-          if (context.mounted) {
-            FladderSnack.show(context.localized.syncNoFolderSetup, context: context);
-          }
-          return;
-        }
-        ref.read(clientSettingsProvider.notifier).setSyncPath(selectedDirectory);
+      if (item is BookModel || item is FolderModel) {
+        // What to download of it is asked first.
+        return await showBookDownloads(context, item);
       }
+
+      if (!await chooseSaveDirectory(context)) return;
 
       if (context.mounted) {
         FladderSnack.show(
@@ -847,14 +890,23 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       SyncedItem updatedItem = item.copyWith(userData: updatedUserData, unSyncedData: !responseSuccessful);
 
       List<SyncedItem> children = [];
-      final shouldUpdateChildren = {FladderItemType.series, FladderItemType.season}.contains(item.itemModel?.type);
+      final isBookFolder = item.itemModel is FolderModel;
+      final shouldUpdateChildren =
+          isBookFolder || {FladderItemType.series, FladderItemType.season}.contains(item.itemModel?.type);
       if (shouldUpdateChildren) {
         // Update child items with the same played status, jellyfin server does this was well
         // when marking a series or season as played
         children = (await getNestedChildren(item))
             .map(
-              (e) =>
-                  e.copyWith(userData: e.userData?.copyWith(played: played, playbackPositionTicks: 0, progress: 0.0)),
+              (e) => e.copyWith(
+                userData: e.userData?.copyWith(
+                  played: played,
+                  playbackPositionTicks: 0,
+                  progress: 0.0,
+                  lastPlayed: isBookFolder ? updatedUserData?.lastPlayed : null,
+                ),
+                unSyncedData: e.unSyncedData || isBookFolder && !responseSuccessful,
+              ),
             )
             .toList();
       }
@@ -1383,8 +1435,9 @@ extension SyncNotifierHelpers on SyncNotifier {
     return item.copyWith(videoFileName: '${item.id}.$extension');
   }
 
-  Future<bool?> syncPhotoFile(SyncedItem photoItem) async {
-    if (photoItem.videoFile.existsSync()) return true;
+  /// Books too. [force] replaces the file that is there.
+  Future<bool?> syncPhotoFile(SyncedItem photoItem, {bool force = false}) async {
+    if (!force && photoItem.videoFile.existsSync()) return true;
 
     final user = ref.read(userProvider);
     if (user == null) return null;

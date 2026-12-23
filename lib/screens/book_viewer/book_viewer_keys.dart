@@ -111,7 +111,7 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
       }
       return KeyEventResult.handled;
     }
-    if (widget.errorFocus != null || remote && _view.controlsFocus.hasFocus) {
+    if (widget.errorFocus != null || remote && (_view.controlsFocus.hasFocus || _view.offerFocus.hasFocus)) {
       return KeyEventResult.ignored;
     }
     if (acceptKeys.contains(key)) {

@@ -51,6 +51,9 @@ class DetailScaffold extends ConsumerStatefulWidget {
   final Future<void> Function()? onRefresh;
   final bool posterFillsContent;
   final Color? dominantColor;
+
+  /// In place of the usual download button.
+  final Widget? downloadButton;
   const DetailScaffold({
     required this.label,
     this.windowTitle,
@@ -62,6 +65,7 @@ class DetailScaffold extends ConsumerStatefulWidget {
     this.onRefresh,
     this.posterFillsContent = false,
     this.dominantColor,
+    this.downloadButton,
     super.key,
   });
 
@@ -337,29 +341,32 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (item != null) ...[
-                                  ref
-                                      .watch(syncedItemProvider(item))
-                                      .when(
-                                        error: (error, stackTrace) => const SizedBox.shrink(),
-                                        data: (syncedItem) {
-                                          if (syncedItem == null &&
-                                              ref.read(userProvider.select((value) => value?.canDownload ?? false)) &&
-                                              item?.syncAble == true) {
-                                            return IconButton(
-                                              onPressed: () =>
-                                                  ref.read(syncProvider.notifier).addSyncItem(context, item!),
-                                              icon: const Icon(IconsaxPlusLinear.arrow_down_2),
-                                            );
-                                          } else if (syncedItem != null) {
-                                            return IconButton(
-                                              onPressed: () => showSyncItemDetails(context, syncedItem, ref),
-                                              icon: SyncButton(item: item!, syncedItem: syncedItem),
-                                            );
-                                          }
-                                          return const SizedBox.shrink();
-                                        },
-                                        loading: () => const SizedBox.shrink(),
-                                      ),
+                                  widget.downloadButton ??
+                                      ref
+                                          .watch(syncedItemProvider(item))
+                                          .when(
+                                            error: (error, stackTrace) => const SizedBox.shrink(),
+                                            data: (syncedItem) {
+                                              if (syncedItem == null &&
+                                                  ref.read(
+                                                    userProvider.select((value) => value?.canDownload ?? false),
+                                                  ) &&
+                                                  item?.syncAble == true) {
+                                                return IconButton(
+                                                  onPressed: () =>
+                                                      ref.read(syncProvider.notifier).addSyncItem(context, item!),
+                                                  icon: const Icon(IconsaxPlusLinear.arrow_down_2),
+                                                );
+                                              } else if (syncedItem != null) {
+                                                return IconButton(
+                                                  onPressed: () => showSyncItemDetails(context, syncedItem, ref),
+                                                  icon: SyncButton(item: item!, syncedItem: syncedItem),
+                                                );
+                                              }
+                                              return const SizedBox.shrink();
+                                            },
+                                            loading: () => const SizedBox.shrink(),
+                                          ),
                                   Builder(
                                     builder: (context) {
                                       final newActions = widget.actions?.call(context);

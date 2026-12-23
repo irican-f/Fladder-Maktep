@@ -129,8 +129,14 @@ class JellyService {
   }
 
   /// From the direct parent up to the library.
-  Future<Response<List<BaseItemDto>>> itemsItemIdAncestorsGet({required String itemId}) =>
-      api.itemsItemIdAncestorsGet(itemId: itemId, userId: account?.id);
+  Future<Response<List<BaseItemDto>>> itemsItemIdAncestorsGet({required String itemId}) async {
+    if (ref.read(offlineStateProvider)) {
+      final sync = ref.read(syncProvider.notifier);
+      final parentId = (await sync.getSyncedItem(itemId))?.parentId;
+      return Response(http.Response("", 202), [?(await sync.getSyncedItem(parentId))?.data]);
+    }
+    return api.itemsItemIdAncestorsGet(itemId: itemId, userId: account?.id);
+  }
 
   Future<Response<UserData>> userItemsItemIdUserDataGet({String? itemId}) async {
     final response = await api.userItemsItemIdUserDataGet(userId: account?.id, itemId: itemId);

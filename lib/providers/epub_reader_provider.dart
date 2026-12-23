@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:developer';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -15,8 +17,11 @@ import 'package:fladder/models/books/epub_position.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/sync/sync_provider_books.dart';
+import 'package:fladder/providers/sync_provider.dart';
 
 part 'epub_reader_provider.g.dart';
 
@@ -73,6 +78,21 @@ class EpubFile {
 /// Downloads and parses a book, in memory only. Fails with an [EpubException] when the file itself is the problem.
 @riverpod
 Future<EpubFile> epubFile(Ref ref, String itemId) async {
+  final offline = ref.read(offlineStateProvider);
+  final local = await ref.read(localBookProvider)(itemId);
+  if (local != null) {
+    try {
+      final bytes = await local.readAsBytes();
+      return EpubFile(await compute(parseEpub, bytes), EpubArchive.open(bytes));
+    } catch (e) {
+      log('Unable to open the local file: $e');
+      if (offline) {
+        rethrow;
+      }
+    }
+  } else if (offline) {
+    throw const EpubException(EpubProblem.offline);
+  }
   final response = await ref.read(jellyApiProvider).itemsItemIdDownloadGet(itemId: itemId);
   if (response.statusCode == 403) {
     throw const EpubException(EpubProblem.forbidden);
@@ -82,6 +102,9 @@ Future<EpubFile> epubFile(Ref ref, String itemId) async {
   }
   final bytes = response.bodyBytes;
   final book = await compute(parseEpub, bytes);
+  if (local != null) {
+    unawaited(ref.read(syncProvider.notifier).downloadBookAgain(itemId));
+  }
   return EpubFile(book, EpubArchive.open(bytes));
 }
 

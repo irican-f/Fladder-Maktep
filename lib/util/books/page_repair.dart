@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:collection/collection.dart';
 
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/util/books/book_source.dart';
@@ -21,10 +22,14 @@ CheckedPage checkPage(Uint8List bytes) {
       if (jpeg.isComplete) {
         return (bytes: bytes, size: size, damage: PageDamage.none);
       }
-      final (kept, height) = jpeg.repair() ?? (null, 0);
+      final (kept, height, isWhole) = jpeg.repair() ?? (null, 0, false);
       return kept == null || height < _leastHeight(size.width)
           ? unreadable()
-          : (bytes: kept, size: (width: size.width, height: height), damage: PageDamage.incomplete);
+          : (
+              bytes: kept,
+              size: (width: size.width, height: height),
+              damage: isWhole ? PageDamage.none : PageDamage.incomplete,
+            );
     }
     if (_isPng(bytes)) {
       final chunks = _pngChunks(bytes);
@@ -142,8 +147,9 @@ class _Jpeg {
     return false;
   }
 
-  /// The file closed after its last complete part, and the height it shows. Null when nothing can be shown.
-  (Uint8List, int)? repair() {
+  /// The file closed after its last complete part, the height it shows, and whether the picture is all there, at worst a
+  /// little less sharp. Null when nothing can be shown.
+  (Uint8List, int, bool)? repair() {
     final imageAt = _imageAt;
     final heightAt = _heightAt;
     if (imageAt == null || heightAt == null) {
@@ -151,9 +157,7 @@ class _Jpeg {
     }
     final height = _uint16(heightAt);
     if (_isProgressive) {
-      // Each pass covers the whole image: without the last one it is only less sharp.
-      final lastPass = _lastPassAt(imageAt);
-      return lastPass == null ? null : (_closedAt(lastPass), height);
+      return _repairPasses(imageAt, height);
     }
     final (rows, end) = _completeRows(imageAt);
     final kept = rows < height ? rows : height;
@@ -163,7 +167,7 @@ class _Jpeg {
     final closed = _closedAt(end);
     closed[heightAt] = kept >> 8;
     closed[heightAt + 1] = kept & 255;
-    return (closed, kept);
+    return (closed, kept, false);
   }
 
   Uint8List _closedAt(int end) => Uint8List(end + 2)
@@ -171,13 +175,132 @@ class _Jpeg {
     ..[end] = 0xFF
     ..[end + 1] = 0xD9;
 
-  int? _lastPassAt(int imageAt) {
-    for (var at = bytes.length - 2; at >= imageAt; at--) {
-      if (bytes[at] == 0xFF && bytes[at + 1] == 0xDA) {
-        return at;
+  /// Progressive: each pass covers the whole image and adds detail to it. The last one is cut.
+  (Uint8List, int, bool)? _repairPasses(int imageAt, int height) {
+    final complete = <_Pass>[];
+    _Pass? last;
+    var at = 2;
+    // The tables change on the way: those of the last pass are the current ones at the end.
+    while (at + 4 <= bytes.length) {
+      if (bytes[at] != 0xFF || bytes[at + 1] == 0 || bytes[at + 1] == 0xFF || bytes[at + 1] & 0xF8 == 0xD0) {
+        at++;
+        continue;
+      }
+      final marker = bytes[at + 1];
+      final end = at + 2 + _uint16(at + 2);
+      if (end > bytes.length) {
+        break;
+      }
+      if (marker == 0xC4) {
+        _readTables(at + 4, end);
+      } else if (marker == 0xDD) {
+        _restartInterval = _uint16(at + 4);
+      } else if (marker == 0xDA) {
+        if (last != null) {
+          complete.add(last);
+        }
+        final count = bytes[at + 4];
+        last = (
+          at: at,
+          data: end,
+          components: [for (var i = 0; i < count; i++) bytes[at + 5 + i * 2]],
+          table: 16 + (bytes[at + 6] & 15),
+          first: bytes[end - 3],
+          last: bytes[end - 2],
+          isRefinement: bytes[end - 1] >> 4 > 0,
+        );
+      }
+      at = end;
+    }
+    if (last == null || complete.isEmpty) {
+      return null;
+    }
+    bool has(int component, bool Function(_Pass pass) detail) =>
+        complete.any((pass) => pass.components.contains(component) && detail(pass));
+    // The colours, and the shapes of the brightness: what is left to come is fine detail.
+    final isWhole =
+        _components.keys.every((component) => has(component, (pass) => pass.first == 0)) &&
+        has(_components.keys.first, (pass) => pass.first == 1);
+    return (_completedPass(last, height) ?? _closedAt(last.at), height, isWhole);
+  }
+
+  /// The cut pass kept as far as it goes, then ended by the book for each block that is missing: not every decoder
+  /// accepts a pass that stops. Null for the kinds of passes that bring little.
+  Uint8List? _completedPass(_Pass pass, int height) {
+    final table = _tables[pass.table];
+    if (pass.first == 0 || pass.isRefinement || pass.components.length != 1 || _restartInterval > 0 || table == null) {
+      return null;
+    }
+    final endOfBlock = Iterable<int>.generate(
+      65536,
+    ).firstWhereOrNull((code) => table[code] != 0 && table[code] & 255 == 0);
+    final sampling = _components[pass.components.single];
+    if (endOfBlock == null || sampling == null) {
+      return null;
+    }
+    int blocks(int pixels, int own, int most) => ((pixels * own + most - 1) ~/ most + 7) ~/ 8;
+    final across = blocks(_uint16(_heightAt! + 2), sampling.across, _components.values.map((e) => e.across).max);
+    final down = blocks(height, sampling.down, _components.values.map((e) => e.down).max);
+    final total = across * down;
+
+    final bits = _Bits(bytes, pass.data);
+    var done = 0;
+    var kept = 0;
+    while (done < total) {
+      var ended = 1;
+      for (var i = pass.first; i <= pass.last; i++) {
+        final value = bits.code(table);
+        final run = value >> 4;
+        if (value & 15 > 0) {
+          i += run;
+          bits.skip(value & 15);
+        } else if (run == 15) {
+          i += 15;
+        } else {
+          // This block and the following ones have nothing more.
+          ended = (1 << run) + bits.read(run);
+          break;
+        }
+      }
+      if (bits.isOver || done + ended > total) {
+        break;
+      }
+      done += ended;
+      kept = bits.taken;
+    }
+
+    final length = table[endOfBlock] >> 8;
+    final code = endOfBlock >> (16 - length);
+    final output = BytesBuilder()..add(Uint8List.sublistView(bytes, 0, pass.data));
+    var pending = 0;
+    var count = 0;
+    void write(int value, int size) {
+      pending = (pending << size | value) & 0xFFFFFFFF;
+      count += size;
+      while (count >= 8) {
+        count -= 8;
+        final byte = pending >> count & 255;
+        output.addByte(byte);
+        if (byte == 0xFF) {
+          output.addByte(0);
+        }
       }
     }
-    return null;
+
+    var at = pass.data;
+    for (var left = kept; left > 0; left -= 8) {
+      final byte = bytes[at];
+      at += byte == 0xFF ? 2 : 1;
+      left >= 8 ? write(byte, 8) : write(byte >> (8 - left), left);
+    }
+    for (var block = done; block < total; block++) {
+      write(code, length);
+    }
+    if (count > 0) {
+      write((1 << (8 - count)) - 1, 8 - count);
+    }
+    output.add(const [0xFF, 0xD9]);
+    return output.takeBytes();
   }
 
   /// Pixel rows whose data is all there, and where it ends: reads the codes without computing the image.
@@ -237,6 +360,18 @@ class _Jpeg {
   }
 }
 
+typedef _Pass = ({
+  int at,
+  int data,
+  List<int> components,
+  int table,
+
+  /// Of the 64 details of a block, those this pass brings; 0 is the colour itself.
+  int first,
+  int last,
+  bool isRefinement,
+});
+
 /// Bits of JPEG image data; zeros after the end, which [isOver] tells.
 class _Bits {
   _Bits(this.bytes, this.position);
@@ -247,6 +382,9 @@ class _Bits {
   int _count = 0;
   int _missing = 0;
   bool _isInvalid = false;
+
+  /// Read so far.
+  int taken = 0;
 
   bool get isOver => _isInvalid || _count < _missing;
 
@@ -274,12 +412,17 @@ class _Bits {
       return 0;
     }
     _count -= found >> 8;
+    taken += found >> 8;
     return found & 255;
   }
 
-  void skip(int count) {
+  void skip(int count) => read(count);
+
+  int read(int count) {
     _fill();
     _count -= count;
+    taken += count;
+    return _bits >> _count & ((1 << count) - 1);
   }
 
   /// Goes past a restart marker; false when it isn't there.

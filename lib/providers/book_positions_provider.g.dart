@@ -43,7 +43,7 @@ final class BookPositionsProvider extends $FunctionalProvider<BookPositions, Boo
   }
 }
 
-String _$bookPositionsHash() => r'3b9d5f3d96da97c81bbcc13d06a0cef1e6c92147';
+String _$bookPositionsHash() => r'e950ac7f3266c76d365d5e9ff894ea6817e0ea03';
 
 /// [book] with its reading state of this moment: lists loaded earlier can be behind. Falls back to [book] as it is.
 

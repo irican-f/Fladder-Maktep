@@ -37,9 +37,12 @@ class ResumeTarget {
 /// Points in the series are in tenths of a chapter: chapter 43 ends at 430, a tome holding chapters 36 to 44 ends at
 /// 449, since chapter 44.5 belongs to it.
 class ReadingProgress {
-  ReadingProgress(this._source);
+  ReadingProgress(this._source, {this.leftAside = const {}});
 
   final List<BookModel> _source;
+
+  /// Repaired chapters, by id, that the user chose not to read.
+  final Set<String> leftAside;
 
   // Parsed once: the getters read the file name and the tags on every call, and a series can hold a thousand files.
   late final Map<String, BookUnit> _units = {for (final book in _source) book.id: book.unit};
@@ -65,7 +68,52 @@ class ReadingProgress {
       .where((chapter) => !isUnfinished(chapter) && tomes.any((e) => _covers(e, chapter)))
       .toList();
 
-  late final List<BookModel> chapters = _allChapters.whereNot(foldedChapters.toSet().contains).toList();
+  /// Those with a place of their own in the list: neither folded, nor under their tome.
+  late final List<BookModel> chapters = _allChapters
+      .whereNot({...foldedChapters, ..._repaired.values.flattened}.contains)
+      .toList();
+
+  /// Chapters that JellyBot stored beside a tome because the tome's own pages of them are damaged, by tome id. They are
+  /// left out of its ranges: either between two of them, or in a gap just before it, when the tome before it is there.
+  late final Map<String, List<BookModel>> _repaired = _findRepaired();
+
+  Map<String, List<BookModel>> _findRepaired() {
+    final found = <String, List<BookModel>>{};
+    for (final chapter in _allChapters) {
+      final unit = _unit(chapter);
+      if (tomes.any((tome) => _covers(tome, chapter))) {
+        continue;
+      }
+      final tome = tomes.firstWhereOrNull((tome) {
+        final range = _range(tome);
+        if (range == null) {
+          return false;
+        }
+        if (range.lacks(unit)) {
+          return true;
+        }
+        final number = _unit(tome).number;
+        final before = number <= 1 ? -1 : _rangeOfTome(number - 1)?.last;
+        return before != null && unit.number > before && unit.number < range.first;
+      });
+      if (tome != null) {
+        (found[tome.id] ??= []).add(chapter);
+      }
+    }
+    return found;
+  }
+
+  ChapterRanges? _rangeOfTome(int number) =>
+      tomes.where((tome) => _unit(tome).number == number).map(_range).nonNulls.firstOrNull;
+
+  List<BookModel> repairedOf(BookModel tome) => _repaired[tome.id] ?? const [];
+
+  /// The tome [chapter] was repaired for.
+  BookModel? tomeOf(BookModel chapter) =>
+      tomes.firstWhereOrNull((tome) => repairedOf(tome).any((other) => other.id == chapter.id));
+
+  /// Still to be offered.
+  bool isOffered(BookModel chapter) => !isRead(chapter) && !leftAside.contains(chapter.id);
 
   static bool isUnfinished(BookModel book) => !book.userData.played && book.userData.playbackPositionTicks > 0;
 
@@ -215,9 +263,10 @@ class ReadingProgress {
     return next != null && next > range.first ? next : null;
   }
 
-  /// The first chapter file that [tome] has a hole for: read right after it, since it can't be opened in the middle.
-  BookModel? _lackedBy(BookModel tome, {bool skipRead = true}) =>
-      _allChapters.firstWhereOrNull((e) => (_range(tome)?.lacks(_unit(e)) ?? false) && !(skipRead && isRead(e)));
+  /// The first chapter that [tome] has a hole for, still to be offered: proposed right after it, when the user went
+  /// through the tome without it.
+  BookModel? _lackedBy(BookModel tome) =>
+      _allChapters.firstWhereOrNull((e) => (_range(tome)?.lacks(_unit(e)) ?? false) && isOffered(e));
 
   /// The next tome by number.
   BookModel? _tomeAfter(BookModel tome, {bool skipRead = true}) =>
@@ -229,7 +278,7 @@ class ReadingProgress {
     final nextNumber = end ~/ 10 + 1;
     final candidates = <(int, BookModel)>[
       for (final chapter in _allChapters)
-        if (_unit(chapter).tenths > end && !(skipRead && isRead(chapter))) (_unit(chapter).tenths, chapter),
+        if (_unit(chapter).tenths > end && !(skipRead && !isOffered(chapter))) (_unit(chapter).tenths, chapter),
       for (final other in tomes)
         if (_range(other)?.firstFrom(nextNumber) case final first?
             when !(skipRead && isRead(other)) &&
@@ -263,8 +312,13 @@ class ReadingProgress {
       return _tomeAfter(current, skipRead: skipRead);
     }
     final isTome = unit.kind == BookUnitKind.tome;
+    // A repaired chapter read on the way: the one right after it, else back into the tome.
+    if (tomeOf(current) case final tome? when !isTome && !tome.userData.played) {
+      final following = BookUnit.chapter(unit.number + 1);
+      return repairedOf(tome).firstWhereOrNull((e) => _unit(e) == following && (!skipRead || isOffered(e))) ?? tome;
+    }
     if (isTome) {
-      final lacked = _lackedBy(current, skipRead: skipRead);
+      final lacked = _lackedBy(current);
       if (lacked != null) {
         return lacked;
       }

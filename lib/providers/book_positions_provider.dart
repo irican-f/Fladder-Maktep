@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +11,8 @@ import 'package:fladder/models/book_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/incognito_mode_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/sync/sync_provider_books.dart';
+import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -71,6 +74,7 @@ class BookPositions {
     required this.send,
     required this.onServer,
     required this.onKept,
+    this.onSaved,
   });
 
   final SharedPreferences preferences;
@@ -85,6 +89,9 @@ class BookPositions {
 
   /// Told once, until a position goes through again.
   final void Function() onKept;
+
+  /// Told of every position, sent or not.
+  final void Function(BookPosition position)? onSaved;
 
   static const _storageKey = 'bookPositionsToSend';
   static const _patience = Duration(seconds: 20);
@@ -124,6 +131,7 @@ class BookPositions {
     );
     _kept[position.key] = position;
     _store();
+    onSaved?.call(position);
     return _enqueue(() async {
       if (!identical(_kept[position.key], position)) {
         // A newer one follows.
@@ -165,7 +173,8 @@ class BookPositions {
     }
     final outdated =
         server == null ||
-        (server.lastPlayed?.isAfter(position.at) ?? false) ||
+        // The same moment: already sent, with a mark.
+        !(server.lastPlayed?.isBefore(position.at) ?? true) ||
         // Read stays read.
         (server.played && !position.finished);
     if (outdated) {
@@ -209,7 +218,12 @@ BookPositions bookPositions(Ref ref) {
       // Not the "playback stopped" report: Jellyfin answers it by marking a book read, at position 0, as long as it has
       // not counted its pages, and it never dates it.
       final response = position.finished
-          ? await api.usersUserIdPlayedItemsItemIdPost(itemId: position.bookId, datePlayed: position.at)
+          // Past the sync database, which would send it a second time.
+          ? await api.api.userPlayedItemsItemIdPost(
+              itemId: position.bookId,
+              userId: position.userId,
+              datePlayed: position.at,
+            )
           : await api.api.userItemsItemIdUserDataPost(
               userId: position.userId,
               itemId: position.bookId,
@@ -230,6 +244,11 @@ BookPositions bookPositions(Ref ref) {
       }
       final userData = response.bodyOrThrow.userData;
       return (lastPlayed: userData?.lastPlayedDate, played: userData?.played ?? false);
+    },
+    onSaved: (position) {
+      if (!kIsWeb) {
+        unawaited(ref.read(syncProvider.notifier).updateBookPosition(position));
+      }
     },
     onKept: () {
       final context = ref.read(localizationContextProvider);
@@ -264,26 +283,14 @@ Future<BookModel> Function(BookModel book) currentBook(Ref ref) {
   };
 }
 
-BookModel withKeptPosition(BookModel book, BookPosition? kept) => kept == null
+/// A mark made after the position wins over it.
+BookModel withKeptPosition(BookModel book, BookPosition? kept) =>
+    kept == null || (book.userData.lastPlayed?.isAfter(kept.at) ?? false)
     ? book
-    : BookModel(
-        items: book.items,
-        parentName: book.parentName,
-        path: book.path,
-        name: book.name,
-        id: book.id,
-        overview: book.overview,
-        parentId: book.parentId,
-        playlistId: book.playlistId,
-        images: book.images,
-        childCount: book.childCount,
-        primaryRatio: book.primaryRatio,
+    : book.copyWith(
         userData: book.userData.copyWith(
           playbackPositionTicks: kept.finished ? 0 : kept.ticks,
           played: kept.finished,
           lastPlayed: kept.at,
         ),
-        jellyType: book.jellyType,
-        canDownload: book.canDownload,
-        canDelete: book.canDelete,
       );

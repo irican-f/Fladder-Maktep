@@ -207,6 +207,7 @@ class _Failure extends StatelessWidget {
                 EpubProblem.protected => l10n.bookEpubProtected,
                 EpubProblem.broken => l10n.bookEpubBroken,
                 EpubProblem.forbidden => l10n.bookEpubForbidden,
+                EpubProblem.offline => l10n.bookOfflineNotOnDevice,
                 null => l10n.bookEpubDownloadError,
               },
               textAlign: TextAlign.center,

@@ -89,18 +89,22 @@ class AppDatabase extends _$AppDatabase {
   Selectable<SyncedItem> getItem(String id) =>
       (select(databaseItems)..where((tbl) => tbl.id.equals(id) & tbl.userId.equals(userId))).map(databaseConverter);
 
-  Selectable<SyncedItem> getParent(String id) =>
-      (select(databaseItems)..where((tbl) => tbl.parentId.equals(id) & tbl.userId.equals(userId)))
-          .map(databaseConverter);
+  Selectable<SyncedItem> getItems(List<String> ids) =>
+      (select(databaseItems)..where((tbl) => tbl.id.isIn(ids) & tbl.userId.equals(userId))).map(databaseConverter);
+
+  Selectable<SyncedItem> getParent(String id) => (select(
+    databaseItems,
+  )..where((tbl) => tbl.parentId.equals(id) & tbl.userId.equals(userId))).map(databaseConverter);
 
   Selectable<SyncedItem> get getParentItems =>
       ((select(databaseItems)..where((tbl) => (tbl.parentId.isNull() & tbl.userId.equals(userId))))
             ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
           .map(databaseConverter);
 
-  Selectable<SyncedItem> get getAllItems => ((select(databaseItems)..where((tbl) => tbl.userId.equals(userId)))
-        ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
-      .map(databaseConverter);
+  Selectable<SyncedItem> get getAllItems =>
+      ((select(databaseItems)..where((tbl) => tbl.userId.equals(userId)))
+            ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
+          .map(databaseConverter);
 
   Selectable<SyncedItem> getChildren(String parentId) =>
       ((select(databaseItems)..where((tbl) => (tbl.parentId.equals(parentId) & tbl.userId.equals(userId))))
@@ -110,8 +114,9 @@ class AppDatabase extends _$AppDatabase {
   Future<int> insertItem(SyncedItem item) async {
     final itemExists = await getItem(item.id).getSingleOrNull();
     if (itemExists != null) {
-      return (update(databaseItems)..where((tbl) => tbl.id.equals(item.id) & tbl.userId.equals(userId)))
-          .write(toDataBaseItem(item));
+      return (update(
+        databaseItems,
+      )..where((tbl) => tbl.id.equals(item.id) & tbl.userId.equals(userId))).write(toDataBaseItem(item));
     } else {
       return into(databaseItems).insert(toDataBaseItem(item));
     }
@@ -119,11 +124,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> insertMultipleEntries(List<SyncedItem> items) async {
     await batch((batch) {
-      batch.insertAll(
-        databaseItems,
-        items.map(toDataBaseItem),
-        mode: InsertMode.insertOrReplace,
-      );
+      batch.insertAll(databaseItems, items.map(toDataBaseItem), mode: InsertMode.insertOrReplace);
     });
   }
 
@@ -163,10 +164,12 @@ class AppDatabase extends _$AppDatabase {
       path: dataItem.path,
       fileSize: dataItem.fileSize,
       videoFileName: dataItem.videoFileName,
-      fTrickPlayModel:
-          dataItem.trickPlayModel != null ? TrickPlayModel.fromJson(jsonDecode(dataItem.trickPlayModel!)) : null,
-      mediaSegments:
-          dataItem.mediaSegments != null ? MediaSegmentsModel.fromJson(jsonDecode(dataItem.mediaSegments!)) : null,
+      fTrickPlayModel: dataItem.trickPlayModel != null
+          ? TrickPlayModel.fromJson(jsonDecode(dataItem.trickPlayModel!))
+          : null,
+      mediaSegments: dataItem.mediaSegments != null
+          ? MediaSegmentsModel.fromJson(jsonDecode(dataItem.mediaSegments!))
+          : null,
       fImages: dataItem.images != null ? ImagesData.fromJson(jsonDecode(dataItem.images!)) : null,
       fChapters: (dataItem.chapters != null && dataItem.chapters!.isNotEmpty)
           ? (jsonDecode(dataItem.chapters!) as List).map((e) => Chapter.fromJson(e)).toList()
@@ -178,21 +181,14 @@ class AppDatabase extends _$AppDatabase {
       unSyncedData: dataItem.unSyncedData,
     );
 
-    return syncedItem.copyWith(
-      itemModel: syncedItem.createItemModel(ref),
-    );
+    return syncedItem.copyWith(itemModel: syncedItem.createItemModel(ref));
   }
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
       name: _databseName,
-      native: const DriftNativeOptions(
-        databaseDirectory: getApplicationSupportDirectory,
-      ),
-      web: DriftWebOptions(
-        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-        driftWorker: Uri.parse('drift_worker.dart.js'),
-      ),
+      native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
+      web: DriftWebOptions(sqlite3Wasm: Uri.parse('sqlite3.wasm'), driftWorker: Uri.parse('drift_worker.dart.js')),
     );
   }
 }

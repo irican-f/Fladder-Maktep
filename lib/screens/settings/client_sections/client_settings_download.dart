@@ -10,6 +10,7 @@ import 'package:fladder/providers/sync/background_download_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
+import 'package:fladder/screens/settings/widgets/book_reading_settings.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
 import 'package:fladder/screens/settings/widgets/transcode_music_settings_popup.dart';
@@ -185,6 +186,7 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
             ),
           ),
         ),
+        ...bookDownloadSettings(context, ref),
       ]),
       const SizedBox(height: 12),
     ],

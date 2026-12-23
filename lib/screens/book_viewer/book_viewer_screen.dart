@@ -3,11 +3,13 @@ import 'dart:developer';
 
 import 'package:extended_image/extended_image.dart';
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
+import 'package:fladder/providers/repaired_chapters_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_chapters.dart';
@@ -16,6 +18,7 @@ import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_keys.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_reader.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_texts.dart';
+import 'package:fladder/screens/book_viewer/repaired_chapter_offer.dart';
 import 'package:fladder/screens/epub_reader/epub_reader_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -70,6 +73,67 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   final FocusNode previousFocus = FocusNode();
   final FocusNode errorFocus = FocusNode();
 
+  /// The repaired chapter on offer, and the page it was offered on.
+  (BookModel, int)? offer;
+
+  /// It was on screen long enough to be read.
+  bool offerSeen = false;
+  Timer? offerTimer;
+
+  /// Once a page is on screen. Going on without an answer is staying in the tome, unless the pages went by too fast: it
+  /// is then offered on the next page of the chapter.
+  void updateOffer() {
+    final viewer = ref.read(bookViewerProvider);
+    final book = viewer.book;
+    final page = viewer.currentPage;
+    final before = offer;
+    if (before != null && before.$2 != page) {
+      if (offerSeen) {
+        leaveAside([before.$1.id]);
+      }
+      offer = null;
+    }
+    if (book != null && offer == null && page >= 1 && page <= viewer.pages.length) {
+      final chapter = ref
+          .read(widget.provider)
+          .repairedAt(book, page, viewer.pageChapters, isDamaged: viewer.pages[page - 1].damage != PageDamage.none);
+      if (chapter != null) {
+        offer = (chapter, page);
+        if (chapter.id != before?.$1.id) {
+          offerSeen = false;
+          offerTimer?.cancel();
+          offerTimer = Timer(const Duration(seconds: 2), () => offerSeen = true);
+        }
+        viewController.toggleControls(value: false);
+      }
+    }
+    if (offer != before) {
+      rebuild();
+    }
+  }
+
+  void leaveAside(Iterable<String> chapters) => ref.read(repairedChaptersLeftProvider.notifier).add(chapters);
+
+  void stayInTome() {
+    if (offer case (final chapter, _)) {
+      leaveAside([chapter.id]);
+      setState(() => offer = null);
+    }
+  }
+
+  /// A tome is left at its end: the repaired chapters proposed there are not proposed a second time.
+  void leaveRepaired({BookModel? opening}) {
+    final book = ref.read(bookViewerProvider).book;
+    if (!viewController.atEdge || book == null) {
+      return;
+    }
+    final progress = ref.read(widget.provider).progress;
+    final offered = progress.repairedOf(book).where(progress.isOffered).map((chapter) => chapter.id).toSet();
+    if (!offered.contains(opening?.id)) {
+      leaveAside(offered);
+    }
+  }
+
   /// Kept from one book to the next.
   late double stripZoom = ref.read(bookViewerSettingsProvider).stripWidth;
 
@@ -84,11 +148,13 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     lifecycle = AppLifecycleListener(onHide: notifier.saveProgress);
     viewController.visibilityChanged.addListener(rebuild);
     viewController.controlsFocus.addListener(rebuild);
+    viewController.offerFocus.addListener(rebuild);
     Future.microtask(() => ref.read(bookViewerSettingsProvider.notifier).setSavedBrightness());
   }
 
   @override
   void dispose() {
+    offerTimer?.cancel();
     lifecycle.dispose();
     nextFocus.dispose();
     previousFocus.dispose();
@@ -115,15 +181,32 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     final bookViewSettings = ref.watch(bookViewerSettingsProvider).copyWith(readDirection: mode.direction);
     final details = ref.watch(widget.provider);
     final nextBook = book == null ? null : details.nextChapter(book);
-    final onChoose = book != null && nextBook == null && details.chooseNext(book) ? chooseChapter : null;
+    final missingBook = book == null ? null : details.missingAfter(book);
+    final onChoose = book != null && nextBook == null && missingBook == null && details.chooseNext(book)
+        ? chooseChapter
+        : null;
     final remote = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    ref.listen(bookViewerProvider.select((value) => (value.book?.id, value.currentPage, value.pages.length)), (_, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          updateOffer();
+        }
+      });
+    });
     return Theme(
       data: ThemesData.of(context).dark,
       child: PopScope(
         // A remote leaves the controls first: nothing else hides them.
-        canPop: !(remote && viewController.controlsVisible && viewController.controlsFocus.hasFocus),
+        canPop:
+            !(remote &&
+                (viewController.offerFocus.hasFocus ||
+                    viewController.controlsVisible && viewController.controlsFocus.hasFocus)),
         onPopInvokedWithResult: (didPop, result) {
-          if (!didPop) {
+          if (didPop) {
+            leaveRepaired();
+          } else if (offer != null) {
+            stayInTome();
+          } else {
             viewController.toggleControls(value: false);
           }
         },
@@ -159,6 +242,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                         book: book,
                         neighbour: nextBook,
                         onChoose: onChoose,
+                        missing: missingBook,
                         onOpen: openBook,
                         focusNode: nextFocus,
                       ),
@@ -172,6 +256,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       previousBook: book == null ? null : details.previousChapter(book),
                       nextBook: nextBook,
                       onChoose: onChoose,
+                      missingBook: missingBook,
                       nextFocus: nextFocus,
                       previousFocus: previousFocus,
                       lastScale: () => lastScale,
@@ -183,6 +268,14 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       onOpen: openBook,
                     ),
                 BookViewerControls(provider: widget.provider, viewController: viewController, onOpenBook: openBook),
+                if (offer case (final chapter, _))
+                  RepairedChapterOffer(
+                    key: ValueKey(chapter.id),
+                    chapter: chapter,
+                    onRead: () => openBook(chapter),
+                    onStay: stayInTome,
+                    focusNode: viewController.offerFocus,
+                  ),
                 if (bookViewerDetails.error case final error?)
                   _BookViewerError(text: bookErrorText(context.localized, error, book), focusNode: errorFocus),
               ],
@@ -220,17 +313,29 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   }
 
   void openBook(BookModel book) {
+    leaveRepaired(opening: book);
+    offer = null;
     if (book.format == BookFormat.epub) {
       Navigator.of(context).pop(book);
       return;
     }
+    viewController.leftAtEdge = viewController.atEdge;
     viewController.atEdge = false;
     unawaited(openAndRefresh(book));
   }
 
   /// Then what was just read is known, for the next "next".
   Future<void> openAndRefresh(BookModel book) async {
-    await notifier.fetchBook(book, series: ref.read(widget.provider).chapters);
+    final details = ref.read(widget.provider);
+    await notifier.fetchBook(
+      book,
+      series: details.chapters,
+      // The chapter just finished is not marked yet in the list.
+      readChapters: details.readRepairedOf(
+        book,
+        finished: viewController.leftAtEdge ? ref.read(bookViewerProvider).book : null,
+      ),
+    );
     if (!mounted) {
       return;
     }
@@ -291,6 +396,7 @@ class _PagedReader extends StatefulWidget {
     required this.previousBook,
     required this.nextBook,
     required this.onChoose,
+    required this.missingBook,
     required this.nextFocus,
     required this.previousFocus,
     required this.lastScale,
@@ -306,6 +412,7 @@ class _PagedReader extends StatefulWidget {
   final BookModel? previousBook;
   final BookModel? nextBook;
   final VoidCallback? onChoose;
+  final BookModel? missingBook;
   final FocusNode nextFocus;
   final FocusNode previousFocus;
   final double Function() lastScale;
@@ -363,6 +470,7 @@ class _PagedReaderState extends State<_PagedReader> {
             book: widget.details.book,
             neighbour: atEnd ? widget.nextBook : widget.previousBook,
             onChoose: atEnd ? widget.onChoose : null,
+            missing: atEnd ? widget.missingBook : null,
             onOpen: widget.onOpen,
             focusNode: atEnd ? widget.nextFocus : widget.previousFocus,
           );

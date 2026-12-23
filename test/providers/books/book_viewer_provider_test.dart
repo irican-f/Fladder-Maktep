@@ -17,7 +17,9 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/sync/sync_provider_books.dart';
 import 'package:fladder/util/books/book_source.dart';
 
 BookModel _book(
@@ -84,6 +86,8 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
         serverUrlProvider.overrideWith((ref) => 'http://127.0.0.1:${server.port}'),
+        localBookProvider.overrideWithValue((_) async => null),
+        offlineStateProvider.overrideWithValue(false),
         currentBookProvider.overrideWithValue((book) async => current[book.id] ?? book),
         bookPositionsProvider.overrideWithValue(
           BookPositions(
@@ -358,5 +362,26 @@ void main() {
     await reader().stopPlayback();
     await reader().release();
     expect(open.single.existsSync(), isFalse);
+  });
+
+  test('back into a tome: past the pages of the chapters read on their own; a restart starts at the start', () async {
+    final archive = Archive();
+    for (final (chapter, count) in [2, 3, 3, 4].indexed) {
+      for (var i = 1; i <= count; i++) {
+        archive.add(ArchiveFile.bytes('Ch00${chapter}_00$i.png', img.encodePng(img.Image(width: 40, height: 60))));
+      }
+    }
+    final file = ZipEncoder().encodeBytes(archive);
+    answer = (request) => request.response
+      ..add(file)
+      ..close();
+    // Left on the first page of chapter 1.
+    await reader().fetchBook(_book('T01', page: 3), readChapters: {1, 2});
+    expect(container.read(bookViewerProvider).pageChapters, [0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3]);
+    expect(page(), 9);
+    await reader().fetchBook(_book('T01', page: 3));
+    expect(page(), 3);
+    await reader().fetchBook(_book('T01', page: 3), startPage: 0, readChapters: {0});
+    expect(page(), 1);
   });
 }

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/util/books/series_folder.dart';
@@ -16,7 +17,8 @@ import 'package:fladder/util/books/series_folder.dart';
 Future<bool> openBookSeries(BuildContext context, String folderId) async {
   final container = ProviderScope.containerOf(context, listen: false);
   // Users without a books library don't pay for the request.
-  if (!container.read(viewsProvider).views.any((e) => e.collectionType == CollectionType.books)) {
+  if (!container.read(offlineStateProvider) &&
+      !container.read(viewsProvider).views.any((e) => e.collectionType == CollectionType.books)) {
     return false;
   }
   try {

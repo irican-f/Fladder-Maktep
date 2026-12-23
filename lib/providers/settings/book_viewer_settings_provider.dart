@@ -55,6 +55,10 @@ class BookViewerSettingsModel {
   /// Width of the vertical strip against the comfortable one for the screen (see BookVerticalReader).
   final double stripWidth;
 
+  /// Offline reading: how many books "Les N prochains" downloads, and the size in MB from which the app asks first.
+  final int downloadNext;
+  final int downloadAskAbove;
+
   BookViewerSettingsModel({
     this.screenBrightness,
     this.readDirection = ReadDirection.leftToRight,
@@ -63,6 +67,8 @@ class BookViewerSettingsModel {
     this.keepPageZoom = true,
     this.disableScrollOnZoom = false,
     this.stripWidth = 1,
+    this.downloadNext = 3,
+    this.downloadAskAbove = 500,
   });
 
   BookViewerSettingsModel copyWith({
@@ -73,6 +79,8 @@ class BookViewerSettingsModel {
     bool? keepPageZoom,
     bool? disableScrollOnZoom,
     double? stripWidth,
+    int? downloadNext,
+    int? downloadAskAbove,
   }) {
     return BookViewerSettingsModel(
       screenBrightness: screenBrightness != null ? screenBrightness.call() : this.screenBrightness,
@@ -82,6 +90,8 @@ class BookViewerSettingsModel {
       keepPageZoom: keepPageZoom ?? this.keepPageZoom,
       disableScrollOnZoom: disableScrollOnZoom ?? this.disableScrollOnZoom,
       stripWidth: stripWidth ?? this.stripWidth,
+      downloadNext: downloadNext ?? this.downloadNext,
+      downloadAskAbove: downloadAskAbove ?? this.downloadAskAbove,
     );
   }
 
@@ -94,6 +104,8 @@ class BookViewerSettingsModel {
       'keepPageZoom': keepPageZoom,
       'disableScrollOnZoom': disableScrollOnZoom,
       'stripWidth': stripWidth,
+      'downloadNext': downloadNext,
+      'downloadAskAbove': downloadAskAbove,
     };
   }
 
@@ -106,6 +118,8 @@ class BookViewerSettingsModel {
       keepPageZoom: map['keepPageZoom'] ?? true,
       disableScrollOnZoom: map['disableScrollOnZoom'] ?? false,
       stripWidth: map['stripWidth']?.toDouble() ?? 1,
+      downloadNext: map['downloadNext'] ?? 3,
+      downloadAskAbove: map['downloadAskAbove'] ?? 500,
     );
   }
 

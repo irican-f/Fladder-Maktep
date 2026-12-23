@@ -13,6 +13,7 @@ class BookViewerEdgePage extends StatelessWidget {
     required this.onOpen,
     this.alignment = CrossAxisAlignment.center,
     this.onChoose,
+    this.missing,
     this.focusNode,
     super.key,
   });
@@ -27,6 +28,9 @@ class BookViewerEdgePage extends StatelessWidget {
 
   /// Set when books follow but which one is unknown: the user picks it.
   final VoidCallback? onChoose;
+
+  /// Offline: the book that really follows, when it is not on this device.
+  final BookModel? missing;
   final FocusNode? focusNode;
 
   @override
@@ -47,6 +51,14 @@ class BookViewerEdgePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 32),
+          if (missing case final missing?) ...[
+            Text(
+              l10n.bookNotOnDevice(missing.unitTitle(l10n)),
+              style: theme.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+          ],
           if (neighbour case final neighbour?) ...[
             Text(atEnd ? l10n.bookReaderNext : l10n.bookReaderPrevious, style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -65,7 +77,7 @@ class BookViewerEdgePage extends StatelessWidget {
               onPressed: onChoose,
               child: Text(l10n.bookChooseChapter),
             ),
-          ] else
+          ] else if (missing == null)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

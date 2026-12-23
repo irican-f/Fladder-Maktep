@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -12,6 +13,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/items/images_models.dart';
+import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
@@ -26,6 +28,7 @@ import 'package:fladder/screens/shared/media/components/chip_button.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
+import 'package:fladder/screens/syncing/book_downloads.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/books/book_labels.dart';
@@ -60,6 +63,10 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       LibrarySearchRoute(parentId: [libraryId, name], tags: tags, genres: genres, recursive: false).push(context);
 
   Future<void> openBook(BuildContext context, BookModel book, {bool restart = false}) async {
+    if (!ref.read(provider).canOpen(book)) {
+      FladderSnack.show(context.localized.bookNotOnDevice(book.unitTitle(context.localized)), context: context);
+      return;
+    }
     if (!book.playAble) {
       FladderSnack.show(context.localized.bookNoDownloadRight, context: context);
       return;
@@ -114,6 +121,9 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       askWhileOffline(isOffline);
       if (wasOffline == true && !isOffline) {
         refreshOnline();
+      } else if (isOffline) {
+        // What is on this device takes over.
+        ref.read(provider.notifier).fetchDetails(widget.item).ignore();
       }
     });
     final details = ref.watch(provider);
@@ -121,7 +131,10 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     // One-shots and single novels keep the plain book page.
     final isSeries = details.chapters.length > 1;
     final resume = progress.resume;
-    final shown = details.nextUp;
+    final nextUp = details.nextUp;
+    final shown = details.openable ?? nextUp;
+    final missing = nextUp != null && !details.canOpen(nextUp) ? nextUp : null;
+    final downloads = ref.watch(details.downloadsProvider).value ?? const <String, SyncedItem>{};
     final opened = details.chapters.firstWhereOrNull((e) => e.id == widget.item.id) ?? details.book;
     // The language is shown beside the type.
     final title = BookLanguage.withoutMark(
@@ -136,7 +149,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     final otherVersion = details.otherVersion;
     // The readers download the files, which this account may not do.
     final canRead = shown?.canDownload != false;
-    final hasMainButton = canRead && (!isSeries || resume.kind != ResumeKind.upToDate);
+    final hasMainButton =
+        canRead && (!isSeries || resume.kind != ResumeKind.upToDate) && (missing == null || details.openable != null);
     // Without a backdrop there is nothing to leave the screen's top half to: the first tomes show at once.
     final compact = (isSeries || isPhone) && !(details.cover?.backDrop?.isNotEmpty ?? false);
     final topSpace =
@@ -147,6 +161,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     return DetailScaffold(
       label: title,
       windowTitle: title,
+      downloadButton: kIsWeb ? const SizedBox.shrink() : BookDownloadButton(details: details),
       item: opened,
       actions: (context) => opened?.generateActions(
         context,
@@ -176,8 +191,12 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                 : shown.rangeLabel(context.localized) ?? shown.unsupportedLabel(context.localized),
                             name: title,
                             logoAlignment: Alignment.bottomLeft,
-                            summary: isSeries || !canRead
-                                ? _ReadingHeadline(progress: isSeries ? progress : null, canRead: canRead)
+                            summary: isSeries || !canRead || missing != null
+                                ? _ReadingHeadline(
+                                    progress: isSeries ? progress : null,
+                                    canRead: canRead,
+                                    missing: missing,
+                                  )
                                 : null,
                             mainButton: hasMainButton
                                 ? Builder(
@@ -185,7 +204,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                       //Wrapped so the correct context is used for refreshing the pages
                                       return MediaPlayButton(
                                         item: shown,
-                                        label: _mainLabel(context, progress, shown, isSeries),
+                                        label: _mainLabel(context, progress, shown, isSeries, instead: missing != null),
                                         showRestartOption: resume.kind == ResumeKind.unfinished,
                                         onPressed: (restart) => resume.kind == ResumeKind.chooseChapter
                                             ? listKey.currentState?.showChapters()
@@ -235,9 +254,11 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                       child: SelectableIconButton(
                                         onPressed: () async => await Future.forEach(
                                           details.allBooks,
-                                          (element) async => await ref
+                                          // Offline the mark is kept on the device, and the request fails.
+                                          (element) => ref
                                               .read(userProvider.notifier)
-                                              .markAsPlayed(!details.collectionPlayed, element.id),
+                                              .markAsPlayed(!details.collectionPlayed, element.id)
+                                              .then((_) {}, onError: (Object e) => log('Mark not sent yet: $e')),
                                         ),
                                         selected: details.collectionPlayed,
                                         selectedIcon: Icons.check_circle_rounded,
@@ -294,7 +315,14 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
               ).padding(padding),
               if (shown?.overview.summary.isNotEmpty == true)
                 ExpandingText(text: shown!.overview.summary).padding(padding),
-              if (isSeries) BookSeriesList(key: listKey, progress: progress, onOpen: openBook).padding(padding),
+              if (isSeries)
+                BookSeriesList(
+                  key: listKey,
+                  progress: progress,
+                  onOpen: openBook,
+                  downloads: downloads,
+                  canOpen: details.canOpen,
+                ).padding(padding),
               if (shown?.overview.externalUrls?.isNotEmpty == true)
                 Padding(
                   padding: padding,
@@ -306,8 +334,18 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
   }
 }
 
-String? _mainLabel(BuildContext context, ReadingProgress progress, BookModel book, bool isSeries) {
+/// [instead]: another book than the one to resume at, which is not on this device.
+String? _mainLabel(
+  BuildContext context,
+  ReadingProgress progress,
+  BookModel book,
+  bool isSeries, {
+  required bool instead,
+}) {
   final l10n = context.localized;
+  if (instead) {
+    return l10n.read(book.unitTitle(l10n));
+  }
   if (!isSeries) {
     // The title is right above.
     return book.userData.played
@@ -383,7 +421,8 @@ class _ReadingHeadline extends StatelessWidget {
   /// Null for a lone book: its button says it all.
   final ReadingProgress? progress;
   final bool canRead;
-  const _ReadingHeadline({required this.progress, required this.canRead});
+  final BookModel? missing;
+  const _ReadingHeadline({required this.progress, required this.canRead, required this.missing});
 
   @override
   Widget build(BuildContext context) {
@@ -395,6 +434,7 @@ class _ReadingHeadline extends StatelessWidget {
       if (progress?.lastTomeRead case final tome?) l10n.bookLastTomeRead(tome),
       if (progress?.lastChapterRead case final chapter?) l10n.bookLastChapterRead(chapter.numberText(l10n)),
       if (resume?.fromChapter case final chapter?) l10n.bookResumeFromChapter(resume!.book!.unitTitle(l10n), chapter),
+      if (missing case final missing?) l10n.bookNotOnDevice(missing.unitTitle(l10n)),
       if (!canRead) l10n.bookNoDownloadRight,
     ];
     final upToDate = resume?.kind == ResumeKind.upToDate;

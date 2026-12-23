@@ -11,6 +11,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:path/path.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/chapters_model.dart';
 import 'package:fladder/models/items/images_models.dart';
@@ -56,18 +57,14 @@ abstract class SyncedItem with _$SyncedItem {
   List<Chapter> get chapters => fChapters.map((e) => e.copyWith(imageUrl: joinAll({"$path", e.imageUrl}))).toList();
 
   ImagesData? get images => fImages?.copyWith(
-        primary: () => fImages?.primary?.copyWith(path: joinAll(["$path", "${fImages?.primary?.path}"])),
-        logo: () => fImages?.logo?.copyWith(path: joinAll(["$path", "${fImages?.logo?.path}"])),
-        backDrop: () => fImages?.backDrop?.map((e) => e.copyWith(path: joinAll(["$path", (e.path)]))).toList(),
-      );
+    primary: () => fImages?.primary?.copyWith(path: joinAll(["$path", "${fImages?.primary?.path}"])),
+    logo: () => fImages?.logo?.copyWith(path: joinAll(["$path", "${fImages?.logo?.path}"])),
+    backDrop: () => fImages?.backDrop?.map((e) => e.copyWith(path: joinAll(["$path", (e.path)]))).toList(),
+  );
 
   TrickPlayModel? get trickPlayModel => fTrickPlayModel?.copyWith(
-      images: fTrickPlayModel?.images
-              .map(
-                (trickPlayPath) => joinAll(["$path", trickPlayPath]),
-              )
-              .toList() ??
-          []);
+    images: fTrickPlayModel?.images.map((trickPlayPath) => joinAll(["$path", trickPlayPath])).toList() ?? [],
+  );
 
   File get dataFile => File(joinAll(["$path", "data.json"]));
   File get overlayFile => File(joinAll(["$path", "overlay.json"]));
@@ -126,13 +123,14 @@ abstract class SyncedItem with _$SyncedItem {
   Directory get directory => Directory(path ?? "");
 
   TaskStatus get status => switch (videoFile.existsSync()) {
-        true => TaskStatus.complete,
-        _ => TaskStatus.notFound,
-      };
+    true => TaskStatus.complete,
+    _ => TaskStatus.notFound,
+  };
 
   double get totalProgress => 0.0;
 
-  bool get hasVideoFile => videoFileName?.isNotEmpty == true && ((fileSize ?? 0) > 0 || itemModel is PhotoModel);
+  bool get hasVideoFile =>
+      videoFileName?.isNotEmpty == true && ((fileSize ?? 0) > 0 || itemModel is PhotoModel || itemModel is BookModel);
 
   TaskStatus get anyStatus {
     return TaskStatus.notFound;
@@ -179,35 +177,28 @@ abstract class SyncedItem with _$SyncedItem {
       final hasLocalFile = videoFile.existsSync();
       final ImagesData? fullImages = switch (itemModel.internalType) {
         FladderItemType.photo when hasLocalFile => (images ?? ImagesData()).copyWith(
-            primary: () => (images?.primary ?? ImageData(key: id)).copyWith(path: videoFile.path),
-          ),
+          primary: () => (images?.primary ?? ImageData(key: id)).copyWith(path: videoFile.path),
+        ),
         _ when hasLocalFile => images,
         _ => itemModel.images,
       };
-      return itemModel.copyWith(
-        thumbnail: images ?? itemModel.thumbnail,
-        images: fullImages,
-        userData: userData,
-      );
+      return itemModel.copyWith(thumbnail: images ?? itemModel.thumbnail, images: fullImages, userData: userData);
     }
-    return itemModel.copyWith(
-      images: images,
-      userData: userData,
-    );
+    return itemModel.copyWith(images: images, userData: userData);
   }
 }
 
 extension StatusExtension on TaskStatus {
   IconData get icon => switch (this) {
-        TaskStatus.enqueued => IconsaxPlusLinear.calendar_circle,
-        TaskStatus.running => IconsaxPlusLinear.arrow_down_1,
-        TaskStatus.complete => IconsaxPlusLinear.tick_circle,
-        TaskStatus.notFound => IconsaxPlusLinear.warning_2,
-        TaskStatus.failed => IconsaxPlusLinear.tag_cross,
-        TaskStatus.canceled => IconsaxPlusLinear.tag_cross,
-        TaskStatus.waitingToRetry => IconsaxPlusLinear.clock,
-        TaskStatus.paused => IconsaxPlusLinear.pause_circle,
-      };
+    TaskStatus.enqueued => IconsaxPlusLinear.calendar_circle,
+    TaskStatus.running => IconsaxPlusLinear.arrow_down_1,
+    TaskStatus.complete => IconsaxPlusLinear.tick_circle,
+    TaskStatus.notFound => IconsaxPlusLinear.warning_2,
+    TaskStatus.failed => IconsaxPlusLinear.tag_cross,
+    TaskStatus.canceled => IconsaxPlusLinear.tag_cross,
+    TaskStatus.waitingToRetry => IconsaxPlusLinear.clock,
+    TaskStatus.paused => IconsaxPlusLinear.pause_circle,
+  };
 
   Color color(BuildContext context) {
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
@@ -233,13 +224,13 @@ extension StatusExtension on TaskStatus {
   }
 
   String name(BuildContext context) => switch (this) {
-        TaskStatus.enqueued => context.localized.syncStatusEnqueued,
-        TaskStatus.running => context.localized.syncStatusRunning,
-        TaskStatus.complete => context.localized.syncStatusSynced,
-        TaskStatus.notFound => context.localized.syncStatusNotFound,
-        TaskStatus.failed => context.localized.syncStatusFailed,
-        TaskStatus.canceled => context.localized.syncStatusCanceled,
-        TaskStatus.waitingToRetry => context.localized.syncStatusWaitingToRetry,
-        TaskStatus.paused => context.localized.syncStatusPaused,
-      };
+    TaskStatus.enqueued => context.localized.syncStatusEnqueued,
+    TaskStatus.running => context.localized.syncStatusRunning,
+    TaskStatus.complete => context.localized.syncStatusSynced,
+    TaskStatus.notFound => context.localized.syncStatusNotFound,
+    TaskStatus.failed => context.localized.syncStatusFailed,
+    TaskStatus.canceled => context.localized.syncStatusCanceled,
+    TaskStatus.waitingToRetry => context.localized.syncStatusWaitingToRetry,
+    TaskStatus.paused => context.localized.syncStatusPaused,
+  };
 }

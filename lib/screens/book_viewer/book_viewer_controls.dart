@@ -33,6 +33,9 @@ class BookViewController {
   /// On the start or end page: the controls stay visible.
   bool atEdge = false;
 
+  /// The book before was left from there.
+  bool leftAtEdge = false;
+
   /// Set by the reader on screen.
   void Function(int page)? jumpToPage;
 
@@ -48,6 +51,9 @@ class BookViewController {
 
   /// The control a remote lands on.
   final FocusNode settingsFocus = FocusNode();
+
+  /// Around the offer of a repaired chapter.
+  final FocusNode offerFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
 
   Object? _reader;
 
@@ -79,6 +85,7 @@ class BookViewController {
 
   void dispose() {
     controlsFocus.dispose();
+    offerFocus.dispose();
     settingsFocus.dispose();
     visibilityChanged.dispose();
   }

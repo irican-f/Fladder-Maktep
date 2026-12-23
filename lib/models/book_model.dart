@@ -1,3 +1,4 @@
+import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
@@ -11,7 +12,10 @@ import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
 import 'package:fladder/util/books/book_labels.dart';
 
-class BookModel extends ItemBaseModel {
+part 'book_model.mapper.dart';
+
+@MappableClass()
+class BookModel extends ItemBaseModel with BookModelMappable {
   final String? parentName;
 
   /// Server path of the file; null when the item was loaded without [ItemFields.path].
@@ -63,6 +67,9 @@ class BookModel extends ItemBaseModel {
   @override
   /// The readers download the file: the server says whether this account may.
   bool get playAble => canDownload != false;
+
+  @override
+  bool get syncAble => playAble;
 
   BookFormat? get format => BookFormat.fromPath(path);
 

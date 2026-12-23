@@ -8,15 +8,21 @@ import 'package:fladder/models/books/book_page.dart';
 
 /// A book opened for the page reader.
 class BookSource {
-  const BookSource({required this.pages, required this.dispose});
+  const BookSource({required this.pages, required this.dispose, this.names = const []});
 
   final List<BookPage> pages;
+
+  /// Of the pages in the archive; empty for a PDF.
+  final List<String> names;
 
   /// Deletes temporary files and frees the document.
   final Future<void> Function() dispose;
 }
 
-enum BookFailure { download, forbidden, unsupported, unreadable, empty, tooLarge }
+enum BookFailure { download, forbidden, unsupported, unreadable, empty, tooLarge, offline }
+
+/// Downloaded books that a reader holds open, by path: a PDF is read from its own file. Not to be deleted or replaced.
+final openLocalBooks = <String>{};
 
 class BookOpenException implements Exception {
   const BookOpenException(this.failure, [this.format]);

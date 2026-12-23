@@ -19,6 +19,7 @@ String bookErrorText(AppLocalizations l10n, BookOpenException error, BookModel? 
     BookFailure.unreadable => l10n.bookReaderUnreadable(format),
     BookFailure.empty => l10n.bookReaderEmpty(format),
     BookFailure.tooLarge => l10n.bookReaderTooLarge(format),
+    BookFailure.offline => l10n.bookOfflineNotOnDevice,
   };
   // Without a known format the sentence still reads well.
   return text.replaceAll('  ', ' ').trim();

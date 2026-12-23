@@ -7,7 +7,12 @@ import 'package:collection/collection.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/repaired_chapters_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
+import 'package:fladder/providers/sync/sync_provider_books.dart';
+import 'package:fladder/providers/sync_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -15,6 +20,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_type.dart';
+import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/books/reading_progress.dart';
@@ -29,7 +35,22 @@ class BookProviderModel {
 
   /// The same series in another language.
   final ({ItemBaseModel item, BookLanguage language})? otherVersion;
-  BookProviderModel({this.chapters = const [], this.parentModel, this.libraryId, this.otherVersion});
+
+  /// Offline, the books that can be opened; null online.
+  final Set<String>? onDevice;
+
+  /// Repaired chapters that are not to be offered again.
+  final Set<String> leftAside;
+  BookProviderModel({
+    this.chapters = const [],
+    this.parentModel,
+    this.libraryId,
+    this.otherVersion,
+    this.onDevice,
+    this.leftAside = const {},
+  });
+
+  bool canOpen(BookModel book) => onDevice?.contains(book.id) ?? true;
 
   BookModel? get book => chapters.firstOrNull;
 
@@ -93,13 +114,51 @@ class BookProviderModel {
     return true;
   }
 
-  late final ReadingProgress progress = ReadingProgress(chapters);
+  late final ReadingProgress progress = ReadingProgress(chapters, leftAside: leftAside);
 
+  /// Numbers of the repaired chapters of [tome] that were read, [finished] among them.
+  Set<int> readRepairedOf(BookModel tome, {BookModel? finished}) => {
+    for (final chapter in progress.repairedOf(tome))
+      if (chapter.userData.played || chapter.id == finished?.id) chapter.unit.number,
+  };
+
+  /// The repaired chapter to offer on [page], from 1, of [tome]: the one this page belongs to or, when the pages don't
+  /// say their chapter, the first one, on a damaged page.
+  BookModel? repairedAt(BookModel tome, int page, List<int?>? chapters, {required bool isDamaged}) {
+    final offered = progress.repairedOf(tome).where((e) => progress.isOffered(e) && canOpen(e));
+    if (chapters == null) {
+      return isDamaged ? offered.firstOrNull : null;
+    }
+    final chapter = chapters.elementAtOrNull(page - 1);
+    return chapter == null ? null : offered.firstWhereOrNull((e) => e.unit == BookUnit.chapter(chapter));
+  }
+
+  /// The book to resume at, even when it is not on this device.
   BookModel? get nextUp => progress.resume.book ?? book;
 
-  BookModel? nextChapter(BookModel? currentBook) => currentBook == null ? null : progress.next(currentBook);
+  /// The one to open: offline, the first downloaded from there on.
+  late final BookModel? openable = _firstOpenable(nextUp, progress.next);
 
-  BookModel? previousChapter(BookModel? currentBook) => currentBook == null ? null : progress.previous(currentBook);
+  BookModel? nextChapter(BookModel? currentBook) =>
+      currentBook == null ? null : _firstOpenable(progress.next(currentBook), progress.next);
+
+  BookModel? previousChapter(BookModel? currentBook) =>
+      currentBook == null ? null : _firstOpenable(progress.previous(currentBook), progress.previous);
+
+  /// Offline, the book that comes next but is not on this device.
+  BookModel? missingAfter(BookModel book) => switch (progress.next(book)) {
+    final next? when !canOpen(next) => next,
+    _ => null,
+  };
+
+  BookModel? _firstOpenable(BookModel? from, BookModel? Function(BookModel book) step) {
+    final seen = <String>{};
+    var book = from;
+    while (book != null && !canOpen(book)) {
+      book = seen.add(book.id) ? step(book) : null;
+    }
+    return book;
+  }
 
   /// Unread chapters are left after [book], but which one follows is unknown: the user picks it.
   bool chooseNext(BookModel book) => progress.chooseNext(book);
@@ -109,12 +168,16 @@ class BookProviderModel {
     ValueGetter<ItemBaseModel?>? parentModel,
     String? libraryId,
     ({ItemBaseModel item, BookLanguage language})? otherVersion,
+    ValueGetter<Set<String>?>? onDevice,
+    Set<String>? leftAside,
   }) {
     return BookProviderModel(
       chapters: chapters ?? this.chapters,
       parentModel: parentModel != null ? parentModel.call() : this.parentModel,
       libraryId: libraryId ?? this.libraryId,
       otherVersion: otherVersion ?? this.otherVersion,
+      onDevice: onDevice != null ? onDevice.call() : this.onDevice,
+      leftAside: leftAside ?? this.leftAside,
     );
   }
 }
@@ -163,7 +226,9 @@ final bookDetailsProvider = StateNotifierProvider.autoDispose
     });
 
 class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
-  BookDetailsProviderNotifier(this.ref) : super(BookProviderModel());
+  BookDetailsProviderNotifier(this.ref) : super(BookProviderModel(leftAside: ref.read(repairedChaptersLeftProvider))) {
+    ref.listen(repairedChaptersLeftProvider, (_, next) => state = state.copyWith(leftAside: next));
+  }
 
   final Ref ref;
 
@@ -180,6 +245,9 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
       state = state.copyWith(parentModel: () => book);
     }
 
+    final offline = ref.read(offlineStateProvider);
+    final hasLocalFile = offline && await ref.read(localBookProvider)(book.id) != null;
+
     // Once loaded, the folder is asked for directly: the opened book may have been deleted from the list.
     final loaded = _folder == null ? null : await api.usersUserIdItemsItemIdGet(itemId: _folder!.id);
     var folder = loaded?.body;
@@ -189,7 +257,11 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
       state = state.copyWith(libraryId: place.libraryId);
     }
     if (folder == null) {
-      state = state.copyWith(parentModel: () => null, chapters: [await _fetchBook(book.id)]);
+      state = state.copyWith(
+        parentModel: () => null,
+        chapters: [await _fetchBook(book.id)],
+        onDevice: () => offline ? {if (hasLocalFile) book.id} : null,
+      );
       unawaited(_findOtherVersion());
       return null;
     }
@@ -212,7 +284,13 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
       ],
       includeItemTypes: [BaseItemKind.book],
     );
-    final all = response.bodyOrThrow.items.whereType<BookModel>().toList();
+    var all = response.bodyOrThrow.items.whereType<BookModel>().toList();
+    Set<String>? onDevice;
+    if (offline) {
+      (books: all, :onDevice) = await ref.read(syncProvider.notifier).offlineSeries(folder.id);
+    } else if (!kIsWeb) {
+      unawaited(_refreshDownloads(folder.id));
+    }
     final opened = all.firstWhereOrNull((e) => e.id == book.id);
     final openedPath = opened?.path;
     final folderPath = _folderPath ?? (openedPath == null ? null : folderOfPath(openedPath));
@@ -224,15 +302,28 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
       // A shelf of several series is not the parent of this one: neither its name nor its favourite apply.
       parentModel: () => _folder,
       chapters: ReadingProgress(series ?? seriesOnShelf(opened ?? await _fetchBook(book.id), all)).books,
+      onDevice: () => onDevice,
     );
     unawaited(_findOtherVersion());
     return response;
   }
 
+  /// What is on the device follows the server: reading state, and files repaired since.
+  Future<void> _refreshDownloads(String folderId) async {
+    try {
+      final sync = ref.read(syncProvider.notifier);
+      if (await sync.getSyncedItem(folderId) case final folder?) {
+        await sync.refreshBooks(folder);
+      }
+    } catch (e) {
+      log('Unable to compare the downloaded books: $e');
+    }
+  }
+
   Future<void> _findOtherVersion() async {
     // Jellyfin shows a folder with a single file as a book of that name, here and in the answer below.
     final series = _folder ?? (state.chapters.length == 1 ? state.book : null);
-    if (series == null || state.libraryId == null || state.otherVersion != null) {
+    if (series == null || state.libraryId == null || state.otherVersion != null || ref.read(offlineStateProvider)) {
       return;
     }
     try {

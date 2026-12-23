@@ -86,7 +86,14 @@ extension BookBaseModelExtension on BookModel? {
       FladderSnack.show(unsupported, context: context);
       return;
     } else {
-      ref.read(bookViewerProvider.notifier).fetchBook(book, startPage: currentPage, series: series);
+      ref
+          .read(bookViewerProvider.notifier)
+          .fetchBook(
+            book,
+            startPage: currentPage,
+            series: series,
+            readChapters: ref.read(newProvider).readRepairedOf(book),
+          );
       await openBookViewer(context, newProvider);
     }
     parentContext?.refreshData();

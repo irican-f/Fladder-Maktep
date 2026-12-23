@@ -396,8 +396,9 @@ void main() {
     test('the chapter on its own is not folded', () {
       final progress = ReadingProgress(series(tome: true));
       expect(names(progress.foldedChapters), ['Ch 0059']);
-      expect(names(progress.chapters), ['Ch 0060', 'Ch 0063', 'Ch 0064']);
-      expect(progress.isRead(progress.chapters.first), isFalse);
+      expect(names(progress.repairedOf(progress.tomes.single)), ['Ch 0060']);
+      expect(names(progress.chapters), ['Ch 0063', 'Ch 0064']);
+      expect(progress.isRead(progress.repairedOf(progress.tomes.single).single), isFalse);
       expect(progress.lastChapterRead.toString(), 'chapter 62');
     });
 
@@ -419,7 +420,7 @@ void main() {
       expect(next(series(tome: true), 2), 'Ch 0063');
       expect(next(series(), 2), 'T05');
       final again = series(tome: true, ch59: true, ch60: true, ch63: true);
-      expect(next(again, 0), 'Ch 0060');
+      expect(next(again, 0), 'Ch 0063');
       expect(next(again, 2), 'Ch 0063');
       expect(previous(again, 3), 'T05');
       expect(previous([again[0], again[2]], 1), 'T05');
@@ -471,6 +472,83 @@ void main() {
       expect(next({13, 14, 15, 18}, 19), isNull);
       expectResume(tomes({13, 16, 17}), ResumeKind.next, 'T15', 171);
       expectResume(tomes({13, 16, 17, 18, 19}), ResumeKind.upToDate);
+    });
+  });
+
+  group('repaired chapters, with the numbers of Solo Leveling Ragnarok', () {
+    // Damaged in the tomes, and stored beside them: 1 to 3 (T01), 39 and 40 (T04), 48 and 49 (T05).
+    List<BookModel> series({
+      Set<int> read = const {},
+      Set<int> tomes = const {},
+      int t01 = 0,
+      int? t01Day,
+      int? day,
+    }) => [
+      book('T01', chapters: '0-0,4-11', read: tomes.contains(1), position: t01, day: t01Day),
+      book('T02', chapters: '12-23', read: tomes.contains(2)),
+      book('T03', chapters: '24-35', read: tomes.contains(3)),
+      book('T04', chapters: '36-38,41-47', read: tomes.contains(4)),
+      book('T05', chapters: '50-53', read: tomes.contains(5)),
+      for (final number in [1, 2, 3, 39, 40, 48, 49])
+        book('Ch ${'$number'.padLeft(4, '0')}', read: read.contains(number), day: read.contains(number) ? day : null),
+    ];
+    BookModel of(List<BookModel> books, String name) => books.firstWhere((e) => e.name == name);
+    String? next(List<BookModel> books, String name, {Set<String> leftAside = const {}}) =>
+        ReadingProgress(books, leftAside: leftAside).next(of(books, name))?.name;
+
+    test('each under its tome, none at the end of the list', () {
+      final books = series();
+      final progress = ReadingProgress(books);
+      expect(names(progress.repairedOf(of(books, 'T01'))), ['Ch 0001', 'Ch 0002', 'Ch 0003']);
+      expect(names(progress.repairedOf(of(books, 'T04'))), ['Ch 0039', 'Ch 0040']);
+      expect(names(progress.repairedOf(of(books, 'T05'))), ['Ch 0048', 'Ch 0049']);
+      expect(names(progress.repairedOf(of(books, 'T02'))), isEmpty);
+      expect(progress.chapters, isEmpty);
+      expect(progress.foldedChapters, isEmpty);
+      expect(progress.tomeOf(of(books, 'Ch 0048'))?.name, 'T05');
+    });
+
+    test('chapters between two tomes that do not follow each other are ordinary ones', () {
+      final progress = ReadingProgress([
+        book('T01', chapters: '1-8'),
+        book('T05', chapters: '36-44'),
+        book('Ch 0009'),
+        book('Ch 0045'),
+      ]);
+      expect(names(progress.chapters), ['Ch 0009', 'Ch 0045']);
+    });
+
+    test('on the way: one after the other, then back into the tome', () {
+      final books = series(t01: 6, t01Day: 1);
+      expect(next(books, 'Ch 0001'), 'Ch 0002');
+      expect(next(books, 'Ch 0003'), 'T01');
+      expect(next(books, 'Ch 0001', leftAside: {'Ch 0002.cbz'}), 'T01');
+      expect(next(series(), 'Ch 0048'), 'Ch 0049');
+      expect(next(series(), 'Ch 0049'), 'T05');
+    });
+
+    test('Reprendre: the tome after the chapters, then T02 once it is finished', () {
+      expectResume(series(), ResumeKind.next, 'T01');
+      expectResume(series(t01: 6, t01Day: 1, read: {1, 2, 3}, day: 2), ResumeKind.unfinished, 'T01');
+      expectResume(series(tomes: {1}, read: {1, 2, 3}, day: 2), ResumeKind.next, 'T02');
+      expect(next(series(tomes: {1}, read: {1, 2, 3}), 'T01'), 'T02');
+      expect(ReadingProgress(series(tomes: {1}, read: {1, 2, 3})).lastChapterRead?.number, 11);
+    });
+
+    test('a tome read without them: proposed once', () {
+      final books = series(tomes: {1});
+      expectResume(books, ResumeKind.next, 'Ch 0001');
+      final left = {'Ch 0001.cbz', 'Ch 0002.cbz', 'Ch 0003.cbz'};
+      expect(ReadingProgress(books, leftAside: left).resume.book?.name, 'T02');
+      expect(next(books, 'T01', leftAside: left), 'T02');
+      expectResume(series(tomes: {1, 2}), ResumeKind.next, 'T03');
+    });
+
+    test('chapters cut from the start of a tome come before it', () {
+      expectResume(series(tomes: {1, 2, 3, 4}, read: {1, 2, 3, 39, 40}), ResumeKind.next, 'Ch 0048');
+      expectResume(series(tomes: {1, 2, 3, 4}, read: {1, 2, 3, 39, 40, 48}), ResumeKind.next, 'Ch 0049');
+      expectResume(series(tomes: {1, 2, 3, 4}, read: {1, 2, 3, 39, 40, 48, 49}), ResumeKind.next, 'T05');
+      expectResume(series(tomes: {1, 2, 3, 4, 5}, read: {1, 2, 3, 39, 40, 48, 49}), ResumeKind.upToDate);
     });
   });
 }

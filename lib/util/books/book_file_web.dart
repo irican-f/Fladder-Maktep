@@ -17,6 +17,8 @@ import 'package:fladder/util/books/page_repair.dart';
 import 'package:fladder/util/books/pdf_pages.dart';
 
 /// Nothing is written on web.
+Future<BookSource> openLocalBook(Object file) => throw UnsupportedError('No local books on web');
+
 Future<void> deleteBookLeftovers() async {}
 
 /// Downloads a book to memory and opens it. Pages are unzipped here once, so turning a page costs nothing.
@@ -35,6 +37,7 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
   }
 
   final pages = <MemoryPage>[];
+  final names = <String>[];
   final budget = UnpackBudget();
   final sinceFrame = Stopwatch()..start();
   for (final entry in pageEntries(InputMemoryStream(bytes), container)) {
@@ -42,6 +45,7 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
       break;
     }
     final page = checkPage(readEntry(entry, budget));
+    names.add(entry.name);
     pages.add(MemoryPage(page.bytes, page.size, damage: page.damage));
     // No isolate on web: let the loading animation run, but not after each page, since every pause can cost a frame.
     if (sinceFrame.elapsedMilliseconds > 30) {
@@ -49,7 +53,7 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
       sinceFrame.reset();
     }
   }
-  return BookSource(pages: pages, dispose: () async {});
+  return BookSource(pages: pages, names: names, dispose: () async {});
 }
 
 class MemoryPage extends ArchivePage {

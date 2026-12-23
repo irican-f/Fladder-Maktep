@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -121,4 +122,69 @@ void main() {
     final next = FilePage('${folder.path}/2', (width: 400, height: 5000));
     expect((await (next.strip(0) as LoadedImage).load()).height, 2048);
   });
+
+  group('progressive: each pass covers the whole picture', () {
+    final whole = base64Decode(_progressive);
+    img.Image decoded(Uint8List bytes) => img.decodeImage(bytes)!;
+    double difference(img.Image a, img.Image b) {
+      var sum = 0.0;
+      for (final pixel in a) {
+        sum += (pixel.luminance - b.getPixel(pixel.x, pixel.y).luminance).abs();
+      }
+      return sum / (a.width * a.height);
+    }
+
+    // Where the passes start: colours, shapes, two of colour details, fine details, then precision.
+    final passes = [
+      for (var i = 0; i + 1 < whole.length; i++)
+        if (whole[i] == 0xFF && whole[i + 1] == 0xDA) i,
+    ];
+    CheckedPage cutAt(int position) => checkPage(Uint8List.sublistView(whole, 0, position));
+
+    test('cut late: whole, without a word', () {
+      for (final cut in [passes[4] + 30, (passes[4] + passes[5]) ~/ 2, passes[7] + 12, passes.last + 20]) {
+        final page = cutAt(cut);
+        expect(page.damage, PageDamage.none, reason: '$cut');
+        expect(page.size, (width: 48, height: 64));
+        expect(difference(decoded(page.bytes), decoded(whole)), lessThan(30), reason: '$cut');
+      }
+    });
+
+    test('the pass that is cut is kept as far as it goes', () {
+      double off(double share) =>
+          difference(decoded(cutAt((passes[4] + (passes[5] - passes[4]) * share).round()).bytes), decoded(whole));
+      expect(off(0.6), lessThan(off(0.1)));
+      expect(off(0.95), lessThan(off(0.6)));
+    });
+
+    test('cut early: shown whole but blurred, and said', () {
+      final page = cutAt(passes[1] + 20);
+      expect(page.damage, PageDamage.incomplete);
+      expect(page.size, (width: 48, height: 64));
+      expect(decoded(page.bytes).height, 64);
+      expect(cutAt(passes[0] + 20).damage, PageDamage.unreadable);
+    });
+
+    test('left as it is when nothing is missing', () {
+      expect(identical(checkPage(whole).bytes, whole), isTrue);
+    });
+  });
 }
+
+/// 48x64, saved by Pillow.
+const _progressive =
+    '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hn'
+    'xvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wgARCABA'
+    'ADADASIAAhEBAxEB/8QAGAABAQEBAQAAAAAAAAAAAAAAAgMBBAX/xAAYAQADAQEAAAAAAAAAAAAAAAABAwQCBf/aAAwDAQACEAMQAAAB8tJpwW'
+    'mKSmxRyPaDkmmvT8ae6ON89FczocKNfdxTaPJptEx5TaUPwtT0/wD/xAAaEAEBAQEBAQEAAAAAAAAAAAAAAREDEBMx/9oACAEBAAEFAokSJEiT'
+    'zGMYzzGMYxEiRIkSeYxjGJ01Omp01Omp019fMYzz9RIkSKkf/8QAFhEBAQEAAAAAAAAAAAAAAAAAAgAB/9oACAEDAQE/ATsdio7FRVhUcUSo7F'
+    'Q2/8QAGhEAAgMBAQAAAAAAAAAAAAAAAAECERIQA//aAAgBAgEBPwG+UXyhRYoMzStkWRPaenlH/8QAIRAAAgIBBQADAQAAAAAAAAAAACEBgfAS'
+    'MVGCwhFSYaL/2gAIAQEABj8CVCoVCoVCoxGIxGIxGIdjsdjsdjsVCoVCoVCoxGIxGIxGIhbkLchbkLchbkLcnV2J1didXYnV2J1didXb8OfRz6'
+    'OfRz6Pt8f0c+j/xAAhEAABBAIBBQEAAAAAAAAAAAAAARExQYHxUSFhcZHw0f/aAAgBAQABPyFEbCDYQbCDYQbCDYImAmATAJgEwCYBp2FthbYW'
+    '2FthbYIjYQbCDYQbCDYQbBEwEwCYBMAmATAc971ljmvessc171ljmvessc171lhHW16ywz0PSuDqoelcHVQ9K4Oqh6VwKnSF6VwKjoXp6CG8fn'
+    'oY8fnoY8fnoY8fnok3w/Bjx+ej/9oADAMBAAIAAwAAABBOBDq8R1tTH5z/xAAdEQEAAgEFAQAAAAAAAAAAAADwAAFRESExkaFB/9oACAEDAQE/'
+    'ECeQnkB5CdQHUB1KnwpvKXwpvMApvCcYuA4xc0q1OPMXP//EAB8RAAMAAQQDAQAAAAAAAAAAAAAB8FEhMUGREaGx8f/aAAgBAgEBPxBh6jCldC'
+    'q9CldGLVuYtW55u0Eq/Sq2wy1xhjeMX2tGf//EAB8QAAEDBQEBAQAAAAAAAAAAABEAIZEBQXGB8DGxYf/aAAgBAQABPxANwF0igXAXSKBcBdIo'
+    'FwF0igXAXSKBcBdIo+fJRs+SjZ8lGz5KNnyUTPkqg3AGQCoFwBkAqBcAZAKgXAGQCoFwBkAqBcAZAINwF0igXAXSKBcBdIoFwF0igXAXSKBcBd'
+    'Io+fJRs+SjZ8lGz5KNnyUbPkrwfSGMjNoleL6QxkZtErxfSGMjNoleL6QxkZtErxfSGMjNolUqK7kKhmZh+ErU+LbnelofFtzvS0Pi253paHxb'
+    'c70qBWQxbc70qlbZ4lud6XPq/wCy0uHV/wBlpcer/stLh1f9lpUADNnyZaXHq/7LS//Z';
