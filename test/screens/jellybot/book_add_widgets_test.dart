@@ -13,6 +13,7 @@ import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_add_flow_provider.dart';
 import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -130,6 +131,46 @@ void main() {
     expect(find.text('Déjà disponible'), findsNothing);
   });
 
+  testWidgets('card: a language other than French is said', (tester) async {
+    AddTitleDto solo(String title, String? language) => AddTitleDto(
+      title: title,
+      year: 2018,
+      type: AddTitleType.book,
+      book: AddBookDto(tomes: 0, chapters: 200, language: language),
+    );
+    await pump(tester, card(solo('Solo Leveling (EN)', 'en')));
+    expect(find.text('Livre · Anglais · 2018 · 200 chapitres'), findsOneWidget);
+    for (final language in ['fr', null, 'xx']) {
+      await pump(tester, card(solo('Solo Leveling', language)));
+      expect(find.text('Livre · 2018 · 200 chapitres'), findsOneWidget, reason: '$language');
+    }
+  });
+
+  test('chapters not counted, when every site only lists chapters', () {
+    AddTitleDto on(List<String> sites) =>
+        AddTitleDto(versions: [for (final site in sites) AddReleaseDto(providerId: site)]);
+    final providers = [
+      const IProvider(
+        id: 'kiss',
+        offers: {
+          'bookListings': ['Chapters'],
+        },
+      ),
+      const IProvider(
+        id: 'wawa',
+        offers: {
+          'bookListings': ['Tomes', 'Chapters', 'Packs'],
+        },
+      ),
+      const IProvider(id: 'old'),
+    ];
+    expect(listsOnlyChapters(on(['kiss']), providers), isTrue);
+    expect(listsOnlyChapters(on(['kiss', 'wawa']), providers), isFalse);
+    expect(listsOnlyChapters(on(['old']), providers), isFalse);
+    expect(listsOnlyChapters(on(['gone']), providers), isFalse);
+    expect(listsOnlyChapters(const AddTitleDto(), providers), isFalse);
+  });
+
   testWidgets('card: the badge of a book', (tester) async {
     await pump(tester, card(_book(tomes: 3, chapters: 0, onServer: 3)));
     expect(find.text('Déjà disponible'), findsOneWidget);
@@ -229,11 +270,11 @@ void main() {
       await show(tester, flow(AddFlowStep.confirming, of: pack(fromPacks: true)));
       expect(find.text('Livre · 1997 · 12 tomes'), findsOneWidget);
       expect(find.textContaining('Fourni en lot'), findsOneWidget);
-      expect(find.textContaining('Contenu connu'), findsNothing);
+      expect(find.textContaining('pas encore connu'), findsNothing);
       for (final tomes in [0, 3]) {
         await show(tester, flow(AddFlowStep.confirming, of: pack(tomes: tomes, unknown: true)));
         expect(find.text('Livre · 1997'), findsOneWidget, reason: '$tomes');
-        expect(find.text('Contenu connu après le téléchargement.'), findsOneWidget);
+        expect(find.textContaining('pas encore connu'), findsOneWidget);
         expect(find.textContaining('Fourni en lot'), findsNothing);
       }
     });

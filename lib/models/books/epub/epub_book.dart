@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 enum EpubProblem {
   /// Not an EPUB, damaged, or without any readable page.
   broken,
@@ -150,6 +152,11 @@ class EpubBook {
     // margin is the one that was saved; otherwise the exact place doesn't matter.
     final exact = fraction * _length;
     final margin = 0.0000051 * _length;
+    // A chapter left at its very top comes first: the last line of the one before can be within the margin too.
+    final top = minBy(_starts, (start) => (start - exact).abs())!;
+    if ((top - exact).abs() <= margin) {
+      return _locationAtOffset(top);
+    }
     final earliest = _locationAtOffset((exact - margin).ceil());
     final section = sections[earliest.section];
     final block = section.blockAt(earliest.offset);

@@ -3116,7 +3116,7 @@
   "bookNoDownloadRight": "Votre compte ne peut pas télécharger de fichiers, et il le faut pour lire un livre. Demandez ce droit à votre administrateur.",
   "bookJoinsSeries": "Cette page rejoint la série « {title} ».",
   "jellybotStatusArrived": "Arrivé, bientôt visible",
-  "bookUnknownContent": "Contenu connu après le téléchargement.",
+  "bookUnknownContent": "Le nombre de tomes ou de chapitres n’est pas encore connu. Tout ce qui est disponible sera ajouté.",
   "bookFromPacks": "Fourni en lot : le téléchargement peut être long.",
   "bookNewSeries": "Nouvelle série",
   "bookReadingSettings": "Lecture des livres",
@@ -3136,5 +3136,7 @@
   "bookLanguageFrench": "Français",
   "bookLanguageEnglish": "Anglais",
   "bookReadInFrench": "Lire en français",
-  "bookReadInEnglish": "Lire en anglais"
+  "bookReadInEnglish": "Lire en anglais",
+  "bookDownloadProgress": "{received} sur {total} · {percent}",
+  "bookUnknownChapters": "Chapitres disponibles, nombre inconnu."
 }

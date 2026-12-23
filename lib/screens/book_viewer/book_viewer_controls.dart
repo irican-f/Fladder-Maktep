@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'package:iconsax_plus/iconsax_plus.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
@@ -13,6 +14,7 @@ import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_chapters.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_settings.dart';
@@ -20,6 +22,8 @@ import 'package:fladder/screens/shared/default_title_bar.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/size_formatting.dart';
+import 'package:fladder/util/system_bars.dart';
 import 'package:fladder/widgets/shared/fladder_slider.dart';
 import 'package:fladder/util/books/book_labels.dart';
 
@@ -109,18 +113,22 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
       showControls = value ?? !showControls;
     });
     SystemChrome.setEnabledSystemUIMode(!showControls ? SystemUiMode.leanBack : SystemUiMode.edgeToEdge, overlays: []);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-      ),
-    );
+    setBarIcons(Brightness.light);
+  }
+
+  /// Given back when the reader closes, whatever its own colours.
+  late Brightness _appBarIcons;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _appBarIcons = ref.read(clientSettingsProvider).statusBarBrightness(context);
   }
 
   @override
   void initState() {
     super.initState();
+    setBarIcons(Brightness.light);
     WakelockPlus.enable();
     viewController.visibilityChanged.addListener(_onVisibility);
   }
@@ -135,13 +143,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
       ScreenBrightness().resetApplicationScreenBrightness();
     }
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge, overlays: []);
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-      ),
-    );
+    setBarIcons(_appBarIcons);
     super.dispose();
   }
 
@@ -378,29 +380,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
               ),
             ),
           ),
-          if (bookViewerDetails.loading)
-            Center(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (bookViewerDetails.book != null) ...{
-                        Flexible(
-                          child: Text(
-                            "${context.localized.loading} ${bookViewerDetails.book?.name}",
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                        const SizedBox(width: 16),
-                      },
-                      const CircularProgressIndicator(strokeCap: StrokeCap.round),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          if (bookViewerDetails.loading) Center(child: BookLoading(details: bookViewerDetails)),
         ],
       ),
     );
@@ -457,4 +437,54 @@ class HiddenControls extends StatelessWidget {
       child: Focus(focusNode: focusNode, canRequestFocus: false, skipTraversal: true, child: child),
     ),
   );
+}
+
+/// What is being opened, and how far the download is.
+class BookLoading extends StatelessWidget {
+  const BookLoading({required this.details, super.key});
+
+  final BookViewerModel details;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.localized;
+    final theme = Theme.of(context);
+    final download = details.download;
+    final total = download?.total;
+    final fraction = download == null || total == null || total == 0 ? null : download.received / total;
+    final received = download?.received.localizedByteFormat(l10n);
+    return Card(
+      margin: const EdgeInsets.all(24),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 16,
+              children: [
+                if (details.book case final book?)
+                  Flexible(child: Text('${l10n.loading} ${book.name}', style: theme.textTheme.titleMedium)),
+                CircularProgressIndicator(value: fraction, strokeCap: StrokeCap.round),
+              ],
+            ),
+            if (received != null)
+              Text(
+                fraction == null
+                    ? received
+                    : l10n.bookDownloadProgress(
+                        received,
+                        total.localizedByteFormat(l10n)!,
+                        NumberFormat.percentPattern(l10n.localeName).format(fraction),
+                      ),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -286,7 +286,7 @@ class _BannerInfoOverlay extends StatelessWidget {
           child: FractionallySizedBox(
             heightFactor: 0.65,
             child: MediaHeader(
-              name: poster.name,
+              name: poster.displayTitle(context.localized),
               alignment: Alignment.topLeft,
               textAlign: TextAlign.start,
               logo: poster.tvPosterLogo,

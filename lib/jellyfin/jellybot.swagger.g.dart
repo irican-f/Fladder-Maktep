@@ -165,6 +165,7 @@ CrawlLinkDto _$CrawlLinkDtoFromJson(Map<String, dynamic> json) => CrawlLinkDto(
   season: (json['season'] as num?)?.toInt(),
   quality: json['quality'] as String?,
   version: json['version'] as String?,
+  language: json['language'] as String?,
   productionYear: (json['productionYear'] as num?)?.toInt(),
   lastChecked: json['lastChecked'] == null ? null : DateTime.parse(json['lastChecked'] as String),
   downloaded: json['downloaded'] as bool?,
@@ -196,6 +197,7 @@ Map<String, dynamic> _$CrawlLinkDtoToJson(CrawlLinkDto instance) => <String, dyn
   'season': ?instance.season,
   'quality': ?instance.quality,
   'version': ?instance.version,
+  'language': ?instance.language,
   'productionYear': ?instance.productionYear,
   'lastChecked': ?instance.lastChecked?.toIso8601String(),
   'downloaded': ?instance.downloaded,
@@ -546,6 +548,8 @@ IProvider _$IProviderFromJson(Map<String, dynamic> json) => IProvider(
   enabled: json['enabled'] as bool?,
   searchEnabled: json['searchEnabled'] as bool?,
   isManuallyDisabled: json['isManuallyDisabled'] as bool?,
+  allowed: json['allowed'],
+  offers: json['offers'],
   crawlLinksRef:
       (json['crawlLinksRef'] as List<dynamic>?)?.map((e) => ICrawlLink.fromJson(e as Map<String, dynamic>)).toList() ??
       [],
@@ -559,6 +563,8 @@ Map<String, dynamic> _$IProviderToJson(IProvider instance) => <String, dynamic>{
   'enabled': ?instance.enabled,
   'searchEnabled': ?instance.searchEnabled,
   'isManuallyDisabled': ?instance.isManuallyDisabled,
+  'allowed': ?instance.allowed,
+  'offers': ?instance.offers,
   'crawlLinksRef': ?instance.crawlLinksRef?.map((e) => e.toJson()).toList(),
 };
 
@@ -746,6 +752,7 @@ UpdateProviderRequest _$UpdateProviderRequestFromJson(Map<String, dynamic> json)
   enabled: json['enabled'] as bool?,
   searchEnabled: json['searchEnabled'] as bool?,
   isManuallyDisabled: json['isManuallyDisabled'] as bool?,
+  allowed: json['allowed'],
 );
 
 Map<String, dynamic> _$UpdateProviderRequestToJson(UpdateProviderRequest instance) => <String, dynamic>{
@@ -754,6 +761,7 @@ Map<String, dynamic> _$UpdateProviderRequestToJson(UpdateProviderRequest instanc
   'enabled': ?instance.enabled,
   'searchEnabled': ?instance.searchEnabled,
   'isManuallyDisabled': ?instance.isManuallyDisabled,
+  'allowed': ?instance.allowed,
 };
 
 ISearchFilter _$ISearchFilterFromJson(Map<String, dynamic> json) => ISearchFilter(
@@ -919,6 +927,7 @@ ReadyNotificationDto _$ReadyNotificationDtoFromJson(Map<String, dynamic> json) =
   seasonNumber: (json['seasonNumber'] as num?)?.toInt(),
   episodeNumbers: (json['episodeNumbers'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? [],
   bookUnits: (json['bookUnits'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+  language: json['language'] as String?,
   createdAt: json['createdAt'] == null ? null : DateTime.parse(json['createdAt'] as String),
 );
 
@@ -932,6 +941,7 @@ Map<String, dynamic> _$ReadyNotificationDtoToJson(ReadyNotificationDto instance)
   'seasonNumber': ?instance.seasonNumber,
   'episodeNumbers': ?instance.episodeNumbers,
   'bookUnits': ?instance.bookUnits,
+  'language': ?instance.language,
   'createdAt': ?instance.createdAt?.toIso8601String(),
 };
 
@@ -1025,6 +1035,7 @@ AdditionDto _$AdditionDtoFromJson(Map<String, dynamic> json) => AdditionDto(
   episodesTotal: (json['episodesTotal'] as num?)?.toInt(),
   tomesReady: (json['tomesReady'] as num?)?.toInt(),
   chaptersReady: (json['chaptersReady'] as num?)?.toInt(),
+  language: json['language'] as String?,
   jellyfinItemId: json['jellyfinItemId'] as String?,
   readyAt: json['readyAt'] == null ? null : DateTime.parse(json['readyAt'] as String),
   problem: json['problem'],
@@ -1050,6 +1061,7 @@ Map<String, dynamic> _$AdditionDtoToJson(AdditionDto instance) => <String, dynam
   'episodesTotal': ?instance.episodesTotal,
   'tomesReady': ?instance.tomesReady,
   'chaptersReady': ?instance.chaptersReady,
+  'language': ?instance.language,
   'jellyfinItemId': ?instance.jellyfinItemId,
   'readyAt': ?instance.readyAt?.toIso8601String(),
   'problem': ?instance.problem,
@@ -1140,6 +1152,7 @@ Map<String, dynamic> _$AddReleaseDtoToJson(AddReleaseDto instance) => <String, d
 
 AddBookDto _$AddBookDtoFromJson(Map<String, dynamic> json) => AddBookDto(
   novel: json['novel'] as bool?,
+  language: json['language'] as String?,
   tomes: (json['tomes'] as num?)?.toInt(),
   firstTome: (json['firstTome'] as num?)?.toInt(),
   lastTome: (json['lastTome'] as num?)?.toInt(),
@@ -1157,6 +1170,7 @@ AddBookDto _$AddBookDtoFromJson(Map<String, dynamic> json) => AddBookDto(
 
 Map<String, dynamic> _$AddBookDtoToJson(AddBookDto instance) => <String, dynamic>{
   'novel': ?instance.novel,
+  'language': ?instance.language,
   'tomes': ?instance.tomes,
   'firstTome': ?instance.firstTome,
   'lastTome': ?instance.lastTome,
@@ -1175,17 +1189,20 @@ Map<String, dynamic> _$AddBookDtoToJson(AddBookDto instance) => <String, dynamic
 AddBookRequest _$AddBookRequestFromJson(Map<String, dynamic> json) => AddBookRequest(
   releaseRefs: (json['releaseRefs'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
   title: json['title'] as String?,
+  language: json['language'] as String?,
   posterUrl: json['posterUrl'] as String?,
 );
 
 Map<String, dynamic> _$AddBookRequestToJson(AddBookRequest instance) => <String, dynamic>{
   'releaseRefs': ?instance.releaseRefs,
   'title': ?instance.title,
+  'language': ?instance.language,
   'posterUrl': ?instance.posterUrl,
 };
 
 AddBookResultDto _$AddBookResultDtoFromJson(Map<String, dynamic> json) => AddBookResultDto(
   title: json['title'] as String?,
+  language: json['language'] as String?,
   added: (json['added'] as num?)?.toInt(),
   alreadyFollowed: (json['alreadyFollowed'] as num?)?.toInt(),
   failed: (json['failed'] as num?)?.toInt(),
@@ -1195,6 +1212,7 @@ AddBookResultDto _$AddBookResultDtoFromJson(Map<String, dynamic> json) => AddBoo
 
 Map<String, dynamic> _$AddBookResultDtoToJson(AddBookResultDto instance) => <String, dynamic>{
   'title': ?instance.title,
+  'language': ?instance.language,
   'added': ?instance.added,
   'alreadyFollowed': ?instance.alreadyFollowed,
   'failed': ?instance.failed,
@@ -1231,12 +1249,28 @@ AddSearchRequest _$AddSearchRequestFromJson(Map<String, dynamic> json) => AddSea
   query: json['query'] as String?,
   category: json['category'],
   includeBooks: json['includeBooks'] as bool?,
+  bookLanguages: (json['bookLanguages'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
 );
 
 Map<String, dynamic> _$AddSearchRequestToJson(AddSearchRequest instance) => <String, dynamic>{
   'query': ?instance.query,
   'category': ?instance.category,
   'includeBooks': ?instance.includeBooks,
+  'bookLanguages': ?instance.bookLanguages,
+};
+
+ProviderContent _$ProviderContentFromJson(Map<String, dynamic> json) => ProviderContent(
+  categories: mediaCategoryListFromJson(json['categories'] as List?),
+  bookTypes: (json['bookTypes'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+  bookListings: bookListingListFromJson(json['bookListings'] as List?),
+  bookLanguages: (json['bookLanguages'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+);
+
+Map<String, dynamic> _$ProviderContentToJson(ProviderContent instance) => <String, dynamic>{
+  'categories': mediaCategoryListToJson(instance.categories),
+  'bookTypes': ?instance.bookTypes,
+  'bookListings': bookListingListToJson(instance.bookListings),
+  'bookLanguages': ?instance.bookLanguages,
 };
 
 ApiTorrentsUploadPost$RequestBody _$ApiTorrentsUploadPost$RequestBodyFromJson(Map<String, dynamic> json) =>

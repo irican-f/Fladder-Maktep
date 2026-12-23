@@ -131,7 +131,7 @@ class PosterWidget extends ConsumerWidget {
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         )
-                      else
+                      else if (subTitle == null || (poster.subTextShort(context.localized)?.isNotEmpty ?? false))
                         Flexible(
                           child: ClickableText(
                             onTap: subtitleClick,

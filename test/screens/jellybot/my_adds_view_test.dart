@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/account_model.dart';
@@ -20,28 +21,33 @@ class _NoUser extends User {
 }
 
 void main() {
-  Future<void> pump(WidgetTester tester, {required bool canAdd}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required bool canAdd,
+    List<AdditionDto> additions = const [],
+    InputDevice input = InputDevice.touch,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         key: ValueKey(canAdd),
         overrides: [
           userProvider.overrideWith(_NoUser.new),
           jellybotCanAddProvider.overrideWith((ref) async => canAdd),
-          jellybotAdditionsProvider.overrideWith((ref, arg) async => []),
+          jellybotAdditionsProvider.overrideWith((ref, arg) async => additions),
         ],
         child: MaterialApp(
           locale: const Locale('fr'),
           localizationsDelegates: FladderLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AdaptiveLayout(
-            data: const AdaptiveLayoutModel(
+            data: AdaptiveLayoutModel(
               viewSize: ViewSize.phone,
               layoutMode: LayoutMode.single,
-              inputDevice: InputDevice.touch,
+              inputDevice: input,
               platform: TargetPlatform.android,
               isDesktop: false,
-              posterDefaults: PosterDefaults(size: 350, ratio: 0.55),
-              controller: {},
+              posterDefaults: const PosterDefaults(size: 350, ratio: 0.55),
+              controller: const {},
               sideBarWidth: 0,
               topBarHeight: 0,
               statusBarHeight: 0,
@@ -62,6 +68,25 @@ void main() {
     await pump(tester, canAdd: false);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.textContaining("Demandez l'accès"), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('with a remote the first line has the focus; the language is said once', (tester) async {
+    final additions = [
+      AdditionDto(
+        id: '1',
+        title: 'Solo Leveling (EN)',
+        type: AddTitleType.book,
+        language: 'en',
+        createdAt: DateTime(2026),
+      ),
+      AdditionDto(id: '2', title: 'Solo Leveling', type: AddTitleType.book, language: 'fr', createdAt: DateTime(2026)),
+    ];
+    await pump(tester, canAdd: true, additions: additions, input: InputDevice.dPad);
+    await tester.pump();
+    final focused = FocusManager.instance.primaryFocus!;
+    expect(focused.rect.overlaps(tester.getRect(find.text('Solo Leveling (EN)'))), isTrue);
+    expect(find.textContaining('(EN)'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }

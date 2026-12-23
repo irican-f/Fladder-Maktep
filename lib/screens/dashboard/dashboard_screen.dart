@@ -37,6 +37,7 @@ import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/screens/shared/nested_sliver_appbar.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/util/home_rows.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -133,6 +134,18 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       ref.read(dashboardProvider.notifier).fetchDashboardFilters();
     });
 
+    // The rows change after something was played, and the item that had the focus can be gone.
+    ref.listen(dashboardProvider, (_, _) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted &&
+            _visible &&
+            (ModalRoute.isCurrentOf(context) ?? true) &&
+            AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad) {
+          focusSomethingVisible(context);
+        }
+      });
+    });
+
     final padding = AdaptiveLayout.adaptivePadding(context);
     final l10n = context.localized;
     final bannerType = ref.watch(homeSettingsProvider.select((value) => value.homeBanner));
@@ -146,7 +159,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ref.watch(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
         DashboardSorting.defaultSorting;
 
-    final allResume = [...dashboardData.resumeVideo, ...dashboardData.resumeAudio, ...dashboardData.resumeBooks];
+    final allResume = byLastPlayed([
+      ...dashboardData.resumeVideo,
+      ...dashboardData.resumeAudio,
+      ...dashboardData.resumeBooks,
+    ], (item) => item.userData.lastPlayed);
 
     // The banner holds the "Reprendre" items, or the "À suivre" ones when nothing is in progress; without a banner
     // they get rows of their own. "À suivre" skips whatever the banner shows.

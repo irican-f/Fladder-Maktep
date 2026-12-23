@@ -313,10 +313,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
                         minHeight: height + 1 / _pixelRatio,
                         maxHeight: height + 1 / _pixelRatio,
                         child: _Tile(
+                          page: page,
                           number: tile.page + 1,
-                          isFirst: tile.tile == 0,
-                          isLast: tile.tile == page.tileCount - 1,
-                          damage: page.damage,
+                          tile: tile.tile,
                           image: page.damage == PageDamage.unreadable
                               ? null
                               : page.tileImage(
@@ -345,38 +344,91 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
 }
 
 /// One piece of a page.
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.number,
-    required this.isFirst,
-    required this.isLast,
-    required this.damage,
-    required this.image,
-  });
+class _Tile extends StatefulWidget {
+  const _Tile({required this.page, required this.number, required this.tile, required this.image});
 
+  final BookPage page;
   final int number;
-  final bool isFirst;
-  final bool isLast;
-  final PageDamage damage;
+  final int tile;
 
   /// Null for a page that can't be read.
   final ImageProvider? image;
 
   @override
+  State<_Tile> createState() => _TileState();
+}
+
+class _TileState extends State<_Tile> {
+  /// Zooming loads the piece again: the old one stays meanwhile.
+  bool _shown = false;
+
+  @override
   Widget build(BuildContext context) {
-    final image = this.image;
+    final page = widget.page;
+    final image = widget.image;
     if (image == null) {
-      return BookPageError(page: number);
+      return BookPageError(page: widget.number);
     }
     final picture = Image(
       image: image,
       fit: BoxFit.fill,
       gaplessPlayback: true,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        _shown = _shown || frame != null || wasSynchronouslyLoaded;
+        return _shown ? child : _Waiting(page: page, tile: widget.tile);
+      },
       // Said once for a page in several pieces.
-      errorBuilder: (context, error, stackTrace) => isFirst ? BookPageError(page: number) : const SizedBox.expand(),
+      errorBuilder: (context, error, stackTrace) =>
+          widget.tile == 0 ? BookPageError(page: widget.number) : const SizedBox.expand(),
     );
-    return isLast && damage == PageDamage.incomplete
+    return widget.tile == page.tileCount - 1 && page.damage == PageDamage.incomplete
         ? Stack(fit: StackFit.expand, children: [picture, const BookPageIncomplete()])
         : picture;
   }
+}
+
+/// In place of a piece that is not ready: the same part of the page's preview, else a spinner.
+class _Waiting extends StatelessWidget {
+  const _Waiting({required this.page, required this.tile});
+
+  final BookPage page;
+  final int tile;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      // A piece can be taller than the screen: one spinner is always in sight.
+      final spinners = Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          for (var i = 0; i < math.max(1, constraints.maxHeight ~/ 400); i++)
+            const CircularProgressIndicator(strokeCap: StrokeCap.round),
+        ],
+      );
+      final preview = page.preview;
+      if (preview == null) {
+        return spinners;
+      }
+      final scale = constraints.maxWidth / page.width;
+      return ClipRect(
+        child: Stack(
+          children: [
+            Positioned(
+              top: -tile * page.tileHeight * scale,
+              left: 0,
+              width: constraints.maxWidth,
+              height: page.height * scale,
+              child: Image(
+                image: preview,
+                fit: BoxFit.fill,
+                frameBuilder: (context, child, frame, _) => frame == null ? const SizedBox.shrink() : child,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            Positioned.fill(child: spinners),
+          ],
+        ),
+      );
+    },
+  );
 }

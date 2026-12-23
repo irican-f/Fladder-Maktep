@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
@@ -452,8 +453,15 @@ Future<AddSearchResponseDto?> jellybotAddSearch(Ref ref, String query, AddSearch
   final token = ref.watch(userProvider.select((u) => u?.credentials.token));
   final response = await api.apiAddSearchPost(
     xJellyfinToken: token,
-    // An older JellyBot ignores includeBooks.
-    body: AddSearchRequest(query: trimmed, category: tab.apiValue, includeBooks: tab == AddSearchTab.all ? true : null),
+    // An older JellyBot ignores includeBooks, and bookLanguages: it only knows French books.
+    body: AddSearchRequest(
+      query: trimmed,
+      category: tab.apiValue,
+      includeBooks: tab == AddSearchTab.all ? true : null,
+      bookLanguages: const {AddSearchTab.all, AddSearchTab.books}.contains(tab)
+          ? BookLanguage.values.map((language) => language.code).toList()
+          : null,
+    ),
   );
   final body = response.body;
   if (!response.isSuccessful || body == null) {

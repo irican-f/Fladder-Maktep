@@ -161,6 +161,7 @@ void main() {
         'novel': true,
         'tomes': 12,
         'releaseRefs': ['r1.a', 'r1.b'],
+        'language': 'en',
       },
     });
 
@@ -187,6 +188,7 @@ void main() {
         'releaseRefs': ['r1.a', 'r1.b'],
         'title': 'Overlord',
         'posterUrl': 'https://img/p.jpg',
+        'language': 'en',
       });
       expect(state.step, AddFlowStep.success);
       expect(state.mediaTitle, 'Overlord (Roman)');
@@ -212,8 +214,16 @@ void main() {
       await container.read(jellybotAddSearchProvider('one piece', tab).future);
     }
     expect(requests.map((r) => r.body), [
-      {'query': 'one piece', 'includeBooks': true},
-      {'query': 'one piece', 'category': 'book'},
+      {
+        'query': 'one piece',
+        'includeBooks': true,
+        'bookLanguages': ['fr', 'en'],
+      },
+      {
+        'query': 'one piece',
+        'category': 'book',
+        'bookLanguages': ['fr', 'en'],
+      },
       {'query': 'one piece', 'category': 'movie'},
     ]);
   });

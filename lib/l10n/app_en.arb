@@ -4469,7 +4469,7 @@
   },
   "jellybotStatusArrived": "Arrived, visible soon",
   "@jellybotStatusArrived": {},
-  "bookUnknownContent": "Contents known after the download.",
+  "bookUnknownContent": "The number of volumes or chapters is not known yet. Everything available will be added.",
   "@bookUnknownContent": {},
   "bookFromPacks": "Comes as a pack: the download can take a while.",
   "@bookFromPacks": {},
@@ -4556,5 +4556,8 @@
   "bookLanguageFrench": "French",
   "bookLanguageEnglish": "English",
   "bookReadInFrench": "Read in French",
-  "bookReadInEnglish": "Read in English"
+  "bookReadInEnglish": "Read in English",
+  "bookDownloadProgress": "{received} of {total} · {percent}",
+  "@bookDownloadProgress": { "placeholders": { "received": { "type": "String" }, "total": { "type": "String" }, "percent": { "type": "String" } } },
+  "bookUnknownChapters": "Chapters available, number unknown."
 }

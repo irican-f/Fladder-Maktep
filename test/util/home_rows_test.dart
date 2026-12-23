@@ -48,4 +48,15 @@ void main() {
       expect(pickGenres({'Action': 3}, count: 3, seed: 0), ['Action']);
     });
   });
+
+  test('in progress: the last played first, whatever the kind; the rest stays in order', () {
+    final played = {'film': DateTime(2026, 12, 20), 'book': DateTime(2026, 12, 23), 'song': DateTime(2026, 12, 21)};
+    expect(byLastPlayed(['film', 'show', 'song', 'album', 'book'], (e) => played[e]), [
+      'book',
+      'song',
+      'film',
+      'show',
+      'album',
+    ]);
+  });
 }

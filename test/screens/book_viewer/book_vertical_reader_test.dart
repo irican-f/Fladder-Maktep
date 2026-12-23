@@ -1,6 +1,9 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
@@ -11,10 +14,31 @@ import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 
-final _pixel = img.encodePng(img.Image(width: 1, height: 1));
+late ui.Image _pixel;
+
+/// There at once: files don't load in a widget test, and the spinners shown meanwhile would never settle.
+class _Loaded extends ImageProvider<_Loaded> {
+  const _Loaded();
+
+  @override
+  Future<_Loaded> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_Loaded key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(SynchronousFuture(ImageInfo(image: _pixel.clone())));
+}
+
+class _Loading extends _Loaded {
+  @override
+  ImageStreamCompleter loadImage(_Loaded key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(Completer<ImageInfo>().future);
+}
 
 class _Page extends BookPage {
-  const _Page(double width, double height, {super.damage}) : super(width: width, height: height);
+  const _Page(double width, double height, {super.damage, this.isLoading = false})
+    : super(width: width, height: height);
+
+  final bool isLoading;
 
   @override
   bool get isStrip => height > 4096;
@@ -23,13 +47,16 @@ class _Page extends BookPage {
   double get tileHeight => isStrip ? 2048 : height;
 
   @override
-  ImageProvider image(Size view) => MemoryImage(_pixel);
+  ImageProvider image(Size view) => const _Loaded();
 
   @override
-  ImageProvider tileImage(int tile, {required double viewWidth, double zoom = 1}) => MemoryImage(_pixel);
+  ImageProvider tileImage(int tile, {required double viewWidth, double zoom = 1}) =>
+      isLoading ? _Loading() : const _Loaded();
 }
 
 void main() {
+  setUpAll(() async => _pixel = await createTestImage(width: 1, height: 1));
+
   // 150 pages of very different heights.
   final pages = [for (var i = 0; i < 150; i++) _Page(800, i % 7 == 3 ? 15000 : 900.0 + 137 * (i % 5))];
   late BookViewController controller;
@@ -204,5 +231,10 @@ void main() {
     expect(seen.last, 5);
     expect(ends.last, isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a piece that is not ready: a spinner in sight, over the same part of the preview', (tester) async {
+    await open(tester, page: 1, only: const [_Page(800, 9000, isLoading: true)], fraction: 0.5);
+    expect(find.byType(CircularProgressIndicator).hitTestable(), findsWidgets);
   });
 }

@@ -37,6 +37,9 @@ abstract class BookPage {
   /// One piece, for the vertical mode. [viewWidth] is the screen width in physical pixels.
   ImageProvider tileImage(int tile, {required double viewWidth, double zoom = 1});
 
+  /// The whole page in one small image, to show while the pieces are not ready. Null when they come fast.
+  ImageProvider? get preview => null;
+
   /// Gets the pieces ready ahead of the scroll.
   void prepare() {}
 }

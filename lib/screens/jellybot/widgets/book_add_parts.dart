@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
+import 'package:fladder/providers/jellybot_search_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/book_texts.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -24,12 +26,13 @@ class BookStatusLine extends StatelessWidget {
 
 /// The confirm sheet's text for a book: what the server has, that the next ones follow, when it is ready.
 /// How many there are is in the meta line above.
-class BookConfirmBody extends StatelessWidget {
+class BookConfirmBody extends ConsumerWidget {
+  final AddTitleDto title;
   final AddBookDto book;
-  const BookConfirmBody({required this.book, super.key});
+  const BookConfirmBody({required this.title, required this.book, super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.localized;
     final style = Theme.of(context).textTheme.bodyLarge;
     final onServer = bookOnServerText(l10n, book);
@@ -38,7 +41,15 @@ class BookConfirmBody extends StatelessWidget {
       spacing: 8,
       children: [
         if (onServer != null) Text(onServer, style: style),
-        if (book.unknownContent == true) Text(l10n.bookUnknownContent, style: style),
+        if (book.unknownContent == true)
+          Text(
+            // Only admins know the sites: no request for the others.
+            title.versions?.isNotEmpty == true &&
+                    listsOnlyChapters(title, ref.watch(jellybotProvidersProvider).value ?? const [])
+                ? l10n.bookUnknownChapters
+                : l10n.bookUnknownContent,
+            style: style,
+          ),
         if (book.fromPacks == true) Text(l10n.bookFromPacks, style: style),
         // Without a number there may be no next one.
         if ((book.tomes ?? 0) + (book.chapters ?? 0) > 0) Text(l10n.bookAddNextOnes, style: style),

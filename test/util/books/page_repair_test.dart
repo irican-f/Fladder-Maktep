@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/util/books/book_file_io.dart';
 import 'package:fladder/util/books/book_source.dart';
+import 'package:fladder/util/books/loaded_image.dart';
 import 'package:fladder/util/books/page_repair.dart';
 
 /// Each row has its own colour, so that what is kept can be told.
@@ -99,5 +100,25 @@ void main() {
     expect(cut.isStrip, isTrue);
     expect(cutStrip(cut.path).length, cut.tileCount);
     await source.dispose();
+  });
+
+  test('the pieces of a strip come one after the other, and a page that can not be cut says so', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final folder = Directory.systemTemp.createTempSync('strip_test');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final path = '${folder.path}/0';
+    File(path).writeAsBytesSync(img.encodeJpg(_picture(400, 9000)));
+    final page = FilePage(path, (width: 400, height: 9000))..prepare();
+    expect(page.preview, isNotNull);
+    Future<int> rows(int tile) async => (await (page.strip(tile) as LoadedImage).load()).height;
+    expect([for (var i = 0; i < page.tileCount; i++) await rows(i)], [2048, 2048, 2048, 2048, 808]);
+
+    File('${folder.path}/1').writeAsStringSync('not an image');
+    final broken = FilePage('${folder.path}/1', (width: 400, height: 9000));
+    await expectLater((broken.strip(0) as LoadedImage).load(), throwsFormatException);
+    // The next one still works.
+    File('${folder.path}/2').writeAsBytesSync(img.encodeJpg(_picture(400, 5000)));
+    final next = FilePage('${folder.path}/2', (width: 400, height: 5000));
+    expect((await (next.strip(0) as LoadedImage).load()).height, 2048);
   });
 }

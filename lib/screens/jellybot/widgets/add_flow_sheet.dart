@@ -581,7 +581,7 @@ class _GroupConfirmStep extends ConsumerWidget {
           style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         if (bookOf(group) case final book?)
-          BookConfirmBody(book: book)
+          BookConfirmBody(title: group, book: book)
         else
           Text(l10n.jellybotAddConfirmBody, style: theme.textTheme.bodyLarge),
         if (isSeriesLike(group) && seasons.isNotEmpty) ...[

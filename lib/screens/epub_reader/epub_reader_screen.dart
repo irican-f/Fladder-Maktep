@@ -15,6 +15,7 @@ import 'package:fladder/models/books/epub/epub_progress.dart';
 import 'package:fladder/models/books/epub/epub_reader_settings.dart';
 import 'package:fladder/providers/epub_reader_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/screens/epub_reader/epub_reader_controls.dart';
 import 'package:fladder/screens/epub_reader/epub_section_view.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
@@ -23,6 +24,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/books/book_labels.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/util/system_bars.dart';
 import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 
@@ -59,7 +61,7 @@ Future<void> openEpubReader(
   }
 }
 
-class EpubReaderScreen extends ConsumerWidget {
+class EpubReaderScreen extends ConsumerStatefulWidget {
   final BookModel book;
   final StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> provider;
   final EpubProgress progress;
@@ -78,7 +80,28 @@ class EpubReaderScreen extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<EpubReaderScreen> createState() => _EpubReaderScreenState();
+}
+
+class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
+  /// Given back when the reader closes. A next book sets its own again.
+  late Brightness _appBarIcons;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _appBarIcons = ref.read(clientSettingsProvider).statusBarBrightness(context);
+  }
+
+  @override
+  void dispose() {
+    setBarIcons(_appBarIcons);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final EpubReaderScreen(:book, :provider, :progress, :fromStart, :opener) = widget;
     final colors = ref.watch(epubReaderPreferencesProvider.select((value) => value.colors));
     final themes = ThemesData.of(context);
     final base = colors == EpubColors.dark ? themes.dark : themes.light;
@@ -101,23 +124,26 @@ class EpubReaderScreen extends ConsumerWidget {
         scaffoldBackgroundColor: page,
         textTheme: base.textTheme.apply(bodyColor: text, displayColor: text),
       ),
-      child: Scaffold(
-        backgroundColor: page,
-        body: switch (file) {
-          AsyncData(:final value) => _Reader(
-            file: value,
-            book: book,
-            provider: provider,
-            progress: progress,
-            fromStart: fromStart,
-            opener: opener,
-          ),
-          AsyncError(:final error) when !file.isLoading => _Failure(
-            error: error,
-            onRetry: () => ref.invalidate(epubFileProvider(book.id)),
-          ),
-          _ => _Loading(title: book.seriesUnitTitle(context.localized)),
-        },
+      child: AnnotatedRegion(
+        value: barStyle(colors == EpubColors.dark ? Brightness.light : Brightness.dark),
+        child: Scaffold(
+          backgroundColor: page,
+          body: switch (file) {
+            AsyncData(:final value) => _Reader(
+              file: value,
+              book: book,
+              provider: provider,
+              progress: progress,
+              fromStart: fromStart,
+              opener: opener,
+            ),
+            AsyncError(:final error) when !file.isLoading => _Failure(
+              error: error,
+              onRetry: () => ref.invalidate(epubFileProvider(book.id)),
+            ),
+            _ => _Loading(title: book.seriesUnitTitle(context.localized)),
+          },
+        ),
       ),
     );
   }

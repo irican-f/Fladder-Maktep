@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
-import 'dart:ui' show Locale, IsolateNameServer;
+import 'dart:ui' show IsolateNameServer, Locale, PlatformDispatcher;
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
@@ -60,6 +60,12 @@ bool accountWantsUpdateNotifications(AccountModel account, SharedPreferences pre
       jellybotConfigured: configuredJellybotBaseUrl(prefs) != null,
     );
 
+/// The language of the app: the one [chosen] in its settings, else the device's, else English.
+Locale notificationLocale(Locale? chosen, {Locale? device}) {
+  final locale = chosen ?? device ?? PlatformDispatcher.instance.locale;
+  return AppLocalizations.delegate.isSupported(locale) ? locale : const Locale('en');
+}
+
 Future<LastSeenNotificationsModel?>? _runningCheck;
 
 /// Runs one check. A call made while another check runs in this isolate joins it, so the same JellyBot cursor is
@@ -105,15 +111,14 @@ Future<LastSeenNotificationsModel?> _performHeadlessUpdateCheck({
     final accounts = sharedHelper.getAccounts().where((a) => accountWantsUpdateNotifications(a, prefs)).toList();
     if (accounts.isEmpty) return null;
 
-    Locale workerLocale = const Locale('en');
+    Locale? chosenLocale;
     try {
-      final clientSettingsJson = sharedHelper.clientSettings;
-      workerLocale = clientSettingsJson.selectedLocale ?? workerLocale;
+      chosenLocale = sharedHelper.clientSettings.selectedLocale;
     } catch (e) {
       log('Error loading client locale for notifications: $e');
     }
 
-    final l10n = await AppLocalizations.delegate.load(workerLocale);
+    final l10n = await AppLocalizations.delegate.load(notificationLocale(chosenLocale));
 
     var lastSeenStore = sharedHelper.lastSeenNotifications;
 

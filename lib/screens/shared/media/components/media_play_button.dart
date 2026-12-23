@@ -53,7 +53,8 @@ class MediaPlayButton extends ConsumerWidget {
             Flexible(
               child: Text(
                 label ?? item?.playButtonLabel(context.localized) ?? "",
-                maxLines: 1,
+                // A book's label ends with the page, which a large font would hide.
+                maxLines: label == null ? 1 : 2,
                 overflow: TextOverflow.fade,
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: contentColor),
               ),
@@ -149,6 +150,9 @@ class _PlayButton extends StatelessWidget {
       borderRadius: borderRadius,
       forceFocusOutline: forceFocusOutline,
       darkOverlay: false,
+      visualizeFocus: false,
+      // The usual outline has the colour of the progress.
+      focusedOverlays: [_FocusRing(borderRadius: borderRadius)],
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -170,6 +174,33 @@ class _PlayButton extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Two lines, one light and one dark: one of them shows on any part of the button.
+class _FocusRing extends StatelessWidget {
+  final BorderRadius borderRadius;
+  const _FocusRing({required this.borderRadius});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(width: 5.5, color: colors.surface),
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: borderRadius,
+              border: Border.all(width: 3.5, color: colors.onSurface),
+            ),
+          ),
+        ),
       ),
     );
   }

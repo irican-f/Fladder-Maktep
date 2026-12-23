@@ -89,8 +89,9 @@ class _JellybotMyAddsViewState extends ConsumerState<JellybotMyAddsView> {
             : message(l10n.jellybotAddNotAllowed),
       ],
       _ when list != null => [
-        for (final addition in list)
+        for (final (index, addition) in list.indexed)
           _AdditionRow(
+            autofocus: dPad && index == 0,
             key: ValueKey(addition.id),
             addition: addition,
             meta: additionMeta(context, addition, showingAll: showAll, now: now),
@@ -158,7 +159,11 @@ class _AdditionRow extends ConsumerWidget {
   final bool canRemove;
   final bool canRetry;
 
+  /// Takes the focus when the page opens.
+  final bool autofocus;
+
   const _AdditionRow({
+    required this.autofocus,
     required this.addition,
     required this.meta,
     required this.canRemove,
@@ -188,11 +193,13 @@ class _AdditionRow extends ConsumerWidget {
     final buttons = [
       if (canPlayAddition(addition))
         FilledButton(
+          autofocus: autofocus,
           onPressed: () => context.router.push(DetailsRoute(id: addition.jellyfinItemId!.replaceAll('-', ''))),
           child: Text(isBookAddition(addition) ? l10n.bookRead : l10n.jellybotAdditionPlay),
         ),
       if (canRetry)
         OutlinedButton(
+          autofocus: autofocus && !canPlayAddition(addition),
           onPressed: () => _act(
             context,
             () => actions.retry(id),
@@ -203,6 +210,7 @@ class _AdditionRow extends ConsumerWidget {
         ),
       if (canRemove)
         OutlinedButton(
+          autofocus: autofocus && !canPlayAddition(addition) && !canRetry,
           onPressed: () =>
               _act(context, () => actions.remove(id), l10n.jellybotAdditionRemoved, l10n.jellybotAdditionRemoveFailed),
           child: Text(l10n.jellybotAdditionRemove),
@@ -273,7 +281,7 @@ class _AdditionRow extends ConsumerWidget {
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 980),
-        child: _FocusableRow(focusable: buttons.isEmpty, child: row),
+        child: _FocusableRow(focusable: buttons.isEmpty, autofocus: autofocus && buttons.isEmpty, child: row),
       ),
     );
   }
@@ -281,8 +289,9 @@ class _AdditionRow extends ConsumerWidget {
 
 class _FocusableRow extends StatefulWidget {
   final bool focusable;
+  final bool autofocus;
   final Widget child;
-  const _FocusableRow({required this.focusable, required this.child});
+  const _FocusableRow({required this.focusable, required this.autofocus, required this.child});
 
   @override
   State<_FocusableRow> createState() => _FocusableRowState();
@@ -294,6 +303,7 @@ class _FocusableRowState extends State<_FocusableRow> {
   @override
   Widget build(BuildContext context) {
     return Focus(
+      autofocus: widget.autofocus,
       canRequestFocus: widget.focusable,
       skipTraversal: !widget.focusable,
       onFocusChange: (value) => setState(() => _focused = value),

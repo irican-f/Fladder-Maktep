@@ -25,6 +25,33 @@ Matcher _fails(EpubProblem problem) => throwsA(isA<EpubException>().having((e) =
 
 void main() {
   group('structure', () {
+    test('a long page is cut at its chapters, a number or a part title staying with what follows', () async {
+      final text = '<p>${'lorem ipsum ' * 1000}</p>';
+      final book = await parseEpub(
+        zipEpub({
+          'OEBPS/content.opf': opf({
+            'a': 'a.xhtml',
+          }, extra: '<item id="nav" href="nav.xhtml" properties="nav" media-type="application/xhtml+xml"/>'),
+          'OEBPS/a.xhtml': page(
+            '<h1 id="p1">Première partie</h1><h2 id="n1">VI</h2><h3 id="t1">Le départ</h3>$text'
+            '<h2 id="n2">VII</h2><h3 id="t2">Le retour</h3>$text<p id="fin">Fin</p><h2 id="notes">Notes</h2>$text',
+          ),
+          'OEBPS/nav.xhtml': page(
+            '<nav epub:type="toc"><ol>'
+            '${['p1', 'n1', 't1', 'n2', 't2', 'fin', 'notes'].map((id) => '<li><a href="a.xhtml#$id">'
+                '${id == 'notes' ? 'Notes' : id}</a></li>').join()}'
+            '</ol></nav>',
+          ),
+        }),
+      );
+      expect(book.sections.length, 4);
+      expect(_html(book.sections[0]), allOf(contains('Première partie'), contains('VI'), contains('Le départ')));
+      expect(_html(book.sections[1]), allOf(contains('VII'), contains('Le retour')));
+      expect(book.toc.map((e) => e.target.section), [0, 0, 0, 1, 1, 2, 3]);
+      expect(book.toc[4].target.offset, greaterThan(book.toc[3].target.offset));
+      expect(book.bodyEnd, 2);
+    });
+
     test('spine order, title and nested EPUB 3 table of contents', () async {
       final book = await parseEpub(
         zipEpub({
@@ -500,6 +527,23 @@ void main() {
         final fraction = book.fractionOf(EpubLocation(0, long.startOf(i)));
         final restored = book.locationAt(EpubPosition.fromTicks(EpubPosition.toTicks(fraction)));
         expect(restored.offset, long.startOf(i));
+      }
+    });
+
+    test('a chapter left at its top is not reopened on the last lines of the one before', () {
+      // As long as Monte-Cristo; the chapters end with short lines.
+      final book = EpubBook(
+        title: '',
+        sections: [
+          for (var i = 0; i < 117; i++)
+            EpubSection('$i', [EpubBlock('', 23000 + i * 7, 0), const EpubBlock('', 9, 0), const EpubBlock('', 4, 0)]),
+        ],
+        toc: const [],
+        files: const {},
+      );
+      for (var i = 0; i < 117; i++) {
+        final saved = EpubPosition.toTicks(book.fractionOf(EpubLocation(i, 0)));
+        expect(book.locationAt(EpubPosition.fromTicks(saved)), EpubLocation(i, 0));
       }
     });
 

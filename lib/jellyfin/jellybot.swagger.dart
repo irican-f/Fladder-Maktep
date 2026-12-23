@@ -2245,6 +2245,7 @@ class CrawlLinkDto {
     this.season,
     this.quality,
     this.version,
+    this.language,
     this.productionYear,
     this.lastChecked,
     this.downloaded,
@@ -2302,6 +2303,8 @@ class CrawlLinkDto {
   final String? quality;
   @JsonKey(name: 'version', includeIfNull: false)
   final String? version;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
   @JsonKey(name: 'productionYear', includeIfNull: false)
   final int? productionYear;
   @JsonKey(name: 'lastChecked', includeIfNull: false)
@@ -2365,6 +2368,7 @@ class CrawlLinkDto {
             (identical(other.season, season) || const DeepCollectionEquality().equals(other.season, season)) &&
             (identical(other.quality, quality) || const DeepCollectionEquality().equals(other.quality, quality)) &&
             (identical(other.version, version) || const DeepCollectionEquality().equals(other.version, version)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.productionYear, productionYear) ||
                 const DeepCollectionEquality().equals(other.productionYear, productionYear)) &&
             (identical(other.lastChecked, lastChecked) ||
@@ -2408,6 +2412,7 @@ class CrawlLinkDto {
       const DeepCollectionEquality().hash(season) ^
       const DeepCollectionEquality().hash(quality) ^
       const DeepCollectionEquality().hash(version) ^
+      const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(productionYear) ^
       const DeepCollectionEquality().hash(lastChecked) ^
       const DeepCollectionEquality().hash(downloaded) ^
@@ -2441,6 +2446,7 @@ extension $CrawlLinkDtoExtension on CrawlLinkDto {
     int? season,
     String? quality,
     String? version,
+    String? language,
     int? productionYear,
     DateTime? lastChecked,
     bool? downloaded,
@@ -2471,6 +2477,7 @@ extension $CrawlLinkDtoExtension on CrawlLinkDto {
       season: season ?? this.season,
       quality: quality ?? this.quality,
       version: version ?? this.version,
+      language: language ?? this.language,
       productionYear: productionYear ?? this.productionYear,
       lastChecked: lastChecked ?? this.lastChecked,
       downloaded: downloaded ?? this.downloaded,
@@ -2503,6 +2510,7 @@ extension $CrawlLinkDtoExtension on CrawlLinkDto {
     Wrapped<int?>? season,
     Wrapped<String?>? quality,
     Wrapped<String?>? version,
+    Wrapped<String?>? language,
     Wrapped<int?>? productionYear,
     Wrapped<DateTime?>? lastChecked,
     Wrapped<bool?>? downloaded,
@@ -2533,6 +2541,7 @@ extension $CrawlLinkDtoExtension on CrawlLinkDto {
       season: (season != null ? season.value : this.season),
       quality: (quality != null ? quality.value : this.quality),
       version: (version != null ? version.value : this.version),
+      language: (language != null ? language.value : this.language),
       productionYear: (productionYear != null ? productionYear.value : this.productionYear),
       lastChecked: (lastChecked != null ? lastChecked.value : this.lastChecked),
       downloaded: (downloaded != null ? downloaded.value : this.downloaded),
@@ -4253,6 +4262,8 @@ class IProvider {
     this.enabled,
     this.searchEnabled,
     this.isManuallyDisabled,
+    this.allowed,
+    this.offers,
     this.crawlLinksRef,
   });
 
@@ -4275,6 +4286,10 @@ class IProvider {
   final bool? searchEnabled;
   @JsonKey(name: 'isManuallyDisabled', includeIfNull: false)
   final bool? isManuallyDisabled;
+  @JsonKey(name: 'allowed', includeIfNull: false)
+  final dynamic allowed;
+  @JsonKey(name: 'offers', includeIfNull: false)
+  final dynamic offers;
   @JsonKey(name: 'crawlLinksRef', includeIfNull: false, defaultValue: <ICrawlLink>[])
   final List<ICrawlLink>? crawlLinksRef;
   static const fromJsonFactory = _$IProviderFromJson;
@@ -4293,6 +4308,8 @@ class IProvider {
                 const DeepCollectionEquality().equals(other.searchEnabled, searchEnabled)) &&
             (identical(other.isManuallyDisabled, isManuallyDisabled) ||
                 const DeepCollectionEquality().equals(other.isManuallyDisabled, isManuallyDisabled)) &&
+            (identical(other.allowed, allowed) || const DeepCollectionEquality().equals(other.allowed, allowed)) &&
+            (identical(other.offers, offers) || const DeepCollectionEquality().equals(other.offers, offers)) &&
             (identical(other.crawlLinksRef, crawlLinksRef) ||
                 const DeepCollectionEquality().equals(other.crawlLinksRef, crawlLinksRef)));
   }
@@ -4309,6 +4326,8 @@ class IProvider {
       const DeepCollectionEquality().hash(enabled) ^
       const DeepCollectionEquality().hash(searchEnabled) ^
       const DeepCollectionEquality().hash(isManuallyDisabled) ^
+      const DeepCollectionEquality().hash(allowed) ^
+      const DeepCollectionEquality().hash(offers) ^
       const DeepCollectionEquality().hash(crawlLinksRef) ^
       runtimeType.hashCode;
 }
@@ -4322,6 +4341,8 @@ extension $IProviderExtension on IProvider {
     bool? enabled,
     bool? searchEnabled,
     bool? isManuallyDisabled,
+    dynamic allowed,
+    dynamic offers,
     List<ICrawlLink>? crawlLinksRef,
   }) {
     return IProvider(
@@ -4332,6 +4353,8 @@ extension $IProviderExtension on IProvider {
       enabled: enabled ?? this.enabled,
       searchEnabled: searchEnabled ?? this.searchEnabled,
       isManuallyDisabled: isManuallyDisabled ?? this.isManuallyDisabled,
+      allowed: allowed ?? this.allowed,
+      offers: offers ?? this.offers,
       crawlLinksRef: crawlLinksRef ?? this.crawlLinksRef,
     );
   }
@@ -4344,6 +4367,8 @@ extension $IProviderExtension on IProvider {
     Wrapped<bool?>? enabled,
     Wrapped<bool?>? searchEnabled,
     Wrapped<bool?>? isManuallyDisabled,
+    Wrapped<dynamic>? allowed,
+    Wrapped<dynamic>? offers,
     Wrapped<List<ICrawlLink>?>? crawlLinksRef,
   }) {
     return IProvider(
@@ -4354,6 +4379,8 @@ extension $IProviderExtension on IProvider {
       enabled: (enabled != null ? enabled.value : this.enabled),
       searchEnabled: (searchEnabled != null ? searchEnabled.value : this.searchEnabled),
       isManuallyDisabled: (isManuallyDisabled != null ? isManuallyDisabled.value : this.isManuallyDisabled),
+      allowed: (allowed != null ? allowed.value : this.allowed),
+      offers: (offers != null ? offers.value : this.offers),
       crawlLinksRef: (crawlLinksRef != null ? crawlLinksRef.value : this.crawlLinksRef),
     );
   }
@@ -5231,7 +5258,14 @@ extension $IExtractedItemInfoExtension on IExtractedItemInfo {
 
 @JsonSerializable(explicitToJson: true)
 class UpdateProviderRequest {
-  const UpdateProviderRequest({this.displayName, this.url, this.enabled, this.searchEnabled, this.isManuallyDisabled});
+  const UpdateProviderRequest({
+    this.displayName,
+    this.url,
+    this.enabled,
+    this.searchEnabled,
+    this.isManuallyDisabled,
+    this.allowed,
+  });
 
   factory UpdateProviderRequest.fromJson(Map<String, dynamic> json) => _$UpdateProviderRequestFromJson(json);
 
@@ -5248,6 +5282,8 @@ class UpdateProviderRequest {
   final bool? searchEnabled;
   @JsonKey(name: 'isManuallyDisabled', includeIfNull: false)
   final bool? isManuallyDisabled;
+  @JsonKey(name: 'allowed', includeIfNull: false)
+  final dynamic allowed;
   static const fromJsonFactory = _$UpdateProviderRequestFromJson;
 
   @override
@@ -5261,7 +5297,8 @@ class UpdateProviderRequest {
             (identical(other.searchEnabled, searchEnabled) ||
                 const DeepCollectionEquality().equals(other.searchEnabled, searchEnabled)) &&
             (identical(other.isManuallyDisabled, isManuallyDisabled) ||
-                const DeepCollectionEquality().equals(other.isManuallyDisabled, isManuallyDisabled)));
+                const DeepCollectionEquality().equals(other.isManuallyDisabled, isManuallyDisabled)) &&
+            (identical(other.allowed, allowed) || const DeepCollectionEquality().equals(other.allowed, allowed)));
   }
 
   @override
@@ -5274,6 +5311,7 @@ class UpdateProviderRequest {
       const DeepCollectionEquality().hash(enabled) ^
       const DeepCollectionEquality().hash(searchEnabled) ^
       const DeepCollectionEquality().hash(isManuallyDisabled) ^
+      const DeepCollectionEquality().hash(allowed) ^
       runtimeType.hashCode;
 }
 
@@ -5284,6 +5322,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
     bool? enabled,
     bool? searchEnabled,
     bool? isManuallyDisabled,
+    dynamic allowed,
   }) {
     return UpdateProviderRequest(
       displayName: displayName ?? this.displayName,
@@ -5291,6 +5330,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
       enabled: enabled ?? this.enabled,
       searchEnabled: searchEnabled ?? this.searchEnabled,
       isManuallyDisabled: isManuallyDisabled ?? this.isManuallyDisabled,
+      allowed: allowed ?? this.allowed,
     );
   }
 
@@ -5300,6 +5340,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
     Wrapped<bool?>? enabled,
     Wrapped<bool?>? searchEnabled,
     Wrapped<bool?>? isManuallyDisabled,
+    Wrapped<dynamic>? allowed,
   }) {
     return UpdateProviderRequest(
       displayName: (displayName != null ? displayName.value : this.displayName),
@@ -5307,6 +5348,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
       enabled: (enabled != null ? enabled.value : this.enabled),
       searchEnabled: (searchEnabled != null ? searchEnabled.value : this.searchEnabled),
       isManuallyDisabled: (isManuallyDisabled != null ? isManuallyDisabled.value : this.isManuallyDisabled),
+      allowed: (allowed != null ? allowed.value : this.allowed),
     );
   }
 }
@@ -6028,6 +6070,7 @@ class ReadyNotificationDto {
     this.seasonNumber,
     this.episodeNumbers,
     this.bookUnits,
+    this.language,
     this.createdAt,
   });
 
@@ -6059,6 +6102,8 @@ class ReadyNotificationDto {
   final List<int>? episodeNumbers;
   @JsonKey(name: 'bookUnits', includeIfNull: false, defaultValue: <String>[])
   final List<String>? bookUnits;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
   @JsonKey(name: 'createdAt', includeIfNull: false)
   final DateTime? createdAt;
   static const fromJsonFactory = _$ReadyNotificationDtoFromJson;
@@ -6081,6 +6126,7 @@ class ReadyNotificationDto {
                 const DeepCollectionEquality().equals(other.episodeNumbers, episodeNumbers)) &&
             (identical(other.bookUnits, bookUnits) ||
                 const DeepCollectionEquality().equals(other.bookUnits, bookUnits)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.createdAt, createdAt) ||
                 const DeepCollectionEquality().equals(other.createdAt, createdAt)));
   }
@@ -6099,6 +6145,7 @@ class ReadyNotificationDto {
       const DeepCollectionEquality().hash(seasonNumber) ^
       const DeepCollectionEquality().hash(episodeNumbers) ^
       const DeepCollectionEquality().hash(bookUnits) ^
+      const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(createdAt) ^
       runtimeType.hashCode;
 }
@@ -6114,6 +6161,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
     int? seasonNumber,
     List<int>? episodeNumbers,
     List<String>? bookUnits,
+    String? language,
     DateTime? createdAt,
   }) {
     return ReadyNotificationDto(
@@ -6126,6 +6174,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
       seasonNumber: seasonNumber ?? this.seasonNumber,
       episodeNumbers: episodeNumbers ?? this.episodeNumbers,
       bookUnits: bookUnits ?? this.bookUnits,
+      language: language ?? this.language,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -6140,6 +6189,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
     Wrapped<int?>? seasonNumber,
     Wrapped<List<int>?>? episodeNumbers,
     Wrapped<List<String>?>? bookUnits,
+    Wrapped<String?>? language,
     Wrapped<DateTime?>? createdAt,
   }) {
     return ReadyNotificationDto(
@@ -6152,6 +6202,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
       seasonNumber: (seasonNumber != null ? seasonNumber.value : this.seasonNumber),
       episodeNumbers: (episodeNumbers != null ? episodeNumbers.value : this.episodeNumbers),
       bookUnits: (bookUnits != null ? bookUnits.value : this.bookUnits),
+      language: (language != null ? language.value : this.language),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
     );
   }
@@ -6507,6 +6558,7 @@ class AdditionDto {
     this.episodesTotal,
     this.tomesReady,
     this.chaptersReady,
+    this.language,
     this.jellyfinItemId,
     this.readyAt,
     this.problem,
@@ -6564,6 +6616,8 @@ class AdditionDto {
   final int? tomesReady;
   @JsonKey(name: 'chaptersReady', includeIfNull: false)
   final int? chaptersReady;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
   @JsonKey(name: 'jellyfinItemId', includeIfNull: false)
   final String? jellyfinItemId;
   @JsonKey(name: 'readyAt', includeIfNull: false)
@@ -6606,6 +6660,7 @@ class AdditionDto {
                 const DeepCollectionEquality().equals(other.tomesReady, tomesReady)) &&
             (identical(other.chaptersReady, chaptersReady) ||
                 const DeepCollectionEquality().equals(other.chaptersReady, chaptersReady)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.jellyfinItemId, jellyfinItemId) ||
                 const DeepCollectionEquality().equals(other.jellyfinItemId, jellyfinItemId)) &&
             (identical(other.readyAt, readyAt) || const DeepCollectionEquality().equals(other.readyAt, readyAt)) &&
@@ -6636,6 +6691,7 @@ class AdditionDto {
       const DeepCollectionEquality().hash(episodesTotal) ^
       const DeepCollectionEquality().hash(tomesReady) ^
       const DeepCollectionEquality().hash(chaptersReady) ^
+      const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(jellyfinItemId) ^
       const DeepCollectionEquality().hash(readyAt) ^
       const DeepCollectionEquality().hash(problem) ^
@@ -6663,6 +6719,7 @@ extension $AdditionDtoExtension on AdditionDto {
     int? episodesTotal,
     int? tomesReady,
     int? chaptersReady,
+    String? language,
     String? jellyfinItemId,
     DateTime? readyAt,
     dynamic problem,
@@ -6687,6 +6744,7 @@ extension $AdditionDtoExtension on AdditionDto {
       episodesTotal: episodesTotal ?? this.episodesTotal,
       tomesReady: tomesReady ?? this.tomesReady,
       chaptersReady: chaptersReady ?? this.chaptersReady,
+      language: language ?? this.language,
       jellyfinItemId: jellyfinItemId ?? this.jellyfinItemId,
       readyAt: readyAt ?? this.readyAt,
       problem: problem ?? this.problem,
@@ -6713,6 +6771,7 @@ extension $AdditionDtoExtension on AdditionDto {
     Wrapped<int?>? episodesTotal,
     Wrapped<int?>? tomesReady,
     Wrapped<int?>? chaptersReady,
+    Wrapped<String?>? language,
     Wrapped<String?>? jellyfinItemId,
     Wrapped<DateTime?>? readyAt,
     Wrapped<dynamic>? problem,
@@ -6737,6 +6796,7 @@ extension $AdditionDtoExtension on AdditionDto {
       episodesTotal: (episodesTotal != null ? episodesTotal.value : this.episodesTotal),
       tomesReady: (tomesReady != null ? tomesReady.value : this.tomesReady),
       chaptersReady: (chaptersReady != null ? chaptersReady.value : this.chaptersReady),
+      language: (language != null ? language.value : this.language),
       jellyfinItemId: (jellyfinItemId != null ? jellyfinItemId.value : this.jellyfinItemId),
       readyAt: (readyAt != null ? readyAt.value : this.readyAt),
       problem: (problem != null ? problem.value : this.problem),
@@ -7164,6 +7224,7 @@ extension $AddReleaseDtoExtension on AddReleaseDto {
 class AddBookDto {
   const AddBookDto({
     this.novel,
+    this.language,
     this.tomes,
     this.firstTome,
     this.lastTome,
@@ -7186,6 +7247,8 @@ class AddBookDto {
 
   @JsonKey(name: 'novel', includeIfNull: false)
   final bool? novel;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
   @JsonKey(name: 'tomes', includeIfNull: false)
   final int? tomes;
   @JsonKey(name: 'firstTome', includeIfNull: false)
@@ -7219,6 +7282,7 @@ class AddBookDto {
     return identical(this, other) ||
         (other is AddBookDto &&
             (identical(other.novel, novel) || const DeepCollectionEquality().equals(other.novel, novel)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.tomes, tomes) || const DeepCollectionEquality().equals(other.tomes, tomes)) &&
             (identical(other.firstTome, firstTome) ||
                 const DeepCollectionEquality().equals(other.firstTome, firstTome)) &&
@@ -7248,6 +7312,7 @@ class AddBookDto {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(novel) ^
+      const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(tomes) ^
       const DeepCollectionEquality().hash(firstTome) ^
       const DeepCollectionEquality().hash(lastTome) ^
@@ -7267,6 +7332,7 @@ class AddBookDto {
 extension $AddBookDtoExtension on AddBookDto {
   AddBookDto copyWith({
     bool? novel,
+    String? language,
     int? tomes,
     int? firstTome,
     int? lastTome,
@@ -7283,6 +7349,7 @@ extension $AddBookDtoExtension on AddBookDto {
   }) {
     return AddBookDto(
       novel: novel ?? this.novel,
+      language: language ?? this.language,
       tomes: tomes ?? this.tomes,
       firstTome: firstTome ?? this.firstTome,
       lastTome: lastTome ?? this.lastTome,
@@ -7301,6 +7368,7 @@ extension $AddBookDtoExtension on AddBookDto {
 
   AddBookDto copyWithWrapped({
     Wrapped<bool?>? novel,
+    Wrapped<String?>? language,
     Wrapped<int?>? tomes,
     Wrapped<int?>? firstTome,
     Wrapped<int?>? lastTome,
@@ -7317,6 +7385,7 @@ extension $AddBookDtoExtension on AddBookDto {
   }) {
     return AddBookDto(
       novel: (novel != null ? novel.value : this.novel),
+      language: (language != null ? language.value : this.language),
       tomes: (tomes != null ? tomes.value : this.tomes),
       firstTome: (firstTome != null ? firstTome.value : this.firstTome),
       lastTome: (lastTome != null ? lastTome.value : this.lastTome),
@@ -7336,7 +7405,7 @@ extension $AddBookDtoExtension on AddBookDto {
 
 @JsonSerializable(explicitToJson: true)
 class AddBookRequest {
-  const AddBookRequest({this.releaseRefs, this.title, this.posterUrl});
+  const AddBookRequest({this.releaseRefs, this.title, this.language, this.posterUrl});
 
   factory AddBookRequest.fromJson(Map<String, dynamic> json) => _$AddBookRequestFromJson(json);
 
@@ -7347,6 +7416,8 @@ class AddBookRequest {
   final List<String>? releaseRefs;
   @JsonKey(name: 'title', includeIfNull: false)
   final String? title;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
   @JsonKey(name: 'posterUrl', includeIfNull: false)
   final String? posterUrl;
   static const fromJsonFactory = _$AddBookRequestFromJson;
@@ -7358,6 +7429,7 @@ class AddBookRequest {
             (identical(other.releaseRefs, releaseRefs) ||
                 const DeepCollectionEquality().equals(other.releaseRefs, releaseRefs)) &&
             (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.posterUrl, posterUrl) ||
                 const DeepCollectionEquality().equals(other.posterUrl, posterUrl)));
   }
@@ -7369,15 +7441,17 @@ class AddBookRequest {
   int get hashCode =>
       const DeepCollectionEquality().hash(releaseRefs) ^
       const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(posterUrl) ^
       runtimeType.hashCode;
 }
 
 extension $AddBookRequestExtension on AddBookRequest {
-  AddBookRequest copyWith({List<String>? releaseRefs, String? title, String? posterUrl}) {
+  AddBookRequest copyWith({List<String>? releaseRefs, String? title, String? language, String? posterUrl}) {
     return AddBookRequest(
       releaseRefs: releaseRefs ?? this.releaseRefs,
       title: title ?? this.title,
+      language: language ?? this.language,
       posterUrl: posterUrl ?? this.posterUrl,
     );
   }
@@ -7385,11 +7459,13 @@ extension $AddBookRequestExtension on AddBookRequest {
   AddBookRequest copyWithWrapped({
     Wrapped<List<String>?>? releaseRefs,
     Wrapped<String?>? title,
+    Wrapped<String?>? language,
     Wrapped<String?>? posterUrl,
   }) {
     return AddBookRequest(
       releaseRefs: (releaseRefs != null ? releaseRefs.value : this.releaseRefs),
       title: (title != null ? title.value : this.title),
+      language: (language != null ? language.value : this.language),
       posterUrl: (posterUrl != null ? posterUrl.value : this.posterUrl),
     );
   }
@@ -7397,7 +7473,7 @@ extension $AddBookRequestExtension on AddBookRequest {
 
 @JsonSerializable(explicitToJson: true)
 class AddBookResultDto {
-  const AddBookResultDto({this.title, this.added, this.alreadyFollowed, this.failed, this.sites});
+  const AddBookResultDto({this.title, this.language, this.added, this.alreadyFollowed, this.failed, this.sites});
 
   factory AddBookResultDto.fromJson(Map<String, dynamic> json) => _$AddBookResultDtoFromJson(json);
 
@@ -7406,6 +7482,8 @@ class AddBookResultDto {
 
   @JsonKey(name: 'title', includeIfNull: false)
   final String? title;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
   @JsonKey(name: 'added', includeIfNull: false)
   final int? added;
   @JsonKey(name: 'alreadyFollowed', includeIfNull: false)
@@ -7421,6 +7499,7 @@ class AddBookResultDto {
     return identical(this, other) ||
         (other is AddBookResultDto &&
             (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.added, added) || const DeepCollectionEquality().equals(other.added, added)) &&
             (identical(other.alreadyFollowed, alreadyFollowed) ||
                 const DeepCollectionEquality().equals(other.alreadyFollowed, alreadyFollowed)) &&
@@ -7434,6 +7513,7 @@ class AddBookResultDto {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(added) ^
       const DeepCollectionEquality().hash(alreadyFollowed) ^
       const DeepCollectionEquality().hash(failed) ^
@@ -7444,6 +7524,7 @@ class AddBookResultDto {
 extension $AddBookResultDtoExtension on AddBookResultDto {
   AddBookResultDto copyWith({
     String? title,
+    String? language,
     int? added,
     int? alreadyFollowed,
     int? failed,
@@ -7451,6 +7532,7 @@ extension $AddBookResultDtoExtension on AddBookResultDto {
   }) {
     return AddBookResultDto(
       title: title ?? this.title,
+      language: language ?? this.language,
       added: added ?? this.added,
       alreadyFollowed: alreadyFollowed ?? this.alreadyFollowed,
       failed: failed ?? this.failed,
@@ -7460,6 +7542,7 @@ extension $AddBookResultDtoExtension on AddBookResultDto {
 
   AddBookResultDto copyWithWrapped({
     Wrapped<String?>? title,
+    Wrapped<String?>? language,
     Wrapped<int?>? added,
     Wrapped<int?>? alreadyFollowed,
     Wrapped<int?>? failed,
@@ -7467,6 +7550,7 @@ extension $AddBookResultDtoExtension on AddBookResultDto {
   }) {
     return AddBookResultDto(
       title: (title != null ? title.value : this.title),
+      language: (language != null ? language.value : this.language),
       added: (added != null ? added.value : this.added),
       alreadyFollowed: (alreadyFollowed != null ? alreadyFollowed.value : this.alreadyFollowed),
       failed: (failed != null ? failed.value : this.failed),
@@ -7608,7 +7692,7 @@ extension $AddSeasonDtoExtension on AddSeasonDto {
 
 @JsonSerializable(explicitToJson: true)
 class AddSearchRequest {
-  const AddSearchRequest({this.query, this.category, this.includeBooks});
+  const AddSearchRequest({this.query, this.category, this.includeBooks, this.bookLanguages});
 
   factory AddSearchRequest.fromJson(Map<String, dynamic> json) => _$AddSearchRequestFromJson(json);
 
@@ -7621,6 +7705,8 @@ class AddSearchRequest {
   final dynamic category;
   @JsonKey(name: 'includeBooks', includeIfNull: false)
   final bool? includeBooks;
+  @JsonKey(name: 'bookLanguages', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? bookLanguages;
   static const fromJsonFactory = _$AddSearchRequestFromJson;
 
   @override
@@ -7630,7 +7716,9 @@ class AddSearchRequest {
             (identical(other.query, query) || const DeepCollectionEquality().equals(other.query, query)) &&
             (identical(other.category, category) || const DeepCollectionEquality().equals(other.category, category)) &&
             (identical(other.includeBooks, includeBooks) ||
-                const DeepCollectionEquality().equals(other.includeBooks, includeBooks)));
+                const DeepCollectionEquality().equals(other.includeBooks, includeBooks)) &&
+            (identical(other.bookLanguages, bookLanguages) ||
+                const DeepCollectionEquality().equals(other.bookLanguages, bookLanguages)));
   }
 
   @override
@@ -7641,15 +7729,17 @@ class AddSearchRequest {
       const DeepCollectionEquality().hash(query) ^
       const DeepCollectionEquality().hash(category) ^
       const DeepCollectionEquality().hash(includeBooks) ^
+      const DeepCollectionEquality().hash(bookLanguages) ^
       runtimeType.hashCode;
 }
 
 extension $AddSearchRequestExtension on AddSearchRequest {
-  AddSearchRequest copyWith({String? query, dynamic category, bool? includeBooks}) {
+  AddSearchRequest copyWith({String? query, dynamic category, bool? includeBooks, List<String>? bookLanguages}) {
     return AddSearchRequest(
       query: query ?? this.query,
       category: category ?? this.category,
       includeBooks: includeBooks ?? this.includeBooks,
+      bookLanguages: bookLanguages ?? this.bookLanguages,
     );
   }
 
@@ -7657,11 +7747,93 @@ extension $AddSearchRequestExtension on AddSearchRequest {
     Wrapped<String?>? query,
     Wrapped<dynamic>? category,
     Wrapped<bool?>? includeBooks,
+    Wrapped<List<String>?>? bookLanguages,
   }) {
     return AddSearchRequest(
       query: (query != null ? query.value : this.query),
       category: (category != null ? category.value : this.category),
       includeBooks: (includeBooks != null ? includeBooks.value : this.includeBooks),
+      bookLanguages: (bookLanguages != null ? bookLanguages.value : this.bookLanguages),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class ProviderContent {
+  const ProviderContent({this.categories, this.bookTypes, this.bookListings, this.bookLanguages});
+
+  factory ProviderContent.fromJson(Map<String, dynamic> json) => _$ProviderContentFromJson(json);
+
+  static const toJsonFactory = _$ProviderContentToJson;
+  Map<String, dynamic> toJson() => _$ProviderContentToJson(this);
+
+  @JsonKey(
+    name: 'categories',
+    includeIfNull: false,
+    toJson: mediaCategoryListToJson,
+    fromJson: mediaCategoryListFromJson,
+  )
+  final List<enums.MediaCategory>? categories;
+  @JsonKey(name: 'bookTypes', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? bookTypes;
+  @JsonKey(name: 'bookListings', includeIfNull: false, toJson: bookListingListToJson, fromJson: bookListingListFromJson)
+  final List<enums.BookListing>? bookListings;
+  @JsonKey(name: 'bookLanguages', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? bookLanguages;
+  static const fromJsonFactory = _$ProviderContentFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ProviderContent &&
+            (identical(other.categories, categories) ||
+                const DeepCollectionEquality().equals(other.categories, categories)) &&
+            (identical(other.bookTypes, bookTypes) ||
+                const DeepCollectionEquality().equals(other.bookTypes, bookTypes)) &&
+            (identical(other.bookListings, bookListings) ||
+                const DeepCollectionEquality().equals(other.bookListings, bookListings)) &&
+            (identical(other.bookLanguages, bookLanguages) ||
+                const DeepCollectionEquality().equals(other.bookLanguages, bookLanguages)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(categories) ^
+      const DeepCollectionEquality().hash(bookTypes) ^
+      const DeepCollectionEquality().hash(bookListings) ^
+      const DeepCollectionEquality().hash(bookLanguages) ^
+      runtimeType.hashCode;
+}
+
+extension $ProviderContentExtension on ProviderContent {
+  ProviderContent copyWith({
+    List<enums.MediaCategory>? categories,
+    List<String>? bookTypes,
+    List<enums.BookListing>? bookListings,
+    List<String>? bookLanguages,
+  }) {
+    return ProviderContent(
+      categories: categories ?? this.categories,
+      bookTypes: bookTypes ?? this.bookTypes,
+      bookListings: bookListings ?? this.bookListings,
+      bookLanguages: bookLanguages ?? this.bookLanguages,
+    );
+  }
+
+  ProviderContent copyWithWrapped({
+    Wrapped<List<enums.MediaCategory>?>? categories,
+    Wrapped<List<String>?>? bookTypes,
+    Wrapped<List<enums.BookListing>?>? bookListings,
+    Wrapped<List<String>?>? bookLanguages,
+  }) {
+    return ProviderContent(
+      categories: (categories != null ? categories.value : this.categories),
+      bookTypes: (bookTypes != null ? bookTypes.value : this.bookTypes),
+      bookListings: (bookListings != null ? bookListings.value : this.bookListings),
+      bookLanguages: (bookLanguages != null ? bookLanguages.value : this.bookLanguages),
     );
   }
 }
@@ -8345,6 +8517,55 @@ List<enums.AddBookOutcome>? addBookOutcomeNullableListFromJson(
   }
 
   return addBookOutcome.map((e) => addBookOutcomeFromJson(e.toString())).toList();
+}
+
+int? bookListingNullableToJson(enums.BookListing? bookListing) {
+  return bookListing?.value;
+}
+
+int? bookListingToJson(enums.BookListing bookListing) {
+  return bookListing.value;
+}
+
+enums.BookListing bookListingFromJson(Object? bookListing, [enums.BookListing? defaultValue]) {
+  return enums.BookListing.values.firstWhereOrNull((e) => e.value == bookListing) ??
+      defaultValue ??
+      enums.BookListing.swaggerGeneratedUnknown;
+}
+
+enums.BookListing? bookListingNullableFromJson(Object? bookListing, [enums.BookListing? defaultValue]) {
+  if (bookListing == null) {
+    return null;
+  }
+  return enums.BookListing.values.firstWhereOrNull((e) => e.value == bookListing) ?? defaultValue;
+}
+
+String bookListingExplodedListToJson(List<enums.BookListing>? bookListing) {
+  return bookListing?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<int> bookListingListToJson(List<enums.BookListing>? bookListing) {
+  if (bookListing == null) {
+    return [];
+  }
+
+  return bookListing.map((e) => e.value!).toList();
+}
+
+List<enums.BookListing> bookListingListFromJson(List? bookListing, [List<enums.BookListing>? defaultValue]) {
+  if (bookListing == null) {
+    return defaultValue ?? [];
+  }
+
+  return bookListing.map((e) => bookListingFromJson(e)).toList();
+}
+
+List<enums.BookListing>? bookListingNullableListFromJson(List? bookListing, [List<enums.BookListing>? defaultValue]) {
+  if (bookListing == null) {
+    return defaultValue;
+  }
+
+  return bookListing.map((e) => bookListingFromJson(e)).toList();
 }
 
 typedef $JsonFactory<T> = T Function(Map<String, dynamic> json);

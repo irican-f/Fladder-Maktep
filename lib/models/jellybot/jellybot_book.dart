@@ -1,4 +1,5 @@
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
 
 bool isBookTitle(AddTitleDto title) => title.type == AddTitleType.book;
@@ -11,6 +12,24 @@ AddBookDto? bookOf(AddTitleDto title) => switch (title.book) {
   final Map<String, dynamic> json => AddBookDto.fromJson(json),
   _ => null,
 };
+
+/// The language to show: French goes without saying.
+BookLanguage? shownLanguageOf(AddBookDto book) => switch (BookLanguage.fromCode(book.language)) {
+  BookLanguage.french => null,
+  final language => language,
+};
+
+/// Whether what isn't counted is chapters: each site of [title] lists nothing else. Only admins get the sites.
+bool listsOnlyChapters(AddTitleDto title, List<IProvider> providers) {
+  final sites = {...?title.versions?.map((version) => version.providerId)}.nonNulls;
+  return sites.isNotEmpty &&
+      sites.every((id) {
+        // Read as sent: the listings are words, which the generated enum doesn't know.
+        final offers = providers.where((provider) => provider.id == id).firstOrNull?.offers;
+        final listings = offers is Map ? offers['bookListings'] : null;
+        return listings is List && listings.length == 1 && '${listings.single}'.toLowerCase() == 'chapters';
+      });
+}
 
 /// Everything the sites list is on the server. Without a count to compare (a one-shot), being there is enough.
 bool bookIsComplete(AddBookDto? book) =>

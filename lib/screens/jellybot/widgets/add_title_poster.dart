@@ -154,6 +154,7 @@ String addTitleMeta(BuildContext context, AddTitleDto title) {
   final seasons = addSeasonsOf(title).length;
   return [
     addTitleLabel(context, title),
+    if (bookOf(title) case final book?) ?shownLanguageOf(book)?.label(l10n),
     if (title.year != null) '${title.year}',
     if (!isSeriesLike(title) && runtime > 0)
       runtime >= 60

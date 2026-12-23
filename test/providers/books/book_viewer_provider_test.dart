@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:fladder/util/books/book_file_io.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
@@ -102,6 +103,11 @@ void main() {
   });
 
   tearDown(() async {
+    // Closes the open book, whose files are held; an aborted one goes a little later.
+    await container.read(bookViewerProvider.notifier).fetchBook(null);
+    for (var i = 0; i < 40 && temporary.listSync().any((e) => e.path.contains('fladder_book_${pid}_')); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
     container.dispose();
     await server.close(force: true);
     temporary.deleteSync(recursive: true);
@@ -300,5 +306,57 @@ void main() {
     expect(container.read(bookReadingModesProvider).series, {'folder': BookReadingMode.rightToLeft});
     modes.adopt('folder 2', ['folder']);
     expect(container.read(bookReadingModesProvider).series['folder 2'], BookReadingMode.rightToLeft);
+  });
+
+  test('says how much of a slow download is there, and nothing once it is over', () async {
+    final file = _cbz();
+    answer = (request) async {
+      final response = request.response..contentLength = file.length;
+      for (final part in [file.sublist(0, 100), file.sublist(100, 200), file.sublist(200)]) {
+        response.add(part);
+        await response.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+      }
+      await response.close();
+    };
+    final seen = <BookDownload?>[];
+    container.listen(bookViewerProvider, (_, next) => seen.add(next.download));
+    await reader().fetchBook(_book('T01'));
+    expect(seen.nonNulls, isNotEmpty);
+    expect(seen.nonNulls.every((e) => e.total == file.length && e.received <= file.length), isTrue);
+    expect(container.read(bookViewerProvider).download, isNull);
+    expect(container.read(bookViewerProvider).pages.length, 6);
+  });
+
+  test('leftovers of a killed app go at the next start, not the open books', () async {
+    await reader().fetchBook(_book('T01'));
+    Directory folder(String name, {bool lock = true}) {
+      final folder = Directory('${temporary.path}/$name')..createSync();
+      File('${folder.path}/0').writeAsStringSync('page');
+      if (lock) {
+        File('${folder.path}/lock').createSync();
+      }
+      return folder;
+    }
+
+    final killed = folder('fladder_book_${pid + 1}_abc');
+    final reading = folder('fladder_book_${pid + 2}_abc');
+    final justCreated = folder('fladder_book_${pid + 3}_abc', lock: false);
+    final other = folder('other');
+    // Another process holds it: on Windows a second handle is refused in the same process too.
+    final held = File('${reading.path}/lock').openSync(mode: FileMode.append)..lockSync();
+    await deleteBookLeftovers(temporary);
+    expect(killed.existsSync(), isFalse);
+    if (Platform.isWindows) {
+      expect(reading.existsSync(), isTrue);
+    }
+    expect(justCreated.existsSync(), isTrue);
+    expect(other.existsSync(), isTrue);
+    held.closeSync();
+    final open = temporary.listSync().where((e) => e.path.contains('fladder_book_${pid}_')).toList();
+    expect(open, hasLength(1));
+    await reader().stopPlayback();
+    await reader().release();
+    expect(open.single.existsSync(), isFalse);
   });
 }

@@ -23,12 +23,18 @@ import 'package:fladder/util/books/book_file_io.dart'
     if (dart.library.js_interop) 'package:fladder/util/books/book_file_web.dart';
 import 'package:fladder/util/books/book_source.dart';
 
+/// Bytes received, and how many there are when the server says it.
+typedef BookDownload = ({int received, int? total});
+
 /// A place in a book: the page, from 1, and how far down it, from 0 to 1.
 typedef BookSpot = ({int page, double fraction});
 
 class BookViewerModel {
   final BookModel? book;
   final bool loading;
+
+  /// While the file comes in; null before, after, and for one that comes at once.
+  final BookDownload? download;
   final List<BookPage> pages;
 
   /// 0 is the start page, then the pages from 1, then the end page.
@@ -45,6 +51,7 @@ class BookViewerModel {
   BookViewerModel({
     this.book,
     this.loading = false,
+    this.download,
     this.pages = const [],
     this.currentPage = 0,
     this.error,
@@ -62,6 +69,7 @@ class BookViewerModel {
   BookViewerModel copyWith({
     ValueGetter<BookModel?>? book,
     bool? loading,
+    ValueGetter<BookDownload?>? download,
     List<BookPage>? pages,
     int? currentPage,
     ValueGetter<BookOpenException?>? error,
@@ -71,6 +79,7 @@ class BookViewerModel {
     return BookViewerModel(
       book: book != null ? book.call() : this.book,
       loading: loading ?? this.loading,
+      download: download != null ? download.call() : this.download,
       pages: pages ?? this.pages,
       currentPage: currentPage ?? this.currentPage,
       error: error != null ? error.call() : this.error,
@@ -95,6 +104,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   static const _scrollReportInterval = Duration(seconds: 5);
   static const _downloadStall = Duration(seconds: 30);
+  static const _downloadReportInterval = Duration(milliseconds: 300);
 
   /// Longest wait for the server before going on without it.
   static const _saveWait = Duration(seconds: 5);
@@ -159,7 +169,10 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       if (current.format case BookFormat.unsupported || BookFormat.epub) {
         throw const BookOpenException(BookFailure.unsupported);
       }
-      final source = await openBookFile(_download(current, abort.future), isCancelled: () => opening != _opening);
+      final source = await openBookFile(
+        _download(current, opening, abort.future),
+        isCancelled: () => opening != _opening,
+      );
       if (opening != _opening) {
         await source.dispose();
         return;
@@ -204,7 +217,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     }
   }
 
-  Stream<List<int>> _download(BookModel book, Future<void> abort) async* {
+  Stream<List<int>> _download(BookModel book, int opening, Future<void> abort) async* {
     final client = http.Client();
     _downloadFailure = BookFailure.download;
     try {
@@ -220,10 +233,24 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
         }
         throw http.ClientException('HTTP ${response.statusCode}');
       }
-      yield* response.stream.timeout(_downloadStall);
+      final total = response.contentLength;
+      var received = 0;
+      final sinceReport = Stopwatch()..start();
+      await for (final chunk in response.stream.timeout(_downloadStall)) {
+        received += chunk.length;
+        if (opening == _opening && sinceReport.elapsed > _downloadReportInterval) {
+          sinceReport.reset();
+          final progress = (received: received, total: total == null || total < received ? null : total);
+          state = state.copyWith(download: () => progress);
+        }
+        yield chunk;
+      }
       _downloadFailure = null;
     } finally {
       client.close();
+      if (opening == _opening && state.download != null) {
+        state = state.copyWith(download: () => null);
+      }
     }
   }
 

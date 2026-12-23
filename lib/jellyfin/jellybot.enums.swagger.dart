@@ -227,3 +227,19 @@ enum AddBookOutcome {
 
   const AddBookOutcome(this.value);
 }
+
+enum BookListing {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue(0)
+  tomes(0),
+  @JsonValue(1)
+  chapters(1),
+  @JsonValue(2)
+  packs(2);
+
+  final int? value;
+
+  const BookListing(this.value);
+}

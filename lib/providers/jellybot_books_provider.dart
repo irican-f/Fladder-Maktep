@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
@@ -86,7 +87,12 @@ class JellybotBookActions extends _$JellybotBookActions {
           .read(jellybotApiProvider)
           .apiAddBookPost(
             xJellyfinToken: ref.read(userProvider)?.credentials.token,
-            body: AddBookRequest(releaseRefs: releaseRefs, title: group.title, posterUrl: group.posterUrl),
+            body: AddBookRequest(
+              releaseRefs: releaseRefs,
+              title: group.title,
+              posterUrl: group.posterUrl,
+              language: bookOf(group)?.language,
+            ),
           )
           .timeout(_addBookTimeout);
     } finally {

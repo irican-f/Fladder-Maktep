@@ -43,17 +43,22 @@ enum BookType implements BookTag {
 /// The language of a book, a tag beside its type. A series in two languages is two folders, "Solo Leveling" and
 /// "Solo Leveling (EN)".
 enum BookLanguage implements BookTag {
-  french('Français'),
-  english('Anglais');
+  french('Français', 'fr'),
+  english('Anglais', 'en');
 
   @override
   final String tag;
-  const BookLanguage(this.tag);
+
+  /// What JellyBot calls it.
+  final String code;
+  const BookLanguage(this.tag, this.code);
 
   static final _mark = RegExp(r'\s*\(EN\)', caseSensitive: false);
 
   static BookLanguage? fromTag(String tag) =>
       values.where((language) => language.tag.toLowerCase() == tag.trim().toLowerCase()).firstOrNull;
+
+  static BookLanguage? fromCode(String? code) => values.where((language) => language.code == code).firstOrNull;
 
   /// From the tags, else from the mark in [name]: not every request brings the tags.
   static BookLanguage? of(Iterable<String> tags, String name) =>

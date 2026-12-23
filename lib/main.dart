@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -18,6 +19,8 @@ import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/application_info.dart';
+import 'package:fladder/util/books/book_file_io.dart'
+    if (dart.library.js_interop) 'package:fladder/util/books/book_file_web.dart';
 import 'package:fladder/util/deep_link_helper.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/popup_back_gesture.dart';
@@ -31,6 +34,13 @@ void main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final bootstrap = await bootstrapApplication(args);
+
+  if (bootstrap.argumentsModel.htpcMode) {
+    // Flutter leaves out keys without a device id, taken for a virtual keyboard: HDMI-CEC and network remotes, adb. The
+    // focus then stayed invisible wherever it is only shown to a keyboard.
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+  }
+  unawaited(deleteBookLeftovers());
 
   runApp(
     ProviderScope(

@@ -16,6 +16,9 @@ import 'package:fladder/util/books/loaded_image.dart';
 import 'package:fladder/util/books/page_repair.dart';
 import 'package:fladder/util/books/pdf_pages.dart';
 
+/// Nothing is written on web.
+Future<void> deleteBookLeftovers() async {}
+
 /// Downloads a book to memory and opens it. Pages are unzipped here once, so turning a page costs nothing.
 Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Function() isCancelled}) async {
   final builder = BytesBuilder(copy: false);

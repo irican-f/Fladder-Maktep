@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:collection/collection.dart';
 import 'package:html/dom.dart';
 
 import 'package:fladder/models/books/epub/epub_archive.dart';
@@ -239,6 +240,9 @@ List<_RawTocEntry> _readNcx(EpubArchive archive, String path) {
 /// Pages longer than this are cut at the entries of the table of contents: about ten printed pages.
 const _splitLength = 20000;
 
+/// Less than this between two entries is a title, "VII" or "Première partie": it stays with what follows it.
+const _leastSection = 200;
+
 /// Titles of what follows the text of a book.
 final _backMatterTitle = RegExp(
   r"^(?:(?:foot|end)?notes?(?: (?:de fin|de bas de page|de l.auteur|du traducteur|et références))?|"
@@ -258,15 +262,30 @@ EpubBook _assemble(_Package package, List<EpubContentBuilder> pages) {
     }
     final whole = EpubSection(page.path, page.blocks, anchors: page.anchors);
     final cuts = {0};
+    final backMatter = <int>{};
     if (whole.length > _splitLength) {
       for (final entry in package.toc.where((e) => e.path == page.path)) {
         final offset = page.anchors[entry.anchor];
         if (offset != null && offset < whole.length) {
-          cuts.add(whole.blockAt(offset));
+          final block = whole.blockAt(offset);
+          cuts.add(block);
+          if (_backMatterTitle.hasMatch(entry.title)) {
+            backMatter.add(block);
+          }
         }
       }
     }
-    final starts = cuts.toList()..sort();
+    final starts = <int>[];
+    for (final cut in cuts.sorted((a, b) => a.compareTo(b))) {
+      // Notes keep a place of their own: reading them is not needed to finish the book.
+      final joins =
+          starts.isNotEmpty &&
+          !backMatter.contains(cut) &&
+          whole.startOf(cut) - whole.startOf(starts.last) < _leastSection;
+      if (!joins) {
+        starts.add(cut);
+      }
+    }
     for (var i = 0; i < starts.length; i++) {
       final last = i == starts.length - 1;
       final from = whole.startOf(starts[i]);
