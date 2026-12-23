@@ -12,60 +12,57 @@ class CustomShaderMask extends StatefulWidget {
 }
 
 class CustomShaderMaskState extends State<CustomShaderMask> {
-  ui.Image? gradientImage;
+  static ui.Image? _sharedGradientImage;
+  static Future<ui.Image>? _sharedLoadFuture;
+
+  ui.Image? gradientImage = _sharedGradientImage;
 
   @override
   void initState() {
     super.initState();
-    _loadImage('assets/gradient.png');
-  }
-
-  Future<void> _loadImage(String assetPath) async {
-    final data = await rootBundle.load(assetPath);
-    final bytes = data.buffer.asUint8List();
-    final codec = await ui.instantiateImageCodec(bytes);
-    final frame = await codec.getNextFrame();
-    codec.dispose();
-    if (!mounted) {
-      frame.image.dispose();
-      return;
+    if (gradientImage == null) {
+      _loadSharedImage('assets/gradient.png');
     }
-    setState(() {
-      gradientImage = frame.image;
-    });
   }
 
-  @override
-  void dispose() {
-    gradientImage?.dispose();
-    super.dispose();
+  Future<void> _loadSharedImage(String assetPath) async {
+    _sharedLoadFuture ??= () async {
+      final data = await rootBundle.load(assetPath);
+      final bytes = data.buffer.asUint8List();
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      _sharedGradientImage = frame.image;
+      return frame.image;
+    }();
+    final image = await _sharedLoadFuture!;
+    if (!mounted) return;
+    setState(() => gradientImage = image);
   }
 
   @override
   Widget build(BuildContext context) {
-    if (gradientImage == null) {
+    final image = gradientImage;
+    if (image == null) {
       return const SizedBox.shrink();
     }
 
-    return ShaderMask(
-      shaderCallback: (Rect bounds) {
-        final imageWidth = gradientImage!.width.toDouble();
-        final imageHeight = gradientImage!.height.toDouble();
-
-        final scaleX = bounds.width / imageWidth;
-        final scaleY = bounds.height / imageHeight;
-
-        final matrix = Matrix4.diagonal3Values(scaleX, scaleY, 1);
-
-        return ImageShader(
-          gradientImage!,
-          TileMode.clamp,
-          TileMode.clamp,
-          matrix.storage,
-        );
-      },
-      blendMode: BlendMode.dstIn,
-      child: widget.child,
+    return RepaintBoundary(
+      child: ShaderMask(
+        shaderCallback: (Rect bounds) {
+          final scaleX = bounds.width / image.width;
+          final scaleY = bounds.height / image.height;
+          final matrix = Matrix4.diagonal3Values(scaleX, scaleY, 1);
+          return ImageShader(
+            image,
+            TileMode.clamp,
+            TileMode.clamp,
+            matrix.storage,
+          );
+        },
+        blendMode: BlendMode.dstIn,
+        child: widget.child,
+      ),
     );
   }
 }

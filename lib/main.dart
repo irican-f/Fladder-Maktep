@@ -21,7 +21,6 @@ import 'package:fladder/util/application_info.dart';
 import 'package:fladder/util/deep_link_helper.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/popup_back_gesture.dart';
-import 'package:fladder/util/themes_data.dart';
 import 'package:fladder/widgets/media_query_scaler.dart';
 import 'package:fladder/widgets/pip_lifecycle_controller.dart';
 import 'package:fladder/widgets/shared/adaptive_color.dart';
@@ -70,13 +69,49 @@ final _webRemoteShortcuts = <ShortcutActivator, Intent>{
   const SingleActivator(LogicalKeyboardKey.arrowDown): const DirectionalFocusIntent(TraversalDirection.down),
 };
 
-class _FladderApp extends ConsumerWidget {
+class _FladderApp extends ConsumerStatefulWidget {
   const _FladderApp({required this.autoRouter});
 
   final AutoRouter autoRouter;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_FladderApp> createState() => _FladderAppState();
+}
+
+class _FladderAppState extends ConsumerState<_FladderApp> {
+  static const _baseScrollBehavior = FladderScrollBehavior();
+  static final _mouseDragScrollBehavior = _baseScrollBehavior.copyWith(
+    dragDevices: {..._baseScrollBehavior.dragDevices, PointerDeviceKind.mouse},
+  );
+
+  late final RouterConfig<Object> _routerConfig = widget.autoRouter.config(
+    navigatorObservers: () => [PopupBackGestureObserver()],
+    deepLinkBuilder: deepLinkBuilder,
+  );
+
+  ThemeData? _lastSourceDarkTheme;
+  ThemeData? _cachedAmoledDarkTheme;
+
+  ThemeData _resolveDarkTheme(ThemeData darkTheme, bool amoledBlack) {
+    if (!amoledBlack) return darkTheme;
+    if (identical(_lastSourceDarkTheme, darkTheme) && _cachedAmoledDarkTheme != null) {
+      return _cachedAmoledDarkTheme!;
+    }
+    _lastSourceDarkTheme = darkTheme;
+    return _cachedAmoledDarkTheme = darkTheme.copyWith(
+      scaffoldBackgroundColor: Colors.black,
+      cardColor: Colors.black,
+      canvasColor: Colors.black,
+      colorScheme: darkTheme.colorScheme.copyWith(
+        surface: Colors.black,
+        surfaceContainerHighest: Colors.black,
+        surfaceContainerLow: Colors.black,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeMode = ref.watch(clientSettingsProvider.select((value) => value.themeMode));
     final amoledBlack = ref.watch(clientSettingsProvider.select((value) => value.amoledBlack));
     final mouseDrag = ref.watch(clientSettingsProvider.select((value) => value.mouseDragSupport));
@@ -85,63 +120,43 @@ class _FladderApp extends ConsumerWidget {
         (value) => value.selectedLocale ?? WidgetsBinding.instance.platformDispatcher.locale,
       ),
     );
-    final scrollBehaviour = const FladderScrollBehavior();
-    final amoledOverwrite = amoledBlack ? Colors.black : null;
 
     return AdaptiveColor(
-      child: (darkTheme, lightTheme) => ThemesData(
-        light: lightTheme,
-        dark: darkTheme,
-        child: MaterialApp.router(
-          theme: lightTheme,
-          shortcuts: kIsWeb && ref.read(argumentsStateProvider).htpcMode ? _webRemoteShortcuts : null,
-          scrollBehavior: scrollBehaviour.copyWith(
-            dragDevices: {...scrollBehaviour.dragDevices, mouseDrag ? PointerDeviceKind.mouse : null}.nonNulls.toSet(),
-          ),
-          localizationsDelegates: FladderLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          locale: language,
-          localeResolutionCallback: (locale, supportedLocales) {
-            const fallback = Locale('en');
-            if (locale == null) return fallback;
-            if (supportedLocales.contains(locale)) {
-              return locale;
-            }
-            final matchByLanguage = supportedLocales.firstWhere(
-              (l) => l.languageCode == locale.languageCode,
-              orElse: () => fallback,
-            );
+      child: (darkTheme, lightTheme) => MaterialApp.router(
+        theme: lightTheme,
+        shortcuts: kIsWeb && ref.read(argumentsStateProvider).htpcMode ? _webRemoteShortcuts : null,
+        scrollBehavior: mouseDrag ? _mouseDragScrollBehavior : _baseScrollBehavior,
+        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: language,
+        localeResolutionCallback: (locale, supportedLocales) {
+          const fallback = Locale('en');
+          if (locale == null) return fallback;
+          if (supportedLocales.contains(locale)) {
+            return locale;
+          }
+          final matchByLanguage = supportedLocales.firstWhere(
+            (l) => l.languageCode == locale.languageCode,
+            orElse: () => fallback,
+          );
 
-            return matchByLanguage;
-          },
-          // ignore: deprecated_member_use
-          builder: (context, child) => MaterialUiCompatibilityBridge(
-            delegates: FladderLocalizations.legacyDelegates,
-            child: MediaQueryScaler(
-              child: LocalizationContextWrapper(
-                child: PipLifecycleController(child: child ?? Container()),
-                currentLocale: language,
-              ),
-              enable: ref.read(argumentsStateProvider).leanBackMode,
+          return matchByLanguage;
+        },
+        // ignore: deprecated_member_use
+        builder: (context, child) => MaterialUiCompatibilityBridge(
+          delegates: FladderLocalizations.legacyDelegates,
+          child: MediaQueryScaler(
+            child: LocalizationContextWrapper(
+              child: PipLifecycleController(child: child ?? Container()),
+              currentLocale: language,
             ),
-          ),
-          debugShowCheckedModeBanner: false,
-          darkTheme: darkTheme.copyWith(
-            scaffoldBackgroundColor: amoledOverwrite,
-            cardColor: amoledOverwrite,
-            canvasColor: amoledOverwrite,
-            colorScheme: darkTheme.colorScheme.copyWith(
-              surface: amoledOverwrite,
-              surfaceContainerHighest: amoledOverwrite,
-              surfaceContainerLow: amoledOverwrite,
-            ),
-          ),
-          themeMode: themeMode,
-          routerConfig: autoRouter.config(
-            navigatorObservers: () => [PopupBackGestureObserver()],
-            deepLinkBuilder: deepLinkBuilder,
+            enable: ref.read(argumentsStateProvider).leanBackMode,
           ),
         ),
+        debugShowCheckedModeBanner: false,
+        darkTheme: _resolveDarkTheme(darkTheme, amoledBlack),
+        themeMode: themeMode,
+        routerConfig: _routerConfig,
       ),
     );
   }

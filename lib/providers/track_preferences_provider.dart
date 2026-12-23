@@ -1,4 +1,5 @@
 import 'package:collection/collection.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
@@ -38,12 +39,17 @@ Set<String> expandLanguageCodes(String? code, List<CultureDto> cultures) {
 // failed fetch, e.g. app started offline).
 @riverpod
 TrackPreferences trackPreferences(Ref ref) {
-  final user = ref.watch(userProvider);
+  final (preferOriginal, audioLanguage, subtitleLanguage, subtitleMode) = ref.watch(
+    userProvider.select(
+      (u) => (
+        u?.userSettings?.preferOriginalAudio ?? false,
+        u?.userConfiguration?.audioLanguagePreference,
+        u?.userConfiguration?.subtitleLanguagePreference,
+        u?.userConfiguration?.subtitleMode,
+      ),
+    ),
+  );
   final cultures = ref.watch(culturesProvider);
-
-  final preferOriginal = user?.userSettings?.preferOriginalAudio ?? false;
-  final audioLanguage = user?.userConfiguration?.audioLanguagePreference;
-  final subtitleLanguage = user?.userConfiguration?.subtitleLanguagePreference;
 
   final audioMode = preferOriginal
       ? PreferredAudioMode.originalVersion
@@ -55,7 +61,7 @@ TrackPreferences trackPreferences(Ref ref) {
     audioMode: audioMode,
     audioLanguageCodes: expandLanguageCodes(audioLanguage, cultures),
     subtitleLanguageCodes: expandLanguageCodes(subtitleLanguage, cultures),
-    subtitleMode: user?.userConfiguration?.subtitleMode,
+    subtitleMode: subtitleMode,
   );
 }
 

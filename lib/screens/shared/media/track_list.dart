@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
@@ -273,370 +272,390 @@ class _TrackListState extends ConsumerState<TrackList> {
       return const SizedBox.shrink();
     }
 
+    // Hoist disc check out of the track loop (O(N) once instead of O(N^2)).
+    bool containsMultipleDiscs = false;
+    if (widget.showDiscSplit) {
+      int? firstDisc;
+      for (var i = 0; i < visibleTracks.length; i++) {
+        final d = visibleTracks[i].discNumber;
+        if (firstDisc == null) {
+          firstDisc = d;
+        } else if (d != firstDisc) {
+          containsMultipleDiscs = true;
+          break;
+        }
+      }
+    }
+
     return Padding(
       padding: widget.padding ?? const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        spacing: 8,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.title?.isNotEmpty == true) Text(widget.title!, style: Theme.of(context).textTheme.titleLarge),
-          Table(
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compactLayout = constraints.maxWidth < 550;
+          final phoneSize = constraints.maxWidth < 450;
+          return Column(
+            spacing: 8,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.showHeader) _buildHeaderRow(context),
-              ...visibleTracks.mapIndexed(
-                (index, track) {
-                  final containsMultipleDiscs = visibleTracks.map((t) => t.discNumber).toSet().length > 1;
+              if (widget.title?.isNotEmpty == true)
+                Text(widget.title!, style: Theme.of(context).textTheme.titleLarge),
+              if (widget.showHeader) _buildHeaderWidget(context, compactLayout: compactLayout, phoneSize: phoneSize),
+              for (var index = 0; index < visibleTracks.length; index++)
+                () {
+                  final track = visibleTracks[index];
                   final previousTrackDisk = index > 0 ? visibleTracks[index - 1].discNumber : null;
-                  return TableRow(
-                    children: [
-                      _TrackListItem(
-                        index: widget.showAlbum ? index + 1 : track.trackNumber ?? index + 1,
-                        track: track,
-                        actions: _buildTrackActions(context, track),
-                        onTap: _selectionEnabled ? (_) => _handleTrackTap(track, index) : widget.onTrackTap,
-                        onTrackPlayTap: widget.onTrackPlayTap,
-                        onArtistTap: widget.onTrackArtistTap,
-                        onSecondaryTap: widget.onTrackSecondaryTap,
-                        showAlbum: widget.showAlbum,
-                        showDiscSplit: widget.showDiscSplit &&
-                                containsMultipleDiscs &&
-                                track.discNumber != null &&
-                                track.discNumber != previousTrackDisk
-                            ? track.discNumber
-                            : null,
-                        showSyncStatus: widget.showSyncStatus,
-                        isSelected: _selectionEnabled && _selectedTrackIds.contains(track.id),
-                      ),
-                    ],
+                  return _TrackListItem(
+                    key: ValueKey(track.id),
+                    index: widget.showAlbum ? index + 1 : track.trackNumber ?? index + 1,
+                    track: track,
+                    actionsBuilder: () => _buildTrackActions(context, track),
+                    onTap: _selectionEnabled ? (_) => _handleTrackTap(track, index) : widget.onTrackTap,
+                    onTrackPlayTap: widget.onTrackPlayTap,
+                    onArtistTap: widget.onTrackArtistTap,
+                    onSecondaryTap: widget.onTrackSecondaryTap,
+                    showAlbum: widget.showAlbum,
+                    compactLayout: compactLayout,
+                    phoneSize: phoneSize,
+                    showDiscSplit: widget.showDiscSplit &&
+                            containsMultipleDiscs &&
+                            track.discNumber != null &&
+                            track.discNumber != previousTrackDisk
+                        ? track.discNumber
+                        : null,
+                    showSyncStatus: widget.showSyncStatus,
+                    isSelected: _selectionEnabled && _selectedTrackIds.contains(track.id),
                   );
-                },
-              ),
+                }(),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  TableRow _buildHeaderRow(BuildContext context) {
-    return TableRow(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-      ),
-      children: [
-        LayoutBuilder(builder: (context, constraints) {
-          final compactLayout = constraints.maxWidth < 550;
-          final phoneSize = constraints.maxWidth < 450;
-          return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12).add(const EdgeInsets.only(left: 4, right: 16)),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: _TrackColumn.position.width,
-                  child: _buildHeaderLabel(context, _TrackColumn.position),
-                ),
-                const SizedBox(width: _trackCellSpacing),
-                Expanded(flex: _TrackColumn.title.flex!, child: _buildHeaderLabel(context, _TrackColumn.title)),
-                if (!compactLayout && widget.showAlbum) ...[
-                  const SizedBox(width: _trackCellSpacing),
-                  Expanded(flex: _TrackColumn.album.flex!, child: _buildHeaderLabel(context, _TrackColumn.album)),
-                ],
-                if (!compactLayout) ...[
-                  const SizedBox(width: _trackCellSpacing),
-                  SizedBox(
-                    width: _TrackColumn.plays.width!,
-                    child: _buildHeaderLabel(context, _TrackColumn.plays),
-                  ),
-                ],
-                if (widget.showSyncStatus) ...[
-                  const SizedBox(width: _trackCellSpacing),
-                  SizedBox(
-                    width: _TrackColumn.sync.width!,
-                    child: _buildHeaderLabel(context, _TrackColumn.sync),
-                  ),
-                ],
-                const SizedBox(width: _trackCellSpacing),
-                SizedBox(
-                  width: _TrackColumn.duration.width!,
-                  child: _buildHeaderLabel(context, _TrackColumn.duration),
-                ),
-                if (!phoneSize) ...[
-                  const SizedBox(width: _trackCellSpacing),
-                  SizedBox(width: _TrackColumn.action.width!),
-                ],
-              ],
+  Widget _buildHeaderWidget(BuildContext context, {required bool compactLayout, required bool phoneSize}) {
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12).add(const EdgeInsets.only(left: 4, right: 16)),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: _TrackColumn.position.width,
+              child: _buildHeaderLabel(context, _TrackColumn.position),
             ),
-          );
-        }),
-      ],
+            const SizedBox(width: _trackCellSpacing),
+            Expanded(flex: _TrackColumn.title.flex!, child: _buildHeaderLabel(context, _TrackColumn.title)),
+            if (!compactLayout && widget.showAlbum) ...[
+              const SizedBox(width: _trackCellSpacing),
+              Expanded(flex: _TrackColumn.album.flex!, child: _buildHeaderLabel(context, _TrackColumn.album)),
+            ],
+            if (!compactLayout) ...[
+              const SizedBox(width: _trackCellSpacing),
+              SizedBox(
+                width: _TrackColumn.plays.width!,
+                child: _buildHeaderLabel(context, _TrackColumn.plays),
+              ),
+            ],
+            if (widget.showSyncStatus) ...[
+              const SizedBox(width: _trackCellSpacing),
+              SizedBox(
+                width: _TrackColumn.sync.width!,
+                child: _buildHeaderLabel(context, _TrackColumn.sync),
+              ),
+            ],
+            const SizedBox(width: _trackCellSpacing),
+            SizedBox(
+              width: _TrackColumn.duration.width!,
+              child: _buildHeaderLabel(context, _TrackColumn.duration),
+            ),
+            if (!phoneSize) ...[
+              const SizedBox(width: _trackCellSpacing),
+              SizedBox(width: _TrackColumn.action.width!),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _TrackListItem extends ConsumerStatefulWidget {
+class _TrackListItem extends StatefulWidget {
   final int index;
   final AudioModel track;
-  final List<ItemAction> actions;
+  final List<ItemAction> Function() actionsBuilder;
   final TrackTapCallback? onTap;
   final TrackArtistTapCallback? onArtistTap;
   final TrackSecondaryTapCallback? onSecondaryTap;
   final Function(AudioModel track)? onTrackPlayTap;
   final bool showAlbum;
+  final bool compactLayout;
+  final bool phoneSize;
   final int? showDiscSplit;
   final bool showSyncStatus;
   final bool isSelected;
 
   const _TrackListItem({
+    super.key,
     required this.index,
     required this.track,
-    required this.actions,
+    required this.actionsBuilder,
     this.onTrackPlayTap,
     this.onTap,
     this.onArtistTap,
     this.onSecondaryTap,
     this.showAlbum = true,
+    required this.compactLayout,
+    required this.phoneSize,
     this.showDiscSplit,
     this.showSyncStatus = false,
     this.isSelected = false,
   });
 
   @override
-  ConsumerState<_TrackListItem> createState() => _TrackListItemState();
+  State<_TrackListItem> createState() => _TrackListItemState();
 }
 
-class _TrackListItemState extends ConsumerState<_TrackListItem> {
-  bool _hovering = false;
+class _TrackListItemState extends State<_TrackListItem> {
+  final ValueNotifier<bool> _hovering = ValueNotifier<bool>(false);
 
-  Future<void> _showContextMenu(Offset globalPosition) async {
+  @override
+  void dispose() {
+    _hovering.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showContextMenu(Offset globalPosition, [List<ItemAction>? prebuiltActions]) async {
+    final actions = prebuiltActions ?? widget.actionsBuilder();
+    if (actions.isEmpty) return;
     final position = RelativeRect.fromLTRB(globalPosition.dx, globalPosition.dy, globalPosition.dx, globalPosition.dy);
     await showMenu(
       context: context,
       position: position,
-      items: widget.actions.popupMenuItems(useIcons: true),
+      items: actions.popupMenuItems(useIcons: true),
     );
   }
 
   void _handleHover(bool hovering) {
-    setState(() => _hovering = hovering);
+    if (_hovering.value != hovering) {
+      _hovering.value = hovering;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final trackArtists = widget.track.artists.isNotEmpty
-        ? widget.track.artists
-            .map(
-              (e) => e.name,
-            )
-            .join(', ')
+        ? widget.track.artists.map((e) => e.name).join(', ')
         : null;
     final durationText = widget.track.overview.runTime?.readAbleDuration;
     final playCountText = widget.track.userData.playCount > 0 ? 'x${widget.track.userData.playCount}' : '-';
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final textTheme = theme.textTheme;
     final radius = FladderTheme.smallShape.borderRadius;
+    final compactLayout = widget.compactLayout;
+    final phoneSize = widget.phoneSize;
+    final primaryImage = widget.track.images?.primary;
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final compactLayout = constraints.maxWidth < 550;
-      final phoneSize = constraints.maxWidth < 450;
-      return Column(
+    final rowContent = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12).add(const EdgeInsets.only(left: 4, right: 16)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          if (widget.showDiscSplit != null) ...[
-            if (widget.showDiscSplit != 1) const Divider(),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  context.localized.disc(widget.showDiscSplit ?? 1),
-                  style: Theme.of(context).textTheme.titleMedium,
+          SizedBox.square(
+            dimension: _TrackColumn.position.width!,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _hovering,
+              child: widget.showAlbum
+                  ? Container(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        color: colorScheme.surfaceContainer,
+                        border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                      ),
+                      clipBehavior: Clip.hardEdge,
+                      child: primaryImage != null
+                          ? FladderImage(image: primaryImage, fit: BoxFit.cover)
+                          : const SizedBox.expand(),
+                    )
+                  : null,
+              builder: (context, hovering, albumArt) => Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (albumArt != null)
+                    albumArt
+                  else if (!hovering)
+                    Text('${widget.index}', style: textTheme.bodyLarge),
+                  if (widget.track.userData.isFavourite == true)
+                    Align(
+                      alignment: Alignment.topRight,
+                      child: Transform.translate(
+                        offset: const Offset(6, -6),
+                        child: Icon(IconsaxPlusBold.heart, color: colorScheme.primary),
+                      ),
+                    ),
+                  if (hovering)
+                    IconButton(
+                      onPressed: widget.onTrackPlayTap != null
+                          ? () => widget.onTrackPlayTap?.call(widget.track)
+                          : null,
+                      icon: const Icon(IconsaxPlusBold.play),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: _trackCellSpacing),
+          Expanded(
+            flex: _TrackColumn.title.flex!,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.track.name, style: textTheme.titleMedium),
+                if (trackArtists != null) ...[
+                  const SizedBox(height: 4),
+                  ClickableText(
+                    text: trackArtists,
+                    style: textTheme.bodySmall,
+                    onTap: widget.onArtistTap != null ? () => widget.onArtistTap?.call(widget.track) : null,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!compactLayout && widget.showAlbum && _TrackColumn.album.flex != null) ...[
+            const SizedBox(width: _trackCellSpacing),
+            Expanded(
+              flex: _TrackColumn.album.flex!,
+              child: ClickableText(
+                text: widget.track.album ?? '',
+                onTap: widget.track.album != null ? () => widget.track.parentBaseModel.navigateTo(context) : null,
+              ),
+            ),
+          ],
+          if (!compactLayout) ...[
+            const SizedBox(width: _trackCellSpacing),
+            SizedBox(
+              width: _TrackColumn.plays.width,
+              child: Text(
+                playCountText,
+                style: textTheme.bodySmall?.copyWith(color: Colors.white54),
+                textAlign: TextAlign.end,
+              ),
+            ),
+          ],
+          if (widget.showSyncStatus) ...[
+            const SizedBox(width: _trackCellSpacing),
+            SizedBox(
+              width: _TrackColumn.sync.width,
+              child: Consumer(
+                builder: (context, ref, _) => ref.watch(syncedItemProvider(widget.track)).when(
+                      error: (error, stackTrace) => const SizedBox.shrink(),
+                      data: (syncedItem) {
+                        if (syncedItem == null) {
+                          return const SizedBox.shrink();
+                        }
+                        return Align(
+                          alignment: Alignment.centerRight,
+                          child: SyncButton(item: widget.track, syncedItem: syncedItem),
+                        );
+                      },
+                      loading: () => const SizedBox.shrink(),
+                    ),
+              ),
+            ),
+          ],
+          const SizedBox(width: _trackCellSpacing),
+          SizedBox(
+            width: _TrackColumn.duration.width,
+            child: Text(
+              durationText ?? '',
+              style: textTheme.bodySmall,
+              textAlign: TextAlign.end,
+            ),
+          ),
+          if (!phoneSize) ...[
+            const SizedBox(width: _trackCellSpacing),
+            SizedBox(
+              width: _TrackColumn.action.width,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (details) => _showContextMenu(details.globalPosition),
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(Icons.more_vert, size: 20),
                 ),
               ),
             ),
           ],
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            decoration: BoxDecoration(
+        ],
+      ),
+    );
+
+    final itemTile = DecoratedBox(
+      decoration: widget.isSelected
+          ? BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              color:
-                  widget.isSelected ? Theme.of(context).colorScheme.primaryContainer.withAlpha(80) : Colors.transparent,
-            ),
-            child: FocusButton(
-              onHover: _handleHover,
-              onTap: widget.onTap != null ? () => widget.onTap?.call(widget.track) : null,
-              onLongPress: () {
-                if (widget.onSecondaryTap != null) {
-                  showBottomSheetPill(
-                    context: context,
-                    item: widget.track,
-                    content: (scrollContext, scrollController) => ListView(
+              color: colorScheme.primaryContainer.withAlpha(80),
+            )
+          : const BoxDecoration(),
+      child: FocusButton(
+        onHover: _handleHover,
+        onTap: widget.onTap != null ? () => widget.onTap?.call(widget.track) : null,
+        onLongPress: widget.onSecondaryTap != null
+            ? () {
+                showBottomSheetPill(
+                  context: context,
+                  item: widget.track,
+                  content: (scrollContext, scrollController) => Consumer(
+                    builder: (context, ref, _) => ListView(
                       shrinkWrap: true,
                       controller: scrollController,
                       children: widget.track
-                          .generateActions(
-                            context,
-                            ref,
-                          )
+                          .generateActions(context, ref)
                           .listTileItems(scrollContext, useIcons: true),
                     ),
-                  );
-                }
-              },
-              onSecondaryTapDown: (details) async {
-                if (widget.actions.isNotEmpty) {
-                  await _showContextMenu(details.globalPosition);
-                  return;
-                }
-                widget.onSecondaryTap?.call(widget.track, details);
-              },
-              borderRadius: BorderRadius.circular(12),
-              onFocusChanged: (focus) {
-                if (focus) {
-                  context.ensureVisible();
-                }
-              },
-              overlays: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12).add(const EdgeInsets.only(left: 4, right: 16)),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: _TrackColumn.position.width!,
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 200),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                if (widget.showAlbum)
-                                  Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: radius,
-                                      color: Theme.of(context).colorScheme.surfaceContainer,
-                                    ),
-                                    foregroundDecoration: BoxDecoration(
-                                      borderRadius: radius,
-                                      border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-                                    ),
-                                    clipBehavior: Clip.hardEdge,
-                                    child: FladderImage(
-                                      image: widget.track.images?.primary,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  )
-                                else if (!_hovering)
-                                  Text('${widget.index}', style: Theme.of(context).textTheme.bodyLarge),
-                                if (widget.track.userData.isFavourite == true)
-                                  Align(
-                                    alignment: Alignment.topRight,
-                                    child: Transform.translate(
-                                      offset: const Offset(6, -6),
-                                      child: Icon(
-                                        IconsaxPlusBold.heart,
-                                        color: Theme.of(context).colorScheme.primary,
-                                      ),
-                                    ),
-                                  ),
-                                if (_hovering)
-                                  IconButton(
-                                    onPressed: widget.onTrackPlayTap != null
-                                        ? () => widget.onTrackPlayTap?.call(widget.track)
-                                        : null,
-                                    icon: const Icon(IconsaxPlusBold.play),
-                                  )
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: _trackCellSpacing),
-                      Expanded(
-                        flex: _TrackColumn.title.flex!,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(widget.track.name, style: Theme.of(context).textTheme.titleMedium),
-                            if (trackArtists != null) ...[
-                              const SizedBox(height: 4),
-                              ClickableText(
-                                text: trackArtists,
-                                style: Theme.of(context).textTheme.bodySmall,
-                                onTap: widget.onArtistTap != null ? () => widget.onArtistTap?.call(widget.track) : null,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (!compactLayout && widget.showAlbum && _TrackColumn.album.flex != null) ...[
-                        const SizedBox(width: _trackCellSpacing),
-                        Expanded(
-                          flex: _TrackColumn.album.flex!,
-                          child: ClickableText(
-                            text: widget.track.album ?? '',
-                            onTap: widget.track.album != null
-                                ? () => widget.track.parentBaseModel.navigateTo(context)
-                                : null,
-                          ),
-                        ),
-                      ],
-                      if (!compactLayout) ...[
-                        const SizedBox(width: _trackCellSpacing),
-                        SizedBox(
-                          width: _TrackColumn.plays.width,
-                          child: Text(
-                            playCountText,
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54),
-                            textAlign: TextAlign.end,
-                          ),
-                        ),
-                      ],
-                      if (widget.showSyncStatus) ...[
-                        const SizedBox(width: _trackCellSpacing),
-                        SizedBox(
-                          width: _TrackColumn.sync.width,
-                          child: ref.watch(syncedItemProvider(widget.track)).when(
-                                error: (error, stackTrace) => const SizedBox.shrink(),
-                                data: (syncedItem) {
-                                  if (syncedItem == null) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Align(
-                                    alignment: Alignment.centerRight,
-                                    child: SyncButton(item: widget.track, syncedItem: syncedItem),
-                                  );
-                                },
-                                loading: () => const SizedBox.shrink(),
-                              ),
-                        ),
-                      ],
-                      const SizedBox(width: _trackCellSpacing),
-                      SizedBox(
-                        width: _TrackColumn.duration.width,
-                        child: Text(
-                          durationText ?? '',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          textAlign: TextAlign.end,
-                        ),
-                      ),
-                      if (!phoneSize) ...[
-                        const SizedBox(width: _trackCellSpacing),
-                        SizedBox(
-                          width: _TrackColumn.action.width,
-                          child: PopupMenuButton(
-                            itemBuilder: (context) => widget.actions.popupMenuItems(useIcons: true),
-                          ),
-                        ),
-                      ],
-                    ],
                   ),
-                )
-              ],
+                );
+              }
+            : null,
+        onSecondaryTapDown: (details) async {
+          final actions = widget.actionsBuilder();
+          if (actions.isNotEmpty) {
+            await _showContextMenu(details.globalPosition, actions);
+            return;
+          }
+          widget.onSecondaryTap?.call(widget.track, details);
+        },
+        borderRadius: BorderRadius.circular(12),
+        onFocusChanged: (focus) {
+          if (focus) {
+            context.ensureVisible();
+          }
+        },
+        overlays: [rowContent],
+      ),
+    );
+
+    if (widget.showDiscSplit == null) return itemTile;
+
+    return Column(
+      children: [
+        if (widget.showDiscSplit != 1) const Divider(),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              context.localized.disc(widget.showDiscSplit ?? 1),
+              style: textTheme.titleMedium,
             ),
           ),
-        ],
-      );
-    });
+        ),
+        itemTile,
+      ],
+    );
   }
 }

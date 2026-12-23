@@ -54,13 +54,12 @@ class AudioQueueDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final playbackInfo = ref.watch(mediaPlaybackProvider);
-    final currentModel = ref.watch(playBackModel);
+    // Watch only repeatMode instead of the whole mediaPlaybackProvider so 1Hz position ticks don't rebuild the queue.
+    final shouldWrap = ref.watch(mediaPlaybackProvider.select((v) => v.repeatMode == AudioRepeatMode.all));
+    final currentItem = ref.watch(playBackModel.select((v) => v?.item));
     final player = ref.watch(videoPlayerProvider);
 
-    final shouldWrap = playbackInfo.repeatMode == AudioRepeatMode.all;
     final items = player.audioQueueForDisplay(wrapAround: shouldWrap);
-    final currentItem = currentModel?.item;
     final tempStart = player.temporaryQueueStartInDisplay(wrapAround: shouldWrap);
     final tempCount = player.temporaryQueueCountInDisplay();
 

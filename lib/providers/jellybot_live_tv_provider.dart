@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
@@ -37,8 +38,7 @@ class JellybotLiveTvChannels extends _$JellybotLiveTvChannels {
 /// Used to conditionally show/hide Live TV in navigation.
 @riverpod
 bool hasJellybotLiveTvChannels(Ref ref) {
-  final channelsAsync = ref.watch(jellybotLiveTvChannelsProvider);
-  return channelsAsync.maybeWhen(data: (channels) => channels.isNotEmpty, orElse: () => false);
+  return ref.watch(jellybotLiveTvChannelsProvider.select((v) => v.value?.isNotEmpty ?? false));
 }
 
 /// Provider for the currently selected Live TV channel during playback.

@@ -195,50 +195,60 @@ class FocusButtonState extends State<FocusButton> {
         },
         onKeyEvent: _handleKey,
         child: ExcludeFocus(
-          child: ValueListenableBuilder(
-            valueListenable: onHover,
-            builder: (context, value, child) {
-              final hasFocus = widget.forceFocusOutline ? true : value;
-              return AnimatedContainer(
-                duration: hasFocus ? Duration.zero : const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
-                clipBehavior: Clip.hardEdge,
-                decoration: BoxDecoration(
-                  borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
-                ),
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
-                  color: widget.darkOverlay && widget.visualizeFocus
-                      ? Theme.of(context).colorScheme.primaryFixedDim.withValues(alpha: hasFocus ? 0.10 : 0.0)
-                      : null,
-                  border: widget.visualizeFocus
-                      ? Border.all(
-                          width: hasFocus ? 3.5 : 2,
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: hasFocus ? 1 : 0.0),
-                        )
-                      : null,
-                ),
-                child: FlatButton(
+          child: ClipRRect(
+            borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                FlatButton(
                   onTap: widget.onTap,
                   onSecondaryTapDown: widget.onSecondaryTapDown,
                   onLongPress: widget.onLongPress,
+                  overlays: widget.overlays,
                   child: widget.child,
-                  overlays: [
-                    if (widget.overlays.isNotEmpty) ...widget.overlays,
-                    if (widget.focusedOverlays.isNotEmpty)
-                      Positioned.fill(
-                        child: AnimatedOpacity(
-                          opacity: hasFocus ? 1 : 0,
-                          duration: const Duration(milliseconds: 250),
-                          child: Stack(
-                            children: [...widget.focusedOverlays],
-                          ),
-                        ),
-                      ),
-                  ],
                 ),
-              );
-            },
+                if (widget.visualizeFocus || widget.focusedOverlays.isNotEmpty)
+                  Positioned.fill(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: onHover,
+                      child: widget.focusedOverlays.isEmpty
+                          ? null
+                          : Stack(fit: StackFit.expand, children: widget.focusedOverlays),
+                      builder: (context, value, overlaysChild) {
+                        final hasFocus = widget.forceFocusOutline || value;
+                        final borderRadius = widget.borderRadius ?? FladderTheme.smallShape.borderRadius;
+                        final colorScheme = Theme.of(context).colorScheme;
+                        final borderOverlay = hasFocus && widget.visualizeFocus
+                            ? IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: borderRadius,
+                                    color: widget.darkOverlay
+                                        ? colorScheme.primaryFixedDim.withValues(alpha: 0.10)
+                                        : null,
+                                    border: Border.all(width: 3.5, color: colorScheme.primary),
+                                  ),
+                                ),
+                              )
+                            : null;
+                        if (overlaysChild == null) {
+                          return borderOverlay ?? const SizedBox.shrink();
+                        }
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ?borderOverlay,
+                            Offstage(
+                              offstage: !hasFocus,
+                              child: overlaysChild,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

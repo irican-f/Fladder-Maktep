@@ -123,6 +123,7 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
 
   @override
   void dispose() {
+    timer.cancel();
     FocusManager.instance.removeListener(_keepFocusInPlayer);
     _deactivateSpeedBoost();
     _playPauseFocus.dispose();
@@ -456,7 +457,10 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                   padding: EdgeInsets.symmetric(horizontal: isPhone ? 8 : 12),
                   child: Consumer(
                     builder: (context, ref, child) {
-                      final mediaPlayback = ref.watch(mediaPlaybackProvider);
+                      // When the controls overlay is hidden, do not subscribe to 1Hz position updates.
+                      final mediaPlayback = showOverlay
+                          ? ref.watch(mediaPlaybackProvider)
+                          : ref.read(mediaPlaybackProvider);
                       return progressBar(mediaPlayback);
                     },
                   ),

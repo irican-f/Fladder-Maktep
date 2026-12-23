@@ -52,11 +52,11 @@ class _NavigationBodyState extends ConsumerState<NavigationBody> {
         homeRoutes.any((element) => element.name.contains(context.router.current.name));
 
     ref.listen(
-      clientSettingsProvider,
+      clientSettingsProvider.select((value) => value.themeMode),
       (previous, next) {
         if (previous != next) {
           SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-            statusBarIconBrightness: next.statusBarBrightness(context),
+            statusBarIconBrightness: ref.read(clientSettingsProvider).statusBarBrightness(context),
           ));
         }
       },

@@ -30,14 +30,25 @@ import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 import 'package:fladder/widgets/shared/theme_overwrite.dart';
 
+const int _maxDominantColorCacheEntries = 256;
+final Map<Object, Color?> _dominantColorCache = {};
+
 Future<Color?> getDominantColor(ImageProvider imageProvider) async {
+  if (_dominantColorCache.containsKey(imageProvider)) {
+    return _dominantColorCache[imageProvider];
+  }
   final paletteGenerator = await PaletteGeneratorMaster.fromImageProvider(
     ResizeImage(imageProvider, width: 64, height: 64, policy: ResizeImagePolicy.fit),
     size: const Size(16, 16),
     maximumColorCount: 3,
   );
 
-  return paletteGenerator.dominantColor?.color ?? paletteGenerator.vibrantColor?.color;
+  final color = paletteGenerator.dominantColor?.color ?? paletteGenerator.vibrantColor?.color;
+  if (_dominantColorCache.length >= _maxDominantColorCacheEntries) {
+    _dominantColorCache.remove(_dominantColorCache.keys.first);
+  }
+  _dominantColorCache[imageProvider] = color;
+  return color;
 }
 
 class DetailScaffold extends ConsumerStatefulWidget {
@@ -136,9 +147,11 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
 
   Future<void> _updateDominantColor() async {
     if (widget.dominantColor != null) {
-      setState(() {
-        dominantColor = widget.dominantColor;
-      });
+      if (dominantColor != widget.dominantColor) {
+        setState(() {
+          dominantColor = widget.dominantColor;
+        });
+      }
       return;
     }
     if (!ref.read(clientSettingsProvider.select((value) => value.deriveColorsFromItem))) {

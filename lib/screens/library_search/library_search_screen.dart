@@ -604,36 +604,11 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     child: AnimatedOpacity(
                                       duration: const Duration(milliseconds: 250),
                                       opacity: visible || floatingAppBar ? 1 : 0,
-                                      child: _HeaderBackdrop(useBlurredBackground: useBlurredBackground),
+                                      child: RepaintBoundary(
+                                        child: _HeaderBackdrop(useBlurredBackground: useBlurredBackground),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Container(
-                                  width: double.infinity,
-                                  height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Theme.of(context).colorScheme.surface.withAlpha(255),
-                                        Theme.of(context).colorScheme.surface.withAlpha(0),
-                                      ],
-                                    ),
-                                  ),
-                                  child: useBlurredBackground
-                                      ? ShaderMask(
-                                          shaderCallback: (bounds) {
-                                            return LinearGradient(
-                                              begin: Alignment.topCenter,
-                                              end: Alignment.bottomCenter,
-                                              colors: [Colors.white.withAlpha(255), Colors.white.withAlpha(0)],
-                                            ).createShader(Rect.fromLTRB(0, 10, bounds.width, bounds.height));
-                                          },
-                                          blendMode: BlendMode.dstIn,
-                                          child: const BackgroundImage(),
-                                        )
-                                      : null,
                                 ),
                                 AnimatedSlide(
                                   duration: const Duration(milliseconds: 250),

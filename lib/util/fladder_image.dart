@@ -43,11 +43,28 @@ class FladderImage extends ConsumerStatefulWidget {
 }
 
 class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
-  late final Animation<double> _fadeCurve = CurvedAnimation(parent: _fade, curve: Curves.easeIn);
+  AnimationController? _fade;
+  Animation<double>? _fadeCurve;
+  bool _isOpaqueLoaded = false;
   ImageRequestSize? _requestSize;
   ImageRequestSize? _pendingSize;
   Timer? _resizeTimer;
+
+  Object? _cachedProviderKey;
+  ImageProvider? _cachedProvider;
+
+  AnimationController _ensureFadeController() {
+    if (_fade != null) return _fade!;
+    final controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && !_isOpaqueLoaded && mounted) {
+        setState(() => _isOpaqueLoaded = true);
+      }
+    });
+    _fade = controller;
+    _fadeCurve = CurvedAnimation(parent: controller, curve: Curves.easeIn);
+    return controller;
+  }
 
   @override
   void didUpdateWidget(covariant FladderImage oldWidget) {
@@ -55,14 +72,17 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
     if (oldWidget.image?.key != widget.image?.key) {
       _resizeTimer?.cancel();
       _requestSize = null;
-      _fade.value = 0;
+      _cachedProviderKey = null;
+      _cachedProvider = null;
+      _isOpaqueLoaded = false;
+      _fade?.value = 0;
     }
   }
 
   @override
   void dispose() {
     _resizeTimer?.cancel();
-    _fade.dispose();
+    _fade?.dispose();
     super.dispose();
   }
 
@@ -74,7 +94,10 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
       _resizeTimer?.cancel();
       _resizeTimer = Timer(const Duration(milliseconds: 300), () {
         if (!mounted) return;
-        setState(() => _requestSize = current.merge(measured));
+        setState(() {
+          _requestSize = current.merge(measured);
+          _cachedProviderKey = null;
+        });
         _pendingSize = null;
       });
     }
@@ -82,13 +105,24 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
   }
 
   ImageProvider _imageProvider(ImageData image, BoxConstraints constraints) {
-    if (!widget.cachedImage) return image.nonCachedImageProvider;
+    if (!widget.cachedImage) {
+      final key = (image.key, false);
+      if (_cachedProviderKey == key && _cachedProvider != null) return _cachedProvider!;
+      _cachedProviderKey = key;
+      return _cachedProvider = image.nonCachedImageProvider;
+    }
     final decodeHeight = widget.decodeHeight;
     if (decodeHeight != null) {
-      return ResizeImage(image.imageProvider, policy: ResizeImagePolicy.fit, height: decodeHeight);
+      final key = (image.key, 'decode', decodeHeight);
+      if (_cachedProviderKey == key && _cachedProvider != null) return _cachedProvider!;
+      _cachedProviderKey = key;
+      return _cachedProvider = ResizeImage(image.imageProvider, policy: ResizeImagePolicy.fit, height: decodeHeight);
     }
     final requestSize = _resolveRequestSize(ImageRequestSize.fromConstraints(context, constraints));
-    return image.sizedImageProvider(requestSize, widget.fit);
+    final key = (image.key, requestSize, widget.fit);
+    if (_cachedProviderKey == key && _cachedProvider != null) return _cachedProvider!;
+    _cachedProviderKey = key;
+    return _cachedProvider = image.sizedImageProvider(requestSize, widget.fit);
   }
 
   @override
@@ -97,15 +131,37 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
     final newImage = widget.image;
 
     if (newImage == null) {
-      return widget.placeHolder ?? Container();
+      return widget.placeHolder ?? const SizedBox.shrink();
     }
+
+    final showBlur = newImage.hash.isNotEmpty &&
+        (widget.blurOnly || (!widget.disableBlur && useBluredPlaceHolder && !_isOpaqueLoaded));
+
+    if (widget.blurOnly) {
+      return showBlur
+          ? Image(
+              key: Key(newImage.key),
+              image: BlurHashImage(
+                newImage.hash,
+                decodingHeight: 16,
+                decodingWidth: 16,
+              ),
+              fit: widget.blurFit ?? widget.fit,
+              height: 16,
+            )
+          : const SizedBox.shrink();
+    }
+
+    final fadeOpacity = widget.frameBuilder == null
+        ? (_isOpaqueLoaded ? const AlwaysStoppedAnimation<double>(1.0) : (_fadeCurve ?? _ensureFadeCurve()))
+        : null;
+
     return LayoutBuilder(
       builder: (context, constraints) => Stack(
         key: Key(newImage.key),
         fit: widget.stackFit,
         children: [
-          if (!widget.disableBlur && useBluredPlaceHolder && newImage.hash.isNotEmpty ||
-              widget.blurOnly && newImage.hash.isNotEmpty)
+          if (showBlur)
             Image(
               image: BlurHashImage(
                 newImage.hash,
@@ -115,27 +171,35 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
               fit: widget.blurFit ?? widget.fit,
               height: 16,
             ),
-          if (!widget.blurOnly)
-            Image(
-              image: _imageProvider(newImage, constraints),
-              fit: widget.fit,
-              alignment: widget.alignment ?? Alignment.center,
-              gaplessPlayback: true,
-              errorBuilder: widget.imageErrorBuilder,
-              frameBuilder: widget.frameBuilder ?? _fadeIn,
-              opacity: widget.frameBuilder == null ? _fadeCurve : null,
-            ),
+          Image(
+            image: _imageProvider(newImage, constraints),
+            fit: widget.fit,
+            alignment: widget.alignment ?? Alignment.center,
+            gaplessPlayback: true,
+            errorBuilder: widget.imageErrorBuilder,
+            frameBuilder: widget.frameBuilder ?? _fadeIn,
+            opacity: fadeOpacity,
+          ),
         ],
       ),
     );
   }
 
+  Animation<double> _ensureFadeCurve() {
+    _ensureFadeController();
+    return _fadeCurve!;
+  }
+
   Widget _fadeIn(BuildContext context, Widget child, int? frame, bool wasSynchronouslyLoaded) {
-    if (frame != null && _fade.isDismissed) {
+    if (frame != null && !_isOpaqueLoaded) {
       if (wasSynchronouslyLoaded) {
-        _fade.value = 1;
+        _isOpaqueLoaded = true;
+        _fade?.value = 1;
       } else {
-        _fade.forward();
+        final fade = _ensureFadeController();
+        if (fade.isDismissed) {
+          fade.forward();
+        }
       }
     }
     return child;

@@ -84,7 +84,7 @@ class PosterImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final radius = FladderTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
-    final myKey = key ?? UniqueKey();
+    final myKey = key ?? ValueKey('poster_${poster.id}');
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
 
     final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
