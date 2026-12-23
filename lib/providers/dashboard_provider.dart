@@ -234,7 +234,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       // music/books libraries, their resume rows load right after views resolve without delaying first paint.
       final nextUpFuture = _fetchNextUpAndResume(
         viewsFuture: hadViews ? null : viewsFuture,
-        onExtraResume: pendingExtraFutures.add,
+        onExtraResume: (future) => pendingExtraFutures.add(future..ignore()),
       );
       futures[DashboardSorting.nextUp] = nextUpFuture;
 
@@ -291,6 +291,10 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
           default:
             break;
         }
+      }
+      // One failing before its turn below must not surface as an uncaught error; awaiting it still throws.
+      for (final future in [...futures.values, ...discoveryResults.values]) {
+        future.ignore();
       }
 
       for (final section in sections) {

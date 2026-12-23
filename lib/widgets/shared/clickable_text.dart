@@ -91,7 +91,10 @@ class _HoverableClickableTextState extends State<_HoverableClickableText> {
       onExit: (_) => setState(() => _hovering = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: _hovering ? Tooltip(message: widget.text, child: label) : label,
+        // Touch has no hover: a long press shows the full text.
+        child: _hovering || AdaptiveLayout.inputDeviceOf(context) == InputDevice.touch
+            ? Tooltip(message: widget.text, child: label)
+            : label,
       ),
     );
   }

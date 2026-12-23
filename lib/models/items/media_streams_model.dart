@@ -481,7 +481,8 @@ class SubStreamModel extends AudioAndSubStreamModel {
       language: stream.language ?? "Unknown",
       isDefault: stream.isDefault ?? false,
       codec: stream.codec ?? "",
-      id: identityHashCode(stream).toString(),
+      // The same track gets the same id each time the item is fetched: the player finds the picked subtitle by it.
+      id: '${stream.index}_${stream.codec}_${stream.language}_${stream.title}',
       supportsExternalStream: stream.supportsExternalStream ?? false,
       url: subStreamUrl,
       isExternal: stream.isExternal ?? false,

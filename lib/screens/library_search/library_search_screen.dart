@@ -610,6 +610,34 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     ),
                                   ),
                                 ),
+                                // Stays when the header hides, and gives it its minimum height.
+                                Container(
+                                  width: double.infinity,
+                                  height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Theme.of(context).colorScheme.surface.withAlpha(255),
+                                        Theme.of(context).colorScheme.surface.withAlpha(0),
+                                      ],
+                                    ),
+                                  ),
+                                  child: useBlurredBackground
+                                      ? ShaderMask(
+                                          shaderCallback: (bounds) {
+                                            return LinearGradient(
+                                              begin: Alignment.topCenter,
+                                              end: Alignment.bottomCenter,
+                                              colors: [Colors.white.withAlpha(255), Colors.white.withAlpha(0)],
+                                            ).createShader(Rect.fromLTRB(0, 10, bounds.width, bounds.height));
+                                          },
+                                          blendMode: BlendMode.dstIn,
+                                          child: const BackgroundImage(),
+                                        )
+                                      : null,
+                                ),
                                 AnimatedSlide(
                                   duration: const Duration(milliseconds: 250),
                                   offset: visible || floatingAppBar ? Offset.zero : const Offset(0, -1),

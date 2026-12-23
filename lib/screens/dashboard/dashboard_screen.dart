@@ -40,6 +40,7 @@ import 'package:fladder/util/home_rows.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:fladder/widgets/shared/keep_alive.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
@@ -298,6 +299,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: CustomScrollView(
             controller: AdaptiveLayout.scrollOf(context, HomeTabs.dashboard),
             physics: const AlwaysScrollableScrollPhysics(),
+            // A remote moves focus only to rows that exist: keep the next ones ready for a held-down key.
+            scrollCacheExtent: dPad ? const ScrollCacheExtent.viewport(1.5) : null,
             slivers: [
               if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
               if (viewSize == ViewSize.phone) NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
@@ -345,9 +348,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               if (rows.isNotEmpty)
                 SliverList.builder(
                   itemCount: rows.length,
-                  itemBuilder: (context, index) => Padding(
-                    padding: EdgeInsets.only(bottom: index < rows.length - 1 ? 16 : 0),
-                    child: FocusProvider(autoFocus: !showsBanner && index == 0, child: rows[index]),
+                  itemBuilder: (context, index) => KeepAliveChild(
+                    Padding(
+                      padding: EdgeInsets.only(bottom: index < rows.length - 1 ? 16 : 0),
+                      child: FocusProvider(autoFocus: !showsBanner && index == 0, child: rows[index]),
+                    ),
                   ),
                 ),
               const DefaultSliverBottomPadding(),

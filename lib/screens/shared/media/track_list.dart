@@ -592,13 +592,8 @@ class _TrackListItemState extends State<_TrackListItem> {
             const SizedBox(width: _trackCellSpacing),
             SizedBox(
               width: _TrackColumn.action.width,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _showContextMenu(details.globalPosition),
-                child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.more_vert, size: 20),
-                ),
+              child: PopupMenuButton(
+                itemBuilder: (context) => widget.actionsBuilder().popupMenuItems(useIcons: true),
               ),
             ),
           ],
@@ -606,34 +601,36 @@ class _TrackListItemState extends State<_TrackListItem> {
       ),
     );
 
+    final onTap = widget.onTap != null ? () => widget.onTap?.call(widget.track) : null;
+    final onLongPress = widget.onSecondaryTap != null
+        ? () {
+            showBottomSheetPill(
+              context: context,
+              item: widget.track,
+              content: (scrollContext, scrollController) => Consumer(
+                builder: (context, ref, _) => ListView(
+                  shrinkWrap: true,
+                  controller: scrollController,
+                  children: widget.track.generateActions(context, ref).listTileItems(scrollContext, useIcons: true),
+                ),
+              ),
+            );
+          }
+        : null;
+    Future<void> onSecondaryTapDown(TapDownDetails details) async {
+      final actions = widget.actionsBuilder();
+      if (actions.isNotEmpty) {
+        await _showContextMenu(details.globalPosition, actions);
+        return;
+      }
+      widget.onSecondaryTap?.call(widget.track, details);
+    }
+
     final focusTile = FocusButton(
       onHover: _handleHover,
-      onTap: widget.onTap != null ? () => widget.onTap?.call(widget.track) : null,
-      onLongPress: widget.onSecondaryTap != null
-          ? () {
-              showBottomSheetPill(
-                context: context,
-                item: widget.track,
-                content: (scrollContext, scrollController) => Consumer(
-                  builder: (context, ref, _) => ListView(
-                    shrinkWrap: true,
-                    controller: scrollController,
-                    children: widget.track
-                        .generateActions(context, ref)
-                        .listTileItems(scrollContext, useIcons: true),
-                  ),
-                ),
-              );
-            }
-          : null,
-      onSecondaryTapDown: (details) async {
-        final actions = widget.actionsBuilder();
-        if (actions.isNotEmpty) {
-          await _showContextMenu(details.globalPosition, actions);
-          return;
-        }
-        widget.onSecondaryTap?.call(widget.track, details);
-      },
+      onTap: onTap,
+      onLongPress: onLongPress,
+      onSecondaryTapDown: onSecondaryTapDown,
       borderRadius: BorderRadius.circular(12),
       clip: false,
       onFocusChanged: (focus) {
@@ -641,18 +638,26 @@ class _TrackListItemState extends State<_TrackListItem> {
           context.ensureVisible();
         }
       },
-      child: rowContent,
+      // Above the button's ink, so the row's own buttons (play, artist, album, menu) get their taps; its texts pass
+      // theirs on.
+      overlays: [
+        GestureDetector(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          onSecondaryTapDown: onSecondaryTapDown,
+          child: rowContent,
+        ),
+      ],
     );
 
-    final itemTile = widget.isSelected
-        ? DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: colorScheme.primaryContainer.withAlpha(80),
-            ),
-            child: focusTile,
-          )
-        : focusTile;
+    final itemTile = AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: widget.isSelected ? colorScheme.primaryContainer.withAlpha(80) : Colors.transparent,
+      ),
+      child: focusTile,
+    );
 
     if (widget.showDiscSplit == null) return itemTile;
 

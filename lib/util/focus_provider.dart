@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import 'package:fladder/screens/shared/flat_button.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 
@@ -87,10 +88,22 @@ class FocusButton extends StatefulWidget {
   State<FocusButton> createState() => FocusButtonState();
 }
 
-class FocusButtonState extends State<FocusButton> {
+class FocusButtonState extends State<FocusButton> with TickerProviderStateMixin {
   late FocusNode focusNode = widget.focusNode ?? FocusNode();
   ValueNotifier<bool> onHover = ValueNotifier(false);
-  bool _overlaysMounted = false;
+
+  /// Focused or hovered at least once: until then there is nothing to show, nor to fade out.
+  final ValueNotifier<bool> _highlightMounted = ValueNotifier(false);
+
+  /// Kept from one hover to the next, so that entering and leaving only repaint.
+  late final AnimationController _overlaysFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 250),
+  );
+  late final AnimationController _outlineFade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  );
   Timer? _longPressTimer;
   bool _longPressTriggered = false;
   bool _keyDownActive = false;
@@ -146,9 +159,31 @@ class FocusButtonState extends State<FocusButton> {
     _longPressTriggered = false;
   }
 
+  void _updateHighlight() {
+    if (widget.forceFocusOutline || onHover.value) {
+      _highlightMounted.value = true;
+      _overlaysFade.forward();
+      _outlineFade.value = 1;
+    } else if (_highlightMounted.value) {
+      _overlaysFade.reverse();
+      _outlineFade.reverse();
+    }
+  }
+
+  @override
+  void didUpdateWidget(FocusButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.forceFocusOutline != widget.forceFocusOutline) _updateHighlight();
+  }
+
   @override
   void dispose() {
     _resetKeyState();
+    if (_highlightMounted.value) {
+      _overlaysFade.dispose();
+      _outlineFade.dispose();
+    }
+    _highlightMounted.dispose();
     onHover.dispose();
     if (lastMainFocus == focusNode) {
       lastMainFocus = null;
@@ -162,6 +197,8 @@ class FocusButtonState extends State<FocusButton> {
   @override
   void initState() {
     super.initState();
+    onHover.addListener(_updateHighlight);
+    _updateHighlight();
 
     if (widget.autoFocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -173,29 +210,57 @@ class FocusButtonState extends State<FocusButton> {
     }
   }
 
+  Widget _buildHighlight(BuildContext context, bool hasFocusedOverlays, BorderRadiusGeometry borderRadius) {
+    final colorScheme = Theme.of(context).colorScheme;
+    BoxDecoration outline({required bool focused}) => BoxDecoration(
+          borderRadius: borderRadius,
+          color: widget.darkOverlay ? colorScheme.primaryFixedDim.withValues(alpha: focused ? 0.10 : 0.0) : null,
+          border: Border.all(
+            width: focused ? 3.5 : 2,
+            color: colorScheme.primary.withValues(alpha: focused ? 1 : 0.0),
+          ),
+        );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (hasFocusedOverlays)
+          ValueListenableBuilder<bool>(
+            valueListenable: onHover,
+            builder: (context, hovered, child) =>
+                IgnorePointer(ignoring: !hovered && !widget.forceFocusOutline, child: child),
+            child: FadeTransition(
+              opacity: _overlaysFade,
+              child: Stack(
+                children: [
+                  ...widget.focusedOverlays,
+                  ...?widget.focusedOverlaysBuilder?.call(context),
+                ],
+              ),
+            ),
+          ),
+        if (widget.visualizeFocus)
+          IgnorePointer(
+            child: DecoratedBoxTransition(
+              decoration: _outlineFade.drive(
+                DecorationTween(
+                  begin: outline(focused: false),
+                  end: outline(focused: true),
+                ).chain(CurveTween(curve: Curves.easeInOut)),
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (widget.onTap == null && widget.onLongPress == null && widget.onSecondaryTapDown == null) {
       return widget.child ?? const SizedBox.shrink();
     }
-    final hasStaticOverlays = widget.focusedOverlays.isNotEmpty;
-    final hasBuilderOverlays = widget.focusedOverlaysBuilder != null;
-    final hasAnyFocusedOverlays = hasStaticOverlays || hasBuilderOverlays;
-    final Widget interactiveContent = GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      onSecondaryTapDown: widget.onSecondaryTapDown,
-      child: widget.overlays.isEmpty
-          ? (widget.child ?? const SizedBox.shrink())
-          : Stack(
-              fit: StackFit.passthrough,
-              children: [
-                if (widget.child != null) widget.child!,
-                ...widget.overlays,
-              ],
-            ),
-    );
+    final hasFocusedOverlays = widget.focusedOverlays.isNotEmpty || widget.focusedOverlaysBuilder != null;
+    final borderRadius = widget.borderRadius ?? FladderTheme.smallShape.borderRadius;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (event) => onHover.value = true,
@@ -224,78 +289,25 @@ class FocusButtonState extends State<FocusButton> {
             final content = Stack(
               fit: StackFit.passthrough,
               children: [
-                interactiveContent,
-                if (widget.visualizeFocus || hasAnyFocusedOverlays)
+                FlatButton(
+                  onTap: widget.onTap,
+                  onSecondaryTapDown: widget.onSecondaryTapDown,
+                  onLongPress: widget.onLongPress,
+                  overlays: widget.overlays,
+                  child: widget.child,
+                ),
+                if (widget.visualizeFocus || hasFocusedOverlays)
                   Positioned.fill(
                     child: ValueListenableBuilder<bool>(
-                      valueListenable: onHover,
-                      child: hasStaticOverlays && !hasBuilderOverlays
-                          ? Stack(fit: StackFit.expand, children: widget.focusedOverlays)
-                          : null,
-                      builder: (context, value, staticOverlaysChild) {
-                        final hasFocus = widget.forceFocusOutline || value;
-                        if (hasFocus && hasBuilderOverlays) {
-                          _overlaysMounted = true;
-                        }
-                        if (!hasFocus && staticOverlaysChild == null && !_overlaysMounted) {
-                          return const SizedBox.shrink();
-                        }
-                        Widget? borderOverlay;
-                        if (hasFocus && widget.visualizeFocus) {
-                          final borderRadius = widget.borderRadius ?? FladderTheme.smallShape.borderRadius;
-                          final colorScheme = Theme.of(context).colorScheme;
-                          borderOverlay = IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                borderRadius: borderRadius,
-                                color: widget.darkOverlay
-                                    ? colorScheme.primaryFixedDim.withValues(alpha: 0.10)
-                                    : null,
-                                border: Border.all(width: 3.5, color: colorScheme.primary),
-                              ),
-                            ),
-                          );
-                        }
-                        if (staticOverlaysChild != null) {
-                          return Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              ?borderOverlay,
-                              Offstage(
-                                offstage: !hasFocus,
-                                child: staticOverlaysChild,
-                              ),
-                            ],
-                          );
-                        }
-                        if (!hasBuilderOverlays || !_overlaysMounted) {
-                          return borderOverlay ?? const SizedBox.shrink();
-                        }
-                        final built = widget.focusedOverlaysBuilder!(context);
-                        if (built.isEmpty) {
-                          return borderOverlay ?? const SizedBox.shrink();
-                        }
-                        return Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ?borderOverlay,
-                            Offstage(
-                              offstage: !hasFocus,
-                              child: Stack(fit: StackFit.expand, children: built),
-                            ),
-                          ],
-                        );
-                      },
+                      valueListenable: _highlightMounted,
+                      builder: (context, mounted, _) => mounted
+                          ? _buildHighlight(context, hasFocusedOverlays, borderRadius)
+                          : const SizedBox.shrink(),
                     ),
                   ),
               ],
             );
-            return widget.clip
-                ? ClipRRect(
-                    borderRadius: widget.borderRadius ?? FladderTheme.smallShape.borderRadius,
-                    child: content,
-                  )
-                : content;
+            return widget.clip ? ClipRRect(borderRadius: borderRadius, child: content) : content;
           }(),
         ),
       ),

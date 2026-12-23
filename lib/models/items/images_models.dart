@@ -388,10 +388,8 @@ class ImageData {
   }
 
   ImageProvider sizedImageProvider(ImageRequestSize size, BoxFit fit) {
-    if (size.isEmpty) return imageProvider;
-    if (!path.startsWith("http")) {
-      return ResizeImage.resizeIfNeeded(size.width, size.height, FileImage(File(path)));
-    }
+    // The requested box rarely has the proportions of a local file, so decoding to it would stretch the image.
+    if (size.isEmpty || !path.startsWith("http")) return imageProvider;
     final fillBox = switch (fit) {
       BoxFit.contain || BoxFit.scaleDown || BoxFit.none => false,
       _ => true,
@@ -406,8 +404,6 @@ class ImageData {
     return CachedNetworkImageProvider(
       cacheKey: '${key}_${fillBox ? 'fill' : 'max'}_${size.cacheSuffix}',
       cacheManager: CustomCacheManager.instance,
-      maxWidth: size.width,
-      maxHeight: size.height,
       resolvedUrl,
     );
   }

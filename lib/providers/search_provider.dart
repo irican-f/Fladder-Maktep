@@ -27,7 +27,6 @@ class SearchNotifier extends StateNotifier<SearchModel> {
     final response = await api.itemsGet(
       recursive: true,
       searchTerm: state.searchQuery,
-      limit: 100,
       includeItemTypes: [
         BaseItemKind.movie,
         BaseItemKind.series,

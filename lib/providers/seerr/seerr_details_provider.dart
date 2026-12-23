@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -42,19 +44,16 @@ class SeerrDetails extends _$SeerrDetails {
     if (currentTmdbId == null || currentMediaType == null) return;
 
     final isTv = currentMediaType == SeerrMediaType.tvshow;
-    final existingUser = ref.read(seerrUserProvider);
 
     // Fetch details (once — eliminating the duplicate tvDetails/movieDetails call!),
     // user, ratings, recommended, and similar all concurrently (6 RTTs -> 1 RTT).
     if (isTv) {
       final (tvDetailsResponse, currentUserBody, ratings, recommended, related) = await (
         api.tvDetails(tvId: currentTmdbId),
-        existingUser != null
-            ? Future<SeerrUserModel?>.value(existingUser)
-            : ref.read(seerrUserProvider.notifier).refreshUser(),
-        api.tvRatings(currentTmdbId),
-        api.discoverRecommendedSeries(tmdbId: currentTmdbId),
-        api.discoverRelatedSeries(tmdbId: currentTmdbId),
+        ref.read(seerrUserProvider.notifier).refreshUser(),
+        _optional(api.tvRatings(currentTmdbId), null),
+        _optional(api.discoverRecommendedSeries(tmdbId: currentTmdbId), const <SeerrDashboardPosterModel>[]),
+        _optional(api.discoverRelatedSeries(tmdbId: currentTmdbId), const <SeerrDashboardPosterModel>[]),
       ).wait;
 
       if (!ref.mounted) return;
@@ -66,9 +65,9 @@ class SeerrDetails extends _$SeerrDetails {
         final firstAirDate = details.firstAirDate;
         final releaseYear =
             (firstAirDate != null && firstAirDate.isNotEmpty) ? firstAirDate.split('-').first : poster?.releaseYear;
-        final derivedPoster = (poster ??
-                SeerrDashboardPosterModel(
-                  id: (details.id ?? currentTmdbId).toString(),
+        // Built anew, not from the poster that opened the page: its status changes once a request is made or removed.
+        final derivedPoster = (SeerrDashboardPosterModel(
+                  id: 'tmdb:tv:$currentTmdbId',
                   tmdbId: details.id?.toInt() ?? currentTmdbId,
                   jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
                   type: SeerrMediaType.tvshow,
@@ -76,10 +75,10 @@ class SeerrDetails extends _$SeerrDetails {
                   overview: details.overview ?? '',
                   images: ImagesData(
                     primary: details.posterUrl != null
-                        ? ImageData(path: details.posterUrl!, key: 'seerr_tv_poster_$currentTmdbId')
+                        ? ImageData(path: details.posterUrl!, key: 'tmdb_tv_${currentTmdbId}_primary')
                         : null,
                     backDrop: details.backdropUrl != null
-                        ? [ImageData(path: details.backdropUrl!, key: 'seerr_tv_backdrop_$currentTmdbId')]
+                        ? [ImageData(path: details.backdropUrl!, key: 'tmdb_tv_${currentTmdbId}_backdrop')]
                         : null,
                   ),
                   mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
@@ -87,7 +86,7 @@ class SeerrDetails extends _$SeerrDetails {
                 ))
             .copyWith(
           seasons: details.seasons,
-          seasonStatuses: seasonStatusMap.isEmpty ? poster?.seasonStatuses : seasonStatusMap,
+          seasonStatuses: seasonStatusMap,
           mediaInfo: details.mediaInfo,
         );
         final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
@@ -118,12 +117,10 @@ class SeerrDetails extends _$SeerrDetails {
     } else {
       final (movieDetailsResponse, currentUserBody, ratings, recommended, related) = await (
         api.movieDetails(tmdbId: currentTmdbId),
-        existingUser != null
-            ? Future<SeerrUserModel?>.value(existingUser)
-            : ref.read(seerrUserProvider.notifier).refreshUser(),
-        api.movieRatings(currentTmdbId),
-        api.discoverRecommendedMovies(tmdbId: currentTmdbId),
-        api.discoverRelatedMovies(tmdbId: currentTmdbId),
+        ref.read(seerrUserProvider.notifier).refreshUser(),
+        _optional(api.movieRatings(currentTmdbId), null),
+        _optional(api.discoverRecommendedMovies(tmdbId: currentTmdbId), const <SeerrDashboardPosterModel>[]),
+        _optional(api.discoverRelatedMovies(tmdbId: currentTmdbId), const <SeerrDashboardPosterModel>[]),
       ).wait;
 
       if (!ref.mounted) return;
@@ -134,9 +131,9 @@ class SeerrDetails extends _$SeerrDetails {
         final releaseDate = details.releaseDate;
         final releaseYear =
             (releaseDate != null && releaseDate.isNotEmpty) ? releaseDate.split('-').first : poster?.releaseYear;
-        final derivedPoster = (poster ??
-                SeerrDashboardPosterModel(
-                  id: (details.id ?? currentTmdbId).toString(),
+        // Built anew, not from the poster that opened the page: its status changes once a request is made or removed.
+        final derivedPoster = (SeerrDashboardPosterModel(
+                  id: 'tmdb:movie:$currentTmdbId',
                   tmdbId: details.id?.toInt() ?? currentTmdbId,
                   jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
                   type: SeerrMediaType.movie,
@@ -144,10 +141,10 @@ class SeerrDetails extends _$SeerrDetails {
                   overview: details.overview ?? '',
                   images: ImagesData(
                     primary: details.posterUrl != null
-                        ? ImageData(path: details.posterUrl!, key: 'seerr_movie_poster_$currentTmdbId')
+                        ? ImageData(path: details.posterUrl!, key: 'tmdb_movie_${currentTmdbId}_primary')
                         : null,
                     backDrop: details.backdropUrl != null
-                        ? [ImageData(path: details.backdropUrl!, key: 'seerr_movie_backdrop_$currentTmdbId')]
+                        ? [ImageData(path: details.backdropUrl!, key: 'tmdb_movie_${currentTmdbId}_backdrop')]
                         : null,
                   ),
                   mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
@@ -178,6 +175,16 @@ class SeerrDetails extends _$SeerrDetails {
           currentUser: currentUserBody,
         );
       }
+    }
+  }
+
+  /// The page shows without what a secondary request would have added: one failing must not lose the details.
+  Future<T> _optional<T>(Future<T> request, T fallback) async {
+    try {
+      return await request;
+    } catch (e) {
+      log('Seerr details incomplete: $e');
+      return fallback;
     }
   }
 

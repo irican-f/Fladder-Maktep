@@ -119,6 +119,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
   void _measureFirstItem() {
     if (_firstItemWidth != null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final itemContext = _firstItemKey.currentContext;
       if (itemContext != null) {
         final box = itemContext.findRenderObject() as RenderBox;

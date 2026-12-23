@@ -81,14 +81,12 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     final lastProbe = _lastProbe;
     if (lastProbe != null && DateTime.now().difference(lastProbe) < const Duration(seconds: 30)) return;
     // A request just succeeded; only re-probe in the background (without blocking other requests)
-    // when the user has a localUrl configured and we aren't already on local.
+    // when that can change something: back online after an outage, or a localUrl we aren't using yet.
+    _lastProbe = DateTime.now();
     final user = ref.read(userProvider);
     final hasLocalUrl = user?.credentials.localUrl?.isNotEmpty == true;
     final onLocal = ref.read(localConnectionAvailableProvider);
-    if (!hasLocalUrl || onLocal) {
-      _lastProbe = DateTime.now();
-      return;
-    }
+    if (state != ConnectionState.offline && (!hasLocalUrl || onLocal)) return;
     final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
     final hardwareState = _parseHardwareState(results);
     if (hardwareState != ConnectionState.offline) {

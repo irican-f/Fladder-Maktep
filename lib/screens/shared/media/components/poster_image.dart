@@ -176,32 +176,36 @@ class PosterImage extends ConsumerWidget {
           if (inlineTitle) InlineTitleOverlay(title: poster.title.maxLength(limitTo: 25)),
           if (showWatchedOverlay) UnplayedWatchedOverlay(poster: poster),
           if (showVideoDuration) VideoDurationOverlay(poster: poster, padding: padding),
-          if (isPending)
-            IgnorePointer(
-              child: DecoratedBox(
-                key: const ValueKey('pending'),
-                decoration: BoxDecoration(borderRadius: radius, color: Colors.black54),
-                child: Center(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: SizedBox.square(
-                        dimension: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 4,
-                          strokeCap: StrokeCap.round,
-                          color: colorScheme.primary,
+          IgnorePointer(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: isPending
+                  ? DecoratedBox(
+                      key: const ValueKey('pending'),
+                      decoration: BoxDecoration(borderRadius: radius, color: Colors.black54),
+                      child: Center(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 4,
+                                strokeCap: StrokeCap.round,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
+                    )
+                  : const SizedBox.shrink(key: ValueKey('idle')),
             ),
+          ),
         ],
         focusedOverlaysBuilder: (context) => [
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer) ...[

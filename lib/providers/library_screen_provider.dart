@@ -121,7 +121,6 @@ class LibraryScreen extends _$LibraryScreen {
 
   Future<void> loadRecommendations(ViewModel viewModel) async {
     final isMovies = viewModel.collectionType == CollectionType.movies;
-    final isTv = viewModel.collectionType == CollectionType.tvshows;
     final itemKinds = viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList();
 
     final (resume, otherRecommendations, nextUp, latest) = await (
@@ -137,14 +136,15 @@ class LibraryScreen extends _$LibraryScreen {
       isMovies
           ? fetchMovieRecommendations(api, ref, parentId: viewModel.id, categoryLimit: 6, itemLimit: 9)
           : Future<List<RecommendedModel>>.value(const []),
-      isTv
-          ? api.showsNextUpGet(
+      // Mixed libraries hold series too: only a movie library has no next-up.
+      isMovies
+          ? Future.value(null)
+          : api.showsNextUpGet(
               parentId: viewModel.id,
               limit: 9,
               imageTypeLimit: 1,
               fields: [ItemFields.mediasourcecount, ItemFields.primaryimageaspectratio, ItemFields.overview],
-            )
-          : Future.value(null),
+            ),
       api.usersUserIdItemsGet(
         parentId: viewModel.id,
         sortBy: [ItemSortBy.datelastcontentadded, ItemSortBy.datecreated, ItemSortBy.sortname],

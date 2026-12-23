@@ -69,15 +69,14 @@ class MovieDetails extends _$MovieDetails {
         earlySeerrPoster = seerrApi.fetchDashboardPosterFromIds(tmdbId: earlyTmdbId, mediaType: SeerrMediaType.movie);
       }
 
+      // One failing before it is awaited must not surface as an uncaught error; awaiting it below still throws.
+      specialFeaturesFuture.ignore();
+      relatedFuture.ignore();
+      earlySeerrRelated?.ignore();
+      earlySeerrRecommended?.ignore();
+      earlySeerrPoster?.ignore();
       final response = await itemFuture;
-      if (!ref.mounted || response.body == null) {
-        specialFeaturesFuture.ignore();
-        relatedFuture.ignore();
-        earlySeerrRelated?.ignore();
-        earlySeerrRecommended?.ignore();
-        earlySeerrPoster?.ignore();
-        return null;
-      }
+      if (!ref.mounted || response.body == null) return null;
       final newState = (response.bodyOrThrow as MovieModel).copyWith(
         related: state?.related ?? const [],
         seerrRelated: state?.seerrRelated ?? const [],

@@ -280,6 +280,7 @@ class ArtistDetailsNotifier extends StateNotifier<ArtistModel?> {
           albums: current.albums,
           tracks: current.tracks,
           similarArtists: related,
+          favoriteTracks: current.favoriteTracks,
           providerIds: current.providerIds,
           canDelete: current.canDelete,
           canDownload: current.canDownload,
