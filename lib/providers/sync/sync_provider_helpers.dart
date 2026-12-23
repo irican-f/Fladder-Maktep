@@ -120,8 +120,9 @@ Future<List<SyncedItem>> _mergeArtistChildren({
       .map((remoteItem) => localById[remoteItem.id] ?? _createUnsyncedRemoteItem(parent: item, model: remoteItem))
       .toList();
 
+  final mergedIds = {for (final mergedChild in merged) mergedChild.id};
   final localAlbums = localChildren.where((child) => child.itemModel is AlbumModel);
-  final missingLocal = localAlbums.where((child) => !merged.any((mergedChild) => mergedChild.id == child.id));
+  final missingLocal = localAlbums.where((child) => !mergedIds.contains(child.id));
   merged.addAll(missingLocal);
 
   final deduplicated = {for (final child in merged) child.id: child}.values.toList();
@@ -206,23 +207,22 @@ class SyncSize extends _$SyncSize {
   int? build(SyncedItem arg, List<SyncedItem>? children) {
     final nestedChildren = children;
 
-    ref.watch(downloadTasksProvider(arg.id));
-    int size = 0;
-    if (arg.videoFile.existsSync()) {
+    // Only recompute total file size when download status transitions (e.g. complete/canceled),
+    // not on every high-frequency progress tick.
+    ref.watch(downloadTasksProvider(arg.id).select((s) => s.status));
+    int size = arg.fileSize ?? 0;
+    if (size == 0 && arg.videoFile.existsSync()) {
       size = arg.videoFile.lengthSync();
-    } else {
-      size = arg.fileSize ?? 0;
     }
 
     if (nestedChildren != null) {
       for (var element in nestedChildren) {
-        ref.watch(downloadTasksProvider(element.id));
-      }
-      for (var element in nestedChildren) {
-        if (element.videoFile.existsSync()) {
+        ref.watch(downloadTasksProvider(element.id).select((s) => s.status));
+        final childSize = element.fileSize ?? 0;
+        if (childSize > 0) {
+          size += childSize;
+        } else if (element.videoFile.existsSync()) {
           size += element.videoFile.lengthSync();
-        } else {
-          size += element.fileSize ?? 0;
         }
       }
     }

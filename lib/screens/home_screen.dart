@@ -96,9 +96,18 @@ enum HomeTabs {
   };
 }
 
+final Set<GlobalHotKeys> _allGlobalHotKeys = Set<GlobalHotKeys>.unmodifiable(GlobalHotKeys.values);
+
 @RoutePage()
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final HeroController _heroController = HeroController();
 
   Future<void> _showDashboardSwitcher(BuildContext context, WidgetRef ref) async {
     void switchDashboard(PageRouteInfo route) {
@@ -142,7 +151,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final canDownload = ref.watch(showSyncButtonProviderProvider);
     final isMusicDashboardMode = ref.watch(musicDashboardModeProvider);
     // Admin "popup" messages: on open (first load) and live (the plugin's websocket signal reloads the feed).
@@ -275,9 +284,9 @@ class HomeScreen extends ConsumerWidget {
     );
     return NotificationManagerInitializer(
       child: GlobalHotkeys(
-        enabledHotkeys: GlobalHotKeys.values.toSet(),
+        enabledHotkeys: _allGlobalHotKeys,
         child: HeroControllerScope(
-          controller: HeroController(),
+          controller: _heroController,
           child: AutoRouter(
             builder: (context, child) {
               return CustomKeyboardWrapper(

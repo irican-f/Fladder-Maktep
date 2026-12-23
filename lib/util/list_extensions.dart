@@ -36,10 +36,22 @@ extension ListExtensions<T> on List<T> {
   }
 
   bool containsAny(Iterable<T> entries) {
-    for (var value in entries) {
-      if (contains(value)) {
-        return true;
+    if (isEmpty) return false;
+    if (entries is Set<T>) {
+      for (var i = 0; i < length; i++) {
+        if (entries.contains(this[i])) return true;
       }
+      return false;
+    }
+    if (length > 16) {
+      final selfSet = toSet();
+      for (final value in entries) {
+        if (selfSet.contains(value)) return true;
+      }
+      return false;
+    }
+    for (final value in entries) {
+      if (contains(value)) return true;
     }
     return false;
   }

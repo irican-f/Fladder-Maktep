@@ -63,7 +63,7 @@ class SeriesModel extends ItemBaseModel with SeriesModelMappable {
   String detailedName(AppLocalizations l10n) => name;
 
   @override
-  ItemBaseModel get parentBaseModel => copyWith(id: id);
+  ItemBaseModel get parentBaseModel => this;
 
   @override
   Widget get detailScreenWidget => SeriesDetailScreen(item: this);

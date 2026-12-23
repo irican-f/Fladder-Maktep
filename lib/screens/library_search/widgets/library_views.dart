@@ -81,23 +81,24 @@ class LibraryViews extends ConsumerWidget {
 
   Widget _getWidget(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(librarySearchProvider(key!).select((value) => value.selectedPosters));
+    final selectedSet = selected.isEmpty ? const <ItemBaseModel>{} : selected.toSet();
     final posterSizeMultiplier = ref.watch(clientSettingsProvider.select((value) => value.posterSize));
     final libraryProvider = ref.read(librarySearchProvider(key!).notifier);
-    final posterSize =
-        MediaQuery.sizeOf(context).width /
-        (AdaptiveLayout.poster(context).gridRatio *
-            ref.watch(clientSettingsProvider.select((value) => value.posterSize)));
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final posterSize = screenWidth / (AdaptiveLayout.poster(context).gridRatio * posterSizeMultiplier);
     final decimal = posterSize - posterSize.toInt();
 
     final sortingOptions = ref.watch(librarySearchProvider(key!).select((value) => value.filters.sortingOption));
+    final firstFolder = ref.watch(
+      librarySearchProvider(key!).select((value) => value.folderOverwrite.included.firstOrNull),
+    );
+    final isBoxSet = firstFolder is BoxSetModel;
+    final isPlaylist = firstFolder is PlaylistModel;
 
     List<ItemAction> otherActions(ItemBaseModel item) {
+      if (!isBoxSet && !isPlaylist) return const [];
       return [
-        if (ref.watch(
-          librarySearchProvider(
-            key!,
-          ).select((value) => value.folderOverwrite.included.firstOrNull?.type is BoxSetModel),
-        )) ...{
+        if (isBoxSet) ...{
           ItemActionButton(
             label: Text(context.localized.removeFromCollection),
             icon: const Icon(IconsaxPlusLinear.archive_slash),
@@ -109,11 +110,7 @@ class LibraryViews extends ConsumerWidget {
             },
           ),
         },
-        if (ref.watch(
-          librarySearchProvider(
-            key!,
-          ).select((value) => value.folderOverwrite.included.firstOrNull?.type is PlaylistModel),
-        )) ...{
+        if (isPlaylist) ...{
           ItemActionButton(
             label: Text(context.localized.removeFromPlaylist),
             icon: const Icon(IconsaxPlusLinear.archive_minus),
@@ -134,7 +131,7 @@ class LibraryViews extends ConsumerWidget {
     switch (ref.watch(libraryViewTypeProvider)) {
       case LibraryViewTypes.grid:
         Widget createGrid(List<ItemBaseModel> items) {
-          final width = MediaQuery.of(context).size.width;
+          final width = screenWidth;
           final cellWidth = (width / posterSize).floorToDouble();
           final crossAxisCount = ((width / cellWidth).floor()).clamp(2, 10);
           return GridFocusTraveler(
@@ -161,7 +158,7 @@ class LibraryViews extends ConsumerWidget {
                 subTitle: item.subTitle(sortingOptions),
                 excludeActions: excludeActions,
                 otherActions: otherActions(item),
-                selected: selected.contains(item),
+                selected: selectedSet.contains(item),
                 onUserDataChanged: (id, newData) => libraryProvider.updateUserData(id, newData),
                 onItemRemoved: (oldItem) => libraryProvider.removeFromPosters([oldItem.id]),
                 onItemUpdated: (newItem) => libraryProvider.updateItem(newItem),
@@ -198,7 +195,7 @@ class LibraryViews extends ConsumerWidget {
                 autoFocus: index == 0,
                 child: PosterListItem(
                   poster: poster,
-                  selected: selected.contains(poster),
+                  selected: selectedSet.contains(poster),
                   excludeActions: excludeActions,
                   otherActions: otherActions(poster),
                   subTitle: poster.subTitle(sortingOptions),
@@ -252,7 +249,7 @@ class LibraryViews extends ConsumerWidget {
                         key: Key(item.id),
                         poster: item,
                         aspectRatio: item.primaryRatio ?? (books ? bookCoverRatio : null),
-                        selected: selected.contains(item),
+                        selected: selectedSet.contains(item),
                         inlineTitle: true,
                         subTitle: item.subTitle(sortingOptions),
                         excludeActions: excludeActions,
@@ -280,7 +277,7 @@ class LibraryViews extends ConsumerWidget {
                 poster: item,
                 key: Key(item.id),
                 aspectRatio: item.primaryRatio ?? (books ? bookCoverRatio : null),
-                selected: selected.contains(item),
+                selected: selectedSet.contains(item),
                 inlineTitle: true,
                 excludeActions: excludeActions,
                 otherActions: otherActions(item),
@@ -325,16 +322,22 @@ class LibraryViews extends ConsumerWidget {
   Map<String, List<ItemBaseModel>> groupItemsBy(BuildContext context, List<ItemBaseModel> list, GroupBy groupOption) {
     switch (groupOption) {
       case GroupBy.dateAdded:
+        final formatter = DateFormat.yMMMMd(context.localized.localeName);
+        final formattedDays = <int, String>{};
         return groupBy(
           items,
-          (poster) => DateFormat.yMMMMd(context.localized.localeName).format(
-            DateTime(poster.overview.dateAdded!.year, poster.overview.dateAdded!.month, poster.overview.dateAdded!.day),
-          ),
+          (poster) {
+            final d = poster.overview.dateAdded!;
+            final dayKey = (d.year << 9) | (d.month << 5) | d.day;
+            return formattedDays[dayKey] ??= formatter.format(DateTime(d.year, d.month, d.day));
+          },
         );
       case GroupBy.releaseDate:
-        return groupBy(list, (poster) => poster.overview.yearAired?.toString() ?? context.localized.unknown);
+        final unknown = context.localized.unknown;
+        return groupBy(list, (poster) => poster.overview.yearAired?.toString() ?? unknown);
       case GroupBy.rating:
-        return groupBy(list, (poster) => poster.overview.parentalRating ?? context.localized.noRating);
+        final noRating = context.localized.noRating;
+        return groupBy(list, (poster) => poster.overview.parentalRating ?? noRating);
       case GroupBy.tags:
         return groupByList(context, list, true);
       case GroupBy.genres:
@@ -391,23 +394,61 @@ Map<String, List<ItemBaseModel>> groupByList(BuildContext context, List<ItemBase
   List<String> groupLabels(ItemBaseModel item) =>
       tags ? item.overview.tags.whereNot(ChapterRanges.isRangeTag).toList() : item.overview.genres;
 
-  Map<String, int> tagsCount = {};
-  for (var item in items) {
-    for (var tag in groupLabels(item)) {
+  final Map<String, int> tagsCount = {};
+  for (var i = 0; i < items.length; i++) {
+    final list = groupLabels(items[i]);
+    for (var j = 0; j < list.length; j++) {
+      final tag = list[j];
       tagsCount[tag] = (tagsCount[tag] ?? 0) + 1;
     }
   }
 
-  List<String> sortedTags = tagsCount.keys.toList()..sort((a, b) => tagsCount[a]!.compareTo(tagsCount[b]!));
+  final List<String> sortedTags = tagsCount.keys.toList()
+    ..sort((a, b) => tagsCount[a]!.compareTo(tagsCount[b]!));
+  final Map<String, int> tagRank = {
+    for (var i = 0; i < sortedTags.length; i++) sortedTags[i]: i,
+  };
 
-  Map<String, List<ItemBaseModel>> groupedItems = {};
+  final Map<String, List<ItemBaseModel>> groupedItems = {};
+  String? noneLabel;
 
-  for (var item in items) {
-    List<String> itemTags = groupLabels(item);
-    itemTags.sort((a, b) => sortedTags.indexOf(a).compareTo(sortedTags.indexOf(b)));
-    String key = itemTags.take(2).join(', ');
-    key = key.isNotEmpty ? key : context.localized.none;
-    groupedItems[key] = [...(groupedItems[key] ?? []), item];
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
+    final itemTags = groupLabels(item);
+    final String key;
+    if (itemTags.isEmpty) {
+      key = noneLabel ??= context.localized.none;
+    } else if (itemTags.length == 1) {
+      key = itemTags[0];
+    } else {
+      var best1 = itemTags[0];
+      var rank1 = tagRank[best1] ?? 0x7fffffff;
+      var best2 = itemTags[1];
+      var rank2 = tagRank[best2] ?? 0x7fffffff;
+      if (rank2 < rank1) {
+        final tmpT = best1;
+        best1 = best2;
+        best2 = tmpT;
+        final tmpR = rank1;
+        rank1 = rank2;
+        rank2 = tmpR;
+      }
+      for (var j = 2; j < itemTags.length; j++) {
+        final t = itemTags[j];
+        final r = tagRank[t] ?? 0x7fffffff;
+        if (r < rank1) {
+          best2 = best1;
+          rank2 = rank1;
+          best1 = t;
+          rank1 = r;
+        } else if (r < rank2) {
+          best2 = t;
+          rank2 = r;
+        }
+      }
+      key = '$best1, $best2';
+    }
+    (groupedItems[key] ??= <ItemBaseModel>[]).add(item);
   }
 
   return groupedItems;

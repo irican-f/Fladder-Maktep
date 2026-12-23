@@ -137,6 +137,7 @@ abstract class SyncedItem with _$SyncedItem {
   }
 
   Future<bool> deleteDatFiles(Ref ref) async {
+    SyncedItem.invalidateItemModelCache(id);
     bool success = true;
     for (final entity in [
       videoFile,
@@ -165,26 +166,57 @@ abstract class SyncedItem with _$SyncedItem {
     return dirSize;
   }
 
+  static const int _maxCacheEntries = 1024;
+  static final Map<String, ItemBaseModel> _parsedModelCache = {};
+
+  static void invalidateItemModelCache(String id) {
+    _parsedModelCache.removeWhere((key, _) => key.startsWith('$id|'));
+  }
+
+  static void clearItemModelCache() {
+    _parsedModelCache.clear();
+  }
+
   ItemBaseModel? createItemModel(Ref ref) {
-    if (!dataFile.existsSync()) return null;
-    BaseItemDto itemDto = BaseItemDto.fromJson(jsonDecode(dataFile.readAsStringSync()));
-    if (overlayFile.existsSync()) {
-      final overlay = jsonDecode(overlayFile.readAsStringSync()) as Map<String, dynamic>;
-      itemDto = _applyOverlay(itemDto, overlay);
+    final itemPath = path;
+    if (itemPath == null || itemPath.isEmpty) return null;
+
+    final cacheKey = '$id|$itemPath';
+    var baseModel = _parsedModelCache[cacheKey];
+
+    if (baseModel == null) {
+      if (!dataFile.existsSync()) return null;
+      BaseItemDto itemDto = BaseItemDto.fromJson(jsonDecode(dataFile.readAsStringSync()));
+      if (overlayFile.existsSync()) {
+        final overlay = jsonDecode(overlayFile.readAsStringSync()) as Map<String, dynamic>;
+        itemDto = _applyOverlay(itemDto, overlay);
+      }
+      baseModel = ItemBaseModel.fromBaseDto(itemDto, ref);
+      if (_parsedModelCache.length >= _maxCacheEntries) {
+        _parsedModelCache.remove(_parsedModelCache.keys.first);
+      }
+      _parsedModelCache[cacheKey] = baseModel;
     }
-    final itemModel = ItemBaseModel.fromBaseDto(itemDto, ref);
-    if (itemModel is PhotoModel) {
+
+    if (baseModel is PhotoModel) {
       final hasLocalFile = videoFile.existsSync();
-      final ImagesData? fullImages = switch (itemModel.internalType) {
+      final ImagesData? fullImages = switch (baseModel.internalType) {
         FladderItemType.photo when hasLocalFile => (images ?? ImagesData()).copyWith(
           primary: () => (images?.primary ?? ImageData(key: id)).copyWith(path: videoFile.path),
         ),
         _ when hasLocalFile => images,
-        _ => itemModel.images,
+        _ => baseModel.images,
       };
-      return itemModel.copyWith(thumbnail: images ?? itemModel.thumbnail, images: fullImages, userData: userData);
+      return baseModel.copyWith(
+        thumbnail: images ?? baseModel.thumbnail,
+        images: fullImages,
+        userData: userData,
+      );
     }
-    return itemModel.copyWith(images: images, userData: userData);
+    return baseModel.copyWith(
+      images: images,
+      userData: userData,
+    );
   }
 }
 

@@ -185,8 +185,13 @@ class ItemBaseModel with ItemBaseModelMappable {
   ImageData? get tvPosterLarge => getPosters?.backDrop?.lastOrNull ?? images?.primary ?? getPosters?.primary;
   ImageData? get tvPosterSmall => getPosters?.primary ?? getPosters?.backDrop?.lastOrNull;
 
-  ImageData? get tvPosterLogo =>
-      getPosters?.logo ?? images?.logo ?? parentBaseModel.images?.logo ?? parentBaseModel.getPosters?.logo;
+  ImageData? get tvPosterLogo {
+    final direct = getPosters?.logo ?? images?.logo;
+    if (direct != null) return direct;
+    if (parentId == null || parentId == id) return null;
+    final parent = parentBaseModel;
+    return parent.images?.logo ?? parent.getPosters?.logo;
+  }
 
   bool get playAble => false;
 
@@ -390,7 +395,7 @@ enum FladderItemType {
     _ => 0.55,
   };
 
-  static Set<FladderItemType> get playable => {
+  static const Set<FladderItemType> playable = {
     FladderItemType.series,
     FladderItemType.episode,
     FladderItemType.season,
@@ -399,13 +404,13 @@ enum FladderItemType {
     FladderItemType.tvchannel,
   };
 
-  static Set<FladderItemType> get musicPlayable => {
+  static const Set<FladderItemType> musicPlayable = {
     FladderItemType.audio,
     FladderItemType.musicAlbum,
     FladderItemType.musicArtist,
   };
 
-  static Set<FladderItemType> get galleryItem => {FladderItemType.photo, FladderItemType.video};
+  static const Set<FladderItemType> galleryItem = {FladderItemType.photo, FladderItemType.video};
 
   String label(AppLocalizations l10n, {int count = 1}) => switch (this) {
     FladderItemType.baseType => l10n.mediaTypeBase,

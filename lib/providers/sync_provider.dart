@@ -88,11 +88,10 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   @override
   set state(SyncSettingsModel value) {
     super.state = value;
-    updateSyncStates();
   }
 
   Future<void> updateSyncStates() async {
-    final unSynced = (await _db.getAllItems.get()).where((item) => item.unSyncedData && item.userData != null).toList();
+    final unSynced = await _db.getUnsyncedItems.get();
     // Books on their own: compared with the server first, and neither waits for the other.
     unawaited(sendBookMarks(unSynced.where((item) => item.itemModel is BookModel).toList()));
     final lastState = unSynced.where((item) => item.itemModel is! BookModel).toList();
@@ -148,19 +147,16 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
     await cleanUpEmptyDatabaseEntries();
 
-    final queryStream = _db.getAllItems.watch().map(_rootSyncItems);
-    final initItems = _rootSyncItems(await _db.getAllItems.get());
+    final queryStream = _db.getParentItems.watch();
+    final initItems = await _db.getParentItems.get();
 
     state = state.copyWith(items: initItems);
+    unawaited(updateSyncStates());
 
     _subscription = queryStream.listen((items) {
       state = state.copyWith(items: items);
     });
     unawaited(lookAfterBooks());
-  }
-
-  List<SyncedItem> _rootSyncItems(List<SyncedItem> items) {
-    return items.where((item) => item.parentId == null).toList();
   }
 
   Future<void> cleanupTemporaryFiles() async {
@@ -239,18 +235,31 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   Directory get mainDirectory => Directory(path.joinAll([_savePath ?? "", subPath]));
 
+  String? _initializedSaveDirKey;
+  Directory? _cachedSaveDir;
+
   Directory? get saveDirectory {
     try {
       if (kIsWeb) return null;
-      final directory = _savePath != null
-          ? Directory(path.joinAll([_savePath ?? "", subPath, ref.read(userProvider)?.id ?? "UnknownUser"]))
-          : null;
-      directory?.createSync(recursive: true);
-      if (directory?.existsSync() == true) {
-        final noMedia = File(path.joinAll([directory?.path ?? "", ".nomedia"]));
-        noMedia.writeAsString('');
-        noMedia.createSync();
+      final basePath = _savePath;
+      if (basePath == null) return null;
+      final userId = ref.read(userProvider)?.id ?? "UnknownUser";
+      final dirKey = '$basePath|$userId';
+      if (_initializedSaveDirKey == dirKey && _cachedSaveDir != null) {
+        return _cachedSaveDir;
       }
+      final directory = Directory(path.joinAll([basePath, subPath, userId]));
+      if (!directory.existsSync()) {
+        directory.createSync(recursive: true);
+      }
+      if (directory.existsSync()) {
+        final noMedia = File(path.joinAll([directory.path, ".nomedia"]));
+        if (!noMedia.existsSync()) {
+          noMedia.createSync();
+        }
+      }
+      _initializedSaveDirKey = dirKey;
+      _cachedSaveDir = directory;
       return directory;
     } catch (e) {
       log('Error accessing save directory: ${e.toString()}');
@@ -273,14 +282,14 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     super.dispose();
   }
 
-  Future<void> refresh() async => state = state.copyWith(items: _rootSyncItems(await _db.getAllItems.get()));
+  Future<void> refresh() async => state = state.copyWith(items: await _db.getParentItems.get());
 
   Future<List<SyncedItem>> allItems() => _db.getAllItems.get();
 
   Stream<List<SyncedItem>> watchItems({String? parentId, List<String> ids = const []}) =>
       (parentId == null ? _db.getItems(ids) : _db.getChildren(parentId)).watch();
 
-  Future<List<SyncedItem>> itemsOf(Iterable<String> ids) => _db.getItems(ids.toList()).get();
+  Future<List<SyncedItem>> itemsOf(Iterable<String> ids) => _db.getItemsByIds(ids);
 
   /// Changes rows as they are at this moment, all in one write: after each one the app reads every synced item again.
   /// [change] returns the same row when there is nothing to change. A row deleted meanwhile stays deleted.
@@ -945,11 +954,17 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<void> cleanUpEmptyDatabaseEntries() async {
     try {
       if (kIsWeb) return;
-      if (!mainDirectory.existsSync()) return;
-      final entries = await _db.getAllItems.get();
-      final missingEntries = entries.where((entry) => !entry.directory.existsSync()).toList();
-      if (missingEntries.isEmpty) return;
-      await _db.deleteAllItems(missingEntries);
+      if (!await mainDirectory.exists()) return;
+      final entries = await _db.getAllItemPaths();
+      final missingIds = <String>[];
+      for (final entry in entries) {
+        final dirPath = entry.path;
+        if (dirPath == null || dirPath.isEmpty || !await Directory(dirPath).exists()) {
+          missingIds.add(entry.id);
+        }
+      }
+      if (missingIds.isEmpty) return;
+      await _db.deleteByIds(missingIds);
     } catch (e) {
       log('Error cleaning up empty database entries: ${e.toString()}');
     }

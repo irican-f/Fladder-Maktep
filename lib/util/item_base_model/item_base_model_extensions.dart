@@ -187,7 +187,8 @@ extension ItemBaseModelExtensions on ItemBaseModel {
         ref.read(userProvider.select((value) => value?.canDownload ?? false)) &&
         (isBookSeries || syncAble && (canDownload ?? false));
     final downloadUrl = ref.read(userProvider.notifier).createDownloadUrl(this);
-    final syncedItemFuture = ref.read(syncProvider.notifier).getSyncedItem(id);
+    final shouldCheckSync = !kIsWeb && downloadEnabled && !exclude.contains(ItemActions.download);
+    final syncedItemFuture = shouldCheckSync ? ref.read(syncProvider.notifier).getSyncedItem(id) : Future.value(null);
     // A series folder is known by its type, the only thing that tells it from any other folder.
     final isBook = this is BookModel || this is FolderModel && BookType.fromTags(overview.tags) != null;
     final hasSeerrData = overview.seerrUrl?.isNotEmpty == true;

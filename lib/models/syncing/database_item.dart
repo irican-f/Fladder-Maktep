@@ -55,7 +55,28 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 1;
 
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) async {
+          await m.createAll();
+          await _ensurePerfIndexes();
+        },
+        beforeOpen: (details) async {
+          await _ensurePerfIndexes();
+        },
+      );
+
+  Future<void> _ensurePerfIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_user_parent_sort ON database_items (user_id, parent_id, sort_name)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_user_unsynced ON database_items (user_id, un_synced_data)',
+    );
+  }
+
   Future<void> clearDatabase() async {
+    SyncedItem.clearItemModelCache();
     if (kIsWeb) return; // path_provider not fully supported on web
 
     final dbPath = await getApplicationSupportDirectory();
@@ -68,22 +89,30 @@ class AppDatabase extends _$AppDatabase {
 
   Future<List<SyncedItem>> getNestedChildrenRecursive(String rootId) async {
     final currentUserId = userId;
-    final allChildren = <SyncedItem>[];
-    var currentLevelIds = {rootId};
+    final rows = await customSelect(
+      '''
+      WITH RECURSIVE tree AS (
+        SELECT * FROM database_items
+        WHERE parent_id = ?1 AND user_id = ?2
+        UNION ALL
+        SELECT d.* FROM database_items d
+        INNER JOIN tree t ON d.parent_id = t.id
+        WHERE d.user_id = ?2
+      )
+      SELECT * FROM tree
+      ''',
+      variables: [
+        Variable.withString(rootId),
+        Variable.withString(currentUserId),
+      ],
+      readsFrom: {databaseItems},
+    ).get();
 
-    while (currentLevelIds.isNotEmpty) {
-      final nextLevel = await managers.databaseItems
-          .filter((f) => f.parentId.isIn(currentLevelIds) & f.userId.equals(currentUserId))
-          .get();
-
-      if (nextLevel.isEmpty) break;
-
-      final syncedItems = nextLevel.map(databaseConverter).toList();
-      allChildren.addAll(syncedItems);
-      currentLevelIds = syncedItems.map((e) => e.id).toSet();
-    }
-
-    return allChildren;
+    if (rows.isEmpty) return const [];
+    return List<SyncedItem>.generate(
+      rows.length,
+      (i) => databaseConverter(databaseItems.map(rows[i].data)),
+    );
   }
 
   Selectable<SyncedItem> getItem(String id) =>
@@ -92,9 +121,39 @@ class AppDatabase extends _$AppDatabase {
   Selectable<SyncedItem> getItems(List<String> ids) =>
       (select(databaseItems)..where((tbl) => tbl.id.isIn(ids) & tbl.userId.equals(userId))).map(databaseConverter);
 
-  Selectable<SyncedItem> getParent(String id) => (select(
-    databaseItems,
-  )..where((tbl) => tbl.parentId.equals(id) & tbl.userId.equals(userId))).map(databaseConverter);
+  Future<List<SyncedItem>> getItemsByIds(Iterable<String> ids) async {
+    final idList = ids.toList();
+    if (idList.isEmpty) return const [];
+    return getItems(idList).get();
+  }
+
+  Selectable<SyncedItem> get getUnsyncedItems => (select(databaseItems)
+        ..where((tbl) => tbl.userId.equals(userId) & tbl.unSyncedData.equals(true) & tbl.userData.isNotNull()))
+      .map(databaseConverter);
+
+  Future<List<({String id, String? path})>> getAllItemPaths() async {
+    final query = selectOnly(databaseItems)
+      ..addColumns([databaseItems.id, databaseItems.path])
+      ..where(databaseItems.userId.equals(userId));
+    final rows = await query.get();
+    return [
+      for (final row in rows) (id: row.read(databaseItems.id)!, path: row.read(databaseItems.path)),
+    ];
+  }
+
+  Future<void> deleteByIds(List<String> ids) async {
+    if (ids.isEmpty) return;
+    for (final id in ids) {
+      SyncedItem.invalidateItemModelCache(id);
+    }
+    await batch((batch) {
+      batch.deleteWhere(databaseItems, (tbl) => tbl.id.isIn(ids) & tbl.userId.equals(userId));
+    });
+  }
+
+  Selectable<SyncedItem> getParent(String id) =>
+      (select(databaseItems)..where((tbl) => tbl.parentId.equals(id) & tbl.userId.equals(userId)))
+          .map(databaseConverter);
 
   Selectable<SyncedItem> get getParentItems =>
       ((select(databaseItems)..where((tbl) => (tbl.parentId.isNull() & tbl.userId.equals(userId))))
@@ -111,15 +170,8 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
           .map(databaseConverter);
 
-  Future<int> insertItem(SyncedItem item) async {
-    final itemExists = await getItem(item.id).getSingleOrNull();
-    if (itemExists != null) {
-      return (update(
-        databaseItems,
-      )..where((tbl) => tbl.id.equals(item.id) & tbl.userId.equals(userId))).write(toDataBaseItem(item));
-    } else {
-      return into(databaseItems).insert(toDataBaseItem(item));
-    }
+  Future<int> insertItem(SyncedItem item) {
+    return into(databaseItems).insertOnConflictUpdate(toDataBaseItem(item));
   }
 
   Future<void> insertMultipleEntries(List<SyncedItem> items) async {
@@ -129,6 +181,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> deleteAllItems(List<SyncedItem> items) async {
+    for (final item in items) {
+      SyncedItem.invalidateItemModelCache(item.id);
+    }
     await batch((batch) {
       batch.deleteWhere(databaseItems, (tbl) => tbl.id.isIn(items.map((e) => e.id)) & tbl.userId.equals(userId));
     });
@@ -147,14 +202,35 @@ class AppDatabase extends _$AppDatabase {
       trickPlayModel: Value(item.fTrickPlayModel != null ? jsonEncode(item.fTrickPlayModel?.toJson()) : null),
       mediaSegments: Value(item.mediaSegments != null ? jsonEncode(item.mediaSegments?.toJson()) : null),
       images: Value(item.fImages != null ? jsonEncode(item.fImages?.toJson()) : null),
-      chapters: Value(jsonEncode(item.fChapters.map((e) => e.toJson()).toList())),
-      subtitles: Value(jsonEncode(item.subtitles.map((e) => e.toJson()).toList())),
+      chapters: Value(item.fChapters.isEmpty ? null : jsonEncode(item.fChapters.map((e) => e.toMap()).toList())),
+      subtitles: Value(item.subtitles.isEmpty ? null : jsonEncode(item.subtitles.map((e) => e.toJson()).toList())),
       userData: Value(item.userData != null ? jsonEncode(item.userData?.toJson()) : null),
       unSyncedData: Value(item.unSyncedData),
     );
   }
 
   SyncedItem databaseConverter(DatabaseItem dataItem) {
+    final rawChapters = dataItem.chapters;
+    final List<Chapter> parsedChapters;
+    if (rawChapters != null && rawChapters.isNotEmpty && rawChapters != '[]') {
+      final decoded = jsonDecode(rawChapters) as List;
+      parsedChapters = [
+        for (final e in decoded)
+          if (e is Map<String, dynamic>) Chapter.fromMap(e) else Chapter.fromJson(e as String),
+      ];
+    } else {
+      parsedChapters = const [];
+    }
+
+    final rawSubtitles = dataItem.subtitles;
+    final List<SubStreamModel> parsedSubtitles;
+    if (rawSubtitles != null && rawSubtitles.isNotEmpty && rawSubtitles != '[]') {
+      final decoded = jsonDecode(rawSubtitles) as List;
+      parsedSubtitles = [for (final e in decoded) SubStreamModel.fromJson(e)];
+    } else {
+      parsedSubtitles = const [];
+    }
+
     final syncedItem = SyncedItem(
       id: dataItem.id,
       userId: dataItem.userId,
@@ -171,12 +247,8 @@ class AppDatabase extends _$AppDatabase {
           ? MediaSegmentsModel.fromJson(jsonDecode(dataItem.mediaSegments!))
           : null,
       fImages: dataItem.images != null ? ImagesData.fromJson(jsonDecode(dataItem.images!)) : null,
-      fChapters: (dataItem.chapters != null && dataItem.chapters!.isNotEmpty)
-          ? (jsonDecode(dataItem.chapters!) as List).map((e) => Chapter.fromJson(e)).toList()
-          : [],
-      subtitles: (dataItem.subtitles != null && dataItem.subtitles!.isNotEmpty)
-          ? (jsonDecode(dataItem.subtitles!) as List).map((e) => SubStreamModel.fromJson(e)).toList()
-          : [],
+      fChapters: parsedChapters,
+      subtitles: parsedSubtitles,
       userData: dataItem.userData != null ? UserData.fromJson(jsonDecode(dataItem.userData!)) : null,
       unSyncedData: dataItem.unSyncedData,
     );

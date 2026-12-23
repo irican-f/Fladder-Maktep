@@ -40,7 +40,7 @@ final class SeerrApiProvider extends $NotifierProvider<SeerrApi, SeerrService> {
   }
 }
 
-String _$seerrApiHash() => r'fd7920b24b63244d788595ba8eef0eda0b40f6d6';
+String _$seerrApiHash() => r'a8b224079613f0c4f054c7047b60b51fd044244f';
 
 abstract class _$SeerrApi extends $Notifier<SeerrService> {
   SeerrService build();

@@ -605,10 +605,13 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                                     child: AnimatedOpacity(
                                       duration: const Duration(milliseconds: 250),
                                       opacity: visible || floatingAppBar ? 1 : 0,
-                                      child: _HeaderBackdrop(useBlurredBackground: useBlurredBackground),
+                                      child: RepaintBoundary(
+                                        child: _HeaderBackdrop(useBlurredBackground: useBlurredBackground),
+                                      ),
                                     ),
                                   ),
                                 ),
+                                // Stays when the header hides, and gives it its minimum height.
                                 Container(
                                   width: double.infinity,
                                   height: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 160 : 80,

@@ -412,7 +412,7 @@ final class SyncSizeProvider extends $NotifierProvider<SyncSize, int?> {
   }
 }
 
-String _$syncSizeHash() => r'a975c17b0918892ccf9ee36a3635d34d7398512f';
+String _$syncSizeHash() => r'd39864dccc54ede0d9b92deadf4fbbad717d1507';
 
 final class SyncSizeFamily extends $Family
     with

@@ -58,7 +58,7 @@ final class MovieDetailsProvider
   }
 }
 
-String _$movieDetailsHash() => r'b4dd14a7a806880812dd3bbf96e9ae6fbacfb856';
+String _$movieDetailsHash() => r'1e8ffc2ebaf94171512231688e66a65601bc2b13';
 
 final class MovieDetailsFamily extends $Family
     with

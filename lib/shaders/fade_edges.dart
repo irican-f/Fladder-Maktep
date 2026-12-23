@@ -97,6 +97,11 @@ class RenderFadeEdges extends RenderProxyBox {
     super.dispose();
   }
 
+  Size? _cachedShaderSize;
+  double? _cachedTop, _cachedBottom, _cachedLeft, _cachedRight;
+  Shader? _cachedOuterShader;
+  LinearGradient? _cachedInnerGradient;
+
   LinearGradient? _gradient(double start, double end, Alignment begin, Alignment finish) {
     if (start <= 0 && end <= 0) return null;
     return LinearGradient(
@@ -117,20 +122,40 @@ class RenderFadeEdges extends RenderProxyBox {
     );
   }
 
-  @override
-  void paint(PaintingContext context, Offset offset) {
+  void _ensureShaders() {
+    if (_cachedShaderSize == size &&
+        _cachedTop == _topFade &&
+        _cachedBottom == _bottomFade &&
+        _cachedLeft == _leftFade &&
+        _cachedRight == _rightFade) {
+      return;
+    }
+    _cachedShaderSize = size;
+    _cachedTop = _topFade;
+    _cachedBottom = _bottomFade;
+    _cachedLeft = _leftFade;
+    _cachedRight = _rightFade;
+
     final vertical = _gradient(_topFade, _bottomFade, Alignment.topCenter, Alignment.bottomCenter);
     final horizontal = _gradient(_leftFade, _rightFade, Alignment.centerLeft, Alignment.centerRight);
     final outer = vertical ?? horizontal;
-    if (outer == null) {
+    _cachedOuterShader = outer?.createShader(Offset.zero & size);
+    _cachedInnerGradient = vertical != null ? horizontal : null;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _ensureShaders();
+    final outerShader = _cachedOuterShader;
+    if (outerShader == null) {
       _maskLayer.layer = null;
       super.paint(context, offset);
       return;
     }
-    final inner = vertical != null ? horizontal : null;
+    final inner = _cachedInnerGradient;
 
     _maskLayer.layer = (_maskLayer.layer ?? ShaderMaskLayer())
-      ..shader = outer.createShader(Offset.zero & size)
+      ..shader = outerShader
       ..maskRect = offset & size
       ..blendMode = BlendMode.dstIn;
     context.pushLayer(_maskLayer.layer!, (context, offset) {

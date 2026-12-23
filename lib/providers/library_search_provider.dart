@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +35,7 @@ import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/books/series_folder.dart';
@@ -141,33 +143,40 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final activeFilter =
         defaultOrFavourite ?? userSorted(firstView?.collectionType.defaultFilters ?? const LibraryFilterModel());
 
-    if (firstView != null && state.views.isNotEmpty) {
-      await loadFilters(activeFilter);
-    }
-    if (!mounted) return;
-
     if (!wasInitialized) {
       wasInitialized = true;
       final baseFilter = userSorted(firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel());
-      state = state.copyWith(
-        filters: state.filters.loadModel(activeFilter, books: state.isBooksLibrary),
-        baseFilters: state.filters.loadModel(baseFilter, books: state.isBooksLibrary),
+      // The lists of the library come later: what a link selects (a genre, a type of book) is asked for right away, or
+      // the whole library would load first, then load again.
+      var initialFilters = state.filters.loadModel(activeFilter, books: state.isBooksLibrary);
+      initialFilters = initialFilters.copyWith(
+        genres: {...activeFilter.genres, ...initialFilters.genres},
+        studios: {...activeFilter.studios, ...initialFilters.studios},
+        tags: {...activeFilter.tags, ...initialFilters.tags},
+        years: {...activeFilter.years, ...initialFilters.years},
       );
-      if (state.isBooksLibrary && filters?.isDefault != true) {
-        // Opened from a genre, a type or a year: that is a filter, counted and cleared like the others.
-        final base = state.baseFilters;
-        state = state.copyWith(
-          baseFilters: base.copyWith(
-            genres: base.genres.setAll(false),
-            tags: base.tags.setAll(false),
-            studios: base.studios.setAll(false),
-            years: base.years.setAll(false),
-          ),
+      if (activeFilter.types.isEmpty && firstView != null && state.views.isNotEmpty) {
+        final enabledCollections = state.views.included.expand((e) => e.collectionType.itemKinds);
+        initialFilters = initialFilters.copyWith(
+          types: initialFilters.types.setAll(false).setKeys(enabledCollections, true),
         );
       }
+      state = state.copyWith(
+        filters: initialFilters,
+        baseFilters: state.filters.loadModel(baseFilter, books: state.isBooksLibrary),
+      );
     }
 
     _loadingFilters = state.filters;
+    // Start filter metadata non-blocking in parallel so first posters paint in 1 RTT without
+    // waiting on all 4 filter endpoints (filters2, studios, genres, years).
+    if (firstView != null && state.views.isNotEmpty) {
+      unawaited(
+        loadFilters(activeFilter).catchError((Object e, StackTrace st) {
+          log('Error loading library filters: $e', stackTrace: st);
+        }),
+      );
+    }
     await loadMore(init: true);
   }
 
@@ -314,18 +323,28 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<Map<ViewModel, bool>> loadViews(List<String>? viewModelId) async {
     try {
-      final response = await api.usersUserIdViewsGet(includeHidden: false);
-      final createdViews = response.body?.items?.map((e) => ViewModel.fromBodyDto(e, ref));
+      var cachedViews = ref.read(viewsProvider).views;
+      if (cachedViews.isEmpty && ref.read(viewsProvider).loading) {
+        await ref.read(viewsProvider.notifier).fetchViews();
+        cachedViews = ref.read(viewsProvider).views;
+      }
+      final Iterable<ViewModel>? createdViews;
+      if (cachedViews.isNotEmpty) {
+        createdViews = cachedViews;
+      } else {
+        final response = await api.usersUserIdViewsGet(includeHidden: false);
+        createdViews = response.body?.items?.map((e) => ViewModel.fromBodyDto(e, ref));
+      }
 
-      Map<ViewModel, bool> mappedModels = createdViews?.isNotEmpty ?? false
-          ? {for (var element in createdViews!) element: false}
+      final Map<ViewModel, bool> mappedModels = createdViews?.isNotEmpty ?? false
+          ? {for (final element in createdViews!) element: false}
           : {};
 
-      final selectedModels = mappedModels.keys.where((element) => viewModelId?.contains(element.id) ?? false).toList();
+      if (viewModelId == null || viewModelId.isEmpty) return mappedModels;
+      final selectedIds = viewModelId.toSet();
+      final selectedModels = mappedModels.keys.where((element) => selectedIds.contains(element.id)).toList();
 
-      final views = mappedModels.setKeys(selectedModels, true);
-
-      return views;
+      return mappedModels.setKeys(selectedModels, true);
     } catch (e) {
       log("Error loading views: $e");
       return {};
@@ -368,6 +387,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final studiosRaw = await studiosFuture;
     final genresRaw = await genresFuture;
     final yearsRaw = await yearsFuture;
+    if (!mounted) return;
 
     final studios = studiosRaw.expand((element) => element).toSet().toList();
     final genres = genresRaw.expand((element) => element).toSet().toList();
@@ -385,7 +405,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     tempState = tempState.copyWith(
       filters: tempFilters.copyWith(
-        searchQuery: filters.searchQuery,
+        searchQuery: tempFilters.searchQuery.isNotEmpty ? tempFilters.searchQuery : filters.searchQuery,
         types: filters.types.isEmpty
             ? tempFilters.types.setAll(false).setKeys(enabledCollections, true)
             : tempFilters.types.replaceMap(filters.types),
@@ -661,32 +681,60 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   LibrarySearchModel selectAll(bool select) => state = state.copyWith(selectedPosters: select ? state.posters : []);
 
-  Future<void> setSelectedAsFavorite(bool bool) async {
+  Future<void> setSelectedAsFavorite(bool value) async {
+    final posters = List<ItemBaseModel>.of(state.selectedPosters);
+    if (posters.isEmpty) return;
     final Map<String, UserData> updateInfo = {};
     final user = ref.read(userProvider.notifier);
-    for (var i = 0; i < state.selectedPosters.length; i++) {
-      final response = await user.setAsFavorite(bool, state.selectedPosters[i].id);
-      final userData = response?.bodyOrThrow;
-      if (userData != null) {
-        updateInfo.putIfAbsent(state.selectedPosters[i].id, () => userData);
+    const maxConcurrency = 6;
+    var nextIndex = 0;
+
+    Future<void> worker() async {
+      while (true) {
+        final idx = nextIndex++;
+        if (idx >= posters.length) return;
+        final id = posters[idx].id;
+        final response = await user.setAsFavorite(value, id);
+        final userData = response?.bodyOrThrow;
+        if (userData != null) {
+          updateInfo[id] = userData;
+        }
       }
     }
+
+    await Future.wait(
+      List.generate(posters.length < maxConcurrency ? posters.length : maxConcurrency, (_) => worker()),
+    );
     if (!mounted) return;
-    updateMultiUserData(updateInfo);
+    await updateMultiUserData(updateInfo);
   }
 
-  Future<void> setSelectedAsWatched(bool bool) async {
+  Future<void> setSelectedAsWatched(bool value) async {
+    final posters = List<ItemBaseModel>.of(state.selectedPosters);
+    if (posters.isEmpty) return;
     final Map<String, UserData> updateInfo = {};
     final user = ref.read(userProvider.notifier);
-    for (var i = 0; i < state.selectedPosters.length; i++) {
-      final response = await user.markAsPlayed(bool, state.selectedPosters[i].id);
-      final userData = response?.bodyOrThrow;
-      if (userData != null) {
-        updateInfo.putIfAbsent(state.selectedPosters[i].id, () => userData);
+    const maxConcurrency = 6;
+    var nextIndex = 0;
+
+    Future<void> worker() async {
+      while (true) {
+        final idx = nextIndex++;
+        if (idx >= posters.length) return;
+        final id = posters[idx].id;
+        final response = await user.markAsPlayed(value, id);
+        final userData = response?.bodyOrThrow;
+        if (userData != null) {
+          updateInfo[id] = userData;
+        }
       }
     }
+
+    await Future.wait(
+      List.generate(posters.length < maxConcurrency ? posters.length : maxConcurrency, (_) => worker()),
+    );
     if (!mounted) return;
-    updateMultiUserData(updateInfo);
+    await updateMultiUserData(updateInfo);
   }
 
   Future<Response> removeSelectedFromCollection() async {
@@ -734,8 +782,19 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   Future<void> updateMultiUserData(Map<String, UserData?> newData) async {
-    for (var element in newData.entries) {
-      updateUserData(element.key, element.value);
+    if (newData.isEmpty) return;
+    final posters = state.posters;
+    var changed = false;
+    final updated = List<ItemBaseModel>.generate(posters.length, (i) {
+      final item = posters[i];
+      if (!newData.containsKey(item.id)) return item;
+      final replacement = newData[item.id];
+      if (replacement == null) return item;
+      changed = true;
+      return item.copyWith(userData: replacement);
+    });
+    if (changed) {
+      state = state.copyWith(posters: updated);
     }
   }
 

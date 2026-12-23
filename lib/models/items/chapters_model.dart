@@ -26,7 +26,7 @@ class Chapter {
 
   ImageProvider get imageProvider {
     if (imageData != null) {
-      return Image.memory(imageData!).image;
+      return MemoryImage(imageData!);
     }
     if (imageUrl.startsWith("http")) {
       return CachedNetworkImageProvider(
@@ -35,20 +35,21 @@ class Chapter {
         imageUrl,
       );
     } else {
-      return Image.file(
-        key: Key(name + imageUrl),
-        File(imageUrl),
-      ).image;
+      return FileImage(File(imageUrl));
     }
   }
 
   static List<Chapter> chaptersFromInfo(String itemId, List<dto.ChapterInfo> chapters, Ref ref) {
-    return chapters
-        .mapIndexed((index, element) => Chapter(
-            name: element.name ?? "",
-            imageUrl: ref.read(imageUtilityProvider).getChapterUrl(itemId, index),
-            startPosition: Duration(milliseconds: (element.startPositionTicks ?? 0) ~/ 10000)))
-        .toList();
+    if (chapters.isEmpty) return const [];
+    final imageUtil = ref.read(imageUtilityProvider);
+    return List<Chapter>.generate(chapters.length, (index) {
+      final element = chapters[index];
+      return Chapter(
+        name: element.name ?? "",
+        imageUrl: imageUtil.getChapterUrl(itemId, index),
+        startPosition: Duration(milliseconds: (element.startPositionTicks ?? 0) ~/ 10000),
+      );
+    });
   }
 
   Chapter copyWith({

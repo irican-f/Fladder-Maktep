@@ -11,6 +11,7 @@ import 'package:json_annotation/json_annotation.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/models/items/images_models.dart';
+import 'package:fladder/providers/image_provider.dart';
 
 part 'item_shared_models.mapper.dart';
 
@@ -265,12 +266,32 @@ class Person {
   }
 
   static List<Person> peopleFromDto(List<dto.BaseItemPerson>? people, Ref ref) {
-    return people
-            ?.mapIndexed(
-              (index, person) => fromBasePerson(person, ref),
-            )
-            .toList() ??
-        [];
+    if (people == null || people.isEmpty) return const [];
+    final imageProvider = ref.read(imageUtilityProvider);
+    return List<Person>.generate(people.length, (index) {
+      final person = people[index];
+      final tag = person.primaryImageTag;
+      final hashes = person.imageBlurHashes;
+      final personId = person.id ?? "";
+      return Person(
+        id: personId,
+        name: person.name ?? "",
+        image: (tag != null && hashes != null)
+            ? ImageData(
+                path: imageProvider.getItemsImageUrl(
+                  personId,
+                  type: ImageType.primary,
+                  maxHeight: 500,
+                  maxWidth: 500,
+                ),
+                key: "${personId}_primary_$tag",
+                hash: hashes.primary?[tag] ?? '',
+              )
+            : null,
+        role: person.role ?? "",
+        type: person.type,
+      );
+    });
   }
 
   @override

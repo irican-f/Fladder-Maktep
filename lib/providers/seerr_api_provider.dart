@@ -1,6 +1,8 @@
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -28,7 +30,7 @@ class SeerrApi extends _$SeerrApi {
       interceptors: [
         SeerrRequest(ref),
         SeerrResponse(ref),
-        HttpLoggingInterceptor(level: Level.basic),
+        if (kDebugMode) HttpLoggingInterceptor(level: Level.basic),
       ],
     );
 
@@ -44,10 +46,16 @@ class SeerrApi extends _$SeerrApi {
   }
 }
 
+class _SeerrUriCache {
+  String? serverUrl;
+  Uri? baseUri;
+}
+
 class SeerrRequest implements Interceptor {
   SeerrRequest(this.ref);
 
   final Ref ref;
+  final _SeerrUriCache _cache = _SeerrUriCache();
 
   @override
   FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) async {
@@ -62,11 +70,18 @@ class SeerrRequest implements Interceptor {
     final cookie = creds?.sessionCookie.trim() ?? '';
 
     final authHeaders = _authHeaders(apiKey: apiKey, cookie: cookie);
-    final customHeaders = {
-      ...?creds?.customHeaders,
-    };
-    final headers = {...authHeaders, ...customHeaders};
-    final apiBaseUri = Uri.parse(serverUrl);
+    final customHeaders = creds?.customHeaders;
+    final headers = customHeaders != null && customHeaders.isNotEmpty
+        ? {...authHeaders, ...customHeaders}
+        : authHeaders;
+    final Uri apiBaseUri;
+    if (_cache.serverUrl == serverUrl && _cache.baseUri != null) {
+      apiBaseUri = _cache.baseUri!;
+    } else {
+      apiBaseUri = Uri.parse(serverUrl);
+      _cache.serverUrl = serverUrl;
+      _cache.baseUri = apiBaseUri;
+    }
 
     Uri resolvedRequestUri;
     try {

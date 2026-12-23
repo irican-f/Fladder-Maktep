@@ -20,19 +20,17 @@ class ChannelDetails extends _$ChannelDetails {
   bool updateShouldNotify(ChannelModel? previous, ChannelModel? next) => !identical(previous, next);
 
   Future<void> fetchDetails(String id) async {
-    final channelResponse = await api.usersUserIdItemsItemIdGet(itemId: id);
+    final (channelResponse, programsResponse) = await (
+      api.usersUserIdItemsItemIdGet(itemId: id),
+      api.liveTvChannelPrograms(
+        channelIds: [id],
+        minEndDate: DateTime.now(),
+      ),
+    ).wait;
     if (!ref.mounted) return;
     if (channelResponse.body == null || channelResponse.body is! ChannelModel) return;
     final channelModel = channelResponse.bodyOrThrow as ChannelModel;
-    state = channelModel;
-
-    final programsResponse = await api.liveTvChannelPrograms(
-      channelIds: [state?.id ?? id],
-      minEndDate: DateTime.now(),
-    );
-    if (!ref.mounted) return;
-
-    state = state?.copyChannelWith(
+    state = channelModel.copyChannelWith(
       programs: programsResponse.body?.items?.map((e) => ChannelProgram.fromBaseDto(e, ref)).toList() ?? [],
     );
   }

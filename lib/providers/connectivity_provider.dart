@@ -80,7 +80,18 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   Future<void> checkConnectivityThrottled() async {
     final lastProbe = _lastProbe;
     if (lastProbe != null && DateTime.now().difference(lastProbe) < const Duration(seconds: 30)) return;
-    return checkConnectivity(immediate: true);
+    // A request just succeeded; only re-probe in the background (without blocking other requests)
+    // when that can change something: back online after an outage, or a localUrl we aren't using yet.
+    _lastProbe = DateTime.now();
+    final user = ref.read(userProvider);
+    final hasLocalUrl = user?.credentials.localUrl?.isNotEmpty == true;
+    final onLocal = ref.read(localConnectionAvailableProvider);
+    if (state != ConnectionState.offline && (!hasLocalUrl || onLocal)) return;
+    final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    final hardwareState = _parseHardwareState(results);
+    if (hardwareState != ConnectionState.offline) {
+      _queueProbe(hardwareState, immediate: true, blocking: false);
+    }
   }
 
   Future<void> waitForProbe() async => _probeCompleter?.future;
@@ -99,10 +110,12 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     _queueProbe(hardwareState, immediate: immediate);
   }
 
-  void _queueProbe(ConnectionState candidateState, {bool immediate = false}) {
+  void _queueProbe(ConnectionState candidateState, {bool immediate = false, bool blocking = true}) {
     _debounceTimer?.cancel();
     final id = ++_probeId;
-    _probeCompleter ??= Completer<void>();
+    if (blocking) {
+      _probeCompleter ??= Completer<void>();
+    }
 
     if (immediate) {
       unawaited(_probeReachability(id, candidateState));
@@ -121,35 +134,56 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       if (user == null) return;
 
       final localUrl = user.credentials.localUrl;
-      if (localUrl != null && localUrl.isNotEmpty) {
-        final permission = await checkLocalNetworkPermission();
-        if (permission == LocalNetworkPermissionStatus.granted) {
-          final localConnection = await fetchSystemInfoDynamic(normalizeUrl(localUrl));
-
-          if (_probeId != id) return;
-
-          if (localConnection?.id == user.credentials.serverId) {
-            _updateState(candidateState, isLocal: true);
-            return;
-          }
-        }
-      }
-
-      if (_probeId != id) return;
-
       final remoteUrl = user.credentials.url;
-      if (remoteUrl.isNotEmpty) {
-        final checkServer = await fetchSystemInfoDynamic(normalizeUrl(remoteUrl));
+      final serverId = user.credentials.serverId;
 
-        if (_probeId != id) return;
+      final hasLocal = localUrl != null && localUrl.isNotEmpty;
+      final hasRemote = remoteUrl.isNotEmpty;
 
-        if (checkServer != null) {
-          _updateState(candidateState, isLocal: false);
-          return;
+      if (!hasLocal && !hasRemote) {
+        if (_probeId == id) {
+          _updateState(ConnectionState.offline, isLocal: false);
         }
+        return;
       }
 
-      if (_probeId == id) {
+      // Probe local and remote in parallel and unblock waiters as soon as EITHER succeeds:
+      // - If local responds first with matching serverId -> switch to local & unblock immediately.
+      // - If remote responds first (e.g. away from home while LAN blackholes for 2s) ->
+      //   switch to remote & unblock immediately, while still letting local upgrade if it replies later.
+      final localFuture = hasLocal
+          ? checkLocalNetworkPermission().then((permission) {
+              if (permission != LocalNetworkPermissionStatus.granted) return null;
+              return fetchSystemInfoDynamic(normalizeUrl(localUrl));
+            })
+          : Future<PublicSystemInfo?>.value(null);
+
+      final remoteFuture = hasRemote
+          ? fetchSystemInfoDynamic(normalizeUrl(remoteUrl))
+          : Future<PublicSystemInfo?>.value(null);
+
+      var resolvedOnline = false;
+
+      final localDone = localFuture.then((localConnection) {
+        if (_probeId != id) return;
+        if (localConnection?.id == serverId) {
+          resolvedOnline = true;
+          _updateState(candidateState, isLocal: true);
+          _resolveProbe();
+        }
+      });
+
+      final remoteDone = remoteFuture.then((remoteConnection) {
+        if (_probeId != id) return;
+        if (remoteConnection != null && !resolvedOnline) {
+          resolvedOnline = true;
+          _updateState(candidateState, isLocal: false);
+          _resolveProbe();
+        }
+      });
+
+      await Future.wait([localDone, remoteDone]);
+      if (_probeId == id && !resolvedOnline) {
         _updateState(ConnectionState.offline, isLocal: false);
       }
     } finally {
@@ -180,13 +214,15 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   }
 }
 
+final http.Client _probeHttpClient = http.Client();
+
 Future<PublicSystemInfo?> fetchSystemInfoDynamic(String baseUrl) async {
   if (baseUrl.isEmpty) return null;
   try {
     final uri = buildServerUriFromBase(baseUrl, pathSegments: const ['System', 'Info', 'Public']);
     if (uri == null) return null;
 
-    final response = await http.get(uri).timeout(const Duration(seconds: 2));
+    final response = await _probeHttpClient.get(uri).timeout(const Duration(seconds: 2));
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return PublicSystemInfo.fromJson(jsonDecode(response.body));

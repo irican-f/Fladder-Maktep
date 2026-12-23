@@ -80,12 +80,12 @@ class TopNavigationBar extends ConsumerWidget {
                     },
                   ),
                 },
-                child: AdaptiveLayoutBuilder(
-                  adaptiveLayout: adaptiveLayout.copyWith(
+                child: AdaptiveLayout(
+                  data: adaptiveLayout.copyWith(
                     statusBarHeight: adaptiveLayout.statusBarHeight + barHeight,
                     topBarHeight: adaptiveLayout.statusBarHeight + barHeight,
                   ),
-                  child: (context) => child,
+                  child: child,
                 ),
               ),
             ),

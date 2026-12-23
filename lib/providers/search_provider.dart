@@ -18,8 +18,11 @@ class SearchNotifier extends StateNotifier<SearchModel> {
 
   late final JellyService api = ref.read(jellyApiProvider);
 
+  int _requestGeneration = 0;
+
   Future<Response?> searchQuery() async {
     if (state.searchQuery.isEmpty) return null;
+    final generation = ++_requestGeneration;
     state = state.copyWith(loading: true);
     final response = await api.itemsGet(
       recursive: true,
@@ -30,11 +33,13 @@ class SearchNotifier extends StateNotifier<SearchModel> {
       ],
     );
 
+    if (!mounted || generation != _requestGeneration) return response;
+
     state = state.copyWith(
       resultCount: response.body?.totalRecordCount ?? 0,
       results: (response.body?.items)?.groupedItems,
+      loading: false,
     );
-    state = state.copyWith(loading: false);
     return response;
   }
 

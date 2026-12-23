@@ -10,13 +10,15 @@ class SvgUtils {
 
   static Future<void> preCacheSVGs() async {
     try {
-      for (final path in allSvgs) {
-        final loadSvg = SvgAssetLoader(path);
-        await svg.cache.putIfAbsent(
-          loadSvg.cacheKey(null),
-          () => loadSvg.loadBytes(null),
-        );
-      }
+      await Future.wait(
+        allSvgs.map((path) {
+          final loadSvg = SvgAssetLoader(path);
+          return svg.cache.putIfAbsent(
+            loadSvg.cacheKey(null),
+            () => loadSvg.loadBytes(null),
+          );
+        }),
+      );
     } catch (e) {
       print(e);
     }

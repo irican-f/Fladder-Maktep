@@ -82,7 +82,7 @@ final class UserProvider extends $NotifierProvider<User, AccountModel?> {
   }
 }
 
-String _$userHash() => r'e6d45440d9f10e1c2d0c21f7606439739b86c3d2';
+String _$userHash() => r'238941d42027da55e91631f84b47baa759f7942f';
 
 abstract class _$User extends $Notifier<AccountModel?> {
   AccountModel? build();

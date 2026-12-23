@@ -63,7 +63,7 @@ final class SeerrDetailsProvider
   }
 }
 
-String _$seerrDetailsHash() => r'155d620fed5592fd86d9f9b8158ff3afb678b322';
+String _$seerrDetailsHash() => r'e797e93507b32835e38205a5e746b3b169c33f6f';
 
 final class SeerrDetailsFamily extends $Family
     with

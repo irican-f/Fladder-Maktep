@@ -116,17 +116,27 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
   }
 
   void determineShow(MediaPlaybackModel model) {
-    final playerState = ref.watch(mediaPlaybackProvider.select((value) => value.state));
+    final playerState = model.state;
     if (playerState != VideoPlayerState.fullScreen) {
-      showOverwrite = false;
-      show = false;
+      if (show || showOverwrite) {
+        timerController.cancel();
+        setState(() {
+          showOverwrite = false;
+          show = false;
+        });
+      }
       return;
     }
 
     final nextType = ref.read(videoPlayerSettingsProvider.select((value) => value.nextVideoType));
     if (nextType == AutoNextType.off || model.duration < const Duration(seconds: 40)) {
-      showOverwrite = false;
-      show = false;
+      if (show || showOverwrite) {
+        timerController.cancel();
+        setState(() {
+          showOverwrite = false;
+          show = false;
+        });
+      }
       return;
     }
 
@@ -151,11 +161,13 @@ class _VideoPlayerNextWrapperState extends ConsumerState<VideoPlayerNextWrapper>
         return;
       }
     }
-    setState(() {
-      show = false;
-      showOverwrite = false;
+    if (show || showOverwrite) {
       timerController.cancel();
-    });
+      setState(() {
+        show = false;
+        showOverwrite = false;
+      });
+    }
   }
 
   void hideNextUp() {

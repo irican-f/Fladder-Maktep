@@ -47,13 +47,16 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
 
   Future<Response?> fetchDetails(ItemBaseModel item) async {
     try {
-      final seriesResponse = await api.usersUserIdItemsItemIdGet(itemId: item.parentBaseModel.id);
-      if (seriesResponse.body == null) return null;
-      final episodes = await api.showsSeriesIdEpisodesGet(seriesId: item.parentBaseModel.id);
+      final seriesId = item.parentId ?? item.parentBaseModel.id;
+      final (seriesResponse, episodes, episodeResponse) = await (
+        api.usersUserIdItemsItemIdGet(itemId: seriesId),
+        api.showsSeriesIdEpisodesGet(seriesId: seriesId),
+        api.usersUserIdItemsItemIdGet(itemId: item.id),
+      ).wait;
 
-      if (episodes.body == null) return null;
+      if (!mounted || seriesResponse.body == null || episodes.body == null) return null;
 
-      final episode = (await api.usersUserIdItemsItemIdGet(itemId: item.id)).bodyOrThrow as EpisodeModel;
+      final episode = episodeResponse.bodyOrThrow as EpisodeModel;
 
       state = state.copyWith(
         series: seriesResponse.bodyOrThrow as SeriesModel,
@@ -63,7 +66,9 @@ class EpisodeDetailsProvider extends StateNotifier<EpisodeDetailModel> {
 
       return seriesResponse;
     } catch (e) {
-      await _tryToCreateOfflineState(item);
+      if (mounted) {
+        await _tryToCreateOfflineState(item);
+      }
       return null;
     }
   }

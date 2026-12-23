@@ -53,7 +53,7 @@ final class TrackPreferencesProvider
   }
 }
 
-String _$trackPreferencesHash() => r'3582515b5a4ef436fd02d3f461ebeb4d66db3ba8';
+String _$trackPreferencesHash() => r'6b4c01c415455a6417e8bb4f94d3b87fd771c3a8';
 
 /// True once the user manually picked a subtitle track for the currently
 /// playing item; smart re-evaluation must not override a manual choice.

@@ -21,6 +21,10 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
   ColorScheme? _light;
   ColorScheme? _dark;
 
+  Object? _cachedThemeKey;
+  ThemeData? _cachedLightTheme;
+  ThemeData? _cachedDarkTheme;
+
   @override
   void initState() {
     super.initState();
@@ -63,9 +67,12 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
     try {
       final accentColor = await DynamicColorPlugin.getAccentColor();
       if (accentColor != null && mounted) {
+        final light = ColorScheme.fromSeed(seedColor: accentColor, brightness: Brightness.light);
+        final dark = ColorScheme.fromSeed(seedColor: accentColor, brightness: Brightness.dark);
+        if (light == _light && dark == _dark) return;
         setState(() {
-          _light = ColorScheme.fromSeed(seedColor: accentColor, brightness: Brightness.light);
-          _dark = ColorScheme.fromSeed(seedColor: accentColor, brightness: Brightness.dark);
+          _light = light;
+          _dark = dark;
         });
         return;
       }
@@ -80,23 +87,27 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
     final themeColor = ref.watch(clientSettingsProvider.select((value) => value.themeColor));
     final schemeVariant = ref.watch(clientSettingsProvider.select((value) => value.schemeVariant));
 
-    final fallbackLight = FladderTheme.defaultScheme(Brightness.light);
-    final fallbackDark = FladderTheme.defaultScheme(Brightness.dark);
+    final themeKey = (_light, _dark, themeColor, schemeVariant, isLinux);
+    if (_cachedThemeKey != themeKey || _cachedLightTheme == null || _cachedDarkTheme == null) {
+      final baseLightTheme = themeColor == null
+          ? FladderTheme.theme(_light ?? FladderTheme.defaultScheme(Brightness.light), schemeVariant)
+          : FladderTheme.theme(themeColor.schemeLight, schemeVariant);
 
-    final baseLightTheme = themeColor == null
-        ? FladderTheme.theme(_light ?? fallbackLight, schemeVariant)
-        : FladderTheme.theme(themeColor.schemeLight, schemeVariant);
+      final baseDarkTheme = themeColor == null
+          ? FladderTheme.theme(_dark ?? FladderTheme.defaultScheme(Brightness.dark), schemeVariant)
+          : FladderTheme.theme(themeColor.schemeDark, schemeVariant);
 
-    final baseDarkTheme = themeColor == null
-        ? FladderTheme.theme(_dark ?? fallbackDark, schemeVariant)
-        : FladderTheme.theme(themeColor.schemeDark, schemeVariant);
+      _cachedLightTheme = isLinux
+          ? baseLightTheme
+          : FladderTheme.applyChineseFontToTheme(lightTheme: baseLightTheme, darkTheme: baseDarkTheme);
 
-    // Apply fonts
-    final lightTheme = isLinux
-        ? baseLightTheme
-        : FladderTheme.applyChineseFontToTheme(lightTheme: baseLightTheme, darkTheme: baseDarkTheme);
+      _cachedDarkTheme =
+          isLinux ? baseDarkTheme : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme);
+      _cachedThemeKey = themeKey;
+    }
 
-    final darkTheme = isLinux ? baseDarkTheme : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme);
+    final lightTheme = _cachedLightTheme!;
+    final darkTheme = _cachedDarkTheme!;
 
     return ThemesData(
       light: lightTheme,

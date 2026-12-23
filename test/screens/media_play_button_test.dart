@@ -25,27 +25,28 @@ void main() {
         ),
       ),
     );
-    double ringOpacity() => tester
-        .widget<AnimatedOpacity>(
-          find
-              .ancestor(
-                of: find.byWidgetPredicate(
-                  (widget) =>
-                      widget is DecoratedBox &&
-                      widget.decoration is BoxDecoration &&
-                      (widget.decoration as BoxDecoration).border?.top.color == ThemeData.dark().colorScheme.onSurface,
-                ),
-                matching: find.byType(AnimatedOpacity),
-              )
-              .first,
-        )
-        .opacity;
+    final ring = find.byWidgetPredicate(
+      (widget) =>
+          widget is DecoratedBox &&
+          widget.decoration is BoxDecoration &&
+          (widget.decoration as BoxDecoration).border?.top.color == ThemeData.dark().colorScheme.onSurface,
+    );
+    // Built at the first focus only.
+    double ringOpacity() => ring.evaluate().isEmpty
+        ? 0
+        : tester
+              .widget<FadeTransition>(find.ancestor(of: ring, matching: find.byType(FadeTransition)).first)
+              .opacity
+              .value;
     await pump(focused: false);
     await tester.pumpAndSettle();
     expect(ringOpacity(), 0);
     await pump(focused: true);
     await tester.pumpAndSettle();
     expect(ringOpacity(), 1);
+    await pump(focused: false);
+    await tester.pumpAndSettle();
+    expect(ringOpacity(), 0);
   });
 
   testWidgets("a book's label shows its page with a large font", (tester) async {

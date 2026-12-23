@@ -39,10 +39,10 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/util/home_rows.dart';
-import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:fladder/widgets/shared/keep_alive.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
@@ -59,8 +59,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   late final AppLifecycleListener _lifecycleListener;
   bool _visible = true;
   final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey = GlobalKey<RefreshIndicatorState>();
-
-  final textController = TextEditingController();
 
   final selectedPoster = ValueNotifier<ItemBaseModel?>(null);
 
@@ -109,6 +107,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void dispose() {
     _refreshTimer.cancel();
     _lifecycleListener.dispose();
+    selectedPoster.dispose();
     super.dispose();
   }
 
@@ -321,13 +320,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       body: PullToRefresh(
         refreshKey: _refreshIndicatorKey,
         contextRefresh: false,
-        displacement: 80 + MediaQuery.of(context).viewPadding.top,
+        displacement: 80 + MediaQuery.viewPaddingOf(context).top,
         onRefresh: () async => await _refreshHome(),
         child: (context) => PinchPosterZoom(
           scaleDifference: (difference) => ref.read(clientSettingsProvider.notifier).addPosterSize(difference),
           child: CustomScrollView(
             controller: AdaptiveLayout.scrollOf(context, HomeTabs.dashboard),
             physics: const AlwaysScrollableScrollPhysics(),
+            // A remote moves focus only to rows that exist: keep the next ones ready for a held-down key.
+            scrollCacheExtent: dPad ? const ScrollCacheExtent.viewport(1.5) : null,
             slivers: [
               if (bannerType != HomeBanner.detailedBanner) const DefaultSliverTopBadding(),
               if (viewSize == ViewSize.phone) NestedSliverAppBar(route: LibrarySearchRoute(), parent: context),
@@ -372,14 +373,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         ),
                     ],
                   ),
-              ...rows
-                  .mapIndexed(
-                    (index, child) => SliverToBoxAdapter(
-                      child: FocusProvider(autoFocus: !showsBanner && index == 0, child: child),
+              if (rows.isNotEmpty)
+                SliverList.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) => KeepAliveChild(
+                    Padding(
+                      padding: EdgeInsets.only(bottom: index < rows.length - 1 ? 16 : 0),
+                      child: FocusProvider(autoFocus: !showsBanner && index == 0, child: rows[index]),
                     ),
-                  )
-                  .toList()
-                  .addInBetween(const SliverToBoxAdapter(child: SizedBox(height: 16))),
+                  ),
+                ),
               const DefaultSliverBottomPadding(),
             ],
           ),

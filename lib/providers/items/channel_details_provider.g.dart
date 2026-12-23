@@ -58,7 +58,7 @@ final class ChannelDetailsProvider
   }
 }
 
-String _$channelDetailsHash() => r'bb08d511784d994b95884b75d780ed71fb778e93';
+String _$channelDetailsHash() => r'3ee6197797cd66214fce3fd950e92a36d9988d86';
 
 final class ChannelDetailsFamily extends $Family
     with

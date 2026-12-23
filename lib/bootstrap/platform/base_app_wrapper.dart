@@ -18,6 +18,7 @@ import 'package:fladder/providers/deep_link_provider.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
@@ -30,13 +31,22 @@ import 'package:fladder/services/notification_service.dart';
 import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/wrappers/players/native_player.dart';
 
-typedef PlatformAppBuilder = Widget Function(
-  BuildContext context,
-  AutoRouter autoRouter,
-);
+typedef PlatformAppBuilder = Widget Function(BuildContext context, AutoRouter autoRouter);
 
-const _defaultImageCacheBytes = 100 << 20;
+const _defaultImageCacheBytes = 150 << 20;
+const _desktopImageCacheBytes = 256 << 20;
 const _lowResourceImageCacheBytes = 48 << 20;
+
+int _resolvedImageCacheBytes(bool lowResourceMode) {
+  if (lowResourceMode) return _lowResourceImageCacheBytes;
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS)) {
+    return _desktopImageCacheBytes;
+  }
+  return _defaultImageCacheBytes;
+}
 
 abstract class BaseAppWrapper extends ConsumerStatefulWidget {
   const BaseAppWrapper({super.key, required this.builder});
@@ -71,23 +81,19 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     WidgetsBinding.instance.addObserver(this);
     _deepLinks.attach(autoRouter, ref);
     _initializeAppLinks();
-    ref.listenManual(
-      lowResourceModeProvider,
-      (_, lowResourceMode) => PaintingBinding.instance.imageCache.maximumSizeBytes =
-          lowResourceMode ? _lowResourceImageCacheBytes : _defaultImageCacheBytes,
-      fireImmediately: true,
-    );
+    ref.listenManual(lowResourceModeProvider, (_, lowResourceMode) {
+      final cache = PaintingBinding.instance.imageCache;
+      cache.maximumSizeBytes = _resolvedImageCacheBytes(lowResourceMode);
+      if (lowResourceMode) {
+        cache.maximumSize = 250;
+      }
+    }, fireImmediately: true);
     // The user is only known a little after the start.
-    ref.listenManual(
-      userProvider.select((user) => user?.id),
-      (_, _) => _sendKeptBookPositions(),
-    );
+    ref.listenManual(userProvider.select((user) => user?.id), (_, _) => _sendKeptBookPositions());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(sharedUtilityProvider).loadSettings();
-      await FladderConfig.loadBundledConfig();
-      await platformInit();
-      _platformReady = true;
-      await _initializeNotifications();
+      await FladderConfig.loadBundledConfig(sharedPreferences: ref.read(sharedPreferencesProvider));
+      await Future.wait([platformInit().then((_) => _platformReady = true), _initializeNotifications()]);
     });
   }
 
@@ -105,13 +111,10 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
   void _initializeAppLinks() {
     if (!enableAppLinks) return;
     try {
-      _appLinkSub = AppLinks().uriLinkStream.listen(
-        (uri) {
-          if (_platformReady) onAppLinkReceived();
-          _deepLinks.handle(uri);
-        },
-        onError: (Object e) => log('App link error: $e'),
-      );
+      _appLinkSub = AppLinks().uriLinkStream.listen((uri) {
+        if (_platformReady) onAppLinkReceived();
+        _deepLinks.handle(uri);
+      }, onError: (Object e) => log('App link error: $e'));
       final launchLink = ref.read(argumentsStateProvider).launchLink;
       if (!kIsWeb && Platform.isLinux && launchLink != null) {
         _deepLinks.handleLink(launchLink);
@@ -149,7 +152,8 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final ignoreLifeCycle = ref.read(lockScreenActiveProvider) ||
+    final ignoreLifeCycle =
+        ref.read(lockScreenActiveProvider) ||
         ref.read(userProvider) == null ||
         ref.read(videoPlayerProvider).lastState?.playing == true ||
         nativeActivityStarted;
@@ -164,6 +168,8 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
       case AppLifecycleState.resumed:
         ref.read(connectivityStatusProvider.notifier).checkConnectivity();
         _sendKeptBookPositions();
+        // What a server in trouble refused while the network was there: nothing else asks again.
+        unawaited(ref.read(syncProvider.notifier).updateSyncStates());
         if (_hidden) {
           _enableTimeOut();
           _hidden = false;
@@ -206,9 +212,6 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     // Open the socket for the whole session, not just while a screen listens; `listen` so events don't
     // rebuild the app.
     ref.listen(jellyfinWebSocketProvider, (_, _) {});
-    return widget.builder(
-      context,
-      autoRouter,
-    );
+    return widget.builder(context, autoRouter);
   }
 }

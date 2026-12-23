@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:chopper/chopper.dart';
@@ -36,10 +37,47 @@ class MovieDetails extends _$MovieDetails {
       if (item is MovieModel) {
         state = state ?? item;
       }
-      MovieModel? newState;
-      final response = await api.usersUserIdItemsItemIdGet(itemId: item.id);
+
+      // Fetch item metadata, special features, related titles — and Seerr calls when tmdbId is already known —
+      // all concurrently at T=0 (1 RTT total instead of 2).
+      final specialFeaturesFuture = api.itemsItemIdSpecialFeaturesGet(itemId: item.id).then(
+        (res) => res.body ?? <BaseItemDto>[],
+        onError: (Object e, StackTrace s) {
+          log(
+            "Failed to get special features for movie id ${item.id} due to $e",
+            level: logging.Level.WARNING.value,
+            error: e,
+            stackTrace: s,
+          );
+          return <BaseItemDto>[];
+        },
+      );
+      final relatedFuture = ref.read(relatedUtilityProvider).relatedContent(item.id);
+      final itemFuture = api.usersUserIdItemsItemIdGet(itemId: item.id);
+
+      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
+      final seerrConfigured = seerrCreds?.isConfigured == true;
+      final earlyTmdbId = seerrConfigured ? item.tmdbId : null;
+      final seerrApi = seerrConfigured ? ref.read(seerrApiProvider) : null;
+
+      Future<List<SeerrDashboardPosterModel>>? earlySeerrRelated;
+      Future<List<SeerrDashboardPosterModel>>? earlySeerrRecommended;
+      Future<SeerrDashboardPosterModel?>? earlySeerrPoster;
+      if (seerrApi != null && earlyTmdbId != null) {
+        earlySeerrRelated = seerrApi.discoverRelatedMovies(tmdbId: earlyTmdbId);
+        earlySeerrRecommended = seerrApi.discoverRecommendedMovies(tmdbId: earlyTmdbId);
+        earlySeerrPoster = seerrApi.fetchDashboardPosterFromIds(tmdbId: earlyTmdbId, mediaType: SeerrMediaType.movie);
+      }
+
+      // One failing before it is awaited must not surface as an uncaught error; awaiting it below still throws.
+      specialFeaturesFuture.ignore();
+      relatedFuture.ignore();
+      earlySeerrRelated?.ignore();
+      earlySeerrRecommended?.ignore();
+      earlySeerrPoster?.ignore();
+      final response = await itemFuture;
       if (!ref.mounted || response.body == null) return null;
-      newState = (response.bodyOrThrow as MovieModel).copyWith(
+      final newState = (response.bodyOrThrow as MovieModel).copyWith(
         related: state?.related ?? const [],
         seerrRelated: state?.seerrRelated ?? const [],
         seerrRecommended: state?.seerrRecommended ?? const [],
@@ -47,47 +85,42 @@ class MovieDetails extends _$MovieDetails {
 
       state = newState;
 
-      List<BaseItemDto> specialFeatures;
-      try {
-        specialFeatures = (await api.itemsItemIdSpecialFeaturesGet(itemId: item.id)).body ?? [];
-      } on Exception catch (e, s) {
-        specialFeatures = [];
-        log(
-          "Failed to get special features for movie id ${item.id} due to $e",
-          level: logging.Level.WARNING.value,
-          error: e,
-          stackTrace: s,
-        );
-      }
+      final tmdbId = seerrConfigured ? newState.tmdbId : null;
+      final reuseEarlySeerr = tmdbId != null && tmdbId == earlyTmdbId && earlySeerrRelated != null;
 
-      final related = await ref.read(relatedUtilityProvider).relatedContent(item.id);
+      final (specialFeatures, related, seerrRelated, seerrRecommended, seerrPoster) = await (
+        specialFeaturesFuture,
+        relatedFuture,
+        reuseEarlySeerr
+            ? earlySeerrRelated
+            : (seerrApi != null && tmdbId != null
+                  ? seerrApi.discoverRelatedMovies(tmdbId: tmdbId)
+                  : Future<List<SeerrDashboardPosterModel>>.value(const [])),
+        reuseEarlySeerr
+            ? earlySeerrRecommended!
+            : (seerrApi != null && tmdbId != null
+                  ? seerrApi.discoverRecommendedMovies(tmdbId: tmdbId)
+                  : Future<List<SeerrDashboardPosterModel>>.value(const [])),
+        reuseEarlySeerr
+            ? earlySeerrPoster!
+            : (seerrApi != null && tmdbId != null
+                  ? seerrApi.fetchDashboardPosterFromIds(tmdbId: tmdbId, mediaType: SeerrMediaType.movie)
+                  : Future<SeerrDashboardPosterModel?>.value(null)),
+      ).wait;
+
+      if (!ref.mounted) return null;
+
       final List<SpecialFeatureModel> specialFeatureModel = SpecialFeatureModel.specialFeaturesFromDto(
         specialFeatures,
         ref,
       ).toList();
 
-      List<SeerrDashboardPosterModel> seerrRelated = const [];
-      List<SeerrDashboardPosterModel> seerrRecommended = const [];
-
       String? seerrUrl;
-
-      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
-      if (seerrCreds?.isConfigured == true) {
-        final tmdbId = newState.tmdbId;
-        if (tmdbId != null) {
-          final seerr = ref.read(seerrApiProvider);
-          seerrRelated = await seerr.discoverRelatedMovies(tmdbId: tmdbId);
-          seerrRecommended = await seerr.discoverRecommendedMovies(tmdbId: tmdbId);
-          final seerrPoster = await seerr.fetchDashboardPosterFromIds(tmdbId: tmdbId, mediaType: SeerrMediaType.movie);
-          final status = seerrPoster?.mediaInfo?.mediaStatus;
-          if (status != SeerrMediaStatus.unknown) {
-            final seerrServerUrl = ref.read(userProvider.select((value) => value?.seerrCredentials?.serverUrl));
-            seerrUrl = '${seerrServerUrl}movie/$tmdbId';
-          }
-        }
+      if (tmdbId != null && seerrPoster?.mediaInfo?.mediaStatus != SeerrMediaStatus.unknown) {
+        final seerrServerUrl = ref.read(userProvider.select((value) => value?.seerrCredentials?.serverUrl));
+        seerrUrl = '${seerrServerUrl}movie/$tmdbId';
       }
 
-      if (!ref.mounted) return null;
       state = newState.copyWith(
         related: related.body,
         seerrRelated: seerrRelated,

@@ -164,7 +164,7 @@ extension BookSync on SyncNotifier {
       path: directory.path,
       userData: UserData.fromDto(dto.userData),
     );
-    await _writeWhole(item.dataFile, dto.toJson());
+    await _writeData(item, dto);
     return item;
   }
 
@@ -216,6 +216,12 @@ extension BookSync on SyncNotifier {
   /// wrong offline.
   Future<void> _writeListing(SyncedItem folder, List<BaseItemDto> books) =>
       _writeWhole(folder.overlayFile, {'books': books.map((book) => book.toJson()).toList()});
+
+  Future<void> _writeData(SyncedItem row, BaseItemDto dto) async {
+    await _writeWhole(row.dataFile, dto.toJson());
+    // Kept in memory once read.
+    SyncedItem.invalidateItemModelCache(row.id);
+  }
 
   /// In one go: the database reads these files whenever a row changes, and the app can be killed at any time.
   Future<void> _writeWhole(File file, Map<String, dynamic> content) =>
@@ -424,7 +430,7 @@ extension BookSync on SyncNotifier {
       await editItems(replaced.keys, (row) => row.copyWith(syncing: true, fileSize: replaced[row.id]!.size));
     }
     for (final MapEntry(key: row, value: dto) in changed.entries) {
-      await _writeWhole(row.dataFile, dto.toJson());
+      await _writeData(row, dto);
     }
 
     final newData = {for (final row in changed.keys) row.id};

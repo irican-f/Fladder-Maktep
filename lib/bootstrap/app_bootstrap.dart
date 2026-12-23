@@ -42,27 +42,29 @@ class AppBootstrapResult {
 Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   final crashProvider = CrashLogNotifier();
 
-  if (kIsWeb) {
-    await FladderConfig.loadBundledConfig();
-  }
+  // Run all independent platform channel / asset / filesystem startup operations in parallel.
+  final (
+    sharedPreferences,
+    nativeLeanBack,
+    lowResourceDevice,
+    windowArguments,
+    packageInfo,
+    applicationDirectory,
+    _,
+  ) = await (
+    SharedPreferences.getInstance(),
+    resolveLeanBackEnabled(),
+    resolveLowResourceDevice(),
+    isDesktopPlatform ? _resolveWindowArguments() : Future<String>.value(''),
+    PackageInfo.fromPlatform(),
+    kIsWeb ? Future<Directory>.value(Directory('')) : getApplicationDocumentsDirectory(),
+    SvgUtils.preCacheSVGs(),
+  ).wait;
 
-  await SvgUtils.preCacheSVGs();
+  // Load bundled config once during bootstrap on all platforms, reusing the already-opened SharedPreferences.
+  await FladderConfig.loadBundledConfig(sharedPreferences: sharedPreferences);
 
-  final sharedPreferences = await SharedPreferences.getInstance();
-  final leanBackEnabled = await resolveLeanBackEnabled() || _storedLeanBackMode(sharedPreferences);
-  final lowResourceDevice = await resolveLowResourceDevice();
-
-  var windowArguments = '';
-  if (isDesktopPlatform) {
-    windowArguments = await _resolveWindowArguments();
-  }
-
-  final packageInfo = await PackageInfo.fromPlatform();
-
-  var applicationDirectory = Directory('');
-  if (!kIsWeb) {
-    applicationDirectory = await getApplicationDocumentsDirectory();
-  }
+  final leanBackEnabled = nativeLeanBack || _storedLeanBackMode(sharedPreferences);
 
   final applicationInfo = ApplicationInfo(
     name: "Ciné Maktep",

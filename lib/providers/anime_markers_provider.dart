@@ -193,28 +193,34 @@ List<EpisodeModel> watchKeptEpisodes(WidgetRef ref, List<EpisodeModel> episodes)
 }
 
 /// Jellyfin's next-up with each masked series moved on to its next kept episode (dropped when none is left).
-/// One episode request per masked series in the list, none otherwise.
+/// One episode request per masked series in the list, none otherwise — resolved concurrently while preserving order.
 Future<List<ItemBaseModel>> skipHiddenNextUp(Ref ref, List<ItemBaseModel> nextUp) async {
-  final result = <ItemBaseModel>[];
-  for (final item in nextUp) {
-    final seriesId = item is EpisodeModel ? item.parentId : null;
-    final hidden = seriesId == null ? const <String>{} : await hiddenEpisodesNow(ref, seriesId);
-    if (!hidden.contains(markerKey(item.id))) {
-      result.add(item);
-      continue;
-    }
-    try {
-      // ponytail: one page of 100 from the hidden episode; a filler run longer than that drops the series.
-      final response = await ref
-          .read(jellyApiProvider)
-          .showsSeriesIdEpisodesGet(seriesId: seriesId, startItemId: item.id, limit: 100, isMissing: false);
-      final episodes = EpisodeModel.episodesFromDto(response.body?.items, ref);
-      final next = nextKept(episodes.where((e) => !e.userData.played).toList(), hidden);
-      if (next != null) result.add(next);
-    } catch (e) {
-      log('Next kept episode unavailable for $seriesId: $e');
-      result.add(item);
-    }
+  if (nextUp.isEmpty) return const [];
+  if (!ref.read(offlineStateProvider)) {
+    final masked = await ref
+        .read(hiddenFillerSeriesProvider.future)
+        .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    if (masked == null || masked.isEmpty) return nextUp;
   }
-  return result;
+  final resolved = await Future.wait(
+    nextUp.map((item) async {
+      final seriesId = item is EpisodeModel ? item.parentId : null;
+      final hidden = seriesId == null ? const <String>{} : await hiddenEpisodesNow(ref, seriesId);
+      if (!hidden.contains(markerKey(item.id))) {
+        return item;
+      }
+      try {
+        // ponytail: one page of 100 from the hidden episode; a filler run longer than that drops the series.
+        final response = await ref
+            .read(jellyApiProvider)
+            .showsSeriesIdEpisodesGet(seriesId: seriesId, startItemId: item.id, limit: 100, isMissing: false);
+        final episodes = EpisodeModel.episodesFromDto(response.body?.items, ref);
+        return nextKept(episodes.where((e) => !e.userData.played).toList(), hidden);
+      } catch (e) {
+        log('Next kept episode unavailable for $seriesId: $e');
+        return item;
+      }
+    }),
+  );
+  return [for (final item in resolved) ?item];
 }

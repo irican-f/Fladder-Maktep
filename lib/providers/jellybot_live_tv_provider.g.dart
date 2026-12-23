@@ -118,4 +118,4 @@ final class HasJellybotLiveTvChannelsProvider
 }
 
 String _$hasJellybotLiveTvChannelsHash() =>
-    r'1ee36b7e4161b9e1bf58a33bdaaeaa9c424b50bc';
+    r'34f642722008f57575f96f4e4b4c4a91676108bb';

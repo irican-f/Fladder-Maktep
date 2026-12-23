@@ -14,10 +14,8 @@ part 'update_provider.freezed.dart';
 part 'update_provider.g.dart';
 
 final hasNewUpdateProvider = Provider<bool>((ref) {
-  final latestRelease = ref.watch(updateProvider).latestRelease;
+  final latestVersion = ref.watch(updateProvider.select((value) => value.latestRelease?.version));
   final lastViewedVersion = ref.watch(clientSettingsProvider.select((value) => value.lastViewedUpdate));
-
-  final latestVersion = latestRelease?.version;
 
   if (latestVersion == null || lastViewedVersion == null) {
     return false;

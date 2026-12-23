@@ -7,7 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
+import 'package:fladder/models/items/movie_model.dart';
+import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
@@ -29,6 +32,11 @@ import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/status_card.dart';
 
 class PosterImage extends ConsumerWidget {
+  static final BoxDecoration _posterBorderDecoration = BoxDecoration(
+    borderRadius: FladderTheme.smallShape.borderRadius,
+    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+  );
+
   final ItemBaseModel poster;
   final bool? selected;
   final ValueChanged<bool>? playVideo;
@@ -85,13 +93,21 @@ class PosterImage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final radius = FladderTheme.smallShape.borderRadius;
     final padding = const EdgeInsets.all(5);
+    // Not the id: the home shows a title in two rows, and two heroes of a page can't share a tag.
     final myKey = key ?? UniqueKey();
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
 
     final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
+    final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = derivePosterColor
-        ? poster.title.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
-        : Theme.of(context).colorScheme.surface;
+        ? poster.title.toColor.harmonizeWith(colorScheme.surface)
+        : colorScheme.surface;
+    final showBottomOverlays =
+        poster.userData.isFavourite || (poster.progress > 0 && poster.progress < 100 && poster.type != FladderItemType.book);
+    final showVideoDuration =
+        poster.overview.runTime != null && poster is PhotoModel && (poster as PhotoModel).internalType == FladderItemType.video;
+    final showWatchedOverlay =
+        poster.userData.played || (poster is! MovieModel && poster is! EpisodeModel);
 
     return Hero(
       tag: myKey,
@@ -111,15 +127,21 @@ class PosterImage extends ConsumerWidget {
         onFocusChanged: onFocusChanged,
         onLongPress: () => _showBottomSheet(context, ref),
         onSecondaryTapDown: (details) => _showContextMenu(context, ref, details.globalPosition),
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(borderRadius: radius, color: backgroundColor),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-          ),
-          child: FladderImage(
-            image: _resolveImage(),
-            placeHolder: PosterPlaceholder(item: poster),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: _posterBorderDecoration,
+            child: () {
+              final resolvedImage = _resolveImage();
+              if (resolvedImage == null) {
+                return PosterPlaceholder(item: poster);
+              }
+              return FladderImage(
+                image: resolvedImage,
+                placeHolder: PosterPlaceholder(item: poster),
+              );
+            }(),
           ),
         ),
         overlays: [
@@ -145,17 +167,18 @@ class PosterImage extends ConsumerWidget {
             IgnorePointer(
               child: SelectedPosterOverlay(poster: poster, radius: radius as BorderRadius),
             ),
-          BottomOverlaysContainer(
-            showFavourite: poster.userData.isFavourite,
-            showProgress: true,
-            progress: poster.progress,
-            itemType: poster.type,
-            progressPadding: padding,
-          ),
+          if (showBottomOverlays)
+            BottomOverlaysContainer(
+              showFavourite: poster.userData.isFavourite,
+              showProgress: true,
+              progress: poster.progress,
+              itemType: poster.type,
+              progressPadding: padding,
+            ),
           if (inlineTitle) InlineTitleOverlay(title: poster.displayTitle(context.localized).maxLength(limitTo: 25)),
           BookLanguageOverlay(poster: poster),
-          UnplayedWatchedOverlay(poster: poster),
-          VideoDurationOverlay(poster: poster, padding: padding),
+          if (showWatchedOverlay) UnplayedWatchedOverlay(poster: poster),
+          if (showVideoDuration) VideoDurationOverlay(poster: poster, padding: padding),
           IgnorePointer(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
@@ -167,7 +190,7 @@ class PosterImage extends ConsumerWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
+                            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(8),
@@ -176,7 +199,7 @@ class PosterImage extends ConsumerWidget {
                               child: CircularProgressIndicator(
                                 strokeWidth: 4,
                                 strokeCap: StrokeCap.round,
-                                color: Theme.of(context).colorScheme.primary,
+                                color: colorScheme.primary,
                               ),
                             ),
                           ),
@@ -187,7 +210,7 @@ class PosterImage extends ConsumerWidget {
             ),
           ),
         ],
-        focusedOverlays: [
+        focusedOverlaysBuilder: (context) => [
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer) ...[
             // Play button in the centre; only the button plays, a click elsewhere on the poster opens details.
             if (poster.playAble)

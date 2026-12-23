@@ -36,7 +36,7 @@ Jellybot createJellybotClient(String baseUrl, {String? userToken}) => Jellybot.c
   interceptors: [
     _AccessTokenInterceptor(userToken),
     // Level.headers would log the access tokens — keep at basic.
-    HttpLoggingInterceptor(level: Level.basic),
+    if (kDebugMode) HttpLoggingInterceptor(level: Level.basic),
   ],
 );
 

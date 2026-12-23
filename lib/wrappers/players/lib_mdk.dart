@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -218,10 +219,17 @@ class LibMDK extends BasePlayer {
     if (snapshotData != null && videoCodec != null) {
       final imgWidth = videoCodec.width;
       final imgHeight = videoCodec.height;
-      final image = img.Image.fromBytes(
-          width: imgWidth, height: imgHeight, bytes: snapshotData.buffer, numChannels: 4, order: img.ChannelOrder.rgba);
-
-      return img.encodePng(image);
+      final bytesCopy = Uint8List.fromList(snapshotData);
+      return Isolate.run(() {
+        final image = img.Image.fromBytes(
+          width: imgWidth,
+          height: imgHeight,
+          bytes: bytesCopy.buffer,
+          numChannels: 4,
+          order: img.ChannelOrder.rgba,
+        );
+        return img.encodePng(image);
+      });
     } else {
       return null;
     }
@@ -249,15 +257,15 @@ class LibMDK extends BasePlayer {
                       alignment: Alignment.center,
                       child: ValueListenableBuilder<VideoPlayerValue>(
                         valueListenable: _controller ?? ValueNotifier(const VideoPlayerValue.uninitialized()),
-                        builder: (context, value, child) {
+                        child: _controller != null ? VideoPlayer(_controller!) : const SizedBox.shrink(),
+                        builder: (context, value, videoChild) {
                           final aspectRatio = value.isInitialized ? value.aspectRatio : 1.77;
-                          final controller = _controller;
-                          if (controller == null) return const SizedBox.shrink();
+                          if (_controller == null) return const SizedBox.shrink();
                           return SizedBox(
                             width: constraints.maxWidth,
                             child: AspectRatio(
                               aspectRatio: aspectRatio,
-                              child: VideoPlayer(controller),
+                              child: videoChild,
                             ),
                           );
                         },

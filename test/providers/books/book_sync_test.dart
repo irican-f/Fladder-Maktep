@@ -497,6 +497,7 @@ void main() {
     await sync().updatePlayedItem('T03', played: true, datePlayed: DateTime.utc(2026, 12, 20));
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await sync().updateSyncStates();
+    await settle();
     expect(books['T03']!['UserData']['PlaybackPositionTicks'], 20000);
     expect(books['T03']!['UserData']['Played'], isFalse);
     expect((await stored('T03')).unSyncedData, isFalse);
@@ -696,6 +697,8 @@ void main() {
     };
     await sync().updateFavoriteItem('T02', isFavorite: true);
     await sync().updateFavoriteItem('T03', isFavorite: true);
+    await settle(50);
+    await sync().updateSyncStates();
     await settle(500);
     expect((await stored('T02')).userData?.playbackPositionTicks, 70000);
     expect(deleted, isTrue);

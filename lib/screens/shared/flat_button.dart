@@ -41,18 +41,23 @@ class FlatButton extends StatefulWidget {
 
 class _FlatButtonState extends State<FlatButton> {
   bool _hasFocus = false;
+  bool _listeningHighlight = false;
 
   bool get _hasInteraction => widget.onTap != null || widget.onLongPress != null || widget.onDoubleTap != null;
 
-  @override
-  void initState() {
-    super.initState();
-    FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+  void _setHighlightListener(bool active) {
+    if (_listeningHighlight == active) return;
+    _listeningHighlight = active;
+    if (active) {
+      FocusManager.instance.addHighlightModeListener(_onHighlightModeChanged);
+    } else {
+      FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    }
   }
 
   @override
   void dispose() {
-    FocusManager.instance.removeHighlightModeListener(_onHighlightModeChanged);
+    _setHighlightListener(false);
     super.dispose();
   }
 
@@ -65,7 +70,7 @@ class _FlatButtonState extends State<FlatButton> {
   @override
   Widget build(BuildContext context) {
     if (!_hasInteraction) {
-      return widget.child ?? Container();
+      return widget.child ?? const SizedBox.shrink();
     }
     final colors = Theme.of(context).colorScheme;
     final inkRadius = widget.borderRadiusGeometry ?? BorderRadius.circular(10);
@@ -75,7 +80,7 @@ class _FlatButtonState extends State<FlatButton> {
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        widget.child ?? Container(),
+        widget.child ?? const SizedBox.shrink(),
         Positioned.fill(
           child: Material(
             color: Colors.transparent,
@@ -88,7 +93,10 @@ class _FlatButtonState extends State<FlatButton> {
               onTap: widget.onTap,
               onLongPress: widget.onLongPress,
               onFocusChange: (value) {
-                setState(() => _hasFocus = value);
+                _setHighlightListener(value);
+                if (_hasFocus != value) {
+                  setState(() => _hasFocus = value);
+                }
                 widget.onFocusChange?.call(value);
               },
               onDoubleTap: widget.onDoubleTap,

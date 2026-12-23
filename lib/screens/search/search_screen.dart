@@ -26,8 +26,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   @override
+  void dispose() {
+    searchDebouncer.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final searchResults = ref.watch(searchProvider);
+    final loading = ref.watch(searchProvider.select((s) => s.loading));
+    final results = ref.watch(searchProvider.select((s) => s.results));
     return Scaffold(
       appBar: AppBar(
         bottom: PreferredSize(
@@ -41,17 +49,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   color: Theme.of(context).colorScheme.outlineVariant,
                 ),
               ),
-              Transform.translate(
-                offset: const Offset(0, -4),
-                child: AnimatedOpacity(
-                  opacity: searchResults.loading ? 1 : 0,
-                  duration: const Duration(milliseconds: 250),
-                  child: Transform.translate(
-                    offset: const Offset(0, 5),
-                    child: const LinearProgressIndicator(),
-                  ),
+              if (loading)
+                Transform.translate(
+                  offset: const Offset(0, 1),
+                  child: const LinearProgressIndicator(),
                 ),
-              ),
             ],
           ),
         ),
@@ -74,7 +76,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ),
       ),
       body: ListView(
-        children: searchResults.results.entries
+        children: results.entries
             .map(
               (e) => PosterGrid(
                 stickyHeader: false,

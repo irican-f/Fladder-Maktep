@@ -205,8 +205,6 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
     ref.invalidate(jellybotCanAddProvider);
 
     final error = await runGuarded(() async {
-      await ref.read(viewsProvider.notifier).fetchViews();
-
       final dashboardSorting =
           ref.read(userProvider.select((value) => value?.userSettings?.dashboardSorting)) ??
           DashboardSorting.defaultSorting;
@@ -219,10 +217,92 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
         ...DashboardSorting.values,
       };
 
+      // Kick off views, filler-mask prefs, nextUp/resume, and every view-independent section at T=0
+      // so the first row resolves in 1 RTT instead of waiting on fetchViews() first.
+      final hadViews = ref.read(viewsProvider).dashboardViews.isNotEmpty;
+      final viewsFuture = ref.read(viewsProvider.notifier).fetchViews();
+      unawaited(ref.read(hiddenFillerSeriesProvider.future).catchError((Object _) => null));
+
+      final futures = <DashboardSorting, Future<void>>{};
+      final discoveryResults = <DashboardSorting, Future<bool>>{};
+      final pendingExtraFutures = <Future<void>>[];
+
+      bool needsDiscovery(DashboardSorting section) =>
+          !state.loadedSections.contains(section) || _failedDiscoverySections.contains(section);
+
+      // Next-up & resume video start immediately at T=0; if views were cold and turn out to contain
+      // music/books libraries, their resume rows load right after views resolve without delaying first paint.
+      final nextUpFuture = _fetchNextUpAndResume(
+        viewsFuture: hadViews ? null : viewsFuture,
+        onExtraResume: (future) => pendingExtraFutures.add(future..ignore()),
+      );
+      futures[DashboardSorting.nextUp] = nextUpFuture;
+
+      // Pre-start movie recommendations alongside views when enabled (does not depend on nextUp).
+      // Captured into a safe record so a failure before nextUpFuture finishes never leaks an unhandled error.
+      Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})> captureMovieRecs() async {
+        try {
+          if (!hadViews) await viewsFuture;
+          if (!_viewTypes.contains(CollectionType.movies)) {
+            return (rows: const <RecommendedModel>[], error: null, stack: null);
+          }
+          final rows = await fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit);
+          return (rows: rows, error: null, stack: null);
+        } catch (e, s) {
+          return (rows: null, error: e, stack: s);
+        }
+      }
+
+      final Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})>? earlyMovieRecsFuture =
+          sections.contains(DashboardSorting.recommendations) && needsDiscovery(DashboardSorting.recommendations)
+          ? captureMovieRecs()
+          : null;
+
+      for (final section in sections) {
+        if (section == DashboardSorting.nextUp) continue;
+        if (_discoverySections.contains(section)) {
+          if (!needsDiscovery(section)) continue;
+          if (section == DashboardSorting.recommendations) {
+            discoveryResults[section] = Future.wait<void>([
+              nextUpFuture,
+              if (!hadViews) viewsFuture,
+            ]).then((_) => _loadDiscoverySection(section, prestartedMovieRecs: earlyMovieRecsFuture));
+          } else {
+            discoveryResults[section] = _loadDiscoverySection(section);
+          }
+          continue;
+        }
+        switch (section) {
+          case DashboardSorting.liveTV:
+            futures[section] = hadViews ? _fetchLiveTV() : viewsFuture.then((_) => _fetchLiveTV());
+          case DashboardSorting.recentlyAdded:
+            // Books take more requests: the sections after this one don't wait for them.
+            Future<void> fetchRecents() =>
+                ref.read(viewsProvider.notifier).fetchRecentlyAdded(onBooks: pendingExtraFutures.add);
+            futures[section] = hadViews ? fetchRecents() : viewsFuture.then((_) => fetchRecents());
+          case DashboardSorting.filters:
+            futures[section] = fetchDashboardFilters();
+          case DashboardSorting.letterboxdTop250 ||
+              DashboardSorting.imdbTop250 ||
+              DashboardSorting.tmdbTrendingWeek ||
+              DashboardSorting.netflixFr ||
+              DashboardSorting.primeVideoFr ||
+              DashboardSorting.disneyPlusFr:
+            ref.invalidate(externalListProvider(section));
+          default:
+            break;
+        }
+      }
+      // One failing before its turn below must not surface as an uncaught error; awaiting it still throws.
+      for (final future in [...futures.values, ...discoveryResults.values]) {
+        future.ignore();
+      }
+
       for (final section in sections) {
         if (_discoverySections.contains(section)) {
-          if (!state.loadedSections.contains(section) || _failedDiscoverySections.contains(section)) {
-            if (await _loadDiscoverySection(section)) {
+          final future = discoveryResults[section];
+          if (future != null) {
+            if (await future) {
               _failedDiscoverySections.remove(section);
             } else {
               _failedDiscoverySections.add(section);
@@ -232,30 +312,16 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
           }
           continue;
         }
-        switch (section) {
-          case DashboardSorting.liveTV:
-            await _fetchLiveTV();
-          case DashboardSorting.nextUp:
-            await _fetchNextUpAndResume();
-          case DashboardSorting.recentlyAdded:
-            await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
-          case DashboardSorting.filters:
-            await fetchDashboardFilters();
-          case DashboardSorting.recommendations ||
-              DashboardSorting.popular ||
-              DashboardSorting.genres ||
-              DashboardSorting.topRated:
-            break;
-          // External rows load on their own; a refresh asks Moonbase and the lookup again.
-          case DashboardSorting.letterboxdTop250 ||
-              DashboardSorting.imdbTop250 ||
-              DashboardSorting.tmdbTrendingWeek ||
-              DashboardSorting.netflixFr ||
-              DashboardSorting.primeVideoFr ||
-              DashboardSorting.disneyPlusFr:
-            ref.invalidate(externalListProvider(section));
+        final future = futures[section];
+        if (future != null) {
+          await future;
         }
         state = state.copyWith(loadedSections: {...state.loadedSections, section});
+      }
+
+      await viewsFuture;
+      if (pendingExtraFutures.isNotEmpty) {
+        await Future.wait(pendingExtraFutures);
       }
     }, setLoading: (loading) => state = state.copyWith(loading: loading));
 
@@ -313,12 +379,12 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
         )).body?.items?.map((e) => ChannelModel.fromBaseDto(e, ref)).toList() ??
         [];
 
-    channels = await Future.wait(
-      channels.map((e) async {
-        final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(e);
-        return e.copyChannelWith(programs: programs);
-      }),
-    );
+    if (channels.isNotEmpty) {
+      final programsByChannel = await ref.read(liveTvProvider.notifier).fetchProgramsForChannels(channels);
+      channels = [
+        for (final channel in channels) channel.copyChannelWith(programs: programsByChannel[channel.id] ?? const []),
+      ];
+    }
 
     state = state.copyWith(activePrograms: channels);
   }
@@ -334,20 +400,53 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
     return response.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList();
   }
 
-  Future<void> _fetchNextUpAndResume() async {
+  Future<void> _fetchNextUpAndResume({Future<Object?>? viewsFuture, void Function(Future<void>)? onExtraResume}) async {
     final revision = requests.start(DashboardSorting.nextUp);
-    final viewTypes = _viewTypes;
 
-    // Fetched together and applied in one update so the banner and rows don't pop in one by one
-    final (resumeVideo, resumeAudio, resumeBooks) = await (
-      viewTypes.containsAny([CollectionType.movies, CollectionType.tvshows])
-          ? _fetchResume(MediaType.video)
-          : Future.value(null),
-      viewTypes.contains(CollectionType.music) ? _fetchResume(MediaType.audio) : Future.value(null),
-      viewTypes.contains(CollectionType.books) ? _fetchResume(MediaType.book) : Future.value(null),
-    ).wait;
+    if (viewsFuture == null) {
+      final viewTypes = _viewTypes;
 
-    final nextResponse = await api.showsNextUpGet(
+      // Fetched together (resume + nextUp in parallel) and applied in one update.
+      final (resumeVideo, resumeAudio, resumeBooks, nextResponse) = await (
+        viewTypes.containsAny([CollectionType.movies, CollectionType.tvshows])
+            ? _fetchResume(MediaType.video)
+            : Future<List<ItemBaseModel>?>.value(null),
+        viewTypes.contains(CollectionType.music)
+            ? _fetchResume(MediaType.audio)
+            : Future<List<ItemBaseModel>?>.value(null),
+        viewTypes.contains(CollectionType.books)
+            ? _fetchResume(MediaType.book)
+            : Future<List<ItemBaseModel>?>.value(null),
+        api.showsNextUpGet(
+          nextUpDateCutoff: DateTime.now().subtract(
+            ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28))),
+          ),
+          fields: _fieldsToFetch,
+          enableImageTypes: _imagesToFetch,
+          imageTypeLimit: 1,
+          limit: _limit,
+        ),
+      ).wait;
+
+      final next = await skipHiddenNextUp(
+        ref,
+        nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
+      );
+
+      if (!requests.isLatest(DashboardSorting.nextUp, revision)) return;
+
+      state = state.copyWith(
+        resumeVideo: resumeVideo,
+        resumeAudio: resumeAudio,
+        resumeBooks: resumeBooks,
+        nextUp: next,
+      );
+      return;
+    }
+
+    // Cold start: fire resumeVideo and nextUp at T=0 alongside viewsFuture (1 RTT to first row).
+    final resumeVideoFuture = _fetchResume(MediaType.video);
+    final nextResponseFuture = api.showsNextUpGet(
       nextUpDateCutoff: DateTime.now().subtract(
         ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28))),
       ),
@@ -357,6 +456,10 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       limit: _limit,
     );
 
+    final (resumeVideoRaw, nextResponse, _) = await (resumeVideoFuture, nextResponseFuture, viewsFuture).wait;
+
+    final viewTypes = _viewTypes;
+    final resumeVideo = viewTypes.containsAny([CollectionType.movies, CollectionType.tvshows]) ? resumeVideoRaw : null;
     final next = await skipHiddenNextUp(
       ref,
       nextResponse.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
@@ -364,16 +467,37 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
 
     if (!requests.isLatest(DashboardSorting.nextUp, revision)) return;
 
-    state = state.copyWith(resumeVideo: resumeVideo, resumeAudio: resumeAudio, resumeBooks: resumeBooks, nextUp: next);
+    state = state.copyWith(resumeVideo: resumeVideo, nextUp: next);
+
+    final needsAudio = viewTypes.contains(CollectionType.music);
+    final needsBooks = viewTypes.contains(CollectionType.books);
+    if (needsAudio || needsBooks) {
+      final extraFuture = () async {
+        final (resumeAudio, resumeBooks) = await (
+          needsAudio ? _fetchResume(MediaType.audio) : Future<List<ItemBaseModel>?>.value(null),
+          needsBooks ? _fetchResume(MediaType.book) : Future<List<ItemBaseModel>?>.value(null),
+        ).wait;
+        if (!requests.isLatest(DashboardSorting.nextUp, revision)) return;
+        state = state.copyWith(resumeAudio: resumeAudio, resumeBooks: resumeBooks);
+      }();
+      if (onExtraResume != null) {
+        onExtraResume(extraFuture);
+      } else {
+        await extraFuture;
+      }
+    }
   }
 
   /// Loads one discovery row in isolation: a failure is logged and leaves that row empty, without flagging the
   /// dashboard as failed or stopping the sections after it. Returns false on failure.
-  Future<bool> _loadDiscoverySection(DashboardSorting section) async {
+  Future<bool> _loadDiscoverySection(
+    DashboardSorting section, {
+    Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})>? prestartedMovieRecs,
+  }) async {
     try {
       switch (section) {
         case DashboardSorting.recommendations:
-          await _fetchRecommendations();
+          await _fetchRecommendations(prestartedMovieRecs: prestartedMovieRecs);
         case DashboardSorting.popular:
           await _fetchPopular();
         case DashboardSorting.genres:
@@ -399,13 +523,23 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
 
   /// Up to two "because you watched" rows: movies similar to recently played (`/Movies/Recommendations`) and
   /// titles similar to the series of the latest resume/next-up episode.
-  Future<void> _fetchRecommendations() async {
+  Future<void> _fetchRecommendations({
+    Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})>? prestartedMovieRecs,
+  }) async {
     final lastEpisode = [...state.resumeVideo, ...state.nextUp].whereType<EpisodeModel>().firstOrNull;
     final seriesId = lastEpisode?.parentId;
+    final Future<List<RecommendedModel>> movieRowsFuture = prestartedMovieRecs != null
+        ? prestartedMovieRecs.then((captured) {
+            if (captured.error != null) {
+              Error.throwWithStackTrace(captured.error!, captured.stack ?? StackTrace.current);
+            }
+            return captured.rows ?? const <RecommendedModel>[];
+          })
+        : (_viewTypes.contains(CollectionType.movies)
+              ? fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit)
+              : Future.value(<RecommendedModel>[]));
     final (movieRows, similar) = await (
-      _viewTypes.contains(CollectionType.movies)
-          ? fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit)
-          : Future.value(<RecommendedModel>[]),
+      movieRowsFuture,
       seriesId != null ? api.itemsItemIdSimilarGet(itemId: seriesId, limit: _limit) : Future.value(null),
     ).wait;
 

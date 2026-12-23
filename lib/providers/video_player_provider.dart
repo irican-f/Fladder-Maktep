@@ -105,6 +105,10 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
   @override
   void dispose() {
+    for (final s in subscriptions) {
+      s.cancel();
+    }
+    subscriptions.clear();
     _loadErrorTimer?.cancel();
     _syncPlayStateSubscription?.cancel();
     _bufferingDebouncer?.dispose();
@@ -345,13 +349,13 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   }
 
   Future<void> updateBuffer(Duration buffer) async {
-    mediaState.update((state) => (state.buffer - buffer).inSeconds.abs() < 1 ? state : state.copyWith(buffer: buffer));
+    if ((playbackState.buffer - buffer).inSeconds.abs() < 1) return;
+    mediaState.update((state) => state.copyWith(buffer: buffer));
   }
 
   Future<void> updateDuration(Duration duration) async {
-    mediaState.update((state) {
-      return (state.duration - duration).inSeconds.abs() < 1 ? state : state.copyWith(duration: duration);
-    });
+    if ((playbackState.duration - duration).inSeconds.abs() < 1) return;
+    mediaState.update((state) => state.copyWith(duration: duration));
   }
 
   Future<void> updatePlaying(bool event) async {

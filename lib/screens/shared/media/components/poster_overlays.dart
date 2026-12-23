@@ -80,17 +80,12 @@ class ProgressOverlay extends StatelessWidget {
       children: [
         const SizedBox(height: 4),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3).copyWith(bottom: 3).add(padding),
-          child: Card(
-            color: Colors.transparent,
-            elevation: 3,
-            shadowColor: Colors.transparent,
-            child: LinearProgressIndicator(
-              minHeight: height,
-              backgroundColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5),
-              value: progress / 100,
-              borderRadius: BorderRadius.circular(2),
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 7).copyWith(bottom: 7).add(padding),
+          child: LinearProgressIndicator(
+            minHeight: height,
+            backgroundColor: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.5),
+            value: progress / 100,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
       ],

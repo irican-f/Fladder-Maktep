@@ -109,73 +109,64 @@ class LibraryScreen extends _$LibraryScreen {
   }
 
   Future<Response?> loadLibrary(ViewModel viewModel) async {
-    if (state.viewType.contains(LibraryViewType.recommended)) {
-      await loadRecommendations(viewModel);
-    }
-    if (state.viewType.contains(LibraryViewType.favourites)) {
-      await loadFavourites(viewModel);
-    }
-    if (state.viewType.contains(LibraryViewType.genres)) {
-      await loadGenres(viewModel);
-    }
+    await Future.wait([
+      if (state.viewType.contains(LibraryViewType.recommended)) loadRecommendations(viewModel),
+      if (state.viewType.contains(LibraryViewType.favourites)) loadFavourites(viewModel),
+      if (state.viewType.contains(LibraryViewType.genres)) loadGenres(viewModel),
+    ]);
     return null;
   }
 
   Future<void> loadResume(ViewModel viewModel) async {}
 
   Future<void> loadRecommendations(ViewModel viewModel) async {
-    RecommendedModel continueRecommendations = RecommendedModel(name: const Continue(), posters: []);
-    RecommendedModel nextUpRecommendations = RecommendedModel(name: const NextUp(), posters: []);
-    RecommendedModel latestRecommendations = RecommendedModel(name: const Latest(), posters: []);
-    List<RecommendedModel> otherRecommendations = [];
+    final isMovies = viewModel.collectionType == CollectionType.movies;
+    final itemKinds = viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList();
 
-    final resume = await api.usersUserIdItemsResumeGet(
-      parentId: viewModel.id,
-      limit: 9,
-      enableUserData: true,
-      fields: [ItemFields.overview, ItemFields.primaryimageaspectratio],
-      enableImageTypes: [ImageType.primary, ImageType.banner, ImageType.screenshot],
-      mediaTypes: [MediaType.video],
-      enableTotalRecordCount: false,
-    );
-    continueRecommendations = RecommendedModel(
+    final (resume, otherRecommendations, nextUp, latest) = await (
+      api.usersUserIdItemsResumeGet(
+        parentId: viewModel.id,
+        limit: 9,
+        enableUserData: true,
+        fields: [ItemFields.overview, ItemFields.primaryimageaspectratio],
+        enableImageTypes: [ImageType.primary, ImageType.banner, ImageType.screenshot],
+        mediaTypes: [MediaType.video],
+        enableTotalRecordCount: false,
+      ),
+      isMovies
+          ? fetchMovieRecommendations(api, ref, parentId: viewModel.id, categoryLimit: 6, itemLimit: 9)
+          : Future<List<RecommendedModel>>.value(const []),
+      // Mixed libraries hold series too: only a movie library has no next-up.
+      isMovies
+          ? Future.value(null)
+          : api.showsNextUpGet(
+              parentId: viewModel.id,
+              limit: 9,
+              imageTypeLimit: 1,
+              fields: [ItemFields.mediasourcecount, ItemFields.primaryimageaspectratio, ItemFields.overview],
+            ),
+      api.usersUserIdItemsGet(
+        parentId: viewModel.id,
+        sortBy: [ItemSortBy.datelastcontentadded, ItemSortBy.datecreated, ItemSortBy.sortname],
+        sortOrder: [SortOrder.descending],
+        limit: 9,
+        includeItemTypes: itemKinds,
+      ),
+    ).wait;
+
+    final continueRecommendations = RecommendedModel(
       name: const Continue(),
       posters: resume.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
       type: null,
     );
-
-    if (viewModel.collectionType == CollectionType.movies) {
-      otherRecommendations = await fetchMovieRecommendations(
-        api,
-        ref,
-        parentId: viewModel.id,
-        categoryLimit: 6,
-        itemLimit: 9,
-      );
-    }
-
-    final nextUp = await api.showsNextUpGet(
-      parentId: viewModel.id,
-      limit: 9,
-      imageTypeLimit: 1,
-      fields: [ItemFields.mediasourcecount, ItemFields.primaryimageaspectratio, ItemFields.overview],
-    );
-    final latest = await api.usersUserIdItemsGet(
-      parentId: viewModel.id,
-      sortBy: [ItemSortBy.datelastcontentadded, ItemSortBy.datecreated, ItemSortBy.sortname],
-      sortOrder: [SortOrder.descending],
-      limit: 9,
-      includeItemTypes: viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList(),
-    );
-    latestRecommendations = RecommendedModel(
-      name: const Latest(),
-      posters: latest.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
+    final nextUpRecommendations = RecommendedModel(
+      name: const NextUp(),
+      posters: nextUp?.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
       type: null,
     );
-
-    nextUpRecommendations = RecommendedModel(
-      name: const NextUp(),
-      posters: nextUp.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
+    final latestRecommendations = RecommendedModel(
+      name: const Latest(),
+      posters: latest.body?.items?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? [],
       type: null,
     );
 
@@ -216,18 +207,31 @@ class LibraryScreen extends _$LibraryScreen {
 
     if (filteredGenres.isEmpty) return null;
 
-    final futures = filteredGenres.map(
-      (genre) => fetchGenreRow(
-        api,
-        name: genre.name,
-        genreId: genre.id,
-        parentId: viewModel.id,
-        includeItemTypes: viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList(),
-        limit: 9,
-      ),
-    );
+    final itemKinds = viewModel.collectionType.itemKinds.expand((e) => e.dtoKind).toList();
+    // Bounded concurrency (6 in-flight) to avoid saturating Jellyfin/HTTP connection pools on 30+ genres.
+    const maxConcurrency = 6;
+    final results = List<RecommendedModel?>.filled(filteredGenres.length, null);
+    var nextIndex = 0;
 
-    final results = await Future.wait(futures);
+    Future<void> worker() async {
+      while (true) {
+        final idx = nextIndex++;
+        if (idx >= filteredGenres.length) return;
+        final genre = filteredGenres[idx];
+        results[idx] = await fetchGenreRow(
+          api,
+          name: genre.name,
+          genreId: genre.id,
+          parentId: viewModel.id,
+          includeItemTypes: itemKinds,
+          limit: 9,
+        );
+      }
+    }
+
+    await Future.wait(
+      List.generate(filteredGenres.length < maxConcurrency ? filteredGenres.length : maxConcurrency, (_) => worker()),
+    );
 
     state = state.copyWith(genres: results.whereType<RecommendedModel>().toList());
 

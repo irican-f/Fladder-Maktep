@@ -41,9 +41,22 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   late final JellyService api = ref.read(jellyApiProvider);
 
   final _requests = LatestRequests();
+  Future<ViewsModel?>? _inFlightFetch;
 
-  Future<ViewsModel?> fetchViews() async {
-    if (state.loading) return null;
+  Future<ViewsModel?> fetchViews() {
+    final existing = _inFlightFetch;
+    if (existing != null) return existing;
+    final future = _doFetchViews();
+    _inFlightFetch = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightFetch, future)) {
+        _inFlightFetch = null;
+      }
+    });
+  }
+
+  Future<ViewsModel?> _doFetchViews() async {
+    state = state.copyWith(loading: true);
     try {
       final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
       final response = await api.usersUserIdViewsGet();
@@ -56,18 +69,23 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
               .toList() ??
           [];
 
-      state = state.copyWith(
-        views: _applyLibraryOrdering(newList),
-        dashboardViews: _dashboardViews(newList),
-        loading: false,
-      );
+      final ordered = _applyLibraryOrdering(newList);
+      final user = ref.read(userProvider);
+      final dashboard = ordered.where((element) => !(user?.latestItemsExcludes.contains(element.id) ?? true)).toList();
+
+      state = state.copyWith(views: ordered, dashboardViews: dashboard, loading: false);
       return state;
     } catch (e) {
-      return state.copyWith(loading: false);
+      state = state.copyWith(loading: false);
+      return state;
     }
   }
 
-  Future<void> fetchRecentlyAdded({Set<String> libraryIds = const {}}) async {
+  /// [onBooks] gets the rows of the books, for a caller that doesn't wait for them; without it, they are waited for.
+  Future<void> fetchRecentlyAdded({
+    Set<String> libraryIds = const {},
+    void Function(Future<void> books)? onBooks,
+  }) async {
     final views = state.dashboardViews.where((view) => libraryIds.isEmpty || libraryIds.contains(view.id));
     if (views.isEmpty) return;
     final revision = _requests.startAll(views.map((view) => view.id));
@@ -76,6 +94,7 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       for (final view in views)
         if (view.collectionType == CollectionType.books) _fetchRecentBooks(view.id, revision),
     ]);
+    onBooks?.call(books);
     try {
       final recentlyAdded = Map.fromEntries(
         await Future.wait(
@@ -105,7 +124,9 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
 
       _showRecents(recentlyAdded);
     } catch (_) {}
-    await books;
+    if (onBooks == null) {
+      await books;
+    }
   }
 
   /// Without an answer, the row keeps what it shows.
@@ -150,10 +171,6 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       dashboardViews: state.dashboardViews.map(removeFromView).toList(),
     );
   }
-
-  List<ViewModel> _dashboardViews(List<ViewModel> views) => _applyLibraryOrdering(
-    views.where((element) => !(ref.read(userProvider)?.latestItemsExcludes.contains(element.id) ?? true)).toList(),
-  );
 
   List<ViewModel> _applyLibraryOrdering(List<ViewModel> views) {
     final orderedViews = ref.read(userProvider)?.userConfiguration?.orderedViews ?? [];

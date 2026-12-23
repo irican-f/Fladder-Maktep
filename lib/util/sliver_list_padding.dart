@@ -7,9 +7,10 @@ class DefaultSliverBottomPadding extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return (AdaptiveLayout.viewSizeOf(context) != ViewSize.phone)
-        ? SliverPadding(padding: EdgeInsets.only(bottom: 60 + MediaQuery.of(context).padding.bottom))
-        : SliverPadding(padding: EdgeInsets.only(bottom: 100 + MediaQuery.of(context).padding.bottom));
+        ? SliverPadding(padding: EdgeInsets.only(bottom: 60 + bottom))
+        : SliverPadding(padding: EdgeInsets.only(bottom: 100 + bottom));
   }
 }
 
@@ -21,8 +22,9 @@ class DefaultSliverTopBadding extends StatelessWidget {
     return (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
         ? const SliverToBoxAdapter()
         : SliverPadding(
-            padding:
-                EdgeInsets.only(top: MediaQuery.of(context).padding.top + AdaptiveLayout.of(context).statusBarHeight),
+            padding: EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + AdaptiveLayout.of(context).statusBarHeight,
+            ),
           );
   }
 }
