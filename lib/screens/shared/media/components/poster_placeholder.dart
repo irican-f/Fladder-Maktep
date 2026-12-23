@@ -9,7 +9,10 @@ class PosterPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurface;
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurface;
+    final textTheme = theme.textTheme;
+    final subtitleLabel = item.label(context.localized);
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -33,22 +36,21 @@ class PosterPlaceholder extends StatelessWidget {
                 item.title,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontSize: 18,
-                    ),
+                style: textTheme.titleMedium?.copyWith(
+                  fontSize: 18,
+                ),
                 softWrap: true,
               ),
-              if (item.label(context.localized) != null) ...[
+              if (subtitleLabel != null)
                 Text(
-                  item.label(context.localized)!,
+                  subtitleLabel,
                   maxLines: 2,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: color.withValues(alpha: 0.75),
-                      ),
+                  style: textTheme.titleSmall?.copyWith(
+                    color: color.withValues(alpha: 0.75),
+                  ),
                   softWrap: true,
                 ),
-              ],
             ],
           ),
         )

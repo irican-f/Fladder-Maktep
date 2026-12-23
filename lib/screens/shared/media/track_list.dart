@@ -469,17 +469,23 @@ class _TrackListItemState extends State<_TrackListItem> {
             child: ValueListenableBuilder<bool>(
               valueListenable: _hovering,
               child: widget.showAlbum
-                  ? Container(
-                      decoration: BoxDecoration(
-                        borderRadius: radius,
-                        color: colorScheme.surfaceContainer,
-                        border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-                      ),
-                      clipBehavior: Clip.hardEdge,
-                      child: primaryImage != null
-                          ? FladderImage(image: primaryImage, fit: BoxFit.cover)
-                          : const SizedBox.expand(),
-                    )
+                  ? (primaryImage != null
+                      ? Container(
+                          decoration: BoxDecoration(
+                            borderRadius: radius,
+                            color: colorScheme.surfaceContainer,
+                            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                          ),
+                          clipBehavior: Clip.hardEdge,
+                          child: FladderImage(image: primaryImage, fit: BoxFit.cover),
+                        )
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: radius,
+                            color: colorScheme.surfaceContainer,
+                            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                          ),
+                        ))
                   : null,
               builder: (context, hovering, albumArt) => Stack(
                 alignment: Alignment.center,
@@ -594,50 +600,53 @@ class _TrackListItemState extends State<_TrackListItem> {
       ),
     );
 
-    final itemTile = DecoratedBox(
-      decoration: widget.isSelected
-          ? BoxDecoration(
+    final focusTile = FocusButton(
+      onHover: _handleHover,
+      onTap: widget.onTap != null ? () => widget.onTap?.call(widget.track) : null,
+      onLongPress: widget.onSecondaryTap != null
+          ? () {
+              showBottomSheetPill(
+                context: context,
+                item: widget.track,
+                content: (scrollContext, scrollController) => Consumer(
+                  builder: (context, ref, _) => ListView(
+                    shrinkWrap: true,
+                    controller: scrollController,
+                    children: widget.track
+                        .generateActions(context, ref)
+                        .listTileItems(scrollContext, useIcons: true),
+                  ),
+                ),
+              );
+            }
+          : null,
+      onSecondaryTapDown: (details) async {
+        final actions = widget.actionsBuilder();
+        if (actions.isNotEmpty) {
+          await _showContextMenu(details.globalPosition, actions);
+          return;
+        }
+        widget.onSecondaryTap?.call(widget.track, details);
+      },
+      borderRadius: BorderRadius.circular(12),
+      clip: false,
+      onFocusChanged: (focus) {
+        if (focus) {
+          context.ensureVisible();
+        }
+      },
+      child: rowContent,
+    );
+
+    final itemTile = widget.isSelected
+        ? DecoratedBox(
+            decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               color: colorScheme.primaryContainer.withAlpha(80),
-            )
-          : const BoxDecoration(),
-      child: FocusButton(
-        onHover: _handleHover,
-        onTap: widget.onTap != null ? () => widget.onTap?.call(widget.track) : null,
-        onLongPress: widget.onSecondaryTap != null
-            ? () {
-                showBottomSheetPill(
-                  context: context,
-                  item: widget.track,
-                  content: (scrollContext, scrollController) => Consumer(
-                    builder: (context, ref, _) => ListView(
-                      shrinkWrap: true,
-                      controller: scrollController,
-                      children: widget.track
-                          .generateActions(context, ref)
-                          .listTileItems(scrollContext, useIcons: true),
-                    ),
-                  ),
-                );
-              }
-            : null,
-        onSecondaryTapDown: (details) async {
-          final actions = widget.actionsBuilder();
-          if (actions.isNotEmpty) {
-            await _showContextMenu(details.globalPosition, actions);
-            return;
-          }
-          widget.onSecondaryTap?.call(widget.track, details);
-        },
-        borderRadius: BorderRadius.circular(12),
-        onFocusChanged: (focus) {
-          if (focus) {
-            context.ensureVisible();
-          }
-        },
-        overlays: [rowContent],
-      ),
-    );
+            ),
+            child: focusTile,
+          )
+        : focusTile;
 
     if (widget.showDiscSplit == null) return itemTile;
 

@@ -118,63 +118,98 @@ class PosterWidget extends ConsumerWidget {
                     ),
                   ),
                   if (maxLines >= 2)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        if (subTitle != null) ...[
+                    if (subTitle != null)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
                           // 3:1, not 1:1: both ratings fit on one line next to a short year on a phone poster.
                           Flexible(flex: 3, child: subTitle!),
+                          // Sorted by a rating with a main score: that line takes the year's place.
+                          if (scoreLine)
+                            const SizedBox.shrink()
+                          else if (hasSubText)
+                            Flexible(
+                              child: subtitleClick != null
+                                  ? ClickableText(
+                                      onTap: subtitleClick,
+                                      opacity: opacity,
+                                      text: poster.subText ?? "",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                    )
+                                  : Text(
+                                      poster.subText ?? "",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: mutedSubStyle,
+                                    ),
+                            )
+                          else
+                            Flexible(
+                              child: subtitleClick != null
+                                  ? ClickableText(
+                                      onTap: subtitleClick,
+                                      opacity: opacity,
+                                      text: poster.subTextShort(context.localized) ?? "",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                    )
+                                  : Text(
+                                      poster.subTextShort(context.localized) ?? "",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: mutedSubStyle,
+                                    ),
+                            ),
                         ],
-                        // Sorted by a rating with a main score: that line takes the year's place.
-                        if (scoreLine)
-                          const SizedBox.shrink()
-                        else if (hasSubText)
-                          Flexible(
-                            child: subtitleClick != null
-                                ? ClickableText(
-                                    onTap: subtitleClick,
-                                    opacity: opacity,
-                                    text: poster.subText ?? "",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                                  )
-                                : Text(
-                                    poster.subText ?? "",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: mutedSubStyle,
-                                  ),
-                          )
-                        else
-                          Flexible(
-                            child: subtitleClick != null
-                                ? ClickableText(
-                                    onTap: subtitleClick,
-                                    opacity: opacity,
-                                    text: poster.subTextShort(context.localized) ?? "",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
-                                  )
-                                : Text(
-                                    poster.subTextShort(context.localized) ?? "",
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: mutedSubStyle,
-                                  ),
-                          ),
-                      ],
-                    ),
+                      )
+                    else if (hasSubText)
+                      subtitleClick != null
+                          ? ClickableText(
+                              onTap: subtitleClick,
+                              opacity: opacity,
+                              text: poster.subText ?? "",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            )
+                          : Text(
+                              poster.subText ?? "",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: mutedSubStyle,
+                            )
+                    else
+                      subtitleClick != null
+                          ? ClickableText(
+                              onTap: subtitleClick,
+                              opacity: opacity,
+                              text: poster.subTextShort(context.localized) ?? "",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                            )
+                          : Text(
+                              poster.subTextShort(context.localized) ?? "",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: mutedSubStyle,
+                            ),
                   if (maxLines >= 3)
-                    Flexible(
-                      child: Text(
-                        hasSubText ? poster.subTextShort(context.localized) ?? "" : "",
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: mutedSubStyle,
-                      ),
-                    ),
+                    hasSubText
+                        ? Flexible(
+                            child: Text(
+                              poster.subTextShort(context.localized) ?? "",
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: mutedSubStyle,
+                            ),
+                          )
+                        : SizedBox(
+                            height: (mutedSubStyle?.fontSize ?? 14.0) * (mutedSubStyle?.height ?? 1.43),
+                          ),
                 ],
               ),
             ),

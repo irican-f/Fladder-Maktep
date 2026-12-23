@@ -127,12 +127,12 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final useBluredPlaceHolder = ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders));
     final newImage = widget.image;
-
     if (newImage == null) {
       return widget.placeHolder ?? const SizedBox.shrink();
     }
+
+    final useBluredPlaceHolder = ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders));
 
     final showBlur = newImage.hash.isNotEmpty &&
         (widget.blurOnly || (!widget.disableBlur && useBluredPlaceHolder && !_isOpaqueLoaded));

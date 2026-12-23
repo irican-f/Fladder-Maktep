@@ -54,7 +54,7 @@ class ServerQueryResult {
   static Future<ServerQueryResult> fromBaseQueryAsync(
     BaseItemDtoQueryResult baseQuery,
     Ref ref, {
-    Duration budget = const Duration(milliseconds: 2),
+    Duration budget = const Duration(microseconds: 1200),
   }) async {
     final dtos = baseQuery.items;
     if (dtos == null || dtos.isEmpty) {
@@ -74,7 +74,7 @@ class ServerQueryResult {
     final items = <ItemBaseModel>[];
     final budgetUs = budget.inMicroseconds;
     final sw = Stopwatch()..start();
-    const checkStride = 8;
+    const checkStride = 4;
     for (var i = 0; i < dtos.length; i++) {
       items.add(ItemBaseModel.fromBaseDto(dtos[i], ref));
       if ((i + 1) % checkStride == 0 && sw.elapsedMicroseconds >= budgetUs && i + 1 < dtos.length) {

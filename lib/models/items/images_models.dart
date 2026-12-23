@@ -132,86 +132,78 @@ class ImagesData {
     final itemid = item.id;
     if (itemid == null) return null;
     final imageProvider = ref.read(imageUtilityProvider);
+    final tags = item.imageTags;
+    final hashes = item.imageBlurHashes;
+    final primaryTag = tags?['Primary'];
+    final thumbTag = tags?['Thumb'];
+    final logoTag = tags?['Logo'];
+    final backdropTags = item.backdropImageTags;
+    final backdropHashes = hashes?.backdrop;
+    final backDropH = backDrop.height.toInt();
+    final backDropW = backDrop.width.toInt();
 
-    final newImgesData = ImagesData(
-      primary: item.imageTags?['Primary'] != null
+    return ImagesData(
+      primary: primaryTag != null
           ? ImageData(
               path: getOriginalSize
-                  ? imageProvider.getItemsOrigImageUrl(
-                      itemid,
-                      type: enums.ImageType.primary,
-                    )
+                  ? imageProvider.getItemsOrigImageUrl(itemid, type: enums.ImageType.primary)
                   : imageProvider.getItemsImageUrl(
                       itemid,
                       type: enums.ImageType.primary,
                       maxHeight: primary.height.toInt(),
                       maxWidth: primary.width.toInt(),
                     ),
-              key: "${itemid}_primary_${item.imageTags?['Primary']}",
-              hash: item.imageBlurHashes?.primary?[item.imageTags?['Primary']] ?? "",
+              key: "${itemid}_primary_$primaryTag",
+              hash: hashes?.primary?[primaryTag] ?? "",
             )
           : null,
-      thumb: item.imageTags?['Thumb'] != null
+      thumb: thumbTag != null
           ? ImageData(
               path: getOriginalSize
-                  ? imageProvider.getItemsOrigImageUrl(
-                      itemid,
-                      type: enums.ImageType.thumb,
-                    )
+                  ? imageProvider.getItemsOrigImageUrl(itemid, type: enums.ImageType.thumb)
                   : imageProvider.getItemsImageUrl(
                       itemid,
                       type: enums.ImageType.thumb,
                       maxHeight: thumb.height.toInt(),
                       maxWidth: thumb.width.toInt(),
                     ),
-              key: "${itemid}_thumb_${item.imageTags?['Thumb']}",
-              hash: item.imageBlurHashes?.thumb?[item.imageTags?['Thumb']] ?? "",
+              key: "${itemid}_thumb_$thumbTag",
+              hash: hashes?.thumb?[thumbTag] ?? "",
             )
           : null,
-      logo: item.imageTags?['Logo'] != null
+      logo: logoTag != null
           ? ImageData(
               path: getOriginalSize
-                  ? imageProvider.getItemsOrigImageUrl(
-                      itemid,
-                      type: enums.ImageType.logo,
-                    )
+                  ? imageProvider.getItemsOrigImageUrl(itemid, type: enums.ImageType.logo)
                   : imageProvider.getItemsImageUrl(
                       itemid,
                       type: enums.ImageType.logo,
                       maxHeight: logo.height.toInt(),
                       maxWidth: logo.width.toInt(),
                     ),
-              key: "${itemid}_logo_${item.imageTags?['Logo']}",
-              hash: item.imageBlurHashes?.logo?[item.imageTags?['Logo']] ?? "",
+              key: "${itemid}_logo_$logoTag",
+              hash: hashes?.logo?[logoTag] ?? "",
             )
           : null,
-      backDrop: (item.backdropImageTags ?? [])
-          .mapIndexed(
-            (index, backdrop) {
-              final image = ImageData(
+      backDrop: backdropTags == null || backdropTags.isEmpty
+          ? const []
+          : List<ImageData>.generate(backdropTags.length, (index) {
+              final backdrop = backdropTags[index];
+              return ImageData(
                 path: getOriginalSize
-                    ? imageProvider.getBackdropOrigImage(
-                        itemid,
-                        index,
-                        backdrop,
-                      )
+                    ? imageProvider.getBackdropOrigImage(itemid, index, backdrop)
                     : imageProvider.getBackdropImage(
                         itemid,
                         index,
                         backdrop,
-                        maxHeight: backDrop.height.toInt(),
-                        maxWidth: backDrop.width.toInt(),
+                        maxHeight: backDropH,
+                        maxWidth: backDropW,
                       ),
                 key: "${itemid}_backdrop_${index}_$backdrop",
-                hash: item.imageBlurHashes?.backdrop?[backdrop] ?? "",
+                hash: backdropHashes?[backdrop] ?? "",
               );
-              return image;
-            },
-          )
-          .nonNulls
-          .toList(),
+            }),
     );
-    return newImgesData;
   }
 
   static ImagesData? fromBaseItemParent(
@@ -222,70 +214,76 @@ class ImagesData {
     Size logo = const Size(500, 500),
     Size primary = const Size(600, 600),
   }) {
-    if (item.seriesId == null && item.parentId == null) return null;
+    final seriesId = item.seriesId;
+    final parentId = item.parentId;
+    if (seriesId == null && parentId == null) return null;
 
     final imageProvider = ref.read(imageUtilityProvider);
+    final hashes = item.imageBlurHashes;
+    final primaryTag = item.seriesPrimaryImageTag;
+    final thumbTag = item.seriesThumbImageTag ?? item.parentThumbImageTag;
+    final thumbItemId = item.parentThumbItemId ?? seriesId ?? parentId;
+    final logoTag = item.parentLogoImageTag;
+    final backdropTags = item.backdropImageTags;
+    final backdropItemId = seriesId ?? parentId;
+    final backdropHashes = hashes?.backdrop;
+    final backDropH = backDrop.height.toInt();
+    final backDropW = backDrop.width.toInt();
 
-    final newImgesData = ImagesData(
-      primary: (item.seriesPrimaryImageTag != null)
+    return ImagesData(
+      primary: primaryTag != null
           ? ImageData(
               path: imageProvider.getItemsImageUrl(
-                item.seriesId,
+                seriesId,
                 type: enums.ImageType.primary,
                 maxHeight: primary.height.toInt(),
                 maxWidth: primary.width.toInt(),
               ),
-              key: "${item.seriesId}_primary_${item.seriesPrimaryImageTag ?? ""}",
-              hash: item.imageBlurHashes?.primary?[item.seriesPrimaryImageTag] ?? "")
+              key: "${seriesId}_primary_$primaryTag",
+              hash: hashes?.primary?[primaryTag] ?? "",
+            )
           : null,
-      thumb: ((item.seriesThumbImageTag ?? item.parentThumbImageTag) != null)
+      thumb: thumbTag != null
           ? ImageData(
               path: imageProvider.getItemsImageUrl(
-                item.parentThumbItemId ?? item.seriesId ?? item.parentId,
+                thumbItemId,
                 type: enums.ImageType.thumb,
                 maxHeight: thumb.height.toInt(),
                 maxWidth: thumb.width.toInt(),
               ),
-              key:
-                  "${item.parentThumbItemId ?? item.seriesId ?? item.parentId}_thumb_${item.seriesThumbImageTag ?? item.parentThumbImageTag ?? ""}",
-              hash: item.imageBlurHashes?.thumb?[item.seriesThumbImageTag ?? item.parentThumbImageTag] ?? "",
+              key: "${thumbItemId}_thumb_$thumbTag",
+              hash: hashes?.thumb?[thumbTag] ?? "",
             )
           : null,
-      logo: item.parentLogoImageTag != null
+      logo: logoTag != null
           ? ImageData(
               path: imageProvider.getItemsImageUrl(
-                item.seriesId,
+                seriesId,
                 type: enums.ImageType.logo,
                 maxHeight: logo.height.toInt(),
                 maxWidth: logo.width.toInt(),
               ),
-              key: "${item.seriesId}_logo_${item.parentLogoImageTag}",
-              hash: item.imageBlurHashes?.logo?[item.parentLogoImageTag] ?? "",
+              key: "${seriesId}_logo_$logoTag",
+              hash: hashes?.logo?[logoTag] ?? "",
             )
           : null,
-      backDrop: (item.backdropImageTags ?? [])
-          .mapIndexed(
-            (index, backdrop) {
-              final itemId = item.seriesId ?? item.parentId;
-              if (itemId == null) return null;
-              final image = ImageData(
+      backDrop: backdropTags == null || backdropTags.isEmpty || backdropItemId == null
+          ? const []
+          : List<ImageData>.generate(backdropTags.length, (index) {
+              final backdrop = backdropTags[index];
+              return ImageData(
                 path: imageProvider.getBackdropImage(
-                  itemId,
+                  backdropItemId,
                   index,
                   backdrop,
-                  maxHeight: backDrop.height.toInt(),
-                  maxWidth: backDrop.width.toInt(),
+                  maxHeight: backDropH,
+                  maxWidth: backDropW,
                 ),
-                key: "${itemId}_backdrop_${index}_$backdrop",
-                hash: item.imageBlurHashes?.backdrop?[backdrop] ?? "",
+                key: "${backdropItemId}_backdrop_${index}_$backdrop",
+                hash: backdropHashes?[backdrop] ?? "",
               );
-              return image;
-            },
-          )
-          .nonNulls
-          .toList(),
+            }),
     );
-    return newImgesData;
   }
 
   static ImagesData? fromPersonDto(

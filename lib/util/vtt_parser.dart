@@ -11,11 +11,6 @@ class VttCue {
 }
 
 final _timestamp = RegExp(r'^(?:(\d+):)?(\d{1,2}):(\d{2})[.,](\d{3})$');
-final _tag = RegExp(r'<[^>]*>');
-final _entityPattern = RegExp(r'&(?:amp|lt|gt|nbsp|lrm|rlm);');
-final _blankLine = RegExp(r'\n[ \t]*\n');
-final _whitespace = RegExp(r'\s+');
-const _entities = {'&amp;': '&', '&lt;': '<', '&gt;': '>', '&nbsp;': '\u00A0', '&lrm;': '\u200E', '&rlm;': '\u200F'};
 
 Duration? _parseTimestamp(String value) {
   final trimmed = value.trim();
@@ -75,84 +70,181 @@ int _parseDigits(String s, int start, int end) {
   return acc;
 }
 
+/// Zero-RegExp single-pass VTT tag stripper & HTML entity decoder.
 String _cleanText(String line) {
-  var text = line.contains('<') ? line.replaceAll(_tag, '') : line;
-  if (text.contains('&')) {
-    text = text.replaceAllMapped(_entityPattern, (m) => _entities[m.group(0)!] ?? m.group(0)!);
+  final hasTag = line.contains('<');
+  final hasAmp = line.contains('&');
+  if (!hasTag && !hasAmp) return line.trim();
+
+  final sb = StringBuffer();
+  final len = line.length;
+  var i = 0;
+  while (i < len) {
+    final c = line.codeUnitAt(i);
+    if (c == 60 /* '<' */) {
+      final close = line.indexOf('>', i + 1);
+      if (close >= 0) {
+        i = close + 1;
+        continue;
+      }
+    } else if (c == 38 /* '&' */) {
+      final semi = line.indexOf(';', i + 1);
+      if (semi > i + 1 && semi - i <= 5) {
+        final entityLen = semi - i + 1;
+        String? replacement;
+        if (entityLen == 4) {
+          if (line.startsWith('&lt;', i)) {
+            replacement = '<';
+          } else if (line.startsWith('&gt;', i)) {
+            replacement = '>';
+          }
+        } else if (entityLen == 5) {
+          if (line.startsWith('&amp;', i)) {
+            replacement = '&';
+          } else if (line.startsWith('&lrm;', i)) {
+            replacement = '\u200E';
+          } else if (line.startsWith('&rlm;', i)) {
+            replacement = '\u200F';
+          }
+        } else if (entityLen == 6 && line.startsWith('&nbsp;', i)) {
+          replacement = '\u00A0';
+        }
+        if (replacement != null) {
+          sb.write(replacement);
+          i = semi + 1;
+          continue;
+        }
+      }
+    }
+    sb.writeCharCode(c);
+    i++;
   }
-  return text.trim();
+  return sb.toString().trim();
 }
 
-/// Parses a WebVTT file into cues sorted by start. Header, NOTE, STYLE and REGION blocks, cue identifiers and cue
-/// settings are dropped; malformed cues are skipped.
+/// Single-pass WebVTT line scanner (zero RegExp splits, zero intermediate block/line lists).
+/// Header, NOTE, STYLE and REGION blocks, cue identifiers and cue settings are dropped; malformed cues are skipped.
 List<VttCue> parseVtt(String source) {
   final cues = <VttCue>[];
-  final normalized = source.contains('\r') ? source.replaceAll('\r\n', '\n').replaceAll('\r', '\n') : source;
-  final blocks = normalized.split(_blankLine);
+  final len = source.length;
+  var pos = 0;
   var isSorted = true;
   Duration? prevStart;
 
-  for (var b = 0; b < blocks.length; b++) {
-    final block = blocks[b];
-    if (!block.contains('-->')) continue;
+  var skipBlock = false;
+  var inBlock = false;
+  Duration? cueStart;
+  Duration? cueEnd;
+  String? singleText;
+  StringBuffer? multiText;
 
-    final rawLines = block.split('\n');
-    final lines = <String>[];
-    var timingIndex = -1;
-    for (var i = 0; i < rawLines.length; i++) {
-      final line = rawLines[i];
-      if (line.trim().isEmpty) continue;
-      if (timingIndex < 0 && line.contains('-->')) {
-        timingIndex = lines.length;
+  void flushCue() {
+    if (cueStart != null && cueEnd != null) {
+      final text = multiText != null ? multiText!.toString() : (singleText ?? '');
+      if (text.isNotEmpty) {
+        if (prevStart != null && cueStart! < prevStart!) {
+          isSorted = false;
+        }
+        prevStart = cueStart;
+        cues.add(VttCue(start: cueStart!, end: cueEnd!, text: text));
       }
-      lines.add(line);
     }
-    if (timingIndex < 0) continue;
-
-    final first = lines[0].trimLeft();
-    if (first.startsWith('NOTE') || first.startsWith('STYLE') || first.startsWith('REGION')) {
-      continue;
-    }
-
-    final timingLine = lines[timingIndex];
-    final arrowIdx = timingLine.indexOf('-->');
-    final startStr = timingLine.substring(0, arrowIdx);
-    var endPart = timingLine.substring(arrowIdx + 3).trimLeft();
-    final spaceIdx = endPart.indexOf(_whitespace);
-    if (spaceIdx >= 0) {
-      endPart = endPart.substring(0, spaceIdx);
-    }
-
-    final start = _parseTimestamp(startStr);
-    final end = _parseTimestamp(endPart);
-    if (start == null || end == null || end < start) {
-      continue;
-    }
-
-    final textLineCount = lines.length - (timingIndex + 1);
-    if (textLineCount <= 0) continue;
-
-    String text;
-    if (textLineCount == 1) {
-      text = _cleanText(lines[timingIndex + 1]);
-    } else {
-      final sb = StringBuffer();
-      for (var i = timingIndex + 1; i < lines.length; i++) {
-        final cleaned = _cleanText(lines[i]);
-        if (cleaned.isEmpty) continue;
-        if (sb.isNotEmpty) sb.write('\n');
-        sb.write(cleaned);
-      }
-      text = sb.toString();
-    }
-    if (text.isEmpty) continue;
-
-    if (prevStart != null && start < prevStart) {
-      isSorted = false;
-    }
-    prevStart = start;
-    cues.add(VttCue(start: start, end: end, text: text));
+    cueStart = null;
+    cueEnd = null;
+    singleText = null;
+    multiText = null;
+    skipBlock = false;
+    inBlock = false;
   }
+
+  while (pos < len) {
+    // Find end of current line supporting \n, \r\n, and \r.
+    var lineEnd = pos;
+    while (lineEnd < len) {
+      final cu = source.codeUnitAt(lineEnd);
+      if (cu == 10 || cu == 13) break;
+      lineEnd++;
+    }
+    final nextPos = (lineEnd < len && source.codeUnitAt(lineEnd) == 13 && lineEnd + 1 < len && source.codeUnitAt(lineEnd + 1) == 10)
+        ? lineEnd + 2
+        : lineEnd + 1;
+
+    // Trim leading/trailing ASCII spaces/tabs to detect blank lines quickly.
+    var trimStart = pos;
+    while (trimStart < lineEnd) {
+      final cu = source.codeUnitAt(trimStart);
+      if (cu != 32 && cu != 9) break;
+      trimStart++;
+    }
+    if (trimStart == lineEnd) {
+      // Blank line terminates current block/cue.
+      if (inBlock) flushCue();
+      pos = nextPos;
+      continue;
+    }
+
+    if (skipBlock) {
+      pos = nextPos;
+      continue;
+    }
+
+    final line = source.substring(pos, lineEnd);
+    if (!inBlock) {
+      inBlock = true;
+      final firstChar = source.codeUnitAt(trimStart);
+      if ((firstChar == 78 /* N */ && source.startsWith('NOTE', trimStart)) ||
+          (firstChar == 83 /* S */ && source.startsWith('STYLE', trimStart)) ||
+          (firstChar == 82 /* R */ && source.startsWith('REGION', trimStart))) {
+        skipBlock = true;
+        pos = nextPos;
+        continue;
+      }
+    }
+
+    if (cueStart == null) {
+      final arrowIdx = line.indexOf('-->');
+      if (arrowIdx >= 0) {
+        final startStr = line.substring(0, arrowIdx);
+        var endStart = arrowIdx + 3;
+        while (endStart < line.length) {
+          final cu = line.codeUnitAt(endStart);
+          if (cu != 32 && cu != 9) break;
+          endStart++;
+        }
+        var endEnd = endStart;
+        while (endEnd < line.length) {
+          final cu = line.codeUnitAt(endEnd);
+          if (cu == 32 || cu == 9) break;
+          endEnd++;
+        }
+        final start = _parseTimestamp(startStr);
+        final end = _parseTimestamp(line.substring(endStart, endEnd));
+        if (start != null && end != null && end >= start) {
+          cueStart = start;
+          cueEnd = end;
+        } else {
+          skipBlock = true;
+        }
+      }
+    } else {
+      final cleaned = _cleanText(line);
+      if (cleaned.isNotEmpty) {
+        if (singleText == null && multiText == null) {
+          singleText = cleaned;
+        } else {
+          multiText ??= StringBuffer(singleText!);
+          singleText = null;
+          multiText!.write('\n');
+          multiText!.write(cleaned);
+        }
+      }
+    }
+
+    pos = nextPos;
+  }
+
+  if (inBlock) flushCue();
+
   if (!isSorted) {
     cues.sort((a, b) => a.start.compareTo(b.start));
   }

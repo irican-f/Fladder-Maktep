@@ -85,16 +85,25 @@ class MediaStreamsModel {
     );
   }
 
+  static String? _cachedServerUrlRaw;
+  static String? _cachedBasePrefix;
+
   static String? _fastBasePrefix(Ref ref) {
     final raw = ref.read(serverUrlProvider);
     if (raw == null || raw.isEmpty) return null;
+    if (identical(raw, _cachedServerUrlRaw) || raw == _cachedServerUrlRaw) {
+      return _cachedBasePrefix;
+    }
+    _cachedServerUrlRaw = raw;
     final parsed = tryParseServerBaseUri(raw);
-    if (parsed == null || parsed.hasQuery || parsed.hasFragment) return null;
+    if (parsed == null || parsed.hasQuery || parsed.hasFragment) {
+      return _cachedBasePrefix = null;
+    }
     final segments = parsed.pathSegments.where((s) => s.isNotEmpty);
     final pathPrefix = segments.isEmpty ? '' : '/${segments.join('/')}';
     final authority = parsed.hasPort ? '${parsed.host}:${parsed.port}' : parsed.host;
     final userInfo = parsed.userInfo.isNotEmpty ? '${parsed.userInfo}@' : '';
-    return '${parsed.scheme}://$userInfo$authority$pathPrefix';
+    return _cachedBasePrefix = '${parsed.scheme}://$userInfo$authority$pathPrefix';
   }
 
   static MediaStreamsModel fromMediaStreamsList(List<dto.MediaSourceInfo>? mediaSource, Ref ref) {
@@ -472,7 +481,7 @@ class SubStreamModel extends AudioAndSubStreamModel {
       language: stream.language ?? "Unknown",
       isDefault: stream.isDefault ?? false,
       codec: stream.codec ?? "",
-      id: stream.hashCode.toString(),
+      id: identityHashCode(stream).toString(),
       supportsExternalStream: stream.supportsExternalStream ?? false,
       url: subStreamUrl,
       isExternal: stream.isExternal ?? false,

@@ -74,26 +74,24 @@ class _HoverableClickableTextState extends State<_HoverableClickableText> {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final color = (_hovering ? colorScheme.primary : colorScheme.onSurface).withValues(alpha: widget.opacity);
+    final label = Text(
+      widget.text,
+      maxLines: widget.maxLines,
+      overflow: widget.overflow,
+      style: widget.style?.copyWith(
+        color: color,
+        decoration: _hovering ? TextDecoration.underline : TextDecoration.none,
+        decorationColor: color,
+        decorationThickness: 3,
+      ),
+    );
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
       child: GestureDetector(
         onTap: widget.onTap,
-        child: Tooltip(
-          message: widget.text,
-          child: Text(
-            widget.text,
-            maxLines: widget.maxLines,
-            overflow: widget.overflow,
-            style: widget.style?.copyWith(
-              color: color,
-              decoration: _hovering ? TextDecoration.underline : TextDecoration.none,
-              decorationColor: color,
-              decorationThickness: 3,
-            ),
-          ),
-        ),
+        child: _hovering ? Tooltip(message: widget.text, child: label) : label,
       ),
     );
   }

@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
+import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -97,6 +99,8 @@ class PosterImage extends ConsumerWidget {
         poster.userData.isFavourite || (poster.progress > 0 && poster.progress < 100 && poster.type != FladderItemType.book);
     final showVideoDuration =
         poster.overview.runTime != null && poster is PhotoModel && (poster as PhotoModel).internalType == FladderItemType.video;
+    final showWatchedOverlay =
+        poster.userData.played || (poster is! MovieModel && poster is! EpisodeModel);
 
     return Hero(
       tag: myKey,
@@ -116,15 +120,24 @@ class PosterImage extends ConsumerWidget {
         onFocusChanged: onFocusChanged,
         onLongPress: () => _showBottomSheet(context, ref),
         onSecondaryTapDown: (details) => _showContextMenu(context, ref, details.globalPosition),
-        child: Container(
+        child: DecoratedBox(
           decoration: BoxDecoration(borderRadius: radius, color: backgroundColor),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-          ),
-          child: FladderImage(
-            image: _resolveImage(),
-            placeHolder: PosterPlaceholder(item: poster),
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+            ),
+            child: () {
+              final resolvedImage = _resolveImage();
+              if (resolvedImage == null) {
+                return PosterPlaceholder(item: poster);
+              }
+              return FladderImage(
+                image: resolvedImage,
+                placeHolder: PosterPlaceholder(item: poster),
+              );
+            }(),
           ),
         ),
         overlays: [
@@ -159,7 +172,7 @@ class PosterImage extends ConsumerWidget {
               progressPadding: padding,
             ),
           if (inlineTitle) InlineTitleOverlay(title: poster.title.maxLength(limitTo: 25)),
-          UnplayedWatchedOverlay(poster: poster),
+          if (showWatchedOverlay) UnplayedWatchedOverlay(poster: poster),
           if (showVideoDuration) VideoDurationOverlay(poster: poster, padding: padding),
           if (isPending)
             IgnorePointer(
