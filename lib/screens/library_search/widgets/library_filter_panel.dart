@@ -167,8 +167,11 @@ class _FilterPanelBody extends ConsumerWidget {
               title: l10n.studio(2),
               children: _toggleChips(filters.studios, (e) => e.name, notifier.toggleStudio),
             ),
-          if (filters.tags.isNotEmpty)
-            _CollapsedGroup(title: l10n.label(2), children: _toggleChips(filters.tags, (e) => e, notifier.toggleTag)),
+          if (model.panelTags.isNotEmpty)
+            _CollapsedGroup(
+              title: l10n.label(2),
+              children: _toggleChips(model.panelTags, (e) => e, notifier.toggleTag),
+            ),
           _CollapsedGroup(
             title: l10n.filterGroupAdvanced,
             children: [

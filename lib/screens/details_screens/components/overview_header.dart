@@ -49,6 +49,9 @@ class OverviewHeader extends ConsumerWidget {
   final List<Studio> studios;
   final List<GenreItems> genres;
   final Function(GenreItems value)? onGenreClicked;
+
+  /// Shown before the genres.
+  final Widget? genreLeading;
   final MediaStreamHelper? mediaStreamHelper;
 
   /// A movie or series whose Moonbase scores replace the community star, when it has some.
@@ -76,6 +79,7 @@ class OverviewHeader extends ConsumerWidget {
     this.studios = const [],
     this.mediaStreamHelper,
     this.onGenreClicked,
+    this.genreLeading,
     this.ratingsItem,
     super.key,
   });
@@ -270,7 +274,8 @@ class OverviewHeader extends ConsumerWidget {
                   communityRating: headline.isEmpty ? communityRating : null,
                   additionalLabels: headline.map((rating) => _RatingLabel(rating: rating)).toList(),
                 ),
-                if (genres.isNotEmpty) Genres(genres: genres.take(6).toList(), onGenreClicked: onGenreClicked),
+                if (genres.isNotEmpty || genreLeading != null)
+                  Genres(genres: genres.take(6).toList(), onGenreClicked: onGenreClicked, leading: genreLeading),
                 if (additionalLabels.isNotEmpty)
                   Wrap(
                     spacing: 8,

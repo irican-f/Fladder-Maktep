@@ -23,6 +23,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/collections/add_to_collection.dart';
+import 'package:fladder/screens/library_search/widgets/book_type_chips.dart';
 import 'package:fladder/screens/library_search/widgets/library_control_strip.dart';
 import 'package:fladder/screens/library_search/widgets/library_play_options_.dart';
 import 'package:fladder/screens/library_search/widgets/library_saved_filters.dart';
@@ -660,6 +661,17 @@ class _LibrarySearchScreenState extends ConsumerState<LibrarySearchScreen> {
                             ),
                           ),
                         ),
+                        if (librarySearchResults.isBooksLibrary)
+                          SliverPadding(
+                            padding: EdgeInsets.only(
+                              left: mediaQuery.padding.left + 12,
+                              right: mediaQuery.padding.right + 12,
+                              // Clear of the header's fade.
+                              top: 12,
+                              bottom: 8,
+                            ).add(EdgeInsetsDirectional.only(start: adaptiveLayout.sideBarWidth)),
+                            sliver: SliverToBoxAdapter(child: LibraryBookTypes(uniqueKey: uniqueKey)),
+                          ),
                         if (phone && status == LibrarySearchStatus.results)
                           SliverToBoxAdapter(
                             child: LibraryResultCount(uniqueKey: uniqueKey, isGlobalSearch: isEmptySearchScreen),

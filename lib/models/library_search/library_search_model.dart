@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
@@ -53,7 +54,18 @@ extension LibrarySearchModelX on LibrarySearchModel {
       (folderOverwrite.isNotEmpty ? folderOverwrite.included.map((e) => e.name) : views.included.map((e) => e.name))
           .join(", ");
 
-  bool get hasActiveFilters => activeFilterCount > 0;
+  bool get hasActiveFilters => activeFilterCount > 0 || isBooksLibrary && filters.tags.selectedBookTypes.isNotEmpty;
+
+  /// Only books libraries, not a folder: their types are a filter of their own, above the grid.
+  bool get isBooksLibrary {
+    final included = views.included;
+    return folderOverwrite.isEmpty &&
+        included.isNotEmpty &&
+        included.every((view) => view.collectionType == CollectionType.books);
+  }
+
+  /// The tags of the filter panel.
+  Map<String, bool> get panelTags => isBooksLibrary ? filters.tags.withoutBookTypes : filters.tags;
 
   /// The movie and series libraries, in the user's view order: the global search's library tabs.
   List<ViewModel> get videoLibraries => views.keys
@@ -72,7 +84,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
       differs(f.genres, b.genres),
       differs(f.years, b.years),
       differs(f.studios, b.studios),
-      differs(f.tags, b.tags),
+      differs(panelTags, isBooksLibrary ? b.tags.withoutBookTypes : b.tags),
       differs(f.officialRatings, b.officialRatings),
       differs(f.types.setKeys(typeTab.itemTypes, false), b.types.setKeys(typeTab.itemTypes, false)),
       f.recursive != b.recursive || f.hideEmptyShows != b.hideEmptyShows || f.groupBy != b.groupBy,

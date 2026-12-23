@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
@@ -48,6 +49,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
     @Default(SortingOptions.sortName) SortingOptions sortingOption,
     @Default(SortingOrder.ascending) SortingOrder sortOrder,
     bool? favourites,
+
     /// Rated by me (JellyMaktep reviews): only rated, only not rated, or both (null).
     bool? rated,
     @Default(true) bool hideEmptyShows,
@@ -64,7 +66,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
       genres: genres.replaceMap(model.genres),
       itemFilters: itemFilters.replaceMap(model.itemFilters),
       studios: studios.replaceMap(model.studios),
-      tags: tags.replaceMap(model.tags),
+      tags: tags.replaceMap(model.tags).selectBookTypesOf(model.tags),
       years: years.setAll(false).replaceMap(model.years),
       officialRatings: officialRatings.replaceMap(model.officialRatings),
       types: types.replaceMap(model.types),

@@ -10,9 +10,11 @@ import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/book_series_list.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
+import 'package:fladder/screens/shared/media/components/chip_button.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
@@ -43,6 +45,11 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
 
   final listKey = GlobalKey<BookSeriesListState>();
 
+  /// The library filtered on a type or a genre. [name] makes it a page of its own: the same library may be open
+  /// underneath, with other filters. Not recursive, or every tome would show beside its series.
+  void openLibrary(String libraryId, String name, {Map<String, bool>? tags, Map<String, bool>? genres}) =>
+      LibrarySearchRoute(parentId: [libraryId, name], tags: tags, genres: genres, recursive: false).push(context);
+
   Future<void> openBook(BuildContext context, BookModel book, {bool restart = false}) async {
     await book.play(context, ref, provider: provider, currentPage: restart ? 0 : null);
   }
@@ -61,6 +68,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
         : (details.book ?? widget.item).displayTitle(context.localized);
     final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     final cover = details.cover?.primary ?? details.book?.getPosters?.primary;
+    final libraryId = details.libraryId;
+    final type = details.type;
     final hasMainButton = !isSeries || resume.kind != ResumeKind.upToDate;
     // Without a backdrop there is nothing to leave the screen's top half to: the first tomes show at once.
     final compact = isSeries && !(details.cover?.backDrop?.isNotEmpty ?? false);
@@ -180,7 +189,18 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                             disableheader: isPhone,
                             productionYear: shown.overview.productionYear?.toString(),
                             runTime: shown.overview.runTime,
-                            genres: shown.overview.genreItems,
+                            genres: details.genres,
+                            onGenreClicked: libraryId == null
+                                ? null
+                                : (genre) => openLibrary(libraryId, 'genre ${genre.name}', genres: {genre.name: true}),
+                            genreLeading: type == null
+                                ? null
+                                : ChipButton(
+                                    label: type.label(context.localized),
+                                    onPressed: libraryId == null
+                                        ? null
+                                        : () => openLibrary(libraryId, 'type ${type.tag}', tags: {type.tag: true}),
+                                  ),
                             studios: shown.overview.studios,
                             officialRating: shown.overview.parentalRating,
                             communityRating: shown.overview.communityRating,

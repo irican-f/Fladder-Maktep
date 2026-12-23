@@ -12,12 +12,15 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/boxset_model.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/models/items/playlist_model.dart';
+import 'package:fladder/models/library_search/library_search_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -125,14 +128,7 @@ class LibraryViews extends ConsumerWidget {
       ];
     }
 
-    final inBooksLibrary = ref.watch(
-      librarySearchProvider(key!).select((value) {
-        final views = value.views.included;
-        return value.folderOverwrite.isEmpty &&
-            views.isNotEmpty &&
-            views.every((e) => e.collectionType == CollectionType.books);
-      }),
-    );
+    final inBooksLibrary = ref.watch(librarySearchProvider(key!).select((value) => value.isBooksLibrary));
     final books = isBookList(items, inBooksLibrary: inBooksLibrary);
 
     switch (ref.watch(libraryViewTypeProvider)) {
@@ -346,7 +342,7 @@ class LibraryViews extends ConsumerWidget {
       case GroupBy.name:
         return groupBy(list, (poster) => poster.name[0].capitalize());
       case GroupBy.type:
-        return groupBy(list, (poster) => poster.type.label(context.localized));
+        return groupBy(list, (poster) => _typeLabel(context, poster));
       case GroupBy.none:
         return {};
     }
@@ -383,6 +379,12 @@ class LibraryViews extends ConsumerWidget {
         break;
     }
   }
+}
+
+/// "Manga" for a book or a series folder whose type is known, else "Livre", "Film"…
+String _typeLabel(BuildContext context, ItemBaseModel item) {
+  final bookType = item is BookModel || item is FolderModel ? BookType.fromTags(item.overview.tags) : null;
+  return bookType?.label(context.localized) ?? item.type.label(context.localized);
 }
 
 Map<String, List<ItemBaseModel>> groupByList(BuildContext context, List<ItemBaseModel> items, bool tags) {

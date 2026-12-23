@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:chopper/chopper.dart';
 import 'package:collection/collection.dart';
 import 'package:fladder/models/items/images_models.dart';
+import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:flutter/widgets.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_riverpod/legacy.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/books/reading_progress.dart';
@@ -19,9 +21,25 @@ import 'package:fladder/util/books/series_folder.dart';
 class BookProviderModel {
   final List<BookModel> chapters;
   final ItemBaseModel? parentModel;
-  BookProviderModel({this.chapters = const [], this.parentModel});
+
+  /// The library the books are in, for the links that filter it.
+  final String? libraryId;
+  BookProviderModel({this.chapters = const [], this.parentModel, this.libraryId});
 
   BookModel? get book => chapters.firstOrNull;
+
+  /// The series' own type, else that of its books.
+  BookType? get type =>
+      BookType.fromTags(parentModel?.overview.tags ?? const []) ??
+      BookType.fromTags(chapters.expand((e) => e.overview.tags));
+
+  /// Without the type, which some files repeat as a genre.
+  List<GenreItems> get genres {
+    final type = this.type;
+    final folder = parentModel?.overview.genreItems ?? const [];
+    final all = folder.isNotEmpty ? folder : nextUp?.overview.genreItems ?? const [];
+    return all.where((e) => type == null || BookType.fromTag(e.name) != type).toList();
+  }
 
   /// The folder's pictures when it has some, else those of the first book.
   ImagesData? get cover {
@@ -76,10 +94,11 @@ class BookProviderModel {
   /// Unread chapters are left after [book], but which one follows is unknown: the user picks it.
   bool chooseNext(BookModel book) => progress.chooseNext(book);
 
-  BookProviderModel copyWith({List<BookModel>? chapters, ValueGetter<ItemBaseModel?>? parentModel}) {
+  BookProviderModel copyWith({List<BookModel>? chapters, ValueGetter<ItemBaseModel?>? parentModel, String? libraryId}) {
     return BookProviderModel(
       chapters: chapters ?? this.chapters,
       parentModel: parentModel != null ? parentModel.call() : this.parentModel,
+      libraryId: libraryId ?? this.libraryId,
     );
   }
 }
@@ -87,12 +106,20 @@ class BookProviderModel {
 /// The folder of a book, or null for a book lying directly in its library: the other books there are not its series.
 /// The parent id of such a book is a hidden folder that matches no library, so this asks for the ancestors, where the
 /// server puts the library itself.
-Future<ItemBaseModel?> bookFolder(JellyService api, String bookId, Ref? ref) async {
-  final parent = (await api.itemsItemIdAncestorsGet(itemId: bookId)).bodyOrThrow.firstOrNull;
-  return switch (parent?.type) {
-    null || BaseItemKind.collectionfolder || BaseItemKind.userview || BaseItemKind.userrootfolder => null,
-    _ => ItemBaseModel.fromBaseDto(parent!, ref),
-  };
+Future<ItemBaseModel?> bookFolder(JellyService api, String bookId, Ref? ref) async =>
+    (await _bookPlace(api, bookId, ref)).folder;
+
+/// [bookFolder], and the id of the library itself.
+Future<({ItemBaseModel? folder, String? libraryId})> _bookPlace(JellyService api, String bookId, Ref? ref) async {
+  final ancestors = (await api.itemsItemIdAncestorsGet(itemId: bookId)).bodyOrThrow;
+  final parent = ancestors.firstOrNull;
+  return (
+    folder: switch (parent?.type) {
+      null || BaseItemKind.collectionfolder || BaseItemKind.userview || BaseItemKind.userrootfolder => null,
+      _ => ItemBaseModel.fromBaseDto(parent!, ref),
+    },
+    libraryId: ancestors.firstWhereOrNull((e) => e.type == BaseItemKind.collectionfolder)?.id,
+  );
 }
 
 final bookDetailsProvider = StateNotifierProvider.autoDispose
@@ -120,7 +147,12 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
 
     // Once loaded, the folder is asked for directly: the opened book may have been deleted from the list.
     final loaded = _folder == null ? null : await api.usersUserIdItemsItemIdGet(itemId: _folder!.id);
-    final folder = loaded?.body ?? await bookFolder(api, book.id, ref);
+    var folder = loaded?.body;
+    if (folder == null) {
+      final place = await _bookPlace(api, book.id, ref);
+      folder = place.folder;
+      state = state.copyWith(libraryId: place.libraryId);
+    }
     if (folder == null) {
       state = state.copyWith(parentModel: () => null, chapters: [await _fetchBook(book.id)]);
       return null;

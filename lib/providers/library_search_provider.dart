@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -151,6 +152,11 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         filters: state.filters.loadModel(activeFilter),
         baseFilters: state.filters.loadModel(baseFilter),
       );
+      if (state.isBooksLibrary) {
+        // Opened from a type: "clear filters" goes back to every type.
+        final base = state.baseFilters;
+        state = state.copyWith(baseFilters: base.copyWith(tags: base.tags.clearBookTypes()));
+      }
     }
 
     _loadingFilters = state.filters;
@@ -379,7 +385,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           for (var element in {ItemFilter.isplayed, ItemFilter.isunplayed, ItemFilter.isresumable}) element: false,
         }.replaceMap(filters.itemFilters),
         years: {for (var element in years) element: false}.replaceMap(filters.years),
-        tags: {for (var element in tags) element: false}.replaceMap(filters.tags),
+        tags: {for (var element in tags) element: false}.replaceMap(filters.tags).selectBookTypesOf(filters.tags),
       ),
     );
 
@@ -431,17 +437,22 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     Set<FladderItemType>? types,
   }) async {
     final searchString = searchTerm ?? (state.filters.searchQuery.isNotEmpty ? state.filters.searchQuery : null);
+    // Jellyfin returns what has any of the tags. With a book type and an ordinary tag, it filters on the ordinary one
+    // and the type is applied here, on everything at once so that the count and the pages stay right.
+    final bookTypes = state.isBooksLibrary ? state.filters.tags.selectedBookTypes : const <BookType>{};
+    final otherTags = state.panelTags.included;
+    final filterTypesHere = bookTypes.isNotEmpty && otherTags.isNotEmpty;
     final response = await (await _itemsService()).itemsGet(
       parentId: viewModel?.id ?? id,
       searchTerm: searchString,
       genres: state.filters.genres.included,
-      tags: state.filters.tags.included,
+      tags: filterTypesHere ? otherTags : state.filters.tags.included,
       recursive: searchString?.isNotEmpty == true ? true : recursive ?? state.filters.recursive,
       officialRatings: state.filters.officialRatings.included,
       years: state.filters.years.included,
       isMissing: false,
-      limit: (limit ?? 0) > 0 ? limit : null,
-      startIndex: (limit ?? 0) > 0 ? startIndex : null,
+      limit: (limit ?? 0) > 0 && !filterTypesHere ? limit : null,
+      startIndex: (limit ?? 0) > 0 && !filterTypesHere ? startIndex : null,
       collapseBoxSetItems: false,
       studioIds: state.filters.studios.included.map((e) => e.id).toList(),
       sortBy: shuffle == true ? [ItemSortBy.random] : state.filters.sortingOption.toSortBy,
@@ -465,7 +476,12 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (!response.isSuccessful) {
       throw Exception('Library request failed (${response.statusCode}): ${response.error}');
     }
-    return response.body;
+    final body = response.body;
+    if (filterTypesHere && body != null) {
+      final items = body.items.where((e) => bookTypes.contains(BookType.fromTags(e.overview.tags))).toList();
+      return body.copyWith(items: items, totalRecordCount: items.length);
+    }
+    return body;
   }
 
   Future<ServerQueryResult?> _loadPlaylistItems({ViewModel? viewModel, String? id, int? startIndex, int? limit}) async {
