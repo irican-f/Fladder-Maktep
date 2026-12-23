@@ -9,8 +9,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/models/jellybot/jellybot_problem_details.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
@@ -22,8 +24,9 @@ part 'jellybot_add_flow_provider.g.dart';
 
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
-/// Two entries:
+/// The entries:
 /// - [startGroup] (Ajouter grid): summary confirm (with the season for a series) → preview → (duplicate) → commit.
+/// - [startGroup] with a book: summary confirm → one add for every site, without preview.
 /// - [start] (an admin's pick in "Autres versions"): extract → (season) → (duplicate) → confirm with the name
 ///   field → commit, as before.
 ///
@@ -71,7 +74,7 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     if (s == null || s.group == null || s.step != AddFlowStep.confirming) {
       return;
     }
-    await _addGroup(s);
+    await (isBookTitle(s.group!) ? _addBook(s) : _addGroup(s));
   }
 
   Future<void> start(ProviderSearchItemDto item, MediaCategory category, {String? posterUrl}) async {
@@ -160,7 +163,8 @@ class JellybotAddFlow extends _$JellybotAddFlow {
       return;
     }
     if (s.group != null) {
-      await _addGroup(s.copyWith(failure: null, failureDetail: null, hasRetriedExpiredToken: false));
+      final again = s.copyWith(failure: null, failureDetail: null, hasRetriedExpiredToken: false);
+      await (isBookTitle(s.group!) ? _addBook(again) : _addGroup(again));
       return;
     }
     final keepTitle = s.mediaTitle;
@@ -173,6 +177,54 @@ class JellybotAddFlow extends _$JellybotAddFlow {
 
   void cancel() {
     state = null;
+  }
+
+  /// Follows a book on every site that lists it, in one call.
+  Future<void> _addBook(JellybotAddFlowState from) async {
+    final group = from.group!;
+    final snapshot = from.copyWith(step: AddFlowStep.committing);
+    state = snapshot;
+    final refs = bookReleaseRefsOf(group);
+    if (refs.isEmpty) {
+      _fail(AddFlowFailure.extractionFailed, null);
+      return;
+    }
+    try {
+      final response = await ref.read(jellybotBookActionsProvider.notifier).add(group, refs);
+      if (!identical(state, snapshot)) {
+        return;
+      }
+      final result = response.body;
+      if (!response.isSuccessful || result == null) {
+        _fail(bookAddFailureFromStatus(response.statusCode), problemDetailFromResponse(response));
+        return;
+      }
+      // JellyBot can follow it under another name: "Overlord (Roman)".
+      state = snapshot.copyWith(
+        step: AddFlowStep.success,
+        bookResult: result,
+        mediaTitle: (result.title ?? '').isEmpty ? snapshot.mediaTitle : result.title,
+      );
+      _askForNotifications();
+    } on TimeoutException catch (e) {
+      if (identical(state, snapshot)) {
+        _fail(AddFlowFailure.timedOut, e.toString());
+      }
+    } catch (e) {
+      if (!identical(state, snapshot)) {
+        return;
+      }
+      log('Add-flow book add failed', error: e);
+      _fail(AddFlowFailure.network, e.toString());
+    }
+  }
+
+  /// The user just asked for something they'll want to hear about: the moment to ask for notifications.
+  /// A no-op once granted (or permanently denied).
+  void _askForNotifications() {
+    if (ref.read(supportsNotificationsProvider)) {
+      unawaited(NotificationService.requestPermission());
+    }
   }
 
   /// Preview of the group's release (season-aware), then the duplicate step or the commit.
@@ -276,11 +328,7 @@ class JellybotAddFlow extends _$JellybotAddFlow {
       }
       ref.invalidate(addedCrawlLinkUrlsProvider);
       state = snapshot.copyWith(step: AddFlowStep.success);
-      // The user just asked for something they'll want to hear about: the moment to ask for notifications.
-      // A no-op once granted (or permanently denied).
-      if (ref.read(supportsNotificationsProvider)) {
-        unawaited(NotificationService.requestPermission());
-      }
+      _askForNotifications();
     } catch (e) {
       if (!identical(state, snapshot)) {
         return;
@@ -400,7 +448,8 @@ Future<AddSearchResponseDto?> jellybotAddSearch(Ref ref, String query, AddSearch
   final token = ref.watch(userProvider.select((u) => u?.credentials.token));
   final response = await api.apiAddSearchPost(
     xJellyfinToken: token,
-    body: AddSearchRequest(query: trimmed, category: tab.apiValue),
+    // An older JellyBot ignores includeBooks.
+    body: AddSearchRequest(query: trimmed, category: tab.apiValue, includeBooks: tab == AddSearchTab.all ? true : null),
   );
   final body = response.body;
   if (!response.isSuccessful || body == null) {

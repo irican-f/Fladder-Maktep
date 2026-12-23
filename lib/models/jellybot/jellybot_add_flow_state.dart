@@ -6,7 +6,7 @@ part 'jellybot_add_flow_state.freezed.dart';
 
 enum AddFlowStep { extracting, seasonSelection, duplicateCheck, confirming, committing, success, failure }
 
-enum AddFlowFailure { alreadyAdded, previewExpired, extractionFailed, network }
+enum AddFlowFailure { alreadyAdded, previewExpired, extractionFailed, network, timedOut }
 
 /// Maps an HTTP status from the add / select-season / confirm-add endpoints
 /// to the user-facing failure kind (new API semantics: 409 duplicate,
@@ -43,5 +43,8 @@ abstract class JellybotAddFlowState with _$JellybotAddFlowState {
 
     /// Poster sent to confirm-add, shown later in Mes ajouts.
     String? posterUrl,
+
+    /// What JellyBot did for a book, site by site: some can fail while the others are followed.
+    AddBookResultDto? bookResult,
   }) = _JellybotAddFlowState;
 }

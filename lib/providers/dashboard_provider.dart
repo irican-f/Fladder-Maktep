@@ -326,7 +326,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
   Future<List<ItemBaseModel>?> _fetchResume(MediaType mediaType) async {
     final response = await api.usersUserIdItemsResumeGet(
       enableImageTypes: _imagesToFetch,
-      fields: _fieldsToFetch,
+      fields: [..._fieldsToFetch, if (mediaType == MediaType.book) ItemFields.path],
       mediaTypes: [mediaType],
       enableTotalRecordCount: false,
       limit: _limit,

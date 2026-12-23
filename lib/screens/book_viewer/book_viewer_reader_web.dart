@@ -26,8 +26,6 @@ class BookViewerReader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      child: const Text("Web not supported."),
-    );
+    return Container(child: const Text("Web not supported."));
   }
 }

@@ -45,7 +45,8 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
       final response = await api.usersUserIdViewsGet();
       final previousViews = {for (final view in state.views) view.id: view};
-      final newList = response.body?.items
+      final newList =
+          response.body?.items
               ?.map((e) => ViewModel.fromBodyDto(e, ref))
               .where((element) => showAllCollections ? true : enableCollectionTypes.contains(element.collectionType))
               .map((e) => e.copyWith(recentlyAdded: previousViews[e.id]?.recentlyAdded))
@@ -53,7 +54,10 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
           [];
 
       state = state.copyWith(
-          views: _applyLibraryOrdering(newList), dashboardViews: _dashboardViews(newList), loading: false);
+        views: _applyLibraryOrdering(newList),
+        dashboardViews: _dashboardViews(newList),
+        loading: false,
+      );
       return state;
     } catch (e) {
       return state.copyWith(loading: false);
@@ -66,32 +70,35 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
     if (views.isEmpty) return;
     final revision = _requests.startAll(views.map((view) => view.id));
     try {
-      final recentlyAdded = Map.fromEntries(await Future.wait(views.map((e) async {
-        final recents = await api.usersUserIdItemsLatestGet(
-          parentId: e.id,
-          imageTypeLimit: 1,
-          limit: 16,
-          includeItemTypes:
-              (e.collectionType == CollectionType.books && !showAllCollections) ? [BaseItemKind.book] : null,
-          enableImageTypes: [
-            ImageType.primary,
-            ImageType.backdrop,
-            ImageType.thumb,
-          ],
-          fields: [
-            ItemFields.parentid,
-            ItemFields.mediastreams,
-            ItemFields.mediasources,
-            ItemFields.candelete,
-            ItemFields.candownload,
-            ItemFields.primaryimageaspectratio,
-            ItemFields.overview,
-          ],
-        );
-        return MapEntry(
-            e.id, recents.body?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? <ItemBaseModel>[]);
-      })))
-        ..removeWhere((id, _) => !_requests.isLatest(id, revision));
+      final recentlyAdded = Map.fromEntries(
+        await Future.wait(
+          views.map((e) async {
+            final recents = await api.usersUserIdItemsLatestGet(
+              parentId: e.id,
+              imageTypeLimit: 1,
+              limit: 16,
+              includeItemTypes: (e.collectionType == CollectionType.books && !showAllCollections)
+                  ? [BaseItemKind.book]
+                  : null,
+              enableImageTypes: [ImageType.primary, ImageType.backdrop, ImageType.thumb],
+              fields: [
+                ItemFields.parentid,
+                ItemFields.mediastreams,
+                ItemFields.mediasources,
+                ItemFields.candelete,
+                ItemFields.candownload,
+                ItemFields.primaryimageaspectratio,
+                ItemFields.overview,
+                if (e.collectionType == CollectionType.books) ItemFields.path,
+              ],
+            );
+            return MapEntry(
+              e.id,
+              recents.body?.map((e) => ItemBaseModel.fromBaseDto(e, ref)).toList() ?? <ItemBaseModel>[],
+            );
+          }),
+        ),
+      )..removeWhere((id, _) => !_requests.isLatest(id, revision));
 
       ViewModel withRecents(ViewModel view) =>
           recentlyAdded.containsKey(view.id) ? view.copyWith(recentlyAdded: recentlyAdded[view.id]) : view;
@@ -124,7 +131,8 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   }
 
   List<ViewModel> _dashboardViews(List<ViewModel> views) => _applyLibraryOrdering(
-      views.where((element) => !(ref.read(userProvider)?.latestItemsExcludes.contains(element.id) ?? true)).toList());
+    views.where((element) => !(ref.read(userProvider)?.latestItemsExcludes.contains(element.id) ?? true)).toList(),
+  );
 
   List<ViewModel> _applyLibraryOrdering(List<ViewModel> views) {
     final orderedViews = ref.read(userProvider)?.userConfiguration?.orderedViews ?? [];

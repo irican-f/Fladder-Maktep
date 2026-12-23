@@ -4008,5 +4008,403 @@
     "description": "Shown when the user search in the control panel matches nobody"
   },
   "profilePicture": "Profile picture",
-  "@profilePicture": {}
+  "@profilePicture": {},
+  "bookTome": "Volume {number}",
+  "@bookTome": {
+    "description": "One volume of a book series, in lists and titles",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "bookChapter": "Chapter {number}",
+  "@bookChapter": {
+    "description": "One chapter of a book series; the number can be 43.5",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTomes": "Volumes",
+  "@bookTomes": {
+    "description": "Section of a book series screen"
+  },
+  "bookChapters": "Chapters",
+  "@bookChapters": {
+    "description": "Section of a book series screen"
+  },
+  "bookChapterRange": "ch. {first} to {last}",
+  "@bookChapterRange": {
+    "description": "Chapters held by a volume",
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "bookChapterSingle": "ch. {number}",
+  "@bookChapterSingle": {
+    "description": "The only chapter held by a volume",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bookLastChapterRead": "Last chapter read: {number}",
+  "@bookLastChapterRead": {
+    "description": "Headline of a book series",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "bookLastTomeRead": "Last volume read: {number}",
+  "@bookLastTomeRead": {
+    "description": "Headline of a book series when the chapters of the volume are unknown",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bookResume": "Resume: {title}",
+  "@bookResume": {
+    "description": "Button; title is a volume or a chapter",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookResumeFromChapter": "{title}, from chapter {number}",
+  "@bookResumeFromChapter": {
+    "description": "The first chapters of this volume were read already",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "bookChooseChapter": "Choose the chapter",
+  "@bookChooseChapter": {
+    "description": "Button that goes to the chapter list when the app can't tell which chapter comes next"
+  },
+  "bookUpToDate": "Up to date",
+  "@bookUpToDate": {
+    "description": "Nothing left to read in the series"
+  },
+  "bookReadAgain": "Read again",
+  "@bookReadAgain": {
+    "description": "Button on a finished book"
+  },
+  "bookStateRead": "Read",
+  "@bookStateRead": {
+    "description": "State of a finished volume or chapter"
+  },
+  "bookFoldedChapters": "{count, plural, one{{count} chapter already in the volumes} other{{count} chapters already in the volumes}}",
+  "@bookFoldedChapters": {
+    "description": "Row that unfolds the chapters also held by a volume",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookPercent": "{percent}%",
+  "@bookPercent": {
+    "description": "Position in an e-book",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "bookContinueAt": "Continue - {position}",
+  "@bookContinueAt": {
+    "description": "Button; position is a percentage",
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "bookUnsupportedFormat": "{format} format not supported",
+  "@bookUnsupportedFormat": {
+    "description": "The app can't open this file",
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "bookMarkAllRead": "Mark all as read",
+  "@bookMarkAllRead": {},
+  "bookMarkAllUnread": "Mark all as unread",
+  "@bookMarkAllUnread": {},
+  "bookReaderStart": "Start: {title}",
+  "@bookReaderStart": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderEnd": "End: {title}",
+  "@bookReaderEnd": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderPrevious": "Previous:",
+  "bookReaderNext": "Next:",
+  "bookReaderNoPrevious": "This is the first one",
+  "bookReaderNoNext": "Nothing after this one",
+  "bookReaderOpenBook": "Open {title}",
+  "@bookReaderOpenBook": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderBooks": "Volumes and chapters",
+  "bookReaderNoOtherBooks": "No other volume or chapter",
+  "bookReaderFirstPage": "First page",
+  "bookReaderZoomIn": "Zoom in",
+  "bookReaderZoomOut": "Zoom out",
+  "bookReaderSettings": "Reader settings",
+  "bookReaderBrightness": "Screen brightness",
+  "bookReaderMode": "Reading mode for this series",
+  "bookReaderModeLeftToRight": "Left to right",
+  "bookReaderModeRightToLeft": "Right to left",
+  "bookReaderModeVertical": "Vertical strip",
+  "bookReaderInitialZoom": "Initial zoom",
+  "bookReaderZoomContained": "Whole page",
+  "bookReaderZoomCovered": "Fill the screen",
+  "bookReaderLockWhenZoomed": "Don't turn pages while zoomed",
+  "bookReaderRememberZoom": "Remember the zoom of each page",
+  "bookReaderKeepZoom": "Keep the zoom on the next page",
+  "bookReaderPageError": "Page {page} can't be displayed",
+  "@bookReaderPageError": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderDownloadFailed": "The {format} file couldn't be downloaded. Check the connection and that your account can download.",
+  "@bookReaderDownloadFailed": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderUnsupported": "{format} files can't be read in the app",
+  "@bookReaderUnsupported": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderUnreadable": "This {format} file is damaged or protected and can't be opened",
+  "@bookReaderUnreadable": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderEmpty": "This {format} file has no pages",
+  "@bookReaderEmpty": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTab": "Books",
+  "bookType": "Book",
+  "bookTypeNovel": "Novel",
+  "bookRead": "Read",
+  "bookTomeCount": "{count, plural, =1{1 volume} other{{count} volumes}}",
+  "@bookTomeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookChapterCount": "{count, plural, =1{1 chapter} other{{count} chapters}}",
+  "@bookChapterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookTomeNumbers": "{count, plural, =1{volume {numbers}} other{volumes {numbers}}}",
+  "@bookTomeNumbers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "bookChapterNumbers": "{count, plural, =1{chapter {numbers}} other{chapters {numbers}}}",
+  "@bookChapterNumbers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "bookListAnd": "{first} and {last}",
+  "@bookListAnd": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "bookAtLeast": "at least {counts}",
+  "@bookAtLeast": {
+    "placeholders": {
+      "counts": {
+        "type": "String"
+      }
+    }
+  },
+  "bookOnServer": "{counts} on the server",
+  "@bookOnServer": {
+    "placeholders": {
+      "counts": {
+        "type": "String"
+      }
+    }
+  },
+  "bookUnitsAvailable": "{count, plural, =1{{units} available} other{{units} available}}",
+  "@bookUnitsAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "units": {
+        "type": "String"
+      }
+    }
+  },
+  "bookNewCount": "{count, plural, =1{1 new book to read} other{{count} new books to read}}",
+  "@bookNewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookAddEmpty": "Search for a movie, a series, an anime or a book to add.",
+  "bookAddNextOnes": "The next ones will arrive on their own.",
+  "bookAddConfirmBody": "The download starts right away. We will let you know when it is ready to read.",
+  "bookAddAdding": "Adding, this can take up to 30 seconds…",
+  "bookFollowed": "Already followed",
+  "bookAlreadyFollowed": "This book is already followed: the next ones will arrive on their own.",
+  "bookAddSitesFailed": "{count, plural, =1{One site could not be added.} other{{count} sites could not be added.}}",
+  "@bookAddSitesFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookAddTimedOut": "JellyBot is taking too long to answer. The book may have been added anyway: check My additions.",
+  "bookSitesHint": "Each site is followed on its own. Stopping one keeps what is already on the server.",
+  "bookSiteStop": "Stop",
+  "bookSiteAdded": "Site added",
+  "bookSiteStopped": "Site stopped",
+  "bookSiteStopFailed": "This site could not be stopped.",
+  "bookStatusReady": "Ready to read",
+  "bookStatusDownloading": "Downloading",
+  "bookStatusNewUnit": "New volume or chapter on its way",
+  "bookEpubDownloadError": "This book couldn't be downloaded. Check your connection and try again.",
+  "@bookEpubDownloadError": {},
+  "bookEpubBroken": "This EPUB file is damaged and can't be read.",
+  "@bookEpubBroken": {},
+  "bookEpubProtected": "This book is copy-protected (DRM). It can't be read here.",
+  "@bookEpubProtected": {},
+  "bookEpubToc": "Table of contents",
+  "@bookEpubToc": {},
+  "bookEpubDisplay": "Display",
+  "@bookEpubDisplay": {},
+  "bookEpubTextSize": "Text size",
+  "@bookEpubTextSize": {},
+  "bookEpubSmallerText": "Smaller text",
+  "@bookEpubSmallerText": {},
+  "bookEpubLargerText": "Larger text",
+  "@bookEpubLargerText": {},
+  "bookEpubColors": "Colours",
+  "@bookEpubColors": {},
+  "bookEpubLight": "Light",
+  "@bookEpubLight": {},
+  "bookEpubDark": "Dark",
+  "@bookEpubDark": {},
+  "bookEpubSepia": "Sepia",
+  "@bookEpubSepia": {},
+  "bookEpubMargins": "Margins",
+  "@bookEpubMargins": {},
+  "bookEpubMarginSmall": "Narrow",
+  "@bookEpubMarginSmall": {},
+  "bookEpubMarginMedium": "Medium",
+  "@bookEpubMarginMedium": {},
+  "bookEpubMarginLarge": "Wide",
+  "@bookEpubMarginLarge": {},
+  "bookEpubPreviousSection": "Previous section",
+  "@bookEpubPreviousSection": {},
+  "bookEpubNextSection": "Next section",
+  "@bookEpubNextSection": {},
+  "bookEpubFinished": "You finished this book",
+  "@bookEpubFinished": {},
+  "bookEpubNextBook": "Read next: {name}",
+  "@bookEpubNextBook": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "bookEpubReturn": "Back to where I was",
+  "@bookEpubReturn": {},
+  "bookEpubExternalLink": "Link to {url}",
+  "@bookEpubExternalLink": {
+    "placeholders": {
+      "url": {}
+    }
+  },
+  "bookEpubOpenLink": "Open",
+  "@bookEpubOpenLink": {},
+  "bookEpubPercent": "{percent}%",
+  "@bookEpubPercent": {
+    "placeholders": {
+      "percent": {}
+    }
+  }
 }

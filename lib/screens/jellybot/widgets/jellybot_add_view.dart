@@ -5,14 +5,18 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_add_flow_provider.dart';
+import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/adaptive_results_view.dart';
 import 'package:fladder/screens/jellybot/widgets/add_flow_sheet.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
+import 'package:fladder/screens/jellybot/widgets/book_add_parts.dart';
+import 'package:fladder/screens/jellybot/widgets/book_sites_dialog.dart';
 import 'package:fladder/screens/jellybot/widgets/provider_search_parts.dart';
 import 'package:fladder/screens/jellybot/widgets/search_advanced_controls.dart';
 import 'package:fladder/screens/library_search/widgets/library_control_strip.dart';
@@ -63,6 +67,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     AddSearchTab.all || AddSearchTab.movies => MediaCategory.movie,
     AddSearchTab.series => MediaCategory.show,
     AddSearchTab.anime => MediaCategory.anime,
+    AddSearchTab.books => MediaCategory.book,
   };
 
   /// Hands the field's query and the tab to the per-provider search, starting on "Tous les fournisseurs".
@@ -131,6 +136,13 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
   }
 
   Future<void> _otherVersions(AddTitleDto group) async {
+    if (isBookTitle(group)) {
+      if (await showBookSitesDialog(context, group) && mounted) {
+        // What is followed changed.
+        ref.invalidate(jellybotAddSearchProvider(_query, _tab));
+      }
+      return;
+    }
     final exit = await showOtherVersionsDialog(context, ref, group);
     if (exit == AddFlowExit.viewMyAdds) {
       widget.onViewMyAdds();
@@ -157,6 +169,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
       );
     }
     final isAdmin = ref.watch(userProvider.select((user) => user?.policy?.isAdministrator ?? false));
+    final knowsBooks = ref.watch(jellybotKnowsBooksProvider).value ?? false;
     final advanced = ref.watch(jellybotAddAdvancedSearchProvider);
     if (advanced) {
       // Keeps the auto-dispose search controller alive while the advanced view shows it.
@@ -181,7 +194,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
       null when advanced && _query.isNotEmpty => [
         ProviderSearchResults(hasQuery: true, onCategoryTap: (_) {}, onAdd: _addRelease, horizontalPadding: 0),
       ],
-      null => [message(l10n.jellybotAddEmpty)],
+      null => [message(knowsBooks ? l10n.bookAddEmpty : l10n.jellybotAddEmpty)],
       AsyncLoading() => [
         const SliverToBoxAdapter(
           child: Padding(
@@ -243,6 +256,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
                 _TypeTabs(
                   current: _tab,
                   onChanged: _selectTab,
+                  books: knowsBooks,
                   trailing: FilterChip(
                     avatar: const Icon(IconsaxPlusLinear.setting_4, size: 18),
                     showCheckmark: false,
@@ -325,14 +339,17 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
   }
 }
 
-/// Tout · Films · Séries · Animes, left-aligned underline tabs as in the global search control strip.
+/// Tout · Films · Séries · Animes · Livres, left-aligned underline tabs as in the global search control strip.
 class _TypeTabs extends StatelessWidget {
   final AddSearchTab current;
   final ValueChanged<AddSearchTab> onChanged;
 
+  /// Whether JellyBot knows books.
+  final bool books;
+
   /// At the right end of the row ("Recherche avancée").
   final Widget? trailing;
-  const _TypeTabs({required this.current, required this.onChanged, this.trailing});
+  const _TypeTabs({required this.current, required this.onChanged, required this.books, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -342,6 +359,7 @@ class _TypeTabs extends StatelessWidget {
       AddSearchTab.movies => l10n.jellybotAddTabMovies,
       AddSearchTab.series => l10n.jellybotAddTabSeries,
       AddSearchTab.anime => l10n.jellybotAddTabAnime,
+      AddSearchTab.books => l10n.bookTab,
     };
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -356,6 +374,8 @@ class _TypeTabs extends StatelessWidget {
                 child: Row(
                   spacing: 4,
                   children: AddSearchTab.values
+                      // Stays while selected, if JellyBot stops answering.
+                      .where((tab) => tab != AddSearchTab.books || books || tab == current)
                       .map(
                         (tab) =>
                             UnderlineTab(selected: tab == current, label: label(tab), onPressed: () => onChanged(tab)),
@@ -406,6 +426,9 @@ class _AddTitleCardState extends State<AddTitleCard> {
     final l10n = context.localized;
     final actions = addCardActionsOf(title);
     final versions = title.versions?.length ?? 0;
+    final otherVersions = showOtherVersions(title, isAdmin: widget.isAdmin);
+    final book = bookOf(title);
+    final hasButton = actions.canAdd || actions.canWatch || otherVersions;
     final titleStyle = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
     const buttonSize = Size.fromHeight(48);
 
@@ -417,7 +440,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         child: Text(
-          actions.available ? l10n.jellybotAddAvailable : addTitleTypeLabel(context, title.type),
+          actions.available ? l10n.jellybotAddAvailable : addTitleLabel(context, title),
           style: theme.textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.w600,
             color: actions.available ? scheme.onTertiaryContainer : scheme.onSurface,
@@ -427,8 +450,9 @@ class _AddTitleCardState extends State<AddTitleCard> {
     );
 
     return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
+      // A card without a button (a book already followed) still takes a stop, so the remote can reach it.
+      canRequestFocus: !hasButton,
+      skipTraversal: hasButton,
       onFocusChange: (value) => setState(() => _focused = value),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -456,6 +480,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
                 addTitleMeta(context, title),
                 style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
+              if (book != null) BookStatusLine(book: book),
             ],
           ),
           if (actions.canAdd)
@@ -469,10 +494,10 @@ class _AddTitleCardState extends State<AddTitleCard> {
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: buttonSize),
               onPressed: widget.onWatch,
-              icon: const Icon(IconsaxPlusLinear.play),
-              label: Text(l10n.watch),
+              icon: Icon(book != null ? IconsaxPlusLinear.book_1 : IconsaxPlusLinear.play),
+              label: Text(book != null ? l10n.bookRead : l10n.watch),
             ),
-          if (showOtherVersions(title, isAdmin: widget.isAdmin))
+          if (otherVersions)
             TextButton(onPressed: widget.onOtherVersions, child: Text(l10n.jellybotAddOtherVersions(versions))),
         ],
       ),

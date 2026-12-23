@@ -1100,25 +1100,34 @@ passing the addToken from that response.''',
   ///@param X-Jellyfin-Token The caller's Jellyfin access token, validated against the JellyBot Jellyfin server.
   ///@param afterId Only events with a greater id. Omit for the first-run baseline (no items, latestId only).
   ///@param limit Maximum number of events (default 50, max 100).
+  ///@param includeBooks Also return books. Off by default: older apps don't know them.
   Future<chopper.Response<ReadyNotificationsResponse>> apiNotificationsGet({
     String? xJellyfinToken,
     int? afterId,
     int? limit,
+    bool? includeBooks,
   }) {
     generatedMapping.putIfAbsent(ReadyNotificationsResponse, () => ReadyNotificationsResponse.fromJsonFactory);
 
-    return _apiNotificationsGet(xJellyfinToken: xJellyfinToken?.toString(), afterId: afterId, limit: limit);
+    return _apiNotificationsGet(
+      xJellyfinToken: xJellyfinToken?.toString(),
+      afterId: afterId,
+      limit: limit,
+      includeBooks: includeBooks,
+    );
   }
 
   ///Gets the caller's ready-to-watch events after the given id, oldest first.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token, validated against the JellyBot Jellyfin server.
   ///@param afterId Only events with a greater id. Omit for the first-run baseline (no items, latestId only).
   ///@param limit Maximum number of events (default 50, max 100).
+  ///@param includeBooks Also return books. Off by default: older apps don't know them.
   @GET(path: '/api/notifications')
   Future<chopper.Response<ReadyNotificationsResponse>> _apiNotificationsGet({
     @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @Query('afterId') int? afterId,
     @Query('limit') int? limit,
+    @Query('includeBooks') bool? includeBooks,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -1282,28 +1291,37 @@ passing the addToken from that response.''',
   ///@param X-Jellyfin-Token The caller's Jellyfin access token, validated against the JellyBot Jellyfin server.
   ///@param beforeId Only events with a smaller id. Omit for the newest page.
   ///@param limit Maximum number of events (default 50, max 100).
+  ///@param includeBooks Also return books. Off by default: older apps don't know them.
   Future<chopper.Response<ReadyNotificationHistoryResponse>> apiNotificationsHistoryGet({
     String? xJellyfinToken,
     int? beforeId,
     int? limit,
+    bool? includeBooks,
   }) {
     generatedMapping.putIfAbsent(
       ReadyNotificationHistoryResponse,
       () => ReadyNotificationHistoryResponse.fromJsonFactory,
     );
 
-    return _apiNotificationsHistoryGet(xJellyfinToken: xJellyfinToken?.toString(), beforeId: beforeId, limit: limit);
+    return _apiNotificationsHistoryGet(
+      xJellyfinToken: xJellyfinToken?.toString(),
+      beforeId: beforeId,
+      limit: limit,
+      includeBooks: includeBooks,
+    );
   }
 
   ///Gets the caller's ready-to-watch events before the given id, newest first.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token, validated against the JellyBot Jellyfin server.
   ///@param beforeId Only events with a smaller id. Omit for the newest page.
   ///@param limit Maximum number of events (default 50, max 100).
+  ///@param includeBooks Also return books. Off by default: older apps don't know them.
   @GET(path: '/api/notifications/history')
   Future<chopper.Response<ReadyNotificationHistoryResponse>> _apiNotificationsHistoryGet({
     @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @Query('beforeId') int? beforeId,
     @Query('limit') int? limit,
+    @Query('includeBooks') bool? includeBooks,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -1411,21 +1429,58 @@ already on the server and the release JellyBot would add. Release details and ot
     ),
   });
 
+  ///Follows a book series on every site of the given releases: everything available, then each new tome or
+  ///chapter. A site already followed is skipped, and one that fails costs nothing to the others.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response<AddBookResultDto>> apiAddBookPost({String? xJellyfinToken, required AddBookRequest? body}) {
+    generatedMapping.putIfAbsent(AddBookResultDto, () => AddBookResultDto.fromJsonFactory);
+
+    return _apiAddBookPost(xJellyfinToken: xJellyfinToken?.toString(), body: body);
+  }
+
+  ///Follows a book series on every site of the given releases: everything available, then each new tome or
+  ///chapter. A site already followed is skipped, and one that fails costs nothing to the others.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  @POST(path: '/api/add/book', optionalBody: true)
+  Future<chopper.Response<AddBookResultDto>> _apiAddBookPost({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @Body() required AddBookRequest? body,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: '''Follows a book series on every site of the given releases: everything available, then each new tome or
+chapter. A site already followed is skipped, and one that fails costs nothing to the others.''',
+      operationId: 'Add_AddBook',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Add"],
+      deprecated: false,
+    ),
+  });
+
   ///The caller's additions of the last 60 days (everyone's with all=true), newest first.
   ///@param all
+  ///@param includeBooks Also return books. Off by default: older apps don't know them.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token.
-  Future<chopper.Response<List<AdditionDto>>> apiMeAdditionsGet({bool? all, String? xJellyfinToken}) {
+  Future<chopper.Response<List<AdditionDto>>> apiMeAdditionsGet({
+    bool? all,
+    bool? includeBooks,
+    String? xJellyfinToken,
+  }) {
     generatedMapping.putIfAbsent(AdditionDto, () => AdditionDto.fromJsonFactory);
 
-    return _apiMeAdditionsGet(all: all, xJellyfinToken: xJellyfinToken?.toString());
+    return _apiMeAdditionsGet(all: all, includeBooks: includeBooks, xJellyfinToken: xJellyfinToken?.toString());
   }
 
   ///The caller's additions of the last 60 days (everyone's with all=true), newest first.
   ///@param all
+  ///@param includeBooks Also return books. Off by default: older apps don't know them.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token.
   @GET(path: '/api/me/additions')
   Future<chopper.Response<List<AdditionDto>>> _apiMeAdditionsGet({
     @Query('all') bool? all,
+    @Query('includeBooks') bool? includeBooks,
     @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -5962,6 +6017,7 @@ class ReadyNotificationDto {
     this.title,
     this.seasonNumber,
     this.episodeNumbers,
+    this.bookUnits,
     this.createdAt,
   });
 
@@ -5991,6 +6047,8 @@ class ReadyNotificationDto {
   final int? seasonNumber;
   @JsonKey(name: 'episodeNumbers', includeIfNull: false, defaultValue: <int>[])
   final List<int>? episodeNumbers;
+  @JsonKey(name: 'bookUnits', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? bookUnits;
   @JsonKey(name: 'createdAt', includeIfNull: false)
   final DateTime? createdAt;
   static const fromJsonFactory = _$ReadyNotificationDtoFromJson;
@@ -6011,6 +6069,8 @@ class ReadyNotificationDto {
                 const DeepCollectionEquality().equals(other.seasonNumber, seasonNumber)) &&
             (identical(other.episodeNumbers, episodeNumbers) ||
                 const DeepCollectionEquality().equals(other.episodeNumbers, episodeNumbers)) &&
+            (identical(other.bookUnits, bookUnits) ||
+                const DeepCollectionEquality().equals(other.bookUnits, bookUnits)) &&
             (identical(other.createdAt, createdAt) ||
                 const DeepCollectionEquality().equals(other.createdAt, createdAt)));
   }
@@ -6028,6 +6088,7 @@ class ReadyNotificationDto {
       const DeepCollectionEquality().hash(title) ^
       const DeepCollectionEquality().hash(seasonNumber) ^
       const DeepCollectionEquality().hash(episodeNumbers) ^
+      const DeepCollectionEquality().hash(bookUnits) ^
       const DeepCollectionEquality().hash(createdAt) ^
       runtimeType.hashCode;
 }
@@ -6042,6 +6103,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
     String? title,
     int? seasonNumber,
     List<int>? episodeNumbers,
+    List<String>? bookUnits,
     DateTime? createdAt,
   }) {
     return ReadyNotificationDto(
@@ -6053,6 +6115,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
       title: title ?? this.title,
       seasonNumber: seasonNumber ?? this.seasonNumber,
       episodeNumbers: episodeNumbers ?? this.episodeNumbers,
+      bookUnits: bookUnits ?? this.bookUnits,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -6066,6 +6129,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
     Wrapped<String?>? title,
     Wrapped<int?>? seasonNumber,
     Wrapped<List<int>?>? episodeNumbers,
+    Wrapped<List<String>?>? bookUnits,
     Wrapped<DateTime?>? createdAt,
   }) {
     return ReadyNotificationDto(
@@ -6077,6 +6141,7 @@ extension $ReadyNotificationDtoExtension on ReadyNotificationDto {
       title: (title != null ? title.value : this.title),
       seasonNumber: (seasonNumber != null ? seasonNumber.value : this.seasonNumber),
       episodeNumbers: (episodeNumbers != null ? episodeNumbers.value : this.episodeNumbers),
+      bookUnits: (bookUnits != null ? bookUnits.value : this.bookUnits),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
     );
   }
@@ -6429,6 +6494,8 @@ class AdditionDto {
     this.newEpisodeDownloading,
     this.episodesReady,
     this.episodesTotal,
+    this.tomesReady,
+    this.chaptersReady,
     this.jellyfinItemId,
     this.readyAt,
     this.problem,
@@ -6480,6 +6547,10 @@ class AdditionDto {
   final int? episodesReady;
   @JsonKey(name: 'episodesTotal', includeIfNull: false)
   final int? episodesTotal;
+  @JsonKey(name: 'tomesReady', includeIfNull: false)
+  final int? tomesReady;
+  @JsonKey(name: 'chaptersReady', includeIfNull: false)
+  final int? chaptersReady;
   @JsonKey(name: 'jellyfinItemId', includeIfNull: false)
   final String? jellyfinItemId;
   @JsonKey(name: 'readyAt', includeIfNull: false)
@@ -6517,6 +6588,10 @@ class AdditionDto {
                 const DeepCollectionEquality().equals(other.episodesReady, episodesReady)) &&
             (identical(other.episodesTotal, episodesTotal) ||
                 const DeepCollectionEquality().equals(other.episodesTotal, episodesTotal)) &&
+            (identical(other.tomesReady, tomesReady) ||
+                const DeepCollectionEquality().equals(other.tomesReady, tomesReady)) &&
+            (identical(other.chaptersReady, chaptersReady) ||
+                const DeepCollectionEquality().equals(other.chaptersReady, chaptersReady)) &&
             (identical(other.jellyfinItemId, jellyfinItemId) ||
                 const DeepCollectionEquality().equals(other.jellyfinItemId, jellyfinItemId)) &&
             (identical(other.readyAt, readyAt) || const DeepCollectionEquality().equals(other.readyAt, readyAt)) &&
@@ -6544,6 +6619,8 @@ class AdditionDto {
       const DeepCollectionEquality().hash(newEpisodeDownloading) ^
       const DeepCollectionEquality().hash(episodesReady) ^
       const DeepCollectionEquality().hash(episodesTotal) ^
+      const DeepCollectionEquality().hash(tomesReady) ^
+      const DeepCollectionEquality().hash(chaptersReady) ^
       const DeepCollectionEquality().hash(jellyfinItemId) ^
       const DeepCollectionEquality().hash(readyAt) ^
       const DeepCollectionEquality().hash(problem) ^
@@ -6568,6 +6645,8 @@ extension $AdditionDtoExtension on AdditionDto {
     bool? newEpisodeDownloading,
     int? episodesReady,
     int? episodesTotal,
+    int? tomesReady,
+    int? chaptersReady,
     String? jellyfinItemId,
     DateTime? readyAt,
     dynamic problem,
@@ -6589,6 +6668,8 @@ extension $AdditionDtoExtension on AdditionDto {
       newEpisodeDownloading: newEpisodeDownloading ?? this.newEpisodeDownloading,
       episodesReady: episodesReady ?? this.episodesReady,
       episodesTotal: episodesTotal ?? this.episodesTotal,
+      tomesReady: tomesReady ?? this.tomesReady,
+      chaptersReady: chaptersReady ?? this.chaptersReady,
       jellyfinItemId: jellyfinItemId ?? this.jellyfinItemId,
       readyAt: readyAt ?? this.readyAt,
       problem: problem ?? this.problem,
@@ -6612,6 +6693,8 @@ extension $AdditionDtoExtension on AdditionDto {
     Wrapped<bool?>? newEpisodeDownloading,
     Wrapped<int?>? episodesReady,
     Wrapped<int?>? episodesTotal,
+    Wrapped<int?>? tomesReady,
+    Wrapped<int?>? chaptersReady,
     Wrapped<String?>? jellyfinItemId,
     Wrapped<DateTime?>? readyAt,
     Wrapped<dynamic>? problem,
@@ -6633,6 +6716,8 @@ extension $AdditionDtoExtension on AdditionDto {
       newEpisodeDownloading: (newEpisodeDownloading != null ? newEpisodeDownloading.value : this.newEpisodeDownloading),
       episodesReady: (episodesReady != null ? episodesReady.value : this.episodesReady),
       episodesTotal: (episodesTotal != null ? episodesTotal.value : this.episodesTotal),
+      tomesReady: (tomesReady != null ? tomesReady.value : this.tomesReady),
+      chaptersReady: (chaptersReady != null ? chaptersReady.value : this.chaptersReady),
       jellyfinItemId: (jellyfinItemId != null ? jellyfinItemId.value : this.jellyfinItemId),
       readyAt: (readyAt != null ? readyAt.value : this.readyAt),
       problem: (problem != null ? problem.value : this.problem),
@@ -6742,6 +6827,7 @@ class AddTitleDto {
     this.onServer,
     this.jellyfinItemId,
     this.onServerSeasons,
+    this.book,
     this.best,
     this.versions,
   });
@@ -6778,6 +6864,8 @@ class AddTitleDto {
   final String? jellyfinItemId;
   @JsonKey(name: 'onServerSeasons', includeIfNull: false, defaultValue: <int>[])
   final List<int>? onServerSeasons;
+  @JsonKey(name: 'book', includeIfNull: false)
+  final dynamic book;
   @JsonKey(name: 'best', includeIfNull: false)
   final AddReleaseDto? best;
   @JsonKey(name: 'versions', includeIfNull: false, defaultValue: <AddReleaseDto>[])
@@ -6803,6 +6891,7 @@ class AddTitleDto {
                 const DeepCollectionEquality().equals(other.jellyfinItemId, jellyfinItemId)) &&
             (identical(other.onServerSeasons, onServerSeasons) ||
                 const DeepCollectionEquality().equals(other.onServerSeasons, onServerSeasons)) &&
+            (identical(other.book, book) || const DeepCollectionEquality().equals(other.book, book)) &&
             (identical(other.best, best) || const DeepCollectionEquality().equals(other.best, best)) &&
             (identical(other.versions, versions) || const DeepCollectionEquality().equals(other.versions, versions)));
   }
@@ -6823,6 +6912,7 @@ class AddTitleDto {
       const DeepCollectionEquality().hash(onServer) ^
       const DeepCollectionEquality().hash(jellyfinItemId) ^
       const DeepCollectionEquality().hash(onServerSeasons) ^
+      const DeepCollectionEquality().hash(book) ^
       const DeepCollectionEquality().hash(best) ^
       const DeepCollectionEquality().hash(versions) ^
       runtimeType.hashCode;
@@ -6841,6 +6931,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
     bool? onServer,
     String? jellyfinItemId,
     List<int>? onServerSeasons,
+    dynamic book,
     AddReleaseDto? best,
     List<AddReleaseDto>? versions,
   }) {
@@ -6856,6 +6947,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
       onServer: onServer ?? this.onServer,
       jellyfinItemId: jellyfinItemId ?? this.jellyfinItemId,
       onServerSeasons: onServerSeasons ?? this.onServerSeasons,
+      book: book ?? this.book,
       best: best ?? this.best,
       versions: versions ?? this.versions,
     );
@@ -6873,6 +6965,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
     Wrapped<bool?>? onServer,
     Wrapped<String?>? jellyfinItemId,
     Wrapped<List<int>?>? onServerSeasons,
+    Wrapped<dynamic>? book,
     Wrapped<AddReleaseDto?>? best,
     Wrapped<List<AddReleaseDto>?>? versions,
   }) {
@@ -6888,6 +6981,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
       onServer: (onServer != null ? onServer.value : this.onServer),
       jellyfinItemId: (jellyfinItemId != null ? jellyfinItemId.value : this.jellyfinItemId),
       onServerSeasons: (onServerSeasons != null ? onServerSeasons.value : this.onServerSeasons),
+      book: (book != null ? book.value : this.book),
       best: (best != null ? best.value : this.best),
       versions: (versions != null ? versions.value : this.versions),
     );
@@ -6908,6 +7002,7 @@ class AddReleaseDto {
     this.language,
     this.year,
     this.score,
+    this.followedLinkId,
   });
 
   factory AddReleaseDto.fromJson(Map<String, dynamic> json) => _$AddReleaseDtoFromJson(json);
@@ -6937,6 +7032,8 @@ class AddReleaseDto {
   final int? year;
   @JsonKey(name: 'score', includeIfNull: false)
   final double? score;
+  @JsonKey(name: 'followedLinkId', includeIfNull: false)
+  final String? followedLinkId;
   static const fromJsonFactory = _$AddReleaseDtoFromJson;
 
   @override
@@ -6957,7 +7054,9 @@ class AddReleaseDto {
             (identical(other.quality, quality) || const DeepCollectionEquality().equals(other.quality, quality)) &&
             (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
             (identical(other.year, year) || const DeepCollectionEquality().equals(other.year, year)) &&
-            (identical(other.score, score) || const DeepCollectionEquality().equals(other.score, score)));
+            (identical(other.score, score) || const DeepCollectionEquality().equals(other.score, score)) &&
+            (identical(other.followedLinkId, followedLinkId) ||
+                const DeepCollectionEquality().equals(other.followedLinkId, followedLinkId)));
   }
 
   @override
@@ -6976,6 +7075,7 @@ class AddReleaseDto {
       const DeepCollectionEquality().hash(language) ^
       const DeepCollectionEquality().hash(year) ^
       const DeepCollectionEquality().hash(score) ^
+      const DeepCollectionEquality().hash(followedLinkId) ^
       runtimeType.hashCode;
 }
 
@@ -6992,6 +7092,7 @@ extension $AddReleaseDtoExtension on AddReleaseDto {
     String? language,
     int? year,
     double? score,
+    String? followedLinkId,
   }) {
     return AddReleaseDto(
       releaseRef: releaseRef ?? this.releaseRef,
@@ -7005,6 +7106,7 @@ extension $AddReleaseDtoExtension on AddReleaseDto {
       language: language ?? this.language,
       year: year ?? this.year,
       score: score ?? this.score,
+      followedLinkId: followedLinkId ?? this.followedLinkId,
     );
   }
 
@@ -7020,6 +7122,7 @@ extension $AddReleaseDtoExtension on AddReleaseDto {
     Wrapped<String?>? language,
     Wrapped<int?>? year,
     Wrapped<double?>? score,
+    Wrapped<String?>? followedLinkId,
   }) {
     return AddReleaseDto(
       releaseRef: (releaseRef != null ? releaseRef.value : this.releaseRef),
@@ -7033,6 +7136,389 @@ extension $AddReleaseDtoExtension on AddReleaseDto {
       language: (language != null ? language.value : this.language),
       year: (year != null ? year.value : this.year),
       score: (score != null ? score.value : this.score),
+      followedLinkId: (followedLinkId != null ? followedLinkId.value : this.followedLinkId),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddBookDto {
+  const AddBookDto({
+    this.novel,
+    this.tomes,
+    this.firstTome,
+    this.lastTome,
+    this.chapters,
+    this.firstChapter,
+    this.lastChapter,
+    this.atLeast,
+    this.tomesOnServer,
+    this.chaptersOnServer,
+    this.followed,
+    this.releaseRefs,
+  });
+
+  factory AddBookDto.fromJson(Map<String, dynamic> json) => _$AddBookDtoFromJson(json);
+
+  static const toJsonFactory = _$AddBookDtoToJson;
+  Map<String, dynamic> toJson() => _$AddBookDtoToJson(this);
+
+  @JsonKey(name: 'novel', includeIfNull: false)
+  final bool? novel;
+  @JsonKey(name: 'tomes', includeIfNull: false)
+  final int? tomes;
+  @JsonKey(name: 'firstTome', includeIfNull: false)
+  final int? firstTome;
+  @JsonKey(name: 'lastTome', includeIfNull: false)
+  final int? lastTome;
+  @JsonKey(name: 'chapters', includeIfNull: false)
+  final int? chapters;
+  @JsonKey(name: 'firstChapter', includeIfNull: false)
+  final double? firstChapter;
+  @JsonKey(name: 'lastChapter', includeIfNull: false)
+  final double? lastChapter;
+  @JsonKey(name: 'atLeast', includeIfNull: false)
+  final bool? atLeast;
+  @JsonKey(name: 'tomesOnServer', includeIfNull: false)
+  final int? tomesOnServer;
+  @JsonKey(name: 'chaptersOnServer', includeIfNull: false)
+  final int? chaptersOnServer;
+  @JsonKey(name: 'followed', includeIfNull: false)
+  final bool? followed;
+  @JsonKey(name: 'releaseRefs', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? releaseRefs;
+  static const fromJsonFactory = _$AddBookDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddBookDto &&
+            (identical(other.novel, novel) || const DeepCollectionEquality().equals(other.novel, novel)) &&
+            (identical(other.tomes, tomes) || const DeepCollectionEquality().equals(other.tomes, tomes)) &&
+            (identical(other.firstTome, firstTome) ||
+                const DeepCollectionEquality().equals(other.firstTome, firstTome)) &&
+            (identical(other.lastTome, lastTome) || const DeepCollectionEquality().equals(other.lastTome, lastTome)) &&
+            (identical(other.chapters, chapters) || const DeepCollectionEquality().equals(other.chapters, chapters)) &&
+            (identical(other.firstChapter, firstChapter) ||
+                const DeepCollectionEquality().equals(other.firstChapter, firstChapter)) &&
+            (identical(other.lastChapter, lastChapter) ||
+                const DeepCollectionEquality().equals(other.lastChapter, lastChapter)) &&
+            (identical(other.atLeast, atLeast) || const DeepCollectionEquality().equals(other.atLeast, atLeast)) &&
+            (identical(other.tomesOnServer, tomesOnServer) ||
+                const DeepCollectionEquality().equals(other.tomesOnServer, tomesOnServer)) &&
+            (identical(other.chaptersOnServer, chaptersOnServer) ||
+                const DeepCollectionEquality().equals(other.chaptersOnServer, chaptersOnServer)) &&
+            (identical(other.followed, followed) || const DeepCollectionEquality().equals(other.followed, followed)) &&
+            (identical(other.releaseRefs, releaseRefs) ||
+                const DeepCollectionEquality().equals(other.releaseRefs, releaseRefs)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(novel) ^
+      const DeepCollectionEquality().hash(tomes) ^
+      const DeepCollectionEquality().hash(firstTome) ^
+      const DeepCollectionEquality().hash(lastTome) ^
+      const DeepCollectionEquality().hash(chapters) ^
+      const DeepCollectionEquality().hash(firstChapter) ^
+      const DeepCollectionEquality().hash(lastChapter) ^
+      const DeepCollectionEquality().hash(atLeast) ^
+      const DeepCollectionEquality().hash(tomesOnServer) ^
+      const DeepCollectionEquality().hash(chaptersOnServer) ^
+      const DeepCollectionEquality().hash(followed) ^
+      const DeepCollectionEquality().hash(releaseRefs) ^
+      runtimeType.hashCode;
+}
+
+extension $AddBookDtoExtension on AddBookDto {
+  AddBookDto copyWith({
+    bool? novel,
+    int? tomes,
+    int? firstTome,
+    int? lastTome,
+    int? chapters,
+    double? firstChapter,
+    double? lastChapter,
+    bool? atLeast,
+    int? tomesOnServer,
+    int? chaptersOnServer,
+    bool? followed,
+    List<String>? releaseRefs,
+  }) {
+    return AddBookDto(
+      novel: novel ?? this.novel,
+      tomes: tomes ?? this.tomes,
+      firstTome: firstTome ?? this.firstTome,
+      lastTome: lastTome ?? this.lastTome,
+      chapters: chapters ?? this.chapters,
+      firstChapter: firstChapter ?? this.firstChapter,
+      lastChapter: lastChapter ?? this.lastChapter,
+      atLeast: atLeast ?? this.atLeast,
+      tomesOnServer: tomesOnServer ?? this.tomesOnServer,
+      chaptersOnServer: chaptersOnServer ?? this.chaptersOnServer,
+      followed: followed ?? this.followed,
+      releaseRefs: releaseRefs ?? this.releaseRefs,
+    );
+  }
+
+  AddBookDto copyWithWrapped({
+    Wrapped<bool?>? novel,
+    Wrapped<int?>? tomes,
+    Wrapped<int?>? firstTome,
+    Wrapped<int?>? lastTome,
+    Wrapped<int?>? chapters,
+    Wrapped<double?>? firstChapter,
+    Wrapped<double?>? lastChapter,
+    Wrapped<bool?>? atLeast,
+    Wrapped<int?>? tomesOnServer,
+    Wrapped<int?>? chaptersOnServer,
+    Wrapped<bool?>? followed,
+    Wrapped<List<String>?>? releaseRefs,
+  }) {
+    return AddBookDto(
+      novel: (novel != null ? novel.value : this.novel),
+      tomes: (tomes != null ? tomes.value : this.tomes),
+      firstTome: (firstTome != null ? firstTome.value : this.firstTome),
+      lastTome: (lastTome != null ? lastTome.value : this.lastTome),
+      chapters: (chapters != null ? chapters.value : this.chapters),
+      firstChapter: (firstChapter != null ? firstChapter.value : this.firstChapter),
+      lastChapter: (lastChapter != null ? lastChapter.value : this.lastChapter),
+      atLeast: (atLeast != null ? atLeast.value : this.atLeast),
+      tomesOnServer: (tomesOnServer != null ? tomesOnServer.value : this.tomesOnServer),
+      chaptersOnServer: (chaptersOnServer != null ? chaptersOnServer.value : this.chaptersOnServer),
+      followed: (followed != null ? followed.value : this.followed),
+      releaseRefs: (releaseRefs != null ? releaseRefs.value : this.releaseRefs),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddBookRequest {
+  const AddBookRequest({this.releaseRefs, this.title, this.posterUrl});
+
+  factory AddBookRequest.fromJson(Map<String, dynamic> json) => _$AddBookRequestFromJson(json);
+
+  static const toJsonFactory = _$AddBookRequestToJson;
+  Map<String, dynamic> toJson() => _$AddBookRequestToJson(this);
+
+  @JsonKey(name: 'releaseRefs', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? releaseRefs;
+  @JsonKey(name: 'title', includeIfNull: false)
+  final String? title;
+  @JsonKey(name: 'posterUrl', includeIfNull: false)
+  final String? posterUrl;
+  static const fromJsonFactory = _$AddBookRequestFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddBookRequest &&
+            (identical(other.releaseRefs, releaseRefs) ||
+                const DeepCollectionEquality().equals(other.releaseRefs, releaseRefs)) &&
+            (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.posterUrl, posterUrl) ||
+                const DeepCollectionEquality().equals(other.posterUrl, posterUrl)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(releaseRefs) ^
+      const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(posterUrl) ^
+      runtimeType.hashCode;
+}
+
+extension $AddBookRequestExtension on AddBookRequest {
+  AddBookRequest copyWith({List<String>? releaseRefs, String? title, String? posterUrl}) {
+    return AddBookRequest(
+      releaseRefs: releaseRefs ?? this.releaseRefs,
+      title: title ?? this.title,
+      posterUrl: posterUrl ?? this.posterUrl,
+    );
+  }
+
+  AddBookRequest copyWithWrapped({
+    Wrapped<List<String>?>? releaseRefs,
+    Wrapped<String?>? title,
+    Wrapped<String?>? posterUrl,
+  }) {
+    return AddBookRequest(
+      releaseRefs: (releaseRefs != null ? releaseRefs.value : this.releaseRefs),
+      title: (title != null ? title.value : this.title),
+      posterUrl: (posterUrl != null ? posterUrl.value : this.posterUrl),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddBookResultDto {
+  const AddBookResultDto({this.title, this.added, this.alreadyFollowed, this.failed, this.sites});
+
+  factory AddBookResultDto.fromJson(Map<String, dynamic> json) => _$AddBookResultDtoFromJson(json);
+
+  static const toJsonFactory = _$AddBookResultDtoToJson;
+  Map<String, dynamic> toJson() => _$AddBookResultDtoToJson(this);
+
+  @JsonKey(name: 'title', includeIfNull: false)
+  final String? title;
+  @JsonKey(name: 'added', includeIfNull: false)
+  final int? added;
+  @JsonKey(name: 'alreadyFollowed', includeIfNull: false)
+  final int? alreadyFollowed;
+  @JsonKey(name: 'failed', includeIfNull: false)
+  final int? failed;
+  @JsonKey(name: 'sites', includeIfNull: false, defaultValue: <AddBookSiteDto>[])
+  final List<AddBookSiteDto>? sites;
+  static const fromJsonFactory = _$AddBookResultDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddBookResultDto &&
+            (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
+            (identical(other.added, added) || const DeepCollectionEquality().equals(other.added, added)) &&
+            (identical(other.alreadyFollowed, alreadyFollowed) ||
+                const DeepCollectionEquality().equals(other.alreadyFollowed, alreadyFollowed)) &&
+            (identical(other.failed, failed) || const DeepCollectionEquality().equals(other.failed, failed)) &&
+            (identical(other.sites, sites) || const DeepCollectionEquality().equals(other.sites, sites)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(title) ^
+      const DeepCollectionEquality().hash(added) ^
+      const DeepCollectionEquality().hash(alreadyFollowed) ^
+      const DeepCollectionEquality().hash(failed) ^
+      const DeepCollectionEquality().hash(sites) ^
+      runtimeType.hashCode;
+}
+
+extension $AddBookResultDtoExtension on AddBookResultDto {
+  AddBookResultDto copyWith({
+    String? title,
+    int? added,
+    int? alreadyFollowed,
+    int? failed,
+    List<AddBookSiteDto>? sites,
+  }) {
+    return AddBookResultDto(
+      title: title ?? this.title,
+      added: added ?? this.added,
+      alreadyFollowed: alreadyFollowed ?? this.alreadyFollowed,
+      failed: failed ?? this.failed,
+      sites: sites ?? this.sites,
+    );
+  }
+
+  AddBookResultDto copyWithWrapped({
+    Wrapped<String?>? title,
+    Wrapped<int?>? added,
+    Wrapped<int?>? alreadyFollowed,
+    Wrapped<int?>? failed,
+    Wrapped<List<AddBookSiteDto>?>? sites,
+  }) {
+    return AddBookResultDto(
+      title: (title != null ? title.value : this.title),
+      added: (added != null ? added.value : this.added),
+      alreadyFollowed: (alreadyFollowed != null ? alreadyFollowed.value : this.alreadyFollowed),
+      failed: (failed != null ? failed.value : this.failed),
+      sites: (sites != null ? sites.value : this.sites),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class AddBookSiteDto {
+  const AddBookSiteDto({this.releaseRef, this.providerName, this.outcome, this.crawlLinkId, this.error});
+
+  factory AddBookSiteDto.fromJson(Map<String, dynamic> json) => _$AddBookSiteDtoFromJson(json);
+
+  static const toJsonFactory = _$AddBookSiteDtoToJson;
+  Map<String, dynamic> toJson() => _$AddBookSiteDtoToJson(this);
+
+  @JsonKey(name: 'releaseRef', includeIfNull: false)
+  final String? releaseRef;
+  @JsonKey(name: 'providerName', includeIfNull: false)
+  final String? providerName;
+  @JsonKey(
+    name: 'outcome',
+    includeIfNull: false,
+    toJson: addBookOutcomeNullableToJson,
+    fromJson: addBookOutcomeNullableFromJson,
+  )
+  final enums.AddBookOutcome? outcome;
+  @JsonKey(name: 'crawlLinkId', includeIfNull: false)
+  final String? crawlLinkId;
+  @JsonKey(name: 'error', includeIfNull: false)
+  final String? error;
+  static const fromJsonFactory = _$AddBookSiteDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AddBookSiteDto &&
+            (identical(other.releaseRef, releaseRef) ||
+                const DeepCollectionEquality().equals(other.releaseRef, releaseRef)) &&
+            (identical(other.providerName, providerName) ||
+                const DeepCollectionEquality().equals(other.providerName, providerName)) &&
+            (identical(other.outcome, outcome) || const DeepCollectionEquality().equals(other.outcome, outcome)) &&
+            (identical(other.crawlLinkId, crawlLinkId) ||
+                const DeepCollectionEquality().equals(other.crawlLinkId, crawlLinkId)) &&
+            (identical(other.error, error) || const DeepCollectionEquality().equals(other.error, error)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(releaseRef) ^
+      const DeepCollectionEquality().hash(providerName) ^
+      const DeepCollectionEquality().hash(outcome) ^
+      const DeepCollectionEquality().hash(crawlLinkId) ^
+      const DeepCollectionEquality().hash(error) ^
+      runtimeType.hashCode;
+}
+
+extension $AddBookSiteDtoExtension on AddBookSiteDto {
+  AddBookSiteDto copyWith({
+    String? releaseRef,
+    String? providerName,
+    enums.AddBookOutcome? outcome,
+    String? crawlLinkId,
+    String? error,
+  }) {
+    return AddBookSiteDto(
+      releaseRef: releaseRef ?? this.releaseRef,
+      providerName: providerName ?? this.providerName,
+      outcome: outcome ?? this.outcome,
+      crawlLinkId: crawlLinkId ?? this.crawlLinkId,
+      error: error ?? this.error,
+    );
+  }
+
+  AddBookSiteDto copyWithWrapped({
+    Wrapped<String?>? releaseRef,
+    Wrapped<String?>? providerName,
+    Wrapped<enums.AddBookOutcome?>? outcome,
+    Wrapped<String?>? crawlLinkId,
+    Wrapped<String?>? error,
+  }) {
+    return AddBookSiteDto(
+      releaseRef: (releaseRef != null ? releaseRef.value : this.releaseRef),
+      providerName: (providerName != null ? providerName.value : this.providerName),
+      outcome: (outcome != null ? outcome.value : this.outcome),
+      crawlLinkId: (crawlLinkId != null ? crawlLinkId.value : this.crawlLinkId),
+      error: (error != null ? error.value : this.error),
     );
   }
 }
@@ -7083,7 +7569,7 @@ extension $AddSeasonDtoExtension on AddSeasonDto {
 
 @JsonSerializable(explicitToJson: true)
 class AddSearchRequest {
-  const AddSearchRequest({this.query, this.category});
+  const AddSearchRequest({this.query, this.category, this.includeBooks});
 
   factory AddSearchRequest.fromJson(Map<String, dynamic> json) => _$AddSearchRequestFromJson(json);
 
@@ -7094,6 +7580,8 @@ class AddSearchRequest {
   final String? query;
   @JsonKey(name: 'category', includeIfNull: false)
   final dynamic category;
+  @JsonKey(name: 'includeBooks', includeIfNull: false)
+  final bool? includeBooks;
   static const fromJsonFactory = _$AddSearchRequestFromJson;
 
   @override
@@ -7101,7 +7589,9 @@ class AddSearchRequest {
     return identical(this, other) ||
         (other is AddSearchRequest &&
             (identical(other.query, query) || const DeepCollectionEquality().equals(other.query, query)) &&
-            (identical(other.category, category) || const DeepCollectionEquality().equals(other.category, category)));
+            (identical(other.category, category) || const DeepCollectionEquality().equals(other.category, category)) &&
+            (identical(other.includeBooks, includeBooks) ||
+                const DeepCollectionEquality().equals(other.includeBooks, includeBooks)));
   }
 
   @override
@@ -7109,18 +7599,30 @@ class AddSearchRequest {
 
   @override
   int get hashCode =>
-      const DeepCollectionEquality().hash(query) ^ const DeepCollectionEquality().hash(category) ^ runtimeType.hashCode;
+      const DeepCollectionEquality().hash(query) ^
+      const DeepCollectionEquality().hash(category) ^
+      const DeepCollectionEquality().hash(includeBooks) ^
+      runtimeType.hashCode;
 }
 
 extension $AddSearchRequestExtension on AddSearchRequest {
-  AddSearchRequest copyWith({String? query, dynamic category}) {
-    return AddSearchRequest(query: query ?? this.query, category: category ?? this.category);
+  AddSearchRequest copyWith({String? query, dynamic category, bool? includeBooks}) {
+    return AddSearchRequest(
+      query: query ?? this.query,
+      category: category ?? this.category,
+      includeBooks: includeBooks ?? this.includeBooks,
+    );
   }
 
-  AddSearchRequest copyWithWrapped({Wrapped<String?>? query, Wrapped<dynamic>? category}) {
+  AddSearchRequest copyWithWrapped({
+    Wrapped<String?>? query,
+    Wrapped<dynamic>? category,
+    Wrapped<bool?>? includeBooks,
+  }) {
     return AddSearchRequest(
       query: (query != null ? query.value : this.query),
       category: (category != null ? category.value : this.category),
+      includeBooks: (includeBooks != null ? includeBooks.value : this.includeBooks),
     );
   }
 }
@@ -7749,6 +8251,61 @@ List<enums.AddTitleType>? addTitleTypeNullableListFromJson(
   }
 
   return addTitleType.map((e) => addTitleTypeFromJson(e.toString())).toList();
+}
+
+String? addBookOutcomeNullableToJson(enums.AddBookOutcome? addBookOutcome) {
+  return addBookOutcome?.value;
+}
+
+String? addBookOutcomeToJson(enums.AddBookOutcome addBookOutcome) {
+  return addBookOutcome.value;
+}
+
+enums.AddBookOutcome addBookOutcomeFromJson(Object? addBookOutcome, [enums.AddBookOutcome? defaultValue]) {
+  return enums.AddBookOutcome.values.firstWhereOrNull((e) => e.value == addBookOutcome) ??
+      defaultValue ??
+      enums.AddBookOutcome.swaggerGeneratedUnknown;
+}
+
+enums.AddBookOutcome? addBookOutcomeNullableFromJson(Object? addBookOutcome, [enums.AddBookOutcome? defaultValue]) {
+  if (addBookOutcome == null) {
+    return null;
+  }
+  return enums.AddBookOutcome.values.firstWhereOrNull((e) => e.value == addBookOutcome) ?? defaultValue;
+}
+
+String addBookOutcomeExplodedListToJson(List<enums.AddBookOutcome>? addBookOutcome) {
+  return addBookOutcome?.map((e) => e.value!).join(',') ?? '';
+}
+
+List<String> addBookOutcomeListToJson(List<enums.AddBookOutcome>? addBookOutcome) {
+  if (addBookOutcome == null) {
+    return [];
+  }
+
+  return addBookOutcome.map((e) => e.value!).toList();
+}
+
+List<enums.AddBookOutcome> addBookOutcomeListFromJson(
+  List? addBookOutcome, [
+  List<enums.AddBookOutcome>? defaultValue,
+]) {
+  if (addBookOutcome == null) {
+    return defaultValue ?? [];
+  }
+
+  return addBookOutcome.map((e) => addBookOutcomeFromJson(e.toString())).toList();
+}
+
+List<enums.AddBookOutcome>? addBookOutcomeNullableListFromJson(
+  List? addBookOutcome, [
+  List<enums.AddBookOutcome>? defaultValue,
+]) {
+  if (addBookOutcome == null) {
+    return defaultValue;
+  }
+
+  return addBookOutcome.map((e) => addBookOutcomeFromJson(e.toString())).toList();
 }
 
 typedef $JsonFactory<T> = T Function(Map<String, dynamic> json);

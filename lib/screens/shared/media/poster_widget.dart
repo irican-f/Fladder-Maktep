@@ -104,7 +104,7 @@ class PosterWidget extends ConsumerWidget {
                               _ => poster.parentBaseModel.navigateTo(context),
                             }
                           : null,
-                      text: poster.title,
+                      text: poster.displayTitle(context.localized),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),

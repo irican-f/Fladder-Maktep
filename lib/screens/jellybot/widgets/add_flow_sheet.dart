@@ -6,13 +6,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_add_flow_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
+import 'package:fladder/screens/jellybot/widgets/book_add_parts.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_meta_chip.dart';
 import 'package:fladder/screens/jellybot/widgets/language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/quality_badge.dart';
@@ -89,6 +92,7 @@ class AddFlowSheet extends ConsumerWidget {
     }
 
     final isGroup = state.group != null;
+    final isBook = isGroup && isBookTitle(state.group!);
     final showHeader = switch (state.step) {
       AddFlowStep.success => false,
       AddFlowStep.confirming || AddFlowStep.failure => !isGroup,
@@ -115,13 +119,20 @@ class AddFlowSheet extends ConsumerWidget {
                   ),
                   AddFlowStep.committing => _ProgressStep(
                     key: const ValueKey('committing'),
-                    label: isGroup ? context.localized.jellybotAddAdding : context.localized.jellybotAddFlowCommitting,
+                    label: isBook
+                        ? context.localized.bookAddAdding
+                        : isGroup
+                        ? context.localized.jellybotAddAdding
+                        : context.localized.jellybotAddFlowCommitting,
                   ),
                   AddFlowStep.seasonSelection => _SeasonStep(state: state),
                   AddFlowStep.duplicateCheck => _DuplicateStep(state: state),
                   AddFlowStep.confirming when isGroup => _GroupConfirmStep(state: state),
                   AddFlowStep.confirming => _ConfirmStep(state: state),
-                  AddFlowStep.success => _SuccessStep(title: state.mediaTitle ?? state.item.title ?? ''),
+                  AddFlowStep.success => _SuccessStep(
+                    title: state.mediaTitle ?? state.item.title ?? '',
+                    bookResult: state.bookResult,
+                  ),
                   AddFlowStep.failure => _FailureStep(state: state),
                 },
               ),
@@ -224,7 +235,7 @@ class _ProgressStep extends StatelessWidget {
         children: [
           const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
           const SizedBox(width: 12),
-          Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          Flexible(child: Text(label, style: Theme.of(context).textTheme.bodyMedium)),
         ],
       ),
     );
@@ -545,7 +556,10 @@ class _GroupConfirmStep extends ConsumerWidget {
           addTitleMeta(context, group),
           style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
-        Text(l10n.jellybotAddConfirmBody, style: theme.textTheme.bodyLarge),
+        if (bookOf(group) case final book?)
+          BookConfirmBody(book: book)
+        else
+          Text(l10n.jellybotAddConfirmBody, style: theme.textTheme.bodyLarge),
         if (isSeriesLike(group) && seasons.isNotEmpty) ...[
           Text(l10n.jellybotAddChooseSeason, style: theme.textTheme.titleSmall),
           Wrap(
@@ -602,13 +616,16 @@ class _GroupConfirmStep extends ConsumerWidget {
 
 class _SuccessStep extends ConsumerWidget {
   final String title;
-  const _SuccessStep({required this.title});
+  final AddBookResultDto? bookResult;
+  const _SuccessStep({required this.title, this.bookResult});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.localized;
+    // Some sites failed and the others were already followed.
+    final nothingNew = bookResult != null && (bookResult!.added ?? 0) == 0;
     return Semantics(
       liveRegion: true,
       child: Padding(
@@ -625,11 +642,16 @@ class _SuccessStep extends ConsumerWidget {
               child: Icon(Icons.check_rounded, size: 34, color: scheme.onTertiaryContainer),
             ),
             Text(
-              l10n.jellybotAddSuccessTitle,
+              nothingNew ? l10n.bookFollowed : l10n.jellybotAddSuccessTitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
             ),
-            Text(l10n.jellybotAddSuccessBody(title), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+            Text(
+              nothingNew ? l10n.bookAlreadyFollowed : l10n.jellybotAddSuccessBody(title),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge,
+            ),
+            if (bookResult case final result?) BookFailedSites(result: result),
             const SizedBox(height: 4),
             Wrap(
               alignment: WrapAlignment.center,
@@ -656,6 +678,14 @@ class _SuccessStep extends ConsumerWidget {
   }
 }
 
+String addFlowFailureText(AppLocalizations l10n, AddFlowFailure failure, {bool book = false}) => switch (failure) {
+  AddFlowFailure.alreadyAdded => book ? l10n.bookAlreadyFollowed : l10n.jellybotAddAlreadyAdded,
+  AddFlowFailure.previewExpired => l10n.jellybotAddFailed(l10n.jellybotAddReasonExpired),
+  AddFlowFailure.extractionFailed => l10n.jellybotAddFailed(l10n.jellybotAddReasonNoVersion),
+  AddFlowFailure.network => l10n.jellybotAddFailed(l10n.jellybotAddReasonUnreachable),
+  AddFlowFailure.timedOut => l10n.bookAddTimedOut,
+};
+
 class _FailureStep extends ConsumerWidget {
   final JellybotAddFlowState state;
   const _FailureStep({required this.state});
@@ -667,12 +697,7 @@ class _FailureStep extends ConsumerWidget {
     final failure = state.failure ?? AddFlowFailure.network;
     final isAdmin = ref.watch(userProvider.select((user) => user?.policy?.isAdministrator ?? false));
     final alreadyAdded = failure == AddFlowFailure.alreadyAdded;
-    final message = switch (failure) {
-      AddFlowFailure.alreadyAdded => l10n.jellybotAddAlreadyAdded,
-      AddFlowFailure.previewExpired => l10n.jellybotAddFailed(l10n.jellybotAddReasonExpired),
-      AddFlowFailure.extractionFailed => l10n.jellybotAddFailed(l10n.jellybotAddReasonNoVersion),
-      AddFlowFailure.network => l10n.jellybotAddFailed(l10n.jellybotAddReasonUnreachable),
-    };
+    final message = addFlowFailureText(l10n, failure, book: state.group != null && isBookTitle(state.group!));
     return Column(
       key: const ValueKey('failure'),
       crossAxisAlignment: CrossAxisAlignment.start,

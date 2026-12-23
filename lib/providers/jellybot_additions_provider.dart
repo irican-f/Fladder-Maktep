@@ -18,7 +18,7 @@ Future<List<AdditionDto>> jellybotAdditions(Ref ref, {bool all = false}) async {
   if (token == null || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
     return const [];
   }
-  final response = await api.apiMeAdditionsGet(all: all, xJellyfinToken: token);
+  final response = await api.apiMeAdditionsGet(all: all, includeBooks: true, xJellyfinToken: token);
   final body = response.body;
   if (!response.isSuccessful || body == null) {
     throw JellybotAdditionsException(response.statusCode);

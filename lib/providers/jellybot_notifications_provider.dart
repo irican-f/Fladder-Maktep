@@ -147,6 +147,7 @@ class JellybotUnreadNotifications extends _$JellybotUnreadNotifications {
     final response = await api.apiNotificationsHistoryGet(
       xJellyfinToken: account.token,
       limit: jellybotHistoryPageSize,
+      includeBooks: true,
     );
     await _recordJellybotAuth(ref, account.id, response);
     final body = response.body;
@@ -240,6 +241,7 @@ class JellybotNotificationHistory extends _$JellybotNotificationHistory {
           xJellyfinToken: account.credentials.token,
           beforeId: beforeId,
           limit: jellybotHistoryPageSize,
+          includeBooks: true,
         );
     await _recordJellybotAuth(ref, account.id, response);
     final body = response.body;

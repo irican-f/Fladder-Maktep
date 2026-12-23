@@ -14,6 +14,7 @@ import 'package:square_progress_indicator/square_progress_indicator.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
@@ -34,6 +35,8 @@ import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_screen.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_texts.dart';
+import 'package:fladder/screens/epub_reader/epub_reader_screen.dart';
 import 'package:fladder/screens/library_search/widgets/library_play_options_.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/theme.dart';
@@ -56,10 +59,6 @@ extension BookBaseModelExtension on BookModel? {
     StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel>? provider,
     BuildContext? parentContext,
   }) async {
-    if (kIsWeb) {
-      FladderSnack.show(context.localized.unableToPlayBooksOnWeb, context: context);
-      return;
-    }
     if (this == null) {
       return;
     }
@@ -70,8 +69,21 @@ extension BookBaseModelExtension on BookModel? {
       await ref.watch(bookDetailsProvider(this?.id ?? "").notifier).fetchDetails(this!);
     }
 
-    ref.read(bookViewerProvider.notifier).fetchBook(this);
-    await openBookViewer(context, newProvider, initialPage: currentPage ?? this?.currentPage);
+    // Lists can load a book without its path: the details have it.
+    final book = ref.read(newProvider).allBooks.firstWhereOrNull((e) => e.id == this?.id) ?? this!;
+    if (!context.mounted) {
+      return;
+    }
+
+    if (book.format == BookFormat.epub) {
+      await openEpubReader(context, book: book, provider: newProvider, fromStart: currentPage == 0);
+    } else if (book.format == BookFormat.unsupported) {
+      FladderSnack.show(context.localized.bookReaderUnsupported(bookFormatLabel(book)), context: context);
+      return;
+    } else {
+      ref.read(bookViewerProvider.notifier).fetchBook(book);
+      await openBookViewer(context, newProvider, initialPage: currentPage ?? book.currentPage);
+    }
     parentContext?.refreshData();
     if (context.mounted) {
       await context.refreshData();

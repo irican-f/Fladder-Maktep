@@ -4,6 +4,7 @@ import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/notification_model.dart';
+import 'package:fladder/util/book_texts.dart';
 import 'package:fladder/util/notification_helpers.dart';
 
 /// Page size asked of `GET /api/notifications`; a page this full is truncated (the rest comes next check).
@@ -120,7 +121,7 @@ List<dto.BaseItemDto> dropJellybotReported(List<dto.BaseItemDto> items, Set<Stri
 /// The provider family key for a series: Jellyfin ids come with or without dashes, in either case.
 String jellybotSeriesKey(String seriesId) => seriesId.toLowerCase().replaceAll('-', '');
 
-/// The notification's second line: "Movie ready", "Season 2 complete", "Episodes 3–4".
+/// The notification's second line: "Movie ready", "Season 2 complete", "Episodes 3–4", "Volume 4 available".
 String jellybotKindLine(ReadyNotificationDto event, AppLocalizations l10n) {
   switch (event.kind) {
     case ReadyNotificationKind.seasoncomplete:
@@ -135,6 +136,8 @@ String jellybotKindLine(ReadyNotificationDto event, AppLocalizations l10n) {
       return l10n.jellybotKindEpisodes(episodes.length, formatEpisodeNumbers(episodes));
     case ReadyNotificationKind.movie:
       return l10n.jellybotKindMovie;
+    case ReadyNotificationKind.newbooks:
+      return bookUnitsLine(event.bookUnits ?? const [], l10n);
     default:
       return l10n.jellybotReadyToWatch;
   }

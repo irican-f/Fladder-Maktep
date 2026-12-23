@@ -141,6 +141,7 @@ dependencies:
   share_plus: ^13.3.1
   pretty_qr_code: ^3.0.1
   archive: ^4.0.7
+  html: ^0.15.7
   dart_mappable: ^4.10.0
   flutter_native_splash: ^2.4.7
   macos_window_utils: ^1.9.0
@@ -156,6 +157,7 @@ dependencies:
   uuid: any
   web: ^1.1.2
   flutter_rust_bridge: 2.11.1
+  pdfrx: ^3.8.2
 dependency_overrides:
   pip:
     git:

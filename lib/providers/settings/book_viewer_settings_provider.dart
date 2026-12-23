@@ -50,6 +50,9 @@ class BookViewerSettingsModel {
   final bool keepPageZoom;
   final bool disableScrollOnZoom;
 
+  /// Width of the vertical strip as a share of the screen, for large screens.
+  final double stripWidth;
+
   BookViewerSettingsModel({
     this.screenBrightness,
     this.readDirection = ReadDirection.leftToRight,
@@ -57,6 +60,7 @@ class BookViewerSettingsModel {
     this.cachePageZoom = false,
     this.keepPageZoom = true,
     this.disableScrollOnZoom = false,
+    this.stripWidth = 1,
   });
 
   BookViewerSettingsModel copyWith({
@@ -66,6 +70,7 @@ class BookViewerSettingsModel {
     bool? cachePageZoom,
     bool? keepPageZoom,
     bool? disableScrollOnZoom,
+    double? stripWidth,
   }) {
     return BookViewerSettingsModel(
       screenBrightness: screenBrightness != null ? screenBrightness.call() : this.screenBrightness,
@@ -74,6 +79,7 @@ class BookViewerSettingsModel {
       cachePageZoom: cachePageZoom ?? this.cachePageZoom,
       keepPageZoom: keepPageZoom ?? this.keepPageZoom,
       disableScrollOnZoom: disableScrollOnZoom ?? this.disableScrollOnZoom,
+      stripWidth: stripWidth ?? this.stripWidth,
     );
   }
 
@@ -85,6 +91,7 @@ class BookViewerSettingsModel {
       'cachePageZoom': cachePageZoom,
       'keepPageZoom': keepPageZoom,
       'disableScrollOnZoom': disableScrollOnZoom,
+      'stripWidth': stripWidth,
     };
   }
 
@@ -96,6 +103,7 @@ class BookViewerSettingsModel {
       cachePageZoom: map['cachePageZoom'] ?? false,
       keepPageZoom: map['keepPageZoom'] ?? true,
       disableScrollOnZoom: map['disableScrollOnZoom'] ?? false,
+      stripWidth: map['stripWidth']?.toDouble() ?? 1,
     );
   }
 
@@ -122,9 +130,7 @@ class BookViewerSettingsNotifier extends StateNotifier<BookViewerSettingsModel> 
   }
 
   void setScreenBrightness(double? value) async {
-    state = state.copyWith(
-      screenBrightness: () => value,
-    );
+    state = state.copyWith(screenBrightness: () => value);
     if (state.screenBrightness != null) {
       ScreenBrightness().setApplicationScreenBrightness(state.screenBrightness!);
     } else {

@@ -916,6 +916,7 @@ ReadyNotificationDto _$ReadyNotificationDtoFromJson(Map<String, dynamic> json) =
   title: json['title'] as String?,
   seasonNumber: (json['seasonNumber'] as num?)?.toInt(),
   episodeNumbers: (json['episodeNumbers'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? [],
+  bookUnits: (json['bookUnits'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
   createdAt: json['createdAt'] == null ? null : DateTime.parse(json['createdAt'] as String),
 );
 
@@ -928,6 +929,7 @@ Map<String, dynamic> _$ReadyNotificationDtoToJson(ReadyNotificationDto instance)
   'title': ?instance.title,
   'seasonNumber': ?instance.seasonNumber,
   'episodeNumbers': ?instance.episodeNumbers,
+  'bookUnits': ?instance.bookUnits,
   'createdAt': ?instance.createdAt?.toIso8601String(),
 };
 
@@ -1018,6 +1020,8 @@ AdditionDto _$AdditionDtoFromJson(Map<String, dynamic> json) => AdditionDto(
   newEpisodeDownloading: json['newEpisodeDownloading'] as bool?,
   episodesReady: (json['episodesReady'] as num?)?.toInt(),
   episodesTotal: (json['episodesTotal'] as num?)?.toInt(),
+  tomesReady: (json['tomesReady'] as num?)?.toInt(),
+  chaptersReady: (json['chaptersReady'] as num?)?.toInt(),
   jellyfinItemId: json['jellyfinItemId'] as String?,
   readyAt: json['readyAt'] == null ? null : DateTime.parse(json['readyAt'] as String),
   problem: json['problem'],
@@ -1040,6 +1044,8 @@ Map<String, dynamic> _$AdditionDtoToJson(AdditionDto instance) => <String, dynam
   'newEpisodeDownloading': ?instance.newEpisodeDownloading,
   'episodesReady': ?instance.episodesReady,
   'episodesTotal': ?instance.episodesTotal,
+  'tomesReady': ?instance.tomesReady,
+  'chaptersReady': ?instance.chaptersReady,
   'jellyfinItemId': ?instance.jellyfinItemId,
   'readyAt': ?instance.readyAt?.toIso8601String(),
   'problem': ?instance.problem,
@@ -1074,6 +1080,7 @@ AddTitleDto _$AddTitleDtoFromJson(Map<String, dynamic> json) => AddTitleDto(
   onServer: json['onServer'] as bool?,
   jellyfinItemId: json['jellyfinItemId'] as String?,
   onServerSeasons: (json['onServerSeasons'] as List<dynamic>?)?.map((e) => (e as num).toInt()).toList() ?? [],
+  book: json['book'],
   best: json['best'] == null ? null : AddReleaseDto.fromJson(json['best'] as Map<String, dynamic>),
   versions:
       (json['versions'] as List<dynamic>?)?.map((e) => AddReleaseDto.fromJson(e as Map<String, dynamic>)).toList() ??
@@ -1092,6 +1099,7 @@ Map<String, dynamic> _$AddTitleDtoToJson(AddTitleDto instance) => <String, dynam
   'onServer': ?instance.onServer,
   'jellyfinItemId': ?instance.jellyfinItemId,
   'onServerSeasons': ?instance.onServerSeasons,
+  'book': ?instance.book,
   'best': ?instance.best?.toJson(),
   'versions': ?instance.versions?.map((e) => e.toJson()).toList(),
 };
@@ -1108,6 +1116,7 @@ AddReleaseDto _$AddReleaseDtoFromJson(Map<String, dynamic> json) => AddReleaseDt
   language: json['language'] as String?,
   year: (json['year'] as num?)?.toInt(),
   score: (json['score'] as num?)?.toDouble(),
+  followedLinkId: json['followedLinkId'] as String?,
 );
 
 Map<String, dynamic> _$AddReleaseDtoToJson(AddReleaseDto instance) => <String, dynamic>{
@@ -1122,6 +1131,82 @@ Map<String, dynamic> _$AddReleaseDtoToJson(AddReleaseDto instance) => <String, d
   'language': ?instance.language,
   'year': ?instance.year,
   'score': ?instance.score,
+  'followedLinkId': ?instance.followedLinkId,
+};
+
+AddBookDto _$AddBookDtoFromJson(Map<String, dynamic> json) => AddBookDto(
+  novel: json['novel'] as bool?,
+  tomes: (json['tomes'] as num?)?.toInt(),
+  firstTome: (json['firstTome'] as num?)?.toInt(),
+  lastTome: (json['lastTome'] as num?)?.toInt(),
+  chapters: (json['chapters'] as num?)?.toInt(),
+  firstChapter: (json['firstChapter'] as num?)?.toDouble(),
+  lastChapter: (json['lastChapter'] as num?)?.toDouble(),
+  atLeast: json['atLeast'] as bool?,
+  tomesOnServer: (json['tomesOnServer'] as num?)?.toInt(),
+  chaptersOnServer: (json['chaptersOnServer'] as num?)?.toInt(),
+  followed: json['followed'] as bool?,
+  releaseRefs: (json['releaseRefs'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+);
+
+Map<String, dynamic> _$AddBookDtoToJson(AddBookDto instance) => <String, dynamic>{
+  'novel': ?instance.novel,
+  'tomes': ?instance.tomes,
+  'firstTome': ?instance.firstTome,
+  'lastTome': ?instance.lastTome,
+  'chapters': ?instance.chapters,
+  'firstChapter': ?instance.firstChapter,
+  'lastChapter': ?instance.lastChapter,
+  'atLeast': ?instance.atLeast,
+  'tomesOnServer': ?instance.tomesOnServer,
+  'chaptersOnServer': ?instance.chaptersOnServer,
+  'followed': ?instance.followed,
+  'releaseRefs': ?instance.releaseRefs,
+};
+
+AddBookRequest _$AddBookRequestFromJson(Map<String, dynamic> json) => AddBookRequest(
+  releaseRefs: (json['releaseRefs'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+  title: json['title'] as String?,
+  posterUrl: json['posterUrl'] as String?,
+);
+
+Map<String, dynamic> _$AddBookRequestToJson(AddBookRequest instance) => <String, dynamic>{
+  'releaseRefs': ?instance.releaseRefs,
+  'title': ?instance.title,
+  'posterUrl': ?instance.posterUrl,
+};
+
+AddBookResultDto _$AddBookResultDtoFromJson(Map<String, dynamic> json) => AddBookResultDto(
+  title: json['title'] as String?,
+  added: (json['added'] as num?)?.toInt(),
+  alreadyFollowed: (json['alreadyFollowed'] as num?)?.toInt(),
+  failed: (json['failed'] as num?)?.toInt(),
+  sites:
+      (json['sites'] as List<dynamic>?)?.map((e) => AddBookSiteDto.fromJson(e as Map<String, dynamic>)).toList() ?? [],
+);
+
+Map<String, dynamic> _$AddBookResultDtoToJson(AddBookResultDto instance) => <String, dynamic>{
+  'title': ?instance.title,
+  'added': ?instance.added,
+  'alreadyFollowed': ?instance.alreadyFollowed,
+  'failed': ?instance.failed,
+  'sites': ?instance.sites?.map((e) => e.toJson()).toList(),
+};
+
+AddBookSiteDto _$AddBookSiteDtoFromJson(Map<String, dynamic> json) => AddBookSiteDto(
+  releaseRef: json['releaseRef'] as String?,
+  providerName: json['providerName'] as String?,
+  outcome: addBookOutcomeNullableFromJson(json['outcome']),
+  crawlLinkId: json['crawlLinkId'] as String?,
+  error: json['error'] as String?,
+);
+
+Map<String, dynamic> _$AddBookSiteDtoToJson(AddBookSiteDto instance) => <String, dynamic>{
+  'releaseRef': ?instance.releaseRef,
+  'providerName': ?instance.providerName,
+  'outcome': ?addBookOutcomeNullableToJson(instance.outcome),
+  'crawlLinkId': ?instance.crawlLinkId,
+  'error': ?instance.error,
 };
 
 AddSeasonDto _$AddSeasonDtoFromJson(Map<String, dynamic> json) => AddSeasonDto(
@@ -1134,12 +1219,16 @@ Map<String, dynamic> _$AddSeasonDtoToJson(AddSeasonDto instance) => <String, dyn
   'best': ?instance.best?.toJson(),
 };
 
-AddSearchRequest _$AddSearchRequestFromJson(Map<String, dynamic> json) =>
-    AddSearchRequest(query: json['query'] as String?, category: json['category']);
+AddSearchRequest _$AddSearchRequestFromJson(Map<String, dynamic> json) => AddSearchRequest(
+  query: json['query'] as String?,
+  category: json['category'],
+  includeBooks: json['includeBooks'] as bool?,
+);
 
 Map<String, dynamic> _$AddSearchRequestToJson(AddSearchRequest instance) => <String, dynamic>{
   'query': ?instance.query,
   'category': ?instance.category,
+  'includeBooks': ?instance.includeBooks,
 };
 
 ApiTorrentsUploadPost$RequestBody _$ApiTorrentsUploadPost$RequestBodyFromJson(Map<String, dynamic> json) =>

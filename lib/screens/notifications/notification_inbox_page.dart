@@ -111,6 +111,7 @@ class _InboxRow extends ConsumerWidget {
         child: ListTile(
           leading: Icon(switch (item.type) {
             FeedItem.message => IconsaxPlusLinear.message_text,
+            _ when item.isBooks => IconsaxPlusLinear.book_1,
             FeedItem.jellybotReady => IconsaxPlusLinear.import_3,
             _ when item.isFriend => IconsaxPlusLinear.profile_2user,
             _ when item.kind == 'Movie' => IconsaxPlusLinear.video_play,

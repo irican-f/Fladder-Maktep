@@ -13,6 +13,9 @@ import 'package:fladder/util/localization_helper.dart';
 
 class MediaPlayButton extends ConsumerWidget {
   final ItemBaseModel? item;
+
+  /// Replaces the item's own label.
+  final String? label;
   final bool forceFocusOutline;
   final bool showRestartOption;
 
@@ -23,6 +26,7 @@ class MediaPlayButton extends ConsumerWidget {
 
   const MediaPlayButton({
     required this.item,
+    this.label,
     this.forceFocusOutline = false,
     this.showRestartOption = true,
     this.autoFocus = true,
@@ -48,7 +52,7 @@ class MediaPlayButton extends ConsumerWidget {
           children: [
             Flexible(
               child: Text(
-                item?.playButtonLabel(context.localized) ?? "",
+                label ?? item?.playButtonLabel(context.localized) ?? "",
                 maxLines: 1,
                 overflow: TextOverflow.fade,
                 style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: contentColor),

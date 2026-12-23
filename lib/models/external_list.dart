@@ -1,5 +1,6 @@
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_addition.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 
 /// A ready-made Accueil row: a list Moonbase resolves (`GET /Moonfin/CustomRows/Items?source=&type=&params=`).
 /// [mdblist] rows need the server's MDBList key, the others its TMDB key.
@@ -103,6 +104,8 @@ ExternalAvailability externalAvailabilityOf(ExternalEntry entry, List<AdditionDt
 bool isAddingTitle(AdditionDto addition, ExternalListItem item) {
   final key = titleKey(item.name);
   return key.isNotEmpty &&
+      // These lists hold films and series: a manga often shares its anime's title.
+      !isBookAddition(addition) &&
       additionStatusOf(addition) != AdditionStatus.ready &&
       titleKey(addition.title ?? '') == key &&
       (addition.year == null || item.year == null || addition.year == item.year);

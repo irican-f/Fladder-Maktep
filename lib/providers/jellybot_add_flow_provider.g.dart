@@ -10,8 +10,9 @@ part of 'jellybot_add_flow_provider.dart';
 // ignore_for_file: type=lint, type=warning
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
-/// Two entries:
+/// The entries:
 /// - [startGroup] (Ajouter grid): summary confirm (with the season for a series) → preview → (duplicate) → commit.
+/// - [startGroup] with a book: summary confirm → one add for every site, without preview.
 /// - [start] (an admin's pick in "Autres versions"): extract → (season) → (duplicate) → confirm with the name
 ///   field → commit, as before.
 ///
@@ -24,8 +25,9 @@ final jellybotAddFlowProvider = JellybotAddFlowProvider._();
 
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
-/// Two entries:
+/// The entries:
 /// - [startGroup] (Ajouter grid): summary confirm (with the season for a series) → preview → (duplicate) → commit.
+/// - [startGroup] with a book: summary confirm → one add for every site, without preview.
 /// - [start] (an admin's pick in "Autres versions"): extract → (season) → (duplicate) → confirm with the name
 ///   field → commit, as before.
 ///
@@ -36,8 +38,9 @@ final class JellybotAddFlowProvider
     extends $NotifierProvider<JellybotAddFlow, JellybotAddFlowState?> {
   /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
   ///
-  /// Two entries:
+  /// The entries:
   /// - [startGroup] (Ajouter grid): summary confirm (with the season for a series) → preview → (duplicate) → commit.
+  /// - [startGroup] with a book: summary confirm → one add for every site, without preview.
   /// - [start] (an admin's pick in "Autres versions"): extract → (season) → (duplicate) → confirm with the name
   ///   field → commit, as before.
   ///
@@ -71,12 +74,13 @@ final class JellybotAddFlowProvider
   }
 }
 
-String _$jellybotAddFlowHash() => r'9c036fd01942421949547f6f7f323d8f1bd3b555';
+String _$jellybotAddFlowHash() => r'3af0bc8b383384173b8b9fbf489e873be0521a32';
 
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
-/// Two entries:
+/// The entries:
 /// - [startGroup] (Ajouter grid): summary confirm (with the season for a series) → preview → (duplicate) → commit.
+/// - [startGroup] with a book: summary confirm → one add for every site, without preview.
 /// - [start] (an admin's pick in "Autres versions"): extract → (season) → (duplicate) → confirm with the name
 ///   field → commit, as before.
 ///
@@ -167,7 +171,7 @@ final class JellybotAddSearchProvider
   }
 }
 
-String _$jellybotAddSearchHash() => r'0db949ca8c5ee63b75715a4ef545ab9ac59870ce';
+String _$jellybotAddSearchHash() => r'e4eb587c34d1d38172d48a626eda8e4aeea39d6d';
 
 /// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
 /// when no JellyBot is configured, so a retry that can never succeed is not offered.

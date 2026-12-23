@@ -73,7 +73,7 @@ final class JellybotAdditionsProvider
   }
 }
 
-String _$jellybotAdditionsHash() => r'5d23d98e7ef7b9b004d1be53b3c704e142f6c28a';
+String _$jellybotAdditionsHash() => r'0fbce2a95bb8c545142e6c54e9de6c2e319a29a6';
 
 /// Mes ajouts (`GET /api/me/additions`): the user's additions, or everyone's with [all]. Empty when JellyBot is not
 /// configured; throws [JellybotAdditionsException] when JellyBot does not answer.

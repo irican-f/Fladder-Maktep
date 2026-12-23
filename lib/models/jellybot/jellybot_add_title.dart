@@ -1,11 +1,15 @@
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 
 /// The type tabs above the Ajouter grid; [apiValue] is what `POST /api/add/search` takes as `category`.
 enum AddSearchTab {
   all(null),
   movies('movie'),
   series('series'),
-  anime('anime');
+  anime('anime'),
+
+  /// Only offered when JellyBot knows books.
+  books('book');
 
   const AddSearchTab(this.apiValue);
   final String? apiValue;
@@ -50,6 +54,10 @@ List<int> missingSeasonsOf(AddTitleDto title) =>
 AddCardActions addCardActionsOf(AddTitleDto title) {
   final available = title.onServer == true || (title.onServerSeasons ?? const <int>[]).isNotEmpty;
   final canWatch = available && (title.jellyfinItemId ?? '').isNotEmpty;
+  if (isBookTitle(title)) {
+    // What is on the server says nothing about what is left to add; only a series followed everywhere is done.
+    return AddCardActions(canAdd: bookOf(title)?.followed != true, canWatch: canWatch, available: available);
+  }
   if (!available) {
     return AddCardActions(canAdd: true, canWatch: canWatch, available: false);
   }
@@ -91,6 +99,7 @@ String? releaseRefFor(AddTitleDto title, {int? season}) {
 MediaCategory mediaCategoryOf(AddTitleType? type) => switch (type) {
   AddTitleType.series => MediaCategory.show,
   AddTitleType.anime => MediaCategory.anime,
+  AddTitleType.book => MediaCategory.book,
   _ => MediaCategory.movie,
 };
 

@@ -1,0 +1,132 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+
+import 'package:fladder/models/books/book_page.dart';
+import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
+
+final _pixel = img.encodePng(img.Image(width: 1, height: 1));
+
+class _Page extends BookPage {
+  const _Page(double width, double height) : super(width: width, height: height);
+
+  @override
+  bool get isStrip => height > 4096;
+
+  @override
+  double get tileHeight => isStrip ? 2048 : height;
+
+  @override
+  ImageProvider image(Size view) => MemoryImage(_pixel);
+
+  @override
+  ImageProvider tileImage(int tile, {required double viewWidth, double zoom = 1}) => MemoryImage(_pixel);
+}
+
+void main() {
+  // 150 pages of very different heights.
+  final pages = [for (var i = 0; i < 150; i++) _Page(800, i % 7 == 3 ? 15000 : 900.0 + 137 * (i % 5))];
+  late BookViewController controller;
+  late List<int> seen;
+  late List<bool> ends;
+  late List<double> zooms;
+
+  Future<void> open(WidgetTester tester, {int page = 1, List<BookPage>? only}) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+    controller = BookViewController();
+    addTearDown(controller.dispose);
+    seen = [];
+    ends = [];
+    zooms = [];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BookVerticalReader(
+          pages: only ?? pages,
+          initialPage: page,
+          viewController: controller,
+          onPageChanged: seen.add,
+          onZoomChanged: zooms.add,
+          onEndVisible: ends.add,
+          endPage: const Text('end'),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  double offset(WidgetTester tester) => tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+  final layout = StripLayout(pages);
+  const width = 1080 / 2.625;
+
+  testWidgets('resumes at the saved page, building only what is around it', (tester) async {
+    await open(tester, page: 120);
+    expect(offset(tester), closeTo(layout.offsetOf(120, width), 0.01));
+    expect(find.byType(Image).evaluate().length, lessThan(12));
+    expect(seen, isEmpty);
+    controller.scroll!(1);
+    await tester.pumpAndSettle();
+    controller.scroll!(-1);
+    await tester.pumpAndSettle();
+    controller.jumpToPage!(121);
+    await tester.pumpAndSettle();
+    expect(seen.last, 121);
+  });
+
+  testWidgets('dragging scrolls and reports the page at the top', (tester) async {
+    await open(tester);
+    await tester.drag(find.byType(BookVerticalReader), Offset(0, -layout.offsetOf(2, width) - 60));
+    await tester.pumpAndSettle();
+    expect(seen.last, 2);
+    await tester.fling(find.byType(BookVerticalReader), const Offset(0, -300), 3000);
+    await tester.pumpAndSettle();
+    expect(offset(tester), greaterThan(layout.offsetOf(2, width) + 600));
+  });
+
+  testWidgets('zooming and turning the device keep the page', (tester) async {
+    await open(tester, page: 80);
+    final center = tester.getCenter(find.byType(BookVerticalReader));
+    final first = await tester.startGesture(center - const Offset(40, 0));
+    final second = await tester.startGesture(center + const Offset(40, 0), pointer: 7);
+    for (var i = 0; i < 8; i++) {
+      await first.moveBy(const Offset(-10, 0));
+      await second.moveBy(const Offset(10, 0));
+      await tester.pump();
+    }
+    await first.up();
+    await second.up();
+    await tester.pumpAndSettle();
+    expect(zooms.last, greaterThan(1.5));
+    expect(layout.pageAt(offset(tester), width * zooms.last), inInclusiveRange(79, 81));
+
+    controller.jumpToPage!(80);
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(2400, 1080);
+    await tester.pumpAndSettle();
+    expect(layout.pageAt(offset(tester), 2400 / 2.625 * zooms.last), 80);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the end is reached once the last page was seen to its bottom', (tester) async {
+    await open(tester, page: 0, only: const [_Page(800, 9000)]);
+    controller.turn!(1);
+    await tester.pumpAndSettle();
+    expect(seen, [1]);
+    controller.jumpToPage!(2);
+    await tester.pumpAndSettle();
+    expect(seen.last, 2);
+    expect(ends.last, isTrue);
+    expect(find.text('end'), findsOneWidget);
+  });
+
+  testWidgets('the wheel scrolls', (tester) async {
+    await open(tester);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse)..hover(const Offset(100, 100));
+    await tester.sendEventToBinding(pointer.scroll(const Offset(0, 200)));
+    await tester.pumpAndSettle();
+    expect(offset(tester), 200);
+  });
+}

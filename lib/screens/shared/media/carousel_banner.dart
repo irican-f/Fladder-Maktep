@@ -146,7 +146,7 @@ class _CarouselBannerState extends ConsumerState<CarouselBanner> {
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
                                               Text(
-                                                item.title,
+                                                item.displayTitle(context.localized),
                                                 maxLines: 2,
                                                 softWrap: item.title.length > 25,
                                                 overflow: TextOverflow.fade,

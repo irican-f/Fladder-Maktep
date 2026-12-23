@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -6,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 
 class BookViewerReader extends ConsumerWidget {
   final int index;
-  final List<String> pages;
+  final List<BookPage> pages;
   final BookViewerSettingsModel bookViewSettings;
   final Function() previousPage;
   final Function() nextPage;
@@ -32,11 +33,7 @@ class BookViewerReader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    double? initScale({
-      required Size imageSize,
-      required Size size,
-      double? initialScale,
-    }) {
+    double? initScale({required Size imageSize, required Size size, double? initialScale}) {
       final double n1 = imageSize.height / imageSize.width;
       final double n2 = size.height / size.width;
       if (n1 > n2) {
@@ -68,9 +65,10 @@ class BookViewerReader extends ConsumerWidget {
           bookViewSettings.readDirection == ReadDirection.leftToRight ? nextPage() : previousPage();
         }
       },
-      child: ExtendedImage.file(
+      child: ExtendedImage(
         fit: BoxFit.contain,
-        imageCacheName: pages[index - 1],
+        loadStateChanged: (state) =>
+            state.extendedImageLoadState == LoadState.failed ? BookPageError(page: index) : null,
         mode: ExtendedImageMode.gesture,
         initGestureConfigHandler: (state) {
           double? initialScale = !bookViewSettings.keepPageZoom
@@ -82,10 +80,13 @@ class BookViewerReader extends ConsumerWidget {
 
           if (state.extendedImageInfo != null) {
             initialScale = initScale(
-                size: MediaQuery.sizeOf(context),
-                initialScale: initialScale,
-                imageSize: Size(
-                    state.extendedImageInfo!.image.width.toDouble(), state.extendedImageInfo!.image.height.toDouble()));
+              size: MediaQuery.sizeOf(context),
+              initialScale: initialScale,
+              imageSize: Size(
+                state.extendedImageInfo!.image.width.toDouble(),
+                state.extendedImageInfo!.image.height.toDouble(),
+              ),
+            );
           }
 
           return GestureConfig(
@@ -113,7 +114,7 @@ class BookViewerReader extends ConsumerWidget {
             hitTestBehavior: HitTestBehavior.translucent,
           );
         },
-        File(pages[index - 1]),
+        image: pages[index - 1].image(MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context)),
       ),
     );
   }

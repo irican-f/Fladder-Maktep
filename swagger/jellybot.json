@@ -1665,6 +1665,16 @@
               "nullable": true
             },
             "x-position": 3
+          },
+          {
+            "name": "includeBooks",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 4,
+            "description": "Also return books. Off by default: older apps don't know them."
           }
         ],
         "responses": {
@@ -1960,6 +1970,16 @@
               "nullable": true
             },
             "x-position": 3
+          },
+          {
+            "name": "includeBooks",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 4,
+            "description": "Also return books. Off by default: older apps don't know them."
           }
         ],
         "responses": {
@@ -2187,6 +2207,93 @@
         }
       }
     },
+    "/api/add/book": {
+      "post": {
+        "tags": [
+          "Add"
+        ],
+        "summary": "Follows a book series on every site of the given releases: everything available, then each new tome or\nchapter. A site already followed is skipped, and one that fails costs nothing to the others.",
+        "operationId": "Add_AddBook",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBookRequest"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 1
+        },
+        "responses": {
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "At least one site was added, or some failed while the others were already followed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddBookResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No title or valid releaseRef, or every site failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Every site already follows this series",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/me/additions": {
       "get": {
         "tags": [
@@ -2203,6 +2310,16 @@
               "default": false
             },
             "x-position": 1
+          },
+          {
+            "name": "includeBooks",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 2,
+            "description": "Also return books. Off by default: older apps don't know them."
           },
           {
             "name": "X-Jellyfin-Token",
@@ -2750,13 +2867,15 @@
           "Movie",
           "Show",
           "Anime",
-          "None"
+          "None",
+          "Book"
         ],
         "enum": [
           0,
           1,
           2,
-          3
+          3,
+          4
         ]
       },
       "CreationOrigin": {
@@ -3940,12 +4059,14 @@
         "x-enumNames": [
           "Movie",
           "SeasonComplete",
-          "NewEpisodes"
+          "NewEpisodes",
+          "NewBooks"
         ],
         "enum": [
           "Movie",
           "SeasonComplete",
-          "NewEpisodes"
+          "NewEpisodes",
+          "NewBooks"
         ]
       },
       "ReadyNotificationDto": {
@@ -3984,6 +4105,12 @@
             "items": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          "bookUnits": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           },
           "createdAt": {
@@ -4162,6 +4289,16 @@
             "format": "int32",
             "nullable": true
           },
+          "tomesReady": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "chaptersReady": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "jellyfinItemId": {
             "type": "string",
             "nullable": true
@@ -4238,12 +4375,14 @@
         "x-enumNames": [
           "Movie",
           "Series",
-          "Anime"
+          "Anime",
+          "Book"
         ],
         "enum": [
           "movie",
           "series",
-          "anime"
+          "anime",
+          "book"
         ]
       },
       "AddSearchResponseDto": {
@@ -4313,6 +4452,14 @@
               "format": "int32"
             }
           },
+          "book": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AddBookDto"
+              }
+            ]
+          },
           "best": {
             "$ref": "#/components/schemas/AddReleaseDto"
           },
@@ -4375,6 +4522,154 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "followedLinkId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          }
+        }
+      },
+      "AddBookDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "novel": {
+            "type": "boolean"
+          },
+          "tomes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "firstTome": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "lastTome": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "chapters": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "firstChapter": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "lastChapter": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "atLeast": {
+            "type": "boolean"
+          },
+          "tomesOnServer": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "chaptersOnServer": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "followed": {
+            "type": "boolean"
+          },
+          "releaseRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AddBookRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "releaseRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "posterUrl": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "AddBookResultDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alreadyFollowed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sites": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/AddBookSiteDto"
+            }
+          }
+        }
+      },
+      "AddBookOutcome": {
+        "type": "string",
+        "description": "",
+        "x-enumNames": [
+          "Added",
+          "AlreadyFollowed",
+          "Failed"
+        ],
+        "enum": [
+          "added",
+          "alreadyFollowed",
+          "failed"
+        ]
+      },
+      "AddBookSiteDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "releaseRef": {
+            "type": "string"
+          },
+          "providerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AddBookOutcome"
+          },
+          "crawlLinkId": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -4405,6 +4700,9 @@
                 "$ref": "#/components/schemas/AddTitleType"
               }
             ]
+          },
+          "includeBooks": {
+            "type": "boolean"
           }
         }
       }

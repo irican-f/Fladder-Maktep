@@ -1,0 +1,287 @@
+import 'package:collection/collection.dart';
+
+import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_unit.dart';
+
+enum ResumeKind {
+  /// [ResumeTarget.book] was left unfinished: open it at its position.
+  unfinished,
+
+  /// [ResumeTarget.book] comes next: open it at the start.
+  next,
+
+  /// Tomes without chapter ranges are all read and chapters are left: only the user knows where to go on.
+  chooseChapter,
+
+  /// Nothing left to read after the last book read.
+  upToDate,
+}
+
+/// What "Reprendre" does.
+class ResumeTarget {
+  final ResumeKind kind;
+  final BookModel? book;
+
+  /// Set when the chapters of the tome [book] were partly read already: where the user goes on inside it.
+  final int? fromChapter;
+
+  const ResumeTarget.unfinished(BookModel this.book) : kind = ResumeKind.unfinished, fromChapter = null;
+  const ResumeTarget.next(BookModel this.book, {this.fromChapter}) : kind = ResumeKind.next;
+  const ResumeTarget.chooseChapter() : kind = ResumeKind.chooseChapter, book = null, fromChapter = null;
+  const ResumeTarget.upToDate() : kind = ResumeKind.upToDate, book = null, fromChapter = null;
+}
+
+/// Where the user is in a book series, from Jellyfin's played flags, positions and dates, plus the chapter ranges of
+/// the tomes when known.
+///
+/// Points in the series are in tenths of a chapter: chapter 43 ends at 430, a tome holding chapters 36 to 44 ends at
+/// 449, since chapter 44.5 belongs to it.
+class ReadingProgress {
+  ReadingProgress(this._source);
+
+  final List<BookModel> _source;
+
+  // Parsed once: the getters read the file name and the tags on every call, and a series can hold a thousand files.
+  late final Map<String, BookUnit> _units = {for (final book in _source) book.id: book.unit};
+  late final Map<String, ChapterRange?> _ranges = {for (final book in _source) book.id: book.chapterRange};
+
+  BookUnit _unit(BookModel book) => _units[book.id] ?? book.unit;
+  ChapterRange? _range(BookModel book) => _ranges[book.id];
+
+  /// Unnumbered books by name, then tomes and chapters by number.
+  late final List<BookModel> books = _source.sorted((a, b) {
+    final byUnit = _unit(a).compareTo(_unit(b));
+    return byUnit != 0 ? byUnit : compareAsciiLowerCaseNatural(a.name, b.name);
+  });
+
+  List<BookModel> _ofKind(BookUnitKind kind) => books.where((e) => _unit(e).kind == kind).toList();
+
+  late final List<BookModel> unnumbered = _ofKind(BookUnitKind.unnumbered);
+  late final List<BookModel> tomes = _ofKind(BookUnitKind.tome);
+  late final List<BookModel> _allChapters = _ofKind(BookUnitKind.chapter);
+
+  /// Chapters fully held by a tome on the server; the one in progress stays visible.
+  late final List<BookModel> foldedChapters = _allChapters
+      .where((chapter) => !isUnfinished(chapter) && tomes.any((e) => _covers(e, chapter)))
+      .toList();
+
+  late final List<BookModel> chapters = _allChapters.whereNot(foldedChapters.toSet().contains).toList();
+
+  static bool isUnfinished(BookModel book) => !book.userData.played && book.userData.playbackPositionTicks > 0;
+
+  bool _covers(BookModel tome, BookModel chapter) => _range(tome)?.contains(_unit(chapter)) ?? false;
+
+  static int? _end(ChapterRange? range) => range == null ? null : range.last * 10 + 9;
+
+  late final Set<BookUnit> _playedUnits = {
+    for (final book in [...tomes, ..._allChapters])
+      if (book.userData.played) _unit(book),
+  };
+
+  /// Marked read, or its content was read in other files: a duplicate, the tome holding this chapter, or every chapter
+  /// of this tome.
+  bool isRead(BookModel book) {
+    if (book.userData.played || _playedUnits.contains(_unit(book))) {
+      return true;
+    }
+    final range = _range(book);
+    if (_unit(book).kind == BookUnitKind.tome && range != null) {
+      for (var number = range.first; number <= range.last; number++) {
+        if (!_playedUnits.contains(BookUnit.chapter(number))) {
+          return false;
+        }
+      }
+      return true;
+    }
+    return tomes.any((e) => e.userData.played && _covers(e, book));
+  }
+
+  late final BookModel? _furthestTome = tomes.lastWhereOrNull((e) => e.userData.played);
+  late final BookModel? _furthestChapter = _allChapters.lastWhereOrNull((e) => e.userData.played);
+
+  /// How far the known chapters go; null when no known chapter was read.
+  late final int? _readUntil = [
+    if (_furthestChapter != null) _unit(_furthestChapter).tenths,
+    for (final tome in tomes)
+      if (tome.userData.played) ?_end(_range(tome)),
+  ].maxOrNull;
+
+  late final bool _furthestTomeHasNoRange = _furthestTome != null && _range(_furthestTome) == null;
+
+  /// Highest chapter read. When the furthest tome read has no range it can't be compared with chapters: only chapters
+  /// read as files count, and [lastTomeRead] is set too.
+  late final BookUnit? lastChapterRead = [
+    if (_furthestChapter != null) _unit(_furthestChapter),
+    if (!_furthestTomeHasNoRange)
+      for (final tome in tomes)
+        if (_range(tome) case final range? when tome.userData.played) BookUnit.chapter(range.last),
+  ].sorted((a, b) => a.compareTo(b)).lastOrNull;
+
+  /// Number of the furthest tome read, only when its chapters are unknown.
+  late final int? lastTomeRead = _furthestTomeHasNoRange ? _furthestTome?.unit.number : null;
+
+  /// The first rule that applies wins; the numbers are those of the design.
+  late final ResumeTarget resume = _resume();
+
+  ResumeTarget _resume() {
+    // 1. The unfinished book opened most recently.
+    final unfinished = books.where(isUnfinished).sortedBy((e) => e.userData.lastPlayed ?? DateTime(0)).lastOrNull;
+    if (unfinished != null) {
+      return ResumeTarget.unfinished(unfinished);
+    }
+
+    final numbered = [...tomes, ..._allChapters];
+    if (numbered.isEmpty) {
+      return _orUpToDate(unnumbered.firstWhereOrNull((e) => !e.userData.played));
+    }
+
+    final furthestTome = _furthestTome;
+    if (furthestTome != null && _furthestTomeHasNoRange) {
+      final lastFinished = numbered
+          .where((e) => e.userData.played)
+          .sortedBy((e) => e.userData.lastPlayed ?? DateTime(0))
+          .last;
+      // 3. The user went on with chapters.
+      if (_unit(lastFinished).kind == BookUnitKind.chapter) {
+        final next = _allChapters.firstWhereOrNull(
+          (e) => _unit(e).tenths > _unit(_furthestChapter!).tenths && !isRead(e),
+        );
+        if (next != null) {
+          return ResumeTarget.next(next);
+        }
+      }
+      // 4. The next tome, or a chapter that only the user can choose.
+      final tome = _tomeAfter(furthestTome);
+      if (tome != null) {
+        return ResumeTarget.next(tome, fromChapter: _startedInside(tome, _readUntil));
+      }
+      final afterChapters = _unit(lastFinished).kind == BookUnitKind.chapter;
+      return !afterChapters && _allChapters.any((e) => !isRead(e))
+          ? const ResumeTarget.chooseChapter()
+          : const ResumeTarget.upToDate();
+    }
+
+    // 2. What follows the last chapter read.
+    final readUntil = _readUntil;
+    if (readUntil != null) {
+      final endsWithTome = furthestTome != null && _end(_range(furthestTome)) == readUntil;
+      final next = _after(readUntil, tome: endsWithTome ? furthestTome : null);
+      return next == null
+          ? const ResumeTarget.upToDate()
+          : ResumeTarget.next(next, fromChapter: _startedInside(next, readUntil));
+    }
+
+    // 5. Nothing started.
+    return ResumeTarget.next(numbered.first);
+  }
+
+  static ResumeTarget _orUpToDate(BookModel? book) =>
+      book == null ? const ResumeTarget.upToDate() : ResumeTarget.next(book);
+
+  /// The next chapter number to read in [tome] when the ones before it, in the same tome, were read.
+  int? _startedInside(BookModel tome, int? readUntil) {
+    final range = _range(tome);
+    if (range == null || readUntil == null) {
+      return null;
+    }
+    final next = readUntil ~/ 10 + 1;
+    return next > range.first && next <= range.last ? next : null;
+  }
+
+  /// The next tome by number.
+  BookModel? _tomeAfter(BookModel tome, {bool skipRead = true}) =>
+      tomes.firstWhereOrNull((e) => _unit(e).tenths > _unit(tome).tenths && !(skipRead && isRead(e)));
+
+  /// The book holding what follows [end]: a chapter file before a tome. [tome] is the tome that ends there, if any.
+  BookModel? _after(int end, {BookModel? tome, bool skipRead = true}) {
+    final nextNumber = end ~/ 10 + 1;
+    final candidates = <(int, BookModel)>[
+      for (final chapter in _allChapters)
+        if (_unit(chapter).tenths > end && !(skipRead && isRead(chapter))) (_unit(chapter).tenths, chapter),
+      for (final other in tomes)
+        if (_range(other) case final range? when range.last >= nextNumber && !(skipRead && isRead(other)))
+          ((range.first > nextNumber ? range.first : nextNumber) * 10, other),
+    ];
+    mergeSort(candidates, compare: (a, b) => a.$1.compareTo(b.$1));
+    final (start, next) = candidates.firstOrNull ?? (null, null);
+    if (tome == null || start != null && start <= nextNumber * 10) {
+      return next;
+    }
+    // Chapters are missing after [tome]. A following tome without a range most likely holds them.
+    final following = _tomeAfter(tome, skipRead: skipRead);
+    return following != null && _range(following) == null ? following : next;
+  }
+
+  /// The book to open after [book]. On a first reading, what was read already is skipped.
+  BookModel? next(BookModel book) {
+    final index = books.indexOf(book);
+    if (index == -1) {
+      return null;
+    }
+    final current = books[index];
+    final unit = _unit(current);
+    final range = _range(current);
+    final skipRead = !current.userData.played;
+    if (unit.kind == BookUnitKind.unnumbered) {
+      return books.elementAtOrNull(index + 1);
+    }
+    if (unit.kind == BookUnitKind.tome && range == null) {
+      return _tomeAfter(current, skipRead: skipRead);
+    }
+    final isTome = unit.kind == BookUnitKind.tome;
+    var end = isTome ? _end(range)! : unit.tenths;
+    if (skipRead) {
+      end = _skipRead(end);
+    }
+    return _after(end, tome: isTome ? current : null, skipRead: skipRead);
+  }
+
+  /// Moves [end] over the chapters read right after it.
+  int _skipRead(int end) {
+    while (true) {
+      final number = end ~/ 10 + 1;
+      final tome = tomes.firstWhereOrNull(
+        (e) => e.userData.played && (_range(e)?.contains(BookUnit.chapter(number)) ?? false),
+      );
+      if (tome != null) {
+        end = _end(_range(tome))!;
+      } else if (_playedUnits.contains(BookUnit.chapter(number))) {
+        end = number * 10;
+      } else {
+        return end;
+      }
+    }
+  }
+
+  /// The book before [book], read or not.
+  BookModel? previous(BookModel book) {
+    final index = books.indexOf(book);
+    if (index == -1) {
+      return null;
+    }
+    final current = books[index];
+    final unit = _unit(current);
+    final tomeBefore = tomes.lastWhereOrNull((e) => _unit(e).tenths < unit.tenths);
+    return switch (unit.kind) {
+      BookUnitKind.unnumbered => index == 0 ? null : books[index - 1],
+      BookUnitKind.tome =>
+        tomeBefore ?? _before((_range(current)?.first ?? 0) * 10, tomes: false) ?? unnumbered.lastOrNull,
+      BookUnitKind.chapter => _before(unit.tenths) ?? (tomes.isEmpty ? unnumbered.lastOrNull : null),
+    };
+  }
+
+  /// The book ending closest before [start]: a chapter file before a tome.
+  BookModel? _before(int start, {bool tomes = true}) {
+    final candidates = <(int, BookModel)>[
+      if (tomes)
+        for (final tome in this.tomes)
+          if (_range(tome) case final range? when range.first * 10 < start)
+            // A tome holding [start] too ends, for this purpose, at the chapter before it.
+            (range.last * 10 + 9 < start ? range.last * 10 : (start - 1) ~/ 10 * 10, tome),
+      for (final chapter in _allChapters)
+        if (_unit(chapter).tenths < start) (_unit(chapter).tenths, chapter),
+    ];
+    mergeSort(candidates, compare: (a, b) => a.$1.compareTo(b.$1));
+    return candidates.lastOrNull?.$2;
+  }
+}

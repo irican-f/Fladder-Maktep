@@ -337,6 +337,7 @@ Future<List<({ReadyNotificationDto event, NotificationModel notification})>> _fe
       xJellyfinToken: account.credentials.token,
       afterId: storedCursor,
       limit: jellybotFeedLimit,
+      includeBooks: true,
     );
     // Only a real 401 (token not on JellyBot's Jellyfin) silences the account, and only for a while; a 503 or any
     // other failure is just retried next check.
@@ -366,7 +367,10 @@ Future<List<({ReadyNotificationDto event, NotificationModel notification})>> _fe
         '${account.id}_jellybot',
         l10n.jellybot,
         shown.map((e) => e.notification).toList(),
-        l10n.jellybotReadySummary(shown.length),
+        // "prêts à regarder" does not fit a book.
+        shown.any((e) => e.event.kind == ReadyNotificationKind.newbooks)
+            ? l10n.notificationNewItems(shown.length)
+            : l10n.jellybotReadySummary(shown.length),
       );
     }
     await store.setCursor(account.id, result.cursor);

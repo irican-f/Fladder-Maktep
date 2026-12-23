@@ -1078,6 +1078,7 @@ passing the addToken from that response.''',
     String? xJellyfinToken,
     int? afterId,
     int? limit,
+    bool? includeBooks,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary:
@@ -1094,6 +1095,7 @@ passing the addToken from that response.''',
     final Map<String, dynamic> $params = <String, dynamic>{
       'afterId': afterId,
       'limit': limit,
+      'includeBooks': includeBooks,
     };
     final Map<String, String> $headers = {
       if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
@@ -1268,6 +1270,7 @@ passing the addToken from that response.''',
     String? xJellyfinToken,
     int? beforeId,
     int? limit,
+    bool? includeBooks,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary:
@@ -1284,6 +1287,7 @@ passing the addToken from that response.''',
     final Map<String, dynamic> $params = <String, dynamic>{
       'beforeId': beforeId,
       'limit': limit,
+      'includeBooks': includeBooks,
     };
     final Map<String, String> $headers = {
       if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
@@ -1404,8 +1408,42 @@ already on the server and the release JellyBot would add. Release details and ot
   }
 
   @override
+  Future<Response<AddBookResultDto>> _apiAddBookPost({
+    String? xJellyfinToken,
+    required AddBookRequest? body,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          '''Follows a book series on every site of the given releases: everything available, then each new tome or
+chapter. A site already followed is skipped, and one that fails costs nothing to the others.''',
+      operationId: 'Add_AddBook',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Add"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/add/book');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final $body = body;
+    final Request $request = Request(
+      'POST',
+      $url,
+      client.baseUrl,
+      body: $body,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<AddBookResultDto, AddBookResultDto>($request);
+  }
+
+  @override
   Future<Response<List<AdditionDto>>> _apiMeAdditionsGet({
     bool? all,
+    bool? includeBooks,
     String? xJellyfinToken,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -1420,7 +1458,10 @@ already on the server and the release JellyBot would add. Release details and ot
     ),
   }) {
     final Uri $url = Uri.parse('/api/me/additions');
-    final Map<String, dynamic> $params = <String, dynamic>{'all': all};
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'all': all,
+      'includeBooks': includeBooks,
+    };
     final Map<String, String> $headers = {
       if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
     };

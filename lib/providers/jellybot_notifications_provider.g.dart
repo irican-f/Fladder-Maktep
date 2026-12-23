@@ -245,7 +245,7 @@ final class JellybotUnreadNotificationsProvider
 }
 
 String _$jellybotUnreadNotificationsHash() =>
-    r'af79b658808957f74d95a4891f589e8257a29bca';
+    r'05dc2f364e94e69691c64c577b5011ff4a1c48d5';
 
 /// How many JellyBot events the signed-in user hasn't read, from the newest history page (so it caps at a page).
 /// Drives the JellyBot tab dot and the menu count. Refreshes whenever a check publishes to [notificationsProvider]
@@ -304,7 +304,7 @@ final class JellybotNotificationHistoryProvider
 }
 
 String _$jellybotNotificationHistoryHash() =>
-    r'8e79c53b7d291ae53e1432d3911c55c596a94d9c';
+    r'd520273e46c732727e1f4d800c4aeb7eb06250ff';
 
 /// The in-app notification list, paged by id. Opening it marks everything shown as read.
 

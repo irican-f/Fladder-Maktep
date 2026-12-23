@@ -33,6 +33,7 @@ import 'package:fladder/models/items/watched_state.dart';
 import 'package:fladder/models/library_filter_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/util/books/open_book_series.dart';
 import 'package:fladder/screens/details_screens/album_detail_screen.dart';
 import 'package:fladder/screens/details_screens/artist_detail_screen.dart';
 import 'package:fladder/screens/details_screens/book_detail_screen.dart';
@@ -92,13 +93,18 @@ class ItemBaseModel with ItemBaseModelMappable {
       ],
     ),
     // No score: no line, so the poster keeps its year under the title like the Name sort.
-    SortingOptions.communityRating || SortingOptions.criticRating
-        when overview.communityRating == null && overview.criticRating == null =>
-      null,
-    SortingOptions.communityRating =>
-      MainScorePrefix(item: this, criticsFirst: false, child: _ratingsSubtitle(criticsFirst: false)),
-    SortingOptions.criticRating =>
-      MainScorePrefix(item: this, criticsFirst: true, child: _ratingsSubtitle(criticsFirst: true)),
+    SortingOptions.communityRating ||
+    SortingOptions.criticRating when overview.communityRating == null && overview.criticRating == null => null,
+    SortingOptions.communityRating => MainScorePrefix(
+      item: this,
+      criticsFirst: false,
+      child: _ratingsSubtitle(criticsFirst: false),
+    ),
+    SortingOptions.criticRating => MainScorePrefix(
+      item: this,
+      criticsFirst: true,
+      child: _ratingsSubtitle(criticsFirst: true),
+    ),
     SortingOptions.myScore when userData.rating != null => MyScoreLine(item: this),
     _ => null,
   };
@@ -138,6 +144,9 @@ class ItemBaseModel with ItemBaseModelMappable {
   }
 
   String get title => name;
+
+  /// [title] for posters and lists, with what needs translating.
+  String displayTitle(AppLocalizations l10n) => title;
 
   String windowTitle(AppLocalizations l10n) => name;
 
@@ -207,7 +216,8 @@ class ItemBaseModel with ItemBaseModelMappable {
         final photo = this as PhotoModel;
         return PhotoViewerScreen(items: [photo]);
       case BookModel book:
-        return BookDetailScreen(item: book);
+        // Keyed: on web the address can go from one book to another in the same route.
+        return BookDetailScreen(key: ValueKey(book.id), item: book);
       case MovieModel _:
         return MovieDetailScreen(item: this);
       case EpisodeModel _:
@@ -228,6 +238,9 @@ class ItemBaseModel with ItemBaseModelMappable {
   Future<void> navigateTo(BuildContext context, {WidgetRef? ref, Object? tag}) async {
     switch (this) {
       case FolderModel _:
+        if (await openBookSeries(context, id) || !context.mounted) {
+          return;
+        }
         LibrarySearchRoute(parentId: [id]).withFilter(CollectionType.folders.defaultFilters).push(context);
         break;
       case BoxSetModel _:

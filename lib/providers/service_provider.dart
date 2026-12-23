@@ -63,8 +63,9 @@ class ServerQueryResult {
   }
 }
 
-/// The TMDB id lets posters sorted by a rating show their main score (see moonbase_ratings_provider.dart).
-const _posterRatingFields = [ItemFields.providerids];
+/// The TMDB id lets posters sorted by a rating show their main score (see moonbase_ratings_provider.dart); the path
+/// tells the tome or chapter of a book.
+const _posterFields = [ItemFields.providerids, ItemFields.path];
 
 class JellyService {
   JellyService(this.ref, this._api);
@@ -126,6 +127,10 @@ class JellyService {
           : Response<BaseItemDto>(http.Response("", 404), null);
     }
   }
+
+  /// From the direct parent up to the library.
+  Future<Response<List<BaseItemDto>>> itemsItemIdAncestorsGet({required String itemId}) =>
+      api.itemsItemIdAncestorsGet(itemId: itemId, userId: account?.id);
 
   Future<Response<UserData>> userItemsItemIdUserDataGet({String? itemId}) async {
     final response = await api.userItemsItemIdUserDataGet(userId: account?.id, itemId: itemId);
@@ -353,7 +358,7 @@ class JellyService {
       sortOrder: sortOrder,
       sortBy: sortBy,
       parentId: parentId,
-      fields: {...?fields, ..._posterRatingFields, ItemFields.candelete, ItemFields.candownload}.toList(),
+      fields: {...?fields, ..._posterFields, ItemFields.candelete, ItemFields.candownload}.toList(),
       excludeItemTypes: excludeItemTypes,
       includeItemTypes: includeItemTypes,
       filters: filters,

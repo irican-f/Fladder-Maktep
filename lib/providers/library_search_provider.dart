@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/collection_types.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/folder_model.dart';
@@ -360,6 +361,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     final tags = mappedList
         .expand((element) => element?.tags ?? <String>[])
+        .whereNot(ChapterRange.isRangeTag)
         .sorted((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     var tempState = state.copyWith();

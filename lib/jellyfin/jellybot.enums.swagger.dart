@@ -15,7 +15,9 @@ enum MediaCategory {
   @JsonValue(2)
   anime(2),
   @JsonValue(3)
-  none(3);
+  none(3),
+  @JsonValue(4)
+  book(4);
 
   final int? value;
 
@@ -141,7 +143,9 @@ enum ReadyNotificationKind {
   @JsonValue('SeasonComplete')
   seasoncomplete('SeasonComplete'),
   @JsonValue('NewEpisodes')
-  newepisodes('NewEpisodes');
+  newepisodes('NewEpisodes'),
+  @JsonValue('NewBooks')
+  newbooks('NewBooks');
 
   final String? value;
 
@@ -199,9 +203,27 @@ enum AddTitleType {
   @JsonValue('series')
   series('series'),
   @JsonValue('anime')
-  anime('anime');
+  anime('anime'),
+  @JsonValue('book')
+  book('book');
 
   final String? value;
 
   const AddTitleType(this.value);
+}
+
+enum AddBookOutcome {
+  @JsonValue(null)
+  swaggerGeneratedUnknown(null),
+
+  @JsonValue('added')
+  added('added'),
+  @JsonValue('alreadyFollowed')
+  alreadyfollowed('alreadyFollowed'),
+  @JsonValue('failed')
+  failed('failed');
+
+  final String? value;
+
+  const AddBookOutcome(this.value);
 }

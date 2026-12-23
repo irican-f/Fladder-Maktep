@@ -82,7 +82,7 @@ extension CollectionTypeExtension on CollectionType? {
       case CollectionType.folders:
         return FladderItemType.values.toSet().difference({FladderItemType.baseType});
       case CollectionType.books:
-        return {FladderItemType.book};
+        return {FladderItemType.book, FladderItemType.folder};
       default:
         return {};
     }

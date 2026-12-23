@@ -1,18 +1,20 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/providers/book_reading_mode_provider.dart';
+import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_texts.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
-import 'package:fladder/util/string_extensions.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/enum_selection.dart';
 import 'package:fladder/widgets/shared/fladder_slider.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_side_sheet.dart';
 
-Future<void> showBookViewerSettings(
-  BuildContext context,
-) async {
+Future<void> showBookViewerSettings(BuildContext context) async {
   if (AdaptiveLayout.of(context).isDesktop) {
     return showModalSideSheet(context, content: const BookViewerSettingsScreen());
   } else {
@@ -30,6 +32,11 @@ class BookViewerSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(bookViewerSettingsProvider);
+    final l10n = context.localized;
+    String zoomLabel(InitZoomState zoom) => switch (zoom) {
+      InitZoomState.contained => l10n.bookReaderZoomContained,
+      InitZoomState.covered => l10n.bookReaderZoomCovered,
+    };
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -37,18 +44,15 @@ class BookViewerSettingsScreen extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Text(
-              "Reader settings",
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            child: Text(l10n.bookReaderSettings, style: Theme.of(context).textTheme.titleLarge),
           ),
         ),
         const Divider(),
-        if (!AdaptiveLayout.of(context).isDesktop) ...{
+        if (!AdaptiveLayout.of(context).isDesktop && !kIsWeb) ...{
           ListTile(
             title: Row(
               children: [
-                const Text("Screen Brightness"),
+                Text(l10n.bookReaderBrightness),
                 Flexible(
                   child: Opacity(
                     opacity: settings.screenBrightness == null ? 0.5 : 1,
@@ -64,12 +68,9 @@ class BookViewerSettingsScreen extends ConsumerWidget {
                   onPressed: () => ref.read(bookViewerSettingsProvider.notifier).setScreenBrightness(null),
                   icon: Opacity(
                     opacity: settings.screenBrightness != null ? 0.5 : 1,
-                    child: Icon(
-                      Icons.brightness_auto_rounded,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
+                    child: Icon(Icons.brightness_auto_rounded, color: Theme.of(context).colorScheme.primary),
                   ),
-                )
+                ),
               ],
             ),
           ),
@@ -80,15 +81,20 @@ class BookViewerSettingsScreen extends ConsumerWidget {
             children: [
               Flexible(
                 child: EnumSelection(
-                  label: const Text("Read direction"),
-                  current: settings.readDirection.name.toUpperCaseSplit(),
-                  itemBuilder: (context) => ReadDirection.values
-                      .map((value) => ItemActionButton(
-                            label: Text(value.name.toUpperCaseSplit()),
-                            action: () => ref
-                                .read(bookViewerSettingsProvider.notifier)
-                                .update((state) => state.copyWith(readDirection: value)),
-                          ))
+                  label: Text(l10n.bookReaderMode),
+                  current: bookModeLabel(l10n, ref.watch(currentBookReadingModeProvider)),
+                  itemBuilder: (context) => BookReadingMode.values
+                      .map(
+                        (value) => ItemActionButton(
+                          label: Text(bookModeLabel(l10n, value)),
+                          action: () {
+                            final book = ref.read(bookViewerProvider).book;
+                            if (book != null) {
+                              ref.read(bookReadingModesProvider.notifier).choose(book, value);
+                            }
+                          },
+                        ),
+                      )
                       .toList(),
                 ),
               ),
@@ -101,15 +107,17 @@ class BookViewerSettingsScreen extends ConsumerWidget {
             children: [
               Flexible(
                 child: EnumSelection(
-                  label: const Text("Init zoom"),
-                  current: settings.initZoomState.name.toUpperCaseSplit(),
+                  label: Text(l10n.bookReaderInitialZoom),
+                  current: zoomLabel(settings.initZoomState),
                   itemBuilder: (context) => InitZoomState.values
-                      .map((value) => ItemActionButton(
-                            label: Text(value.name.toUpperCaseSplit()),
-                            action: () => ref
-                                .read(bookViewerSettingsProvider.notifier)
-                                .update((state) => state.copyWith(initZoomState: value)),
-                          ))
+                      .map(
+                        (value) => ItemActionButton(
+                          label: Text(zoomLabel(value)),
+                          action: () => ref
+                              .read(bookViewerSettingsProvider.notifier)
+                              .update((state) => state.copyWith(initZoomState: value)),
+                        ),
+                      )
                       .toList(),
                 ),
               ),
@@ -123,17 +131,14 @@ class BookViewerSettingsScreen extends ConsumerWidget {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Expanded(
-                flex: 3,
-                child: Text("Disable slide page gestures when zoomed"),
-              ),
+              Expanded(flex: 3, child: Text(l10n.bookReaderLockWhenZoomed)),
               const Spacer(),
-              Switch(
+              ReaderSwitch(
                 value: settings.disableScrollOnZoom,
                 onChanged: (value) => ref
                     .read(bookViewerSettingsProvider.notifier)
                     .update((state) => state.copyWith(disableScrollOnZoom: value)),
-              )
+              ),
             ],
           ),
         ),
@@ -144,17 +149,14 @@ class BookViewerSettingsScreen extends ConsumerWidget {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Expanded(
-                flex: 3,
-                child: Text("Cache page zoom state"),
-              ),
+              Expanded(flex: 3, child: Text(l10n.bookReaderRememberZoom)),
               const Spacer(),
-              Switch(
+              ReaderSwitch(
                 value: settings.cachePageZoom,
                 onChanged: (value) => ref
                     .read(bookViewerSettingsProvider.notifier)
                     .update((incoming) => incoming.copyWith(cachePageZoom: value)),
-              )
+              ),
             ],
           ),
         ),
@@ -165,24 +167,32 @@ class BookViewerSettingsScreen extends ConsumerWidget {
           title: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Expanded(
-                flex: 3,
-                child: Text("Keep page zoom"),
-              ),
+              Expanded(flex: 3, child: Text(l10n.bookReaderKeepZoom)),
               const Spacer(),
-              Switch(
+              ReaderSwitch(
                 value: settings.keepPageZoom,
                 onChanged: (value) => ref
                     .read(bookViewerSettingsProvider.notifier)
                     .update((incoming) => incoming.copyWith(keepPageZoom: value)),
-              )
+              ),
             ],
           ),
         ),
-        SizedBox(
-          height: MediaQuery.of(context).padding.bottom,
-        )
+        SizedBox(height: MediaQuery.of(context).padding.bottom),
       ],
     );
   }
+}
+
+/// The row around it already takes the remote's focus and toggles it.
+class ReaderSwitch extends StatelessWidget {
+  const ReaderSwitch({required this.value, required this.onChanged, super.key});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    child: Switch(value: value, onChanged: onChanged),
+  );
 }

@@ -136,10 +136,11 @@ class _NotificationRow extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 4),
       color: unread ? colors.primaryContainer : null,
       child: ListTile(
-        leading: Icon(
-          event.kind == ReadyNotificationKind.movie ? IconsaxPlusLinear.video_play : IconsaxPlusLinear.video_vertical,
-          color: unread ? colors.onPrimaryContainer : null,
-        ),
+        leading: Icon(switch (event.kind) {
+          ReadyNotificationKind.movie => IconsaxPlusLinear.video_play,
+          ReadyNotificationKind.newbooks => IconsaxPlusLinear.book_1,
+          _ => IconsaxPlusLinear.video_vertical,
+        }, color: unread ? colors.onPrimaryContainer : null),
         title: Text(
           event.title?.isNotEmpty == true ? event.title! : context.localized.unknown,
           style: TextStyle(fontWeight: unread ? FontWeight.bold : null),

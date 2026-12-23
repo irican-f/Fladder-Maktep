@@ -13,14 +13,12 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/util/books/reading_progress.dart';
 
 class BookProviderModel {
   final List<BookModel> chapters;
   final ItemBaseModel? parentModel;
-  BookProviderModel({
-    this.chapters = const [],
-    this.parentModel,
-  });
+  BookProviderModel({this.chapters = const [], this.parentModel});
 
   BookModel? get book => chapters.firstOrNull;
 
@@ -41,41 +39,15 @@ class BookProviderModel {
     return true;
   }
 
-  BookModel? get nextUp {
-    if (chapters.isEmpty) return book;
-    return chapters.lastWhereOrNull((element) => element.currentPage != 0) ??
-        chapters.firstWhereOrNull((element) => !element.userData.played) ??
-        chapters.first;
-  }
+  late final ReadingProgress progress = ReadingProgress(chapters);
 
-  BookModel? nextChapter(BookModel? currentBook) {
-    if (currentBook != null && chapters.isEmpty) return null;
+  BookModel? get nextUp => progress.resume.book ?? book;
 
-    final currentChapter = chapters.indexOf(currentBook!);
+  BookModel? nextChapter(BookModel? currentBook) => currentBook == null ? null : progress.next(currentBook);
 
-    // Check if the current chapter is the last one
-    if (currentChapter == chapters.length - 1) return null;
+  BookModel? previousChapter(BookModel? currentBook) => currentBook == null ? null : progress.previous(currentBook);
 
-    // Return the next chapter
-    return chapters[currentChapter + 1];
-  }
-
-  BookModel? previousChapter(BookModel? currentBook) {
-    if (currentBook != null && chapters.isEmpty) return null;
-
-    final currentChapter = chapters.indexOf(currentBook!);
-
-    // Check if the current chapter is the first one
-    if (currentChapter == 0) return null;
-
-    // Return the previous chapter
-    return chapters[currentChapter - 1];
-  }
-
-  BookProviderModel copyWith({
-    List<BookModel>? chapters,
-    ValueGetter<ItemBaseModel?>? parentModel,
-  }) {
+  BookProviderModel copyWith({List<BookModel>? chapters, ValueGetter<ItemBaseModel?>? parentModel}) {
     return BookProviderModel(
       chapters: chapters ?? this.chapters,
       parentModel: parentModel != null ? parentModel.call() : this.parentModel,
@@ -83,10 +55,21 @@ class BookProviderModel {
   }
 }
 
-final bookDetailsProvider =
-    StateNotifierProvider.autoDispose.family<BookDetailsProviderNotifier, BookProviderModel, String>((ref, id) {
-  return BookDetailsProviderNotifier(ref);
-});
+/// The folder of a book, or null for a book lying directly in its library: the other books there are not its series.
+/// The parent id of such a book is a hidden folder that matches no library, so this asks for the ancestors, where the
+/// server puts the library itself.
+Future<ItemBaseModel?> bookFolder(JellyService api, String bookId, Ref? ref) async {
+  final parent = (await api.itemsItemIdAncestorsGet(itemId: bookId)).bodyOrThrow.firstOrNull;
+  return switch (parent?.type) {
+    null || BaseItemKind.collectionfolder || BaseItemKind.userview || BaseItemKind.userrootfolder => null,
+    _ => ItemBaseModel.fromBaseDto(parent!, ref),
+  };
+}
+
+final bookDetailsProvider = StateNotifierProvider.autoDispose
+    .family<BookDetailsProviderNotifier, BookProviderModel, String>((ref, id) {
+      return BookDetailsProviderNotifier(ref);
+    });
 
 class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
   BookDetailsProviderNotifier(this.ref) : super(BookProviderModel());
@@ -98,23 +81,17 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
   late final JellyService api = ref.read(jellyApiProvider);
 
   Future<Response?> fetchDetails(BookModel book) async {
-    state = state.copyWith(
-      parentModel: () => state.book ?? book,
-    );
-    String bookId = state.book?.id ?? book.id;
+    final loadedFolder = state.chapters.isEmpty ? null : state.parentModel;
+    if (state.chapters.isEmpty) {
+      state = state.copyWith(parentModel: () => book);
+    }
 
-    final response = await api.usersUserIdItemsItemIdGet(itemId: bookId);
-    final parentResponse = await api.usersUserIdItemsItemIdGet(itemId: response.body?.parentId);
-
-    final parentModel = parentResponse.bodyOrThrow;
-    final getViews = await api.usersUserIdViewsGet();
-
-    //Hacky solution for determining parent views
-    final parentIsView =
-        getViews.body?.items?.firstWhereOrNull((element) => element.name == parentResponse.body?.name) != null;
+    // Once loaded, the folder is asked for directly: the opened book may have been deleted from the list.
+    final loaded = loadedFolder == null ? null : await api.usersUserIdItemsItemIdGet(itemId: loadedFolder.id);
+    final parentModel = loaded?.body ?? await bookFolder(api, book.id, ref);
 
     Response<ServerQueryResult>? siblingsResponse;
-    if (!parentIsView) {
+    if (parentModel != null) {
       siblingsResponse = await api.itemsGet(
         parentId: parentModel.id,
         recursive: true,
@@ -129,22 +106,23 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
           ItemFields.overview,
           ItemFields.originaltitle,
           ItemFields.primaryimageaspectratio,
+          ItemFields.path,
         ],
-        includeItemTypes: [
-          BaseItemKind.book,
-        ],
+        includeItemTypes: [BaseItemKind.book],
       );
     } else {
       siblingsResponse = null;
     }
 
-    final openedBook = response.bodyOrThrow;
+    final books = siblingsResponse != null
+        ? siblingsResponse.bodyOrThrow.items
+        : [(await api.usersUserIdItemsItemIdGet(itemId: book.id)).bodyOrThrow];
 
     state = state.copyWith(
-      parentModel: !parentIsView ? () => parentResponse.bodyOrThrow : null,
-      chapters: (siblingsResponse?.body?.items ?? [openedBook]).whereType<BookModel>().nonNulls.toList(),
+      parentModel: () => parentModel,
+      chapters: ReadingProgress(books.whereType<BookModel>().toList()).books,
     );
 
-    return response;
+    return siblingsResponse;
   }
 }

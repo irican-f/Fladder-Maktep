@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_addition.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
+import 'package:fladder/util/book_texts.dart';
 import 'package:fladder/util/localization_helper.dart';
 
 /// "Shōgun · Saison 1" for a series addition, else the title.
@@ -12,10 +14,16 @@ String additionTitle(BuildContext context, AdditionDto addition) {
   return season == null ? title : context.localized.jellybotAdditionSeasonTitle(title, season);
 }
 
-/// "Film · 2024 · ajouté il y a 5 min"; with "Tous les ajouts" on, "ajouté par Alex" / "ajouté par vous".
+/// "Film · 2024 · ajouté il y a 5 min", "Livre · 3 tomes · 2 chapitres · ajouté hier"; with "Tous les ajouts" on, "ajouté par Alex" / "ajouté par vous".
 String additionMeta(BuildContext context, AdditionDto addition, {required bool showingAll, required DateTime now}) {
   final l10n = context.localized;
   final episodes = addition.episodesTotal;
+  final units = [
+    if (isBookAddition(addition)) ...[
+      ?bookCountsText(l10n, tomes: addition.tomesReady),
+      ?bookCountsText(l10n, chapters: addition.chaptersReady),
+    ],
+  ];
   final createdAt = addition.createdAt;
   final added = showingAll
       ? (addition.addedByMe == true ? l10n.jellybotAddedByYou : l10n.jellybotAddedBy(addition.addedByName ?? ''))
@@ -30,7 +38,9 @@ String additionMeta(BuildContext context, AdditionDto addition, {required bool s
         };
   return [
     addTitleTypeLabel(context, addition.type),
-    if (isSeriesAddition(addition) && episodes != null && episodes > 0)
+    if (units.isNotEmpty)
+      ...units
+    else if (isSeriesAddition(addition) && episodes != null && episodes > 0)
       l10n.jellybotEpisodeCount(episodes)
     else if (addition.year != null)
       '${addition.year}',
@@ -50,19 +60,22 @@ String additionStatusText(BuildContext context, AdditionDto addition, {bool shor
   final l10n = context.localized;
   final percent = (addition.progress ?? 0).clamp(0, 100);
   final eta = addition.etaSeconds;
+  final book = isBookAddition(addition);
   return switch (additionStatusLabelOf(addition)) {
     AdditionStatusLabel.waiting => l10n.jellybotStatusWaiting,
     AdditionStatusLabel.retrying => l10n.jellybotStatusRetrying,
+    // A torrent still at the debrid has no progress yet.
+    AdditionStatusLabel.downloading when book && addition.progress == null => l10n.bookStatusDownloading,
     AdditionStatusLabel.downloading =>
       !short && eta != null && eta > 0
           ? l10n.jellybotStatusDownloadingEta(percent, _eta(context, eta))
           : l10n.jellybotStatusDownloading(percent),
-    AdditionStatusLabel.ready => l10n.jellybotStatusReady,
+    AdditionStatusLabel.ready => book ? l10n.bookStatusReady : l10n.jellybotStatusReady,
     AdditionStatusLabel.readyEpisodes =>
       short
           ? l10n.jellybotStatusReady
           : l10n.jellybotStatusReadyEpisodes(addition.episodesReady ?? 0, addition.episodesTotal ?? 0),
-    AdditionStatusLabel.newEpisode => l10n.jellybotStatusNewEpisode,
+    AdditionStatusLabel.newEpisode => book ? l10n.bookStatusNewUnit : l10n.jellybotStatusNewEpisode,
     AdditionStatusLabel.problem =>
       short
           ? l10n.jellybotStatusProblemShort
@@ -93,5 +106,6 @@ Color additionStatusColor(BuildContext context, AdditionDto addition, {bool onDa
   };
 }
 
-/// Progress 0-1 for the bar.
-double additionProgressValue(AdditionDto addition) => (addition.progress ?? 0).clamp(0, 100) / 100;
+/// Progress 0-1 for the bar; null (a moving bar) for a book whose progress is not known yet.
+double? additionProgressValue(AdditionDto addition) =>
+    isBookAddition(addition) && addition.progress == null ? null : (addition.progress ?? 0).clamp(0, 100) / 100;

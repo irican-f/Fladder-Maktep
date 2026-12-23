@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_addition.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -183,7 +184,7 @@ class _AdditionRow extends ConsumerWidget {
       if (canPlayAddition(addition))
         FilledButton(
           onPressed: () => context.router.push(DetailsRoute(id: addition.jellyfinItemId!.replaceAll('-', ''))),
-          child: Text(l10n.jellybotAdditionPlay),
+          child: Text(isBookAddition(addition) ? l10n.bookRead : l10n.jellybotAdditionPlay),
         ),
       if (canRetry)
         OutlinedButton(

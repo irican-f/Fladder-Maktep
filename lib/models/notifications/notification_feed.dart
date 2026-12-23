@@ -2,6 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/util/book_texts.dart';
 import 'package:fladder/util/jellybot_ready_notifications.dart';
 
 /// One row of the JellyMaktep feed (`GET /JellyMaktep/Notifications`, docs/notifications-api.md in jellymaktep).
@@ -17,6 +18,9 @@ class FeedItem {
   final String? kind;
   final int? seasonNumber;
   final List<int> episodeNumbers;
+
+  /// `NewBooks`: labels of the tomes and chapters that arrived (`T04`, `Ch 1096`); [count] may be higher.
+  final List<String> bookUnits;
   final int? count;
   final String? title;
   final String? body;
@@ -42,6 +46,7 @@ class FeedItem {
     this.kind,
     this.seasonNumber,
     this.episodeNumbers = const [],
+    this.bookUnits = const [],
     this.count,
     this.title,
     this.body,
@@ -62,6 +67,8 @@ class FeedItem {
   bool get isFriend => type == friendRequest || type == friendAccepted;
 
   bool get isMessage => type == message;
+
+  bool get isBooks => kind == 'NewBooks';
 
   /// An active admin message marked "popup" that the user has not dismissed yet.
   bool get isUnreadPopup => isMessage && delivery == 'popup' && !read;
@@ -86,6 +93,7 @@ class FeedItem {
       kind: text('Kind'),
       seasonNumber: (field('SeasonNumber') as num?)?.toInt(),
       episodeNumbers: [...?(field('EpisodeNumbers') as List?)?.whereType<num>().map((n) => n.toInt())],
+      bookUnits: [...?(field('BookUnits') as List?)?.whereType<String>()],
       count: (field('Count') as num?)?.toInt(),
       title: text('Title'),
       body: text('Body'),
@@ -130,6 +138,10 @@ class FeedPage {
     ),
     FeedItem.libraryNew when item.kind == 'Summary' => (title: l10n.notificationNewItems(item.count ?? 0), body: ''),
     FeedItem.libraryNew when item.kind == 'Movie' => (title: name, body: l10n.notificationNewInLibrary),
+    FeedItem.libraryNew || FeedItem.jellybotReady when item.isBooks => (
+      title: name,
+      body: bookUnitsLine(item.bookUnits, l10n, count: item.count),
+    ),
     FeedItem.libraryNew || FeedItem.jellybotReady => (title: name, body: jellybotKindLine(_asReady(item), l10n)),
     FeedItem.friendRequest => (title: l10n.notificationFriendRequest(name), body: ''),
     FeedItem.friendAccepted => (title: l10n.notificationFriendAccepted(name), body: ''),

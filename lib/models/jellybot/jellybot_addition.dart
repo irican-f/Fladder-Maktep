@@ -1,4 +1,5 @@
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_book.dart';
 
 /// How long a ready series still counts in the Mes ajouts badge (spec §5.4: "ready for less than 2 days").
 const additionFreshWindow = Duration(days: 2);
@@ -49,13 +50,14 @@ bool _readyRecently(AdditionDto addition, DateTime now) {
   return readyAt != null && now.difference(readyAt) < additionFreshWindow;
 }
 
-/// Mes ajouts tab badge: additions not yet ready. A ready series still counts while an episode downloads or one
+/// Mes ajouts tab badge: additions not yet ready. A ready series or book still counts while something new downloads or
 /// became ready less than 2 days ago.
 bool countsInMyAddsBadge(AdditionDto addition, DateTime now) {
   if (additionStatusOf(addition) != AdditionStatus.ready) {
     return true;
   }
-  return isSeriesAddition(addition) && (addition.newEpisodeDownloading == true || _readyRecently(addition, now));
+  return (isSeriesAddition(addition) || isBookAddition(addition)) &&
+      (addition.newEpisodeDownloading == true || _readyRecently(addition, now));
 }
 
 /// Retirer: only the author, only while waiting or in problem (spec §5.5). Without "Tous les ajouts" every row is the
