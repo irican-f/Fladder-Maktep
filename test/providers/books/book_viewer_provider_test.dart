@@ -16,20 +16,28 @@ import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/util/books/book_source.dart';
 
-BookModel _book(String id, {int page = 0, bool played = false}) => BookModel(
+BookModel _book(
+  String id, {
+  int page = 0,
+  int below = 0,
+  bool played = false,
+  List<String> tags = const [],
+  bool canDownload = true,
+}) => BookModel(
   parentName: null,
   path: '/books/S/S $id.cbz',
   name: id,
   id: id,
-  overview: const OverviewModel(),
+  overview: OverviewModel(tags: tags),
   parentId: 'library',
   playlistId: null,
   images: null,
   childCount: 0,
   primaryRatio: null,
-  userData: UserData(playbackPositionTicks: page * 10000, played: played),
-  canDownload: true,
+  userData: UserData(playbackPositionTicks: page * 10000 + below, played: played),
+  canDownload: canDownload,
   canDelete: false,
 );
 
@@ -49,6 +57,7 @@ void main() {
   late HttpServer server;
   late void Function(HttpRequest request) answer;
   late List<(String, int, bool)> sent;
+  late List<int> ticks;
   late Map<String, BookModel> current;
   late ProviderContainer container;
 
@@ -67,6 +76,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     sent = [];
+    ticks = [];
     current = {};
     container = ProviderContainer(
       overrides: [
@@ -78,7 +88,10 @@ void main() {
             preferences: preferences,
             userId: () => 'me',
             incognito: () => false,
-            send: (position) async => sent.add((position.bookId, position.ticks ~/ 10000, position.finished)),
+            send: (position) async {
+              sent.add((position.bookId, position.ticks ~/ 10000, position.finished));
+              ticks.add(position.ticks);
+            },
             onServer: (_) async => (lastPlayed: null, played: false),
             onKept: () {},
           ),
@@ -98,24 +111,90 @@ void main() {
 
   test('another book opens where the server says it stopped, and leaving at once sends nothing', () async {
     await reader().fetchBook(_book('T03'));
-    reader().updatePlayback(1);
+    reader().updatePlayback(2);
     current['T04'] = _book('T04', page: 4);
     await reader().fetchBook(_book('T04'));
     expect(page(), 4);
     reader().updatePlayback(4);
     await reader().stopPlayback();
-    expect(sent, [('T03', 1, false)]);
+    expect(sent, [('T03', 2, false)]);
   });
 
   test('a restart keeps the saved position until a page is turned', () async {
     await reader().fetchBook(_book('T04', page: 4), startPage: 0);
-    expect(page(), 0);
+    expect(page(), 1);
     await reader().stopPlayback();
     expect(sent, isEmpty);
     await reader().fetchBook(_book('T04', page: 4), startPage: 0);
-    reader().updatePlayback(1);
+    reader().updatePlayback(2);
     await reader().stopPlayback();
-    expect(sent, [('T04', 1, false)]);
+    expect(sent, [('T04', 2, false)]);
+  });
+
+  test('a new book opens on its first page; the start page is before it', () async {
+    await reader().fetchBook(_book('T01'));
+    expect(page(), 1);
+    reader().updatePlayback(0);
+    expect(page(), 0);
+    await reader().stopPlayback();
+    expect(sent, [('T01', 0, false)]);
+  });
+
+  test('the place inside a page is in the part of the ticks that older versions drop', () async {
+    await reader().fetchBook(_book('W1', page: 3, below: 5000, tags: ['Webtoon']));
+    expect(page(), 3);
+    expect(reader().fractionAt(3), closeTo(0.5, 0.001));
+    expect(reader().fractionAt(4), 0);
+    await reader().stopPlayback();
+    expect(ticks, isEmpty);
+
+    await reader().fetchBook(_book('W1', page: 3, below: 5000, tags: ['Webtoon']));
+    reader().scrolledTo((page: 3, fraction: 1));
+    await reader().stopPlayback();
+    expect(ticks, [39999]);
+    expect(ticks.last ~/ 10000, 3);
+
+    // Page by page, the page alone.
+    await reader().fetchBook(_book('W1', page: 3, below: 5000));
+    reader().updatePlayback(4);
+    await reader().stopPlayback();
+    expect(ticks.last, 40000);
+  });
+
+  test('the type of the series gives its first mode, a choice wins and stays in its series', () async {
+    BookReadingMode mode() => container.read(currentBookReadingModeProvider);
+    for (final (tag, expected) in [
+      ('Manga', BookReadingMode.rightToLeft),
+      ('Webtoon', BookReadingMode.vertical),
+      ('BD', BookReadingMode.leftToRight),
+    ]) {
+      await reader().fetchBook(_book(tag, tags: ['x', tag]));
+      expect(mode(), expected, reason: tag);
+    }
+    container.read(bookReadingModesProvider.notifier).choose('BD', BookReadingMode.rightToLeft);
+    expect(mode(), BookReadingMode.rightToLeft);
+    await reader().fetchBook(_book('Another BD', tags: ['BD']));
+    expect(mode(), BookReadingMode.leftToRight);
+    await reader().fetchBook(_book('No type'));
+    expect(mode(), BookReadingMode.leftToRight);
+    await reader().fetchBook(_book('BD', tags: ['BD']));
+    expect(mode(), BookReadingMode.rightToLeft);
+  });
+
+  test('no download right is told apart from a failed download', () async {
+    answer = (request) => request.response
+      ..statusCode = 403
+      ..close();
+    await reader().fetchBook(_book('T01'));
+    expect(container.read(bookViewerProvider).error?.failure, BookFailure.forbidden);
+    answer = (request) => request.response
+      ..statusCode = 500
+      ..close();
+    await reader().fetchBook(_book('T01'));
+    expect(container.read(bookViewerProvider).error?.failure, BookFailure.download);
+    // What a browser sees of a refusal: no status.
+    await reader().fetchBook(_book('T01', canDownload: false));
+    expect(container.read(bookViewerProvider).error?.failure, BookFailure.forbidden);
   });
 
   test('a page beyond the end opens the last page and is not a finished book', () async {

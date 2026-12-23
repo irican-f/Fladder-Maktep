@@ -6,6 +6,7 @@ import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/view_model.dart';
 import 'package:fladder/models/views_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/recent_books_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -65,7 +66,6 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   }
 
   Future<void> fetchRecentlyAdded({Set<String> libraryIds = const {}}) async {
-    final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
     final views = state.dashboardViews.where((view) => libraryIds.isEmpty || libraryIds.contains(view.id));
     if (views.isEmpty) return;
     final revision = _requests.startAll(views.map((view) => view.id));
@@ -73,13 +73,15 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       final recentlyAdded = Map.fromEntries(
         await Future.wait(
           views.map((e) async {
+            if (e.collectionType == CollectionType.books) {
+              final recent = await fetchRecentBooks(api, e.id);
+              ref.read(newBooksBySeriesProvider.notifier).add(recent.news);
+              return MapEntry(e.id, recent.items);
+            }
             final recents = await api.usersUserIdItemsLatestGet(
               parentId: e.id,
               imageTypeLimit: 1,
               limit: 16,
-              includeItemTypes: (e.collectionType == CollectionType.books && !showAllCollections)
-                  ? [BaseItemKind.book]
-                  : null,
               enableImageTypes: [ImageType.primary, ImageType.backdrop, ImageType.thumb],
               fields: [
                 ItemFields.parentid,
@@ -89,7 +91,6 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
                 ItemFields.candownload,
                 ItemFields.primaryimageaspectratio,
                 ItemFields.overview,
-                if (e.collectionType == CollectionType.books) ItemFields.path,
               ],
             );
             return MapEntry(

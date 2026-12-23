@@ -12,8 +12,12 @@ String? bookCountsText(AppLocalizations l10n, {int? tomes, int? chapters}) {
   return parts.isEmpty ? null : _joinAnd(parts, l10n);
 }
 
-/// What the sites list: "12 tomes et 3 chapitres", "au moins 12 tomes".
+/// What the sites list: "12 tomes et 3 chapitres", "au moins 12 tomes". Null when a pack doesn't say what it holds: the
+/// count leaves it out, so it would be wrong.
 String? bookListedText(AppLocalizations l10n, AddBookDto book) {
+  if (book.unknownContent == true) {
+    return null;
+  }
   final counts = bookCountsText(l10n, tomes: book.tomes, chapters: book.chapters);
   return counts != null && book.atLeast == true ? l10n.bookAtLeast(counts) : counts;
 }

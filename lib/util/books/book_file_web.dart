@@ -32,14 +32,18 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
 
   final pages = <MemoryPage>[];
   final budget = UnpackBudget();
+  final sinceFrame = Stopwatch()..start();
   for (final entry in pageEntries(InputMemoryStream(bytes), container)) {
     if (isCancelled()) {
       break;
     }
     final page = readEntry(entry, budget);
     pages.add(MemoryPage(page, readImageSize(page) ?? unknownPageSize));
-    // No isolate on web: let the loading animation run.
-    await Future<void>.delayed(Duration.zero);
+    // No isolate on web: let the loading animation run, but not after each page, since every pause can cost a frame.
+    if (sinceFrame.elapsedMilliseconds > 30) {
+      await Future<void>.delayed(Duration.zero);
+      sinceFrame.reset();
+    }
   }
   return BookSource(pages: pages, dispose: () async {});
 }

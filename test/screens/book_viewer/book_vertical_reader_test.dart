@@ -4,6 +4,7 @@ import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fladder/models/books/book_page.dart';
+import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 
@@ -32,9 +33,10 @@ void main() {
   late List<int> seen;
   late List<bool> ends;
   late List<double> zooms;
+  BookSpot? last;
 
-  Future<void> open(WidgetTester tester, {int page = 1, List<BookPage>? only}) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+  Future<void> open(WidgetTester tester, {int page = 1, double fraction = 0, Size? size, List<BookPage>? only}) async {
+    tester.view.physicalSize = size ?? const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     controller = BookViewController();
@@ -42,11 +44,14 @@ void main() {
     seen = [];
     ends = [];
     zooms = [];
+    last = null;
     await tester.pumpWidget(
       MaterialApp(
         home: BookVerticalReader(
           pages: only ?? pages,
           initialPage: page,
+          initialFraction: fraction,
+          onScrolled: (spot) => last = spot,
           viewController: controller,
           onPageChanged: seen.add,
           onZoomChanged: zooms.add,
@@ -99,14 +104,17 @@ void main() {
     await first.up();
     await second.up();
     await tester.pumpAndSettle();
-    expect(zooms.last, greaterThan(1.5));
-    expect(layout.pageAt(offset(tester), width * zooms.last), inInclusiveRange(79, 81));
+    // Wider than the screen now, but the next books don't start wider than it.
+    expect(zooms.last, 1);
+    expect(last!.page, inInclusiveRange(79, 81));
 
     controller.jumpToPage!(80);
     await tester.pumpAndSettle();
     tester.view.physicalSize = const Size(2400, 1080);
     await tester.pumpAndSettle();
-    expect(layout.pageAt(offset(tester), 2400 / 2.625 * zooms.last), 80);
+    controller.scroll!(1);
+    await tester.pumpAndSettle();
+    expect(last!.page, 80);
     expect(tester.takeException(), isNull);
   });
 
@@ -128,5 +136,42 @@ void main() {
     await tester.sendEventToBinding(pointer.scroll(const Offset(0, 200)));
     await tester.pumpAndSettle();
     expect(offset(tester), 200);
+  });
+
+  testWidgets('a wide screen starts with a strip that leaves room for a panel', (tester) async {
+    double stripWidth() => tester.getSize(find.byType(Image).first).width;
+    await open(tester, size: const Size(1920, 1080) * 2.625);
+    expect(stripWidth(), closeTo(777.6, 0.1));
+    controller.zoom!(1.2);
+    await tester.pumpAndSettle();
+    expect(stripWidth(), closeTo(777.6 * 1.2, 0.1));
+    expect(zooms, [1.2]);
+    for (var i = 0; i < 12; i++) {
+      controller.zoom!(1.2);
+    }
+    await tester.pumpAndSettle();
+    expect(zooms.last, closeTo(1920 / 777.6, 0.001));
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    expect(stripWidth(), closeTo(width, 0.1));
+  });
+
+  testWidgets('resumes inside a tall image, at another size too', (tester) async {
+    // Page 4 is 15000 pixels tall.
+    await open(tester, page: 4, fraction: 0.6);
+    expect(offset(tester), closeTo(layout.offsetOf(4, width) + 0.6 * 15000 / 800 * width, 0.5));
+    controller.scroll!(1);
+    await tester.pumpAndSettle();
+    final (:page, :fraction) = last!;
+    expect(page, 4);
+    expect(fraction, greaterThan(0.6));
+
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, page: page, fraction: fraction, size: const Size(1280, 800) * 2.625);
+    controller.scroll!(1);
+    await tester.pumpAndSettle();
+    expect(last!.page, 4);
+    expect(last!.fraction, closeTo(fraction + 800 * 0.3 / (15000 / 800 * 576), 0.001));
   });
 }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:extended_image/extended_image.dart';
 import 'package:fladder/models/book_model.dart';
@@ -20,7 +19,6 @@ import 'package:fladder/screens/epub_reader/epub_reader_screen.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/themes_data.dart';
-import 'package:fladder/util/throttler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -68,6 +66,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   late final BookViewerNotifier notifier = ref.read(bookViewerProvider.notifier);
   late final AppLifecycleListener lifecycle;
   final FocusNode nextFocus = FocusNode();
+  final FocusNode previousFocus = FocusNode();
   final FocusNode errorFocus = FocusNode();
 
   /// Kept from one book to the next.
@@ -91,6 +90,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   void dispose() {
     lifecycle.dispose();
     nextFocus.dispose();
+    previousFocus.dispose();
     errorFocus.dispose();
     // Providers can't change while the tree is being torn down.
     Future.microtask(notifier.release);
@@ -141,15 +141,17 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       key: ObjectKey(pages),
                       pages: pages,
                       initialPage: bookViewerDetails.currentPage,
+                      initialFraction: notifier.fractionAt(bookViewerDetails.currentPage),
                       initialZoom: stripZoom,
                       viewController: viewController,
                       onPageChanged: (page) => notifier.updatePlayback(page, scrolling: true),
+                      onScrolled: notifier.scrolledTo,
                       onEndVisible: onEdge,
                       onZoomChanged: (zoom) {
                         stripZoom = zoom;
                         ref
                             .read(bookViewerSettingsProvider.notifier)
-                            .update((state) => state.copyWith(stripWidth: math.min(zoom, 1)));
+                            .update((state) => state.copyWith(stripWidth: zoom));
                       },
                       endPage: BookViewerEdgePage(
                         atEnd: true,
@@ -170,6 +172,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       nextBook: nextBook,
                       onChoose: onChoose,
                       nextFocus: nextFocus,
+                      previousFocus: previousFocus,
                       lastScale: () => lastScale,
                       newScale: (value) => lastScale = value,
                       onPageChanged: (page) {
@@ -189,7 +192,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     );
   }
 
-  /// The controls show on the start and end pages, and a remote lands on the next book.
+  /// The controls show on the start and end pages, and a remote lands on the book before or after.
   void onEdge(bool atEdge, {bool atEnd = true}) {
     if (viewController.atEdge == atEdge) {
       return;
@@ -199,14 +202,19 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) {
       return;
     }
-    if (atEdge && atEnd) {
+    if (atEdge) {
+      final button = atEnd ? nextFocus : previousFocus;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && nextFocus.context != null) {
-          nextFocus.requestFocus();
+        if (mounted && button.context != null) {
+          button.requestFocus();
         }
       });
-    } else if (nextFocus.hasFocus) {
-      nextFocus.unfocus();
+    } else {
+      for (final button in [nextFocus, previousFocus]) {
+        if (button.hasFocus) {
+          button.unfocus();
+        }
+      }
     }
   }
 
@@ -270,6 +278,7 @@ class _PagedReader extends StatefulWidget {
     required this.nextBook,
     required this.onChoose,
     required this.nextFocus,
+    required this.previousFocus,
     required this.lastScale,
     required this.newScale,
     required this.onPageChanged,
@@ -284,6 +293,7 @@ class _PagedReader extends StatefulWidget {
   final BookModel? nextBook;
   final VoidCallback? onChoose;
   final FocusNode nextFocus;
+  final FocusNode previousFocus;
   final double Function() lastScale;
   final void Function(double value) newScale;
   final void Function(int page) onPageChanged;
@@ -294,7 +304,8 @@ class _PagedReader extends StatefulWidget {
 }
 
 class _PagedReaderState extends State<_PagedReader> {
-  final Throttler throttler = Throttler(duration: const Duration(milliseconds: 130));
+  /// Page an animated turn is going to, so that quick presses add up instead of being lost.
+  int? target;
   final Duration pageAnimDuration = const Duration(milliseconds: 125);
   final Curve pageAnimCurve = Curves.easeInCubic;
   late final ExtendedPageController extendedController = ExtendedPageController(
@@ -304,11 +315,7 @@ class _PagedReaderState extends State<_PagedReader> {
   @override
   void initState() {
     super.initState();
-    widget.viewController.attach(
-      this,
-      jumpToPage: extendedController.jumpToPage,
-      turn: (direction) => direction > 0 ? nextPage() : previousPage(),
-    );
+    widget.viewController.attach(this, jumpToPage: extendedController.jumpToPage, turn: turn);
   }
 
   @override
@@ -343,15 +350,15 @@ class _PagedReaderState extends State<_PagedReader> {
             neighbour: atEnd ? widget.nextBook : widget.previousBook,
             onChoose: atEnd ? widget.onChoose : null,
             onOpen: widget.onOpen,
-            focusNode: atEnd ? widget.nextFocus : null,
+            focusNode: atEnd ? widget.nextFocus : widget.previousFocus,
           );
         } else {
           return BookViewerReader(
             index: index,
             pages: pages,
             bookViewSettings: bookViewSettings,
-            previousPage: previousPage,
-            nextPage: nextPage,
+            previousPage: () => turn(-1),
+            nextPage: () => turn(1),
             viewController: widget.viewController,
             lastScale: widget.lastScale(),
             newScale: widget.newScale,
@@ -361,10 +368,17 @@ class _PagedReaderState extends State<_PagedReader> {
     );
   }
 
-  Future<void> nextPage() async =>
-      throttler.run(() async => await extendedController.nextPage(duration: pageAnimDuration, curve: pageAnimCurve));
-
-  Future<void> previousPage() async => throttler.run(
-    () async => await extendedController.previousPage(duration: pageAnimDuration, curve: pageAnimCurve),
-  );
+  void turn(int direction) {
+    if (!extendedController.hasClients) {
+      return;
+    }
+    final from = target ?? extendedController.page!.round();
+    final page = (from + direction).clamp(0, widget.details.pages.length + 1);
+    target = page;
+    extendedController.animateToPage(page, duration: pageAnimDuration, curve: pageAnimCurve).whenComplete(() {
+      if (target == page) {
+        target = null;
+      }
+    });
+  }
 }

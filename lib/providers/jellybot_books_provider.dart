@@ -1,5 +1,7 @@
 import 'dart:developer';
 
+import 'package:flutter/widgets.dart';
+
 import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,11 +19,21 @@ const _addBookTimeout = Duration(seconds: 45);
 
 /// Whether JellyBot can add books. It has no version to read, so this sends an add with no release: a JellyBot that
 /// knows books refuses it with 400 before doing anything, an older one has no such route (404 or 405). Any other
-/// answer counts as no. Asked again whenever the access check is.
-@Riverpod(keepAlive: true)
+/// answer, or none, is an error that counts as no until [retryKnowsBooks]. Asked again whenever the access check is.
+@Riverpod(keepAlive: true, retry: _noRetry)
 Future<bool> jellybotKnowsBooks(Ref ref) async {
   final api = ref.watch(jellybotApiProvider);
   final token = ref.watch(userProvider.select((user) => user?.credentials.token));
+  // JellyBot was down: asked again when the app comes back.
+  var failed = false;
+  final lifecycle = AppLifecycleListener(
+    onResume: () {
+      if (failed) {
+        ref.invalidateSelf();
+      }
+    },
+  );
+  ref.onDispose(lifecycle.dispose);
   if (!await ref.watch(jellybotCanAddProvider.future)) {
     return false;
   }
@@ -30,11 +42,34 @@ Future<bool> jellybotKnowsBooks(Ref ref) async {
       xJellyfinToken: token,
       body: const AddBookRequest(releaseRefs: [], title: ''),
     );
-    return response.statusCode == 400;
+    return switch (response.statusCode) {
+      400 => true,
+      404 || 405 => false,
+      final status => throw JellybotBooksUnknown(status),
+    };
   } catch (e) {
     log('JellyBot books check failed', error: e);
-    return false;
+    failed = true;
+    rethrow;
   }
+}
+
+/// No timer: a JellyBot that is down would be asked again and again by an app left open.
+Duration? _noRetry(int retryCount, Object error) => null;
+
+/// Asks again after a failure; nothing when JellyBot answered. For the opening of the Ajouter page.
+void retryKnowsBooks(WidgetRef ref) {
+  if (ref.read(jellybotKnowsBooksProvider).hasError) {
+    ref.invalidate(jellybotKnowsBooksProvider);
+  }
+}
+
+class JellybotBooksUnknown implements Exception {
+  final int statusCode;
+  const JellybotBooksUnknown(this.statusCode);
+
+  @override
+  String toString() => 'JellyBot did not say whether it knows books ($statusCode)';
 }
 
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.

@@ -43,6 +43,7 @@ void main() {
     expect(bookIsComplete(const AddBookDto(tomes: 12, chapters: 3, tomesOnServer: 12)), isFalse);
     expect(bookIsComplete(const AddBookDto(tomes: 12, chapters: 3, tomesOnServer: 12, chaptersOnServer: 3)), isTrue);
     expect(bookIsComplete(const AddBookDto(tomes: 12, atLeast: true, tomesOnServer: 12)), isFalse);
+    expect(bookIsComplete(const AddBookDto(tomes: 0, unknownContent: true)), isFalse);
     // A one-shot has no count.
     expect(bookIsComplete(const AddBookDto(tomes: 0, chapters: 0)), isTrue);
   });

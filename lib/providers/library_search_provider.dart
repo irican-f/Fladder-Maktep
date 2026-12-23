@@ -36,6 +36,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
+import 'package:fladder/util/books/series_folder.dart';
 import 'package:fladder/util/guarded_loading.dart';
 import 'package:fladder/util/item_base_model/play_item_helpers.dart';
 import 'package:fladder/util/list_extensions.dart';
@@ -152,10 +153,17 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         filters: state.filters.loadModel(activeFilter),
         baseFilters: state.filters.loadModel(baseFilter),
       );
-      if (state.isBooksLibrary) {
-        // Opened from a type: "clear filters" goes back to every type.
+      if (firstView != null && filters?.isDefault != true) {
+        // Opened from a genre, a type or a year: that is a filter, counted and cleared like the others.
         final base = state.baseFilters;
-        state = state.copyWith(baseFilters: base.copyWith(tags: base.tags.clearBookTypes()));
+        state = state.copyWith(
+          baseFilters: base.copyWith(
+            genres: base.genres.setAll(false),
+            tags: base.tags.setAll(false),
+            studios: base.studios.setAll(false),
+            years: base.years.setAll(false),
+          ),
+        );
       }
     }
 
@@ -442,6 +450,9 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final bookTypes = state.isBooksLibrary ? state.filters.tags.selectedBookTypes : const <BookType>{};
     final otherTags = state.panelTags.included;
     final filterTypesHere = bookTypes.isNotEmpty && otherTags.isNotEmpty;
+    // A search finds a series and each of its files: only the series is kept, which again needs the whole answer.
+    final searchesBooks = state.isBooksLibrary && searchString?.isNotEmpty == true;
+    final wholeAnswer = filterTypesHere || searchesBooks;
     final response = await (await _itemsService()).itemsGet(
       parentId: viewModel?.id ?? id,
       searchTerm: searchString,
@@ -451,8 +462,8 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       officialRatings: state.filters.officialRatings.included,
       years: state.filters.years.included,
       isMissing: false,
-      limit: (limit ?? 0) > 0 && !filterTypesHere ? limit : null,
-      startIndex: (limit ?? 0) > 0 && !filterTypesHere ? startIndex : null,
+      limit: (limit ?? 0) > 0 && !wholeAnswer ? limit : null,
+      startIndex: (limit ?? 0) > 0 && !wholeAnswer ? startIndex : null,
       collapseBoxSetItems: false,
       studioIds: state.filters.studios.included.map((e) => e.id).toList(),
       sortBy: shuffle == true ? [ItemSortBy.random] : state.filters.sortingOption.toSortBy,
@@ -477,9 +488,17 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       throw Exception('Library request failed (${response.statusCode}): ${response.error}');
     }
     final body = response.body;
-    if (filterTypesHere && body != null) {
-      final items = body.items.where((e) => bookTypes.contains(BookType.fromTags(e.overview.tags))).toList();
-      return body.copyWith(items: items, totalRecordCount: items.length);
+    if (wholeAnswer && body != null) {
+      var items = body.items;
+      if (filterTypesHere) {
+        items = items.where((e) => bookTypes.contains(BookType.fromTags(e.overview.tags))).toList();
+      }
+      if (searchesBooks) {
+        items = seriesRatherThanFiles(items);
+      }
+      // Only the suggestions pass their own words, and want a few of them.
+      final shown = searchTerm != null && limit != null ? items.take(limit).toList() : items;
+      return body.copyWith(items: shown, totalRecordCount: items.length);
     }
     return body;
   }

@@ -180,9 +180,11 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
+                        // The page must not show through the title.
+                        stops: const [0, 0.75, 1],
                         colors: [
-                          overlayColor.withValues(alpha: 1),
-                          overlayColor.withValues(alpha: 0.65),
+                          overlayColor.withValues(alpha: 0.95),
+                          overlayColor.withValues(alpha: 0.85),
                           overlayColor.withValues(alpha: 0),
                         ],
                       ),
@@ -203,12 +205,15 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                             children: [
                               const BackButton(),
                               const SizedBox(width: 16),
-                              Flexible(
+                              Expanded(
                                 child: Text(
                                   bookViewerDetails.book?.name ?? "",
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
                               ),
+                              const SizedBox(width: 16),
                             ],
                           ),
                           const SizedBox(height: 16),
@@ -358,7 +363,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                                               );
                                             }
                                           : () => FladderSnack.show(l10n.bookReaderNoOtherBooks, context: context),
-                                      icon: const Icon(IconsaxPlusLinear.bookmark_2),
+                                      icon: const Icon(Icons.format_list_bulleted_rounded),
                                     ),
                                   ],
                                 ),

@@ -2918,6 +2918,10 @@
             "type": "string",
             "nullable": true
           },
+          "joinsSeries": {
+            "type": "string",
+            "nullable": true
+          },
           "originalUrl": {
             "type": "string"
           },
@@ -4266,6 +4270,9 @@
           "state": {
             "$ref": "#/components/schemas/AdditionState"
           },
+          "arrived": {
+            "type": "boolean"
+          },
           "progress": {
             "type": "integer",
             "format": "int32",
@@ -4564,6 +4571,12 @@
             "type": "number",
             "format": "double",
             "nullable": true
+          },
+          "fromPacks": {
+            "type": "boolean"
+          },
+          "unknownContent": {
+            "type": "boolean"
           },
           "atLeast": {
             "type": "boolean"

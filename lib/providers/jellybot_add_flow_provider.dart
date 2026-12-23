@@ -179,6 +179,9 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     state = null;
   }
 
+  /// The title was added; the sheet still shows it.
+  bool get succeeded => state?.step == AddFlowStep.success;
+
   /// Follows a book on every site that lists it, in one call.
   Future<void> _addBook(JellybotAddFlowState from) async {
     final group = from.group!;
@@ -415,6 +418,7 @@ class JellybotAddFlow extends _$JellybotAddFlow {
       addToken: body.addToken,
       originalUrl: body.originalUrl ?? s.originalUrl ?? s.item.url,
       previewLink: preview,
+      joinsSeries: body.joinsSeries,
       existingMedia: existing,
       // Provider titles can carry HTML entities (l&#039;…); the confirm field and the request name get them decoded.
       mediaTitle:

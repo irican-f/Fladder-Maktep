@@ -3642,7 +3642,7 @@
     "@jellybotRuntimeMinutes": {"placeholders": {"minutes": {"type": "int"}}},
     "jellybotAddConfirmTitle": "Add “{title}”?",
     "@jellybotAddConfirmTitle": {"placeholders": {"title": {"type": "String"}}},
-    "jellybotAddConfirmBody": "The download starts right away. We will let you know when it is ready to watch.",
+    "jellybotAddConfirmBody": "The download starts in a few minutes. We will let you know when it is ready to watch.",
     "jellybotAddChooseSeason": "Choose the season",
     "jellybotAddSeason": "Season {season}",
     "@jellybotAddSeason": {"placeholders": {"season": {"type": "int"}}},
@@ -3650,7 +3650,7 @@
     "@jellybotAddSeasonAvailable": {"placeholders": {"season": {"type": "int"}}},
     "jellybotAddAdding": "Adding…",
     "jellybotAddSuccessTitle": "Added!",
-    "jellybotAddSuccessBody": "“{title}” is on its way. The download is starting, we will let you know as soon as it is ready.",
+    "jellybotAddSuccessBody": "“{title}” is on its way. The download starts in a few minutes, we will let you know as soon as it is ready.",
     "@jellybotAddSuccessBody": {"placeholders": {"title": {"type": "String"}}},
     "jellybotAddViewMyAdds": "See my additions",
     "jellybotAddSomethingElse": "Add something else",
@@ -3675,7 +3675,7 @@
     "@jellybotEpisodeCount": {"placeholders": {"count": {"type": "int"}}},
     "jellybotAdditionSeasonTitle": "{title} · Season {season}",
     "@jellybotAdditionSeasonTitle": {"placeholders": {"title": {"type": "String"}, "season": {"type": "int"}}},
-    "jellybotStatusWaiting": "Waiting, starts soon",
+    "jellybotStatusWaiting": "Waiting, starts in a few minutes",
     "jellybotStatusRetrying": "Waiting, trying again",
     "jellybotStatusDownloading": "Downloading {percent} %",
     "@jellybotStatusDownloading": {"placeholders": {"percent": {"type": "int"}}},
@@ -4203,7 +4203,7 @@
       }
     }
   },
-  "bookReaderDownloadFailed": "The {format} file couldn't be downloaded. Check the connection and that your account can download.",
+  "bookReaderDownloadFailed": "The {format} file couldn't be downloaded. Check your connection and try again.",
   "@bookReaderDownloadFailed": {
     "placeholders": {
       "format": {
@@ -4317,7 +4317,7 @@
   },
   "bookAddEmpty": "Search for a movie, a series, an anime or a book to add.",
   "bookAddNextOnes": "The next ones will arrive on their own.",
-  "bookAddConfirmBody": "The download starts right away. We will let you know when it is ready to read.",
+  "bookAddConfirmBody": "The download starts in a few minutes. We will let you know when it is ready to read.",
   "bookAddAdding": "Adding, this can take up to 30 seconds…",
   "bookFollowed": "Already followed",
   "bookAlreadyFollowed": "This book is already followed: the next ones will arrive on their own.",
@@ -4409,5 +4409,70 @@
       }
     }
   },
-  "bookReaderChooseNext": "The next chapter isn't known"
+  "bookReaderChooseNext": "The next chapter isn't known",
+  "bookReaderCurrent": "Reading",
+  "bookNewTomes": "{count, plural, =1{1 new volume} other{{count} new volumes}}",
+  "@bookNewTomes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookNewChapters": "{count, plural, =1{1 new chapter} other{{count} new chapters}}",
+  "@bookNewChapters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookNewItems": "{count, plural, =1{1 new item} other{{count} new items}}",
+  "@bookNewItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyAddedInShort": "{name} · recently added",
+  "@recentlyAddedInShort": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookAddResultsLine": "{count, plural, =1{1 title found.} other{{count} titles found.}}",
+  "@bookAddResultsLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookMarkRead": "Mark as read",
+  "@bookMarkRead": {},
+  "bookMarkUnread": "Mark as unread",
+  "@bookMarkUnread": {},
+  "bookRestart": "Start over",
+  "@bookRestart": {},
+  "bookNoDownloadRight": "Your account can't download files, which reading a book needs. Ask your administrator for this permission.",
+  "@bookNoDownloadRight": {},
+  "bookJoinsSeries": "This page joins the series “{title}”.",
+  "@bookJoinsSeries": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "jellybotStatusArrived": "Arrived, visible soon",
+  "@jellybotStatusArrived": {},
+  "bookUnknownContent": "Contents known after the download.",
+  "@bookUnknownContent": {},
+  "bookFromPacks": "Comes as a pack: the download can take a while.",
+  "@bookFromPacks": {},
+  "bookNewSeries": "New series",
+  "@bookNewSeries": {}
 }

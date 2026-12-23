@@ -58,7 +58,7 @@ final class EpubFileProvider extends $FunctionalProvider<AsyncValue<EpubFile>, E
   }
 }
 
-String _$epubFileHash() => r'dc73509cc0482bfa8c439b461a9294532fca1550';
+String _$epubFileHash() => r'e34c6288c311767b265c88c258faf2b5f294ed0b';
 
 /// Downloads and parses a book, in memory only. Fails with an [EpubException] when the file itself is the problem.
 
@@ -186,7 +186,7 @@ final class EpubReaderPreferencesProvider extends $NotifierProvider<EpubReaderPr
   }
 }
 
-String _$epubReaderPreferencesHash() => r'ac4b2f6d4b15fe0c4dfc051945936777baf41029';
+String _$epubReaderPreferencesHash() => r'f17d03d50e938224bf950df57eaa02963124610e';
 
 abstract class _$EpubReaderPreferences extends $Notifier<EpubReaderSettings> {
   EpubReaderSettings build();

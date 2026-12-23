@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_addition.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
+import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -60,7 +61,9 @@ class _JellybotMyAddsViewState extends ConsumerState<JellybotMyAddsView> {
     final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
     final now = DateTime.now();
 
-    Widget message(String text, Widget action) => Padding(
+    final canAdd = canAddTitles(ref.watch(jellybotCanAddProvider));
+
+    Widget message(String text, [Widget? action]) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
       child: Column(
         spacing: 16,
@@ -70,7 +73,7 @@ class _JellybotMyAddsViewState extends ConsumerState<JellybotMyAddsView> {
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          action,
+          ?action,
         ],
       ),
     );
@@ -78,10 +81,12 @@ class _JellybotMyAddsViewState extends ConsumerState<JellybotMyAddsView> {
     final list = additions.value;
     final List<Widget> body = switch (additions) {
       _ when list != null && list.isEmpty => [
-        message(
-          l10n.jellybotMyAddsEmpty,
-          FilledButton(autofocus: dPad, onPressed: widget.onAdd, child: Text(l10n.jellybotTabAdd)),
-        ),
+        canAdd
+            ? message(
+                l10n.jellybotMyAddsEmpty,
+                FilledButton(autofocus: dPad, onPressed: widget.onAdd, child: Text(l10n.jellybotTabAdd)),
+              )
+            : message(l10n.jellybotAddNotAllowed),
       ],
       _ when list != null => [
         for (final addition in list)
@@ -216,7 +221,7 @@ class _AdditionRow extends ConsumerWidget {
         ),
         Text(
           meta,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),

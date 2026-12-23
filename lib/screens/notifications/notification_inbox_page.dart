@@ -49,13 +49,29 @@ class NotificationInboxPage extends ConsumerWidget {
               sliver: SliverToBoxAdapter(
                 child: Row(
                   children: [
-                    Expanded(child: Text(l10n.notifications, style: Theme.of(context).textTheme.headlineSmall)),
-                    if ((page?.unreadCount ?? 0) > 0)
-                      TextButton.icon(
-                        onPressed: () => ref.read(notificationFeedProvider.notifier).markRead(all: true),
-                        icon: const Icon(IconsaxPlusLinear.tick_square),
-                        label: Text(l10n.notificationMarkAllRead),
+                    Expanded(
+                      child: Text(
+                        l10n.notifications,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
+                    ),
+                    if ((page?.unreadCount ?? 0) > 0)
+                      // The words leave no room for the title on a phone.
+                      if (AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
+                        IconButton(
+                          onPressed: () => ref.read(notificationFeedProvider.notifier).markRead(all: true),
+                          tooltip: l10n.notificationMarkAllRead,
+                          icon: const Icon(IconsaxPlusLinear.tick_square),
+                        )
+                      else
+                        TextButton.icon(
+                          onPressed: () => ref.read(notificationFeedProvider.notifier).markRead(all: true),
+                          icon: const Icon(IconsaxPlusLinear.tick_square),
+                          label: Text(l10n.notificationMarkAllRead),
+                        ),
                   ],
                 ),
               ),

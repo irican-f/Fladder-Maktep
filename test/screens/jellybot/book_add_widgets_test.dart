@@ -219,10 +219,51 @@ void main() {
       expect(find.byType(ChoiceChip), findsNothing);
     });
 
+    testWidgets('packs: a long download, and no count for one that hides its contents', (tester) async {
+      AddTitleDto pack({int tomes = 12, bool unknown = false, bool fromPacks = false}) => AddTitleDto(
+        title: 'One Piece',
+        year: 1997,
+        type: AddTitleType.book,
+        book: AddBookDto(tomes: tomes, chapters: 0, fromPacks: fromPacks, unknownContent: unknown),
+      );
+      await show(tester, flow(AddFlowStep.confirming, of: pack(fromPacks: true)));
+      expect(find.text('Livre · 1997 · 12 tomes'), findsOneWidget);
+      expect(find.textContaining('Fourni en lot'), findsOneWidget);
+      expect(find.textContaining('Contenu connu'), findsNothing);
+      for (final tomes in [0, 3]) {
+        await show(tester, flow(AddFlowStep.confirming, of: pack(tomes: tomes, unknown: true)));
+        expect(find.text('Livre · 1997'), findsOneWidget, reason: '$tomes');
+        expect(find.text('Contenu connu après le téléchargement.'), findsOneWidget);
+        expect(find.textContaining('Fourni en lot'), findsNothing);
+      }
+    });
+
     testWidgets('a one-shot promises no next one', (tester) async {
       await show(tester, flow(AddFlowStep.confirming, of: _book(tomes: 0, chapters: 0)));
       expect(find.text('Livre · 1997'), findsOneWidget);
       expect(find.text('Les suivants arriveront tout seuls.'), findsNothing);
+    });
+
+    testWidgets("an admin's page that belongs to another series says so", (tester) async {
+      JellybotAddFlowState page(String? joins) => JellybotAddFlowState(
+        item: const ProviderSearchItemDto(title: 'Overlord (Roman) T14'),
+        category: MediaCategory.book,
+        mediaTitle: 'Overlord',
+        step: AddFlowStep.confirming,
+        joinsSeries: joins,
+      );
+      await show(tester, page('Overlord'));
+      expect(find.textContaining('rejoint la série'), findsOneWidget);
+      await show(tester, page(null));
+      expect(find.textContaining('rejoint la série'), findsNothing);
+    });
+
+    testWidgets('the start of the download is not promised at once', (tester) async {
+      await show(tester, flow(AddFlowStep.confirming));
+      expect(find.textContaining('démarre dans quelques minutes'), findsOneWidget);
+      const waiting = AdditionDto(type: AddTitleType.book, state: AdditionState.waiting);
+      final text = additionStatusText(tester.element(find.byType(AddFlowSheet)), waiting);
+      expect(text, 'En attente, démarre dans quelques minutes');
     });
 
     testWidgets('progress fits a phone', (tester) async {
@@ -331,6 +372,8 @@ void main() {
     expect(meta(const AdditionDto(type: AddTitleType.book, chaptersReady: 1)), 'Livre · 1 chapitre');
     expect(meta(const AdditionDto(type: AddTitleType.book)), 'Livre');
     expect(additionStatusText(context, addition), 'Prêt à lire');
+    const arrived = AdditionDto(type: AddTitleType.book, state: AdditionState.downloading, arrived: true);
+    expect(additionStatusText(context, arrived), 'Arrivé, bientôt visible');
     const downloading = AdditionDto(type: AddTitleType.book, state: AdditionState.downloading);
     expect(additionStatusText(context, downloading), 'Téléchargement en cours');
     expect(additionProgressValue(downloading), isNull);

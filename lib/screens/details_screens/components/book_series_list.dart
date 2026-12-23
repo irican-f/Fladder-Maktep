@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/screens/details_screens/components/book_cover_placeholder.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/books/book_labels.dart';
 import 'package:fladder/util/books/reading_progress.dart';
@@ -298,6 +299,7 @@ class BookRow extends ConsumerWidget {
     final unsupported = book.unsupportedLabel(context.localized);
     final range = book.rangeLabel(context.localized);
     final numbered = book.unit.kind != BookUnitKind.unnumbered;
+    final placeholder = BookCoverPlaceholder(text: numbered ? book.unit.numberText(context.localized) : book.name);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -339,7 +341,11 @@ class BookRow extends ConsumerWidget {
                         child: SizedBox(
                           width: 44,
                           height: _coverHeight,
-                          child: FladderImage(image: book.getPosters?.primary),
+                          child: FladderImage(
+                            image: book.getPosters?.primary,
+                            placeHolder: placeholder,
+                            imageErrorBuilder: (_, _, _) => placeholder,
+                          ),
                         ),
                       ),
                       Expanded(

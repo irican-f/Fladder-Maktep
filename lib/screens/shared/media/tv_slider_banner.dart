@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/watched_state.dart';
@@ -123,13 +124,15 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
     final radius = FladderTheme.largeShape.borderRadius;
 
     final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
+    // A book this account may not download can't be read: no button, and OK opens its page, which says why.
+    final canRead = _currentItem is! BookModel || _currentItem.playAble;
 
     return Padding(
       padding: const EdgeInsets.all(16),
       child: SizedBox(
         height: widget.maxHeight * 1.3,
         child: FocusButton(
-          onTap: () => isDpad ? _currentItem.play(context, ref) : _currentItem.navigateTo(context),
+          onTap: () => isDpad && canRead ? _currentItem.play(context, ref) : _currentItem.navigateTo(context),
           onLongPress: () => _showBottomSheet(context, ref),
           onSecondaryTapDown: (details) => _showContextMenu(context, ref, details.globalPosition),
           visualizeFocus: false,
@@ -183,18 +186,22 @@ class _FocusedFullBannerState extends ConsumerState<TVSliderBanner> {
                       spacing: 16,
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        MediaPlayButton(
-                          item: _currentItem,
-                          forceFocusOutline: _hasFocus,
-                          showRestartOption: !isDpad,
-                          onPressed: (restart) {
-                            if (restart) {
-                              _currentItem.play(context, ref, startPosition: Duration.zero);
-                            } else {
-                              _currentItem.play(context, ref);
-                            }
-                          },
-                        ),
+                        // Empty rather than absent: the row keeps the dots at its end.
+                        if (!canRead)
+                          const SizedBox.shrink()
+                        else
+                          MediaPlayButton(
+                            item: _currentItem,
+                            forceFocusOutline: _hasFocus,
+                            showRestartOption: !isDpad,
+                            onPressed: (restart) {
+                              if (restart) {
+                                _currentItem.play(context, ref, startPosition: Duration.zero);
+                              } else {
+                                _currentItem.play(context, ref);
+                              }
+                            },
+                          ),
                         AnimatedOpacity(
                           opacity: _hasFocus ? 1.0 : 0.0,
                           duration: _kAnimationDuration,

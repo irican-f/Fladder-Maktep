@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +32,10 @@ class _SignedInUser extends User {
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  // The binding answers 400 to every request; the server below is real.
+  HttpOverrides.global = null;
+
   late HttpServer server;
   late ProviderContainer container;
   var canAdd = true;
@@ -81,15 +87,62 @@ void main() {
       expect(await ask(400), isTrue);
       expect(requests.single.uri.path, '/api/add/book');
       expect(requests.single.body, {'releaseRefs': <String>[], 'title': ''});
-      for (final code in [404, 405, 401, 403, 503]) {
+      for (final code in [404, 405]) {
         expect(await ask(code), isFalse, reason: '$code');
       }
     });
 
+    /// Lets a request started without waiting for it finish.
+    Future<bool?> settled() async {
+      try {
+        return await container.read(jellybotKnowsBooksProvider.future);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    void resumeApp() {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+    }
+
+    test('down: no for now, asked again when the app comes back, and not before', () async {
+      container.listen(jellybotKnowsBooksProvider, (_, _) {}, onError: (_, _) {});
+      for (final code in [401, 503]) {
+        await expectLater(ask(code), throwsA(isA<JellybotBooksUnknown>()), reason: '$code');
+        expect(container.read(jellybotKnowsBooksProvider).value ?? false, isFalse);
+      }
+      requests.clear();
+      for (var i = 0; i < 5; i++) {
+        container.read(jellybotKnowsBooksProvider);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(requests, isEmpty);
+
+      status = 400;
+      resumeApp();
+      expect(await settled(), isTrue);
+      expect(requests, hasLength(1));
+
+      // It answered: coming back again asks nothing.
+      resumeApp();
+      expect(await settled(), isTrue);
+      expect(requests, hasLength(1));
+    });
+
     test('no when unreachable', () async {
-      await container.read(jellybotKnowsBooksProvider.future);
+      expect(await ask(404), isFalse);
       await server.close(force: true);
-      expect(await ask(400), isFalse);
+      await expectLater(ask(400), throwsA(anything));
+      expect(container.read(jellybotKnowsBooksProvider).value ?? false, isFalse);
     });
 
     test('not asked for a user who cannot add', () async {

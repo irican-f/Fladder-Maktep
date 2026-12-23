@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/util/localization_helper.dart';
 
@@ -27,15 +28,16 @@ class PosterPlaceholder extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                item.displayTitle(context.localized),
+                item.tileTitle(context.localized),
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18),
                 softWrap: true,
               ),
-              if (item.label(context.localized) != null) ...[
+              if (item.label(context.localized) ?? (item is BookModel ? item.tileSubText(context.localized) : null)
+                  case final label?) ...[
                 Text(
-                  item.label(context.localized)!,
+                  label,
                   maxLines: 2,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(color: color.withValues(alpha: 0.75)),

@@ -123,8 +123,43 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     }
   }
 
+  /// Books added since the search: their tile says so without searching again.
+  final _followed = <String>{};
+
+  AddTitleDto _withFollowed(AddTitleDto group) =>
+      _followed.contains(group.key) ? group.copyWith(book: bookOf(group)?.copyWith(followed: true)) : group;
+
+  /// Shown on screen right now: the page stays alive behind the other tabs.
+  bool _shown = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = TickerMode.valuesOf(context).enabled;
+    if (shown && !_shown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          retryKnowsBooks(ref);
+        }
+      });
+    }
+    _shown = shown;
+  }
+
   Future<void> _add(AddTitleDto group) async {
-    final exit = await showAddTitleFlow(context, ref, group);
+    final key = group.key;
+    final exit = await showAddTitleFlow(
+      context,
+      ref,
+      group,
+      onAdded: key == null || !isBookTitle(group)
+          ? null
+          : () {
+              if (mounted) {
+                setState(() => _followed.add(key));
+              }
+            },
+    );
     if (exit == AddFlowExit.viewMyAdds) {
       widget.onViewMyAdds();
     }
@@ -306,7 +341,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     final l10n = context.localized;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final groups = response?.groups ?? const <AddTitleDto>[];
+    final groups = (response?.groups ?? const <AddTitleDto>[]).map(_withFollowed).toList();
     final failed = response?.failedProviders ?? 0;
     return [
       SliverToBoxAdapter(
@@ -319,7 +354,12 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
               if (groups.isEmpty)
                 Text(l10n.jellybotAddNoResults(_query), style: theme.textTheme.bodyLarge)
               else
-                Text(l10n.jellybotAddResultsLine(groups.length), style: muted),
+                Text(
+                  _tab == AddSearchTab.books
+                      ? l10n.bookAddResultsLine(groups.length)
+                      : l10n.jellybotAddResultsLine(groups.length),
+                  style: muted,
+                ),
               // Partial failure: never a bare "no results".
               if (failed > 0) Text(l10n.jellybotAddSourcesFailed(failed), style: muted),
             ],

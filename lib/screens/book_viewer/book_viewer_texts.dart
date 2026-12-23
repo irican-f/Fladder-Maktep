@@ -14,6 +14,7 @@ String bookErrorText(AppLocalizations l10n, BookOpenException error, BookModel? 
   final format = error.format ?? bookFormatLabel(book);
   final text = switch (error.failure) {
     BookFailure.download => l10n.bookReaderDownloadFailed(format),
+    BookFailure.forbidden => l10n.bookEpubForbidden,
     BookFailure.unsupported => l10n.bookUnsupportedFormat(format),
     BookFailure.unreadable => l10n.bookReaderUnreadable(format),
     BookFailure.empty => l10n.bookReaderEmpty(format),

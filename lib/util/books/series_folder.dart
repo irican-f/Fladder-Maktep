@@ -2,6 +2,8 @@ import 'package:collection/collection.dart';
 
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/util/books/book_labels.dart';
 
 /// "/data/books/One Piece/" for a file in it, with its last separator.
@@ -33,6 +35,13 @@ List<BookModel>? seriesOfFolder(String folder, List<BookModel> books) {
   }
   names.add(folderName);
   return books.where((e) => _inFolder(e, folder) || !_numbered(e) || names.contains(_key(e.seriesName!))).toList();
+}
+
+/// Without the files whose series is in [items] too: a search finds "One Piece" and every tome of it. A file stays when
+/// the words match it alone, as "one piece t05" does.
+List<ItemBaseModel> seriesRatherThanFiles(List<ItemBaseModel> items) {
+  final folders = items.whereType<FolderModel>().map((e) => e.id).toSet();
+  return items.where((e) => e is! BookModel || !folders.contains(e.parentId)).toList();
 }
 
 /// The tomes and chapters of the same series lying beside [book], on a shelf that is not one series.

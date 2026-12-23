@@ -7,6 +7,7 @@ import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/util/focus_provider.dart';
+import 'package:fladder/util/throttler.dart';
 import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 
 /// Keyboard and remote. While nothing inside is focused the keys read the book; once the controls are focused, the
@@ -33,6 +34,9 @@ class BookViewerKeys extends StatefulWidget {
 
 class _BookViewerKeysState extends State<BookViewerKeys> {
   final FocusNode _node = FocusNode(debugLabel: 'book reader');
+
+  /// A held key turns pages at a readable pace; separate presses all count.
+  final Throttler _repeats = Throttler(duration: const Duration(milliseconds: 130));
 
   BookViewController get _view => widget.viewController;
 
@@ -123,6 +127,9 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
 
     final forward = widget.mode.direction == ReadDirection.leftToRight ? 1 : -1;
     final vertical = widget.mode == BookReadingMode.vertical;
+    if (event is KeyRepeatEvent && !vertical && !_repeats.canRun()) {
+      return KeyEventResult.handled;
+    }
     switch (key) {
       case LogicalKeyboardKey.arrowRight || LogicalKeyboardKey.keyD:
         _read(() => _view.turn?.call(forward));

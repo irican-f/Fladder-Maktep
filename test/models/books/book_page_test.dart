@@ -35,13 +35,45 @@ void main() {
     }
   });
 
-  test('vertical when most pages are more than twice as tall as wide', () {
-    const tall = _Page(800, 5000);
-    const flat = _Page(800, 1200);
-    expect(looksVertical([tall, tall, flat]), isTrue);
-    expect(looksVertical([tall, flat]), isFalse);
-    expect(looksVertical([const _Page(800, 1600)]), isFalse);
-    expect(looksVertical([]), isFalse);
+  group('webtoon guess', () {
+    List<BookPage> pages(List<double> ratios) => [for (final ratio in ratios) _Page(800, 800 * ratio)];
+
+    test('a real chapter: strips, cover, title card, cut panel (Solo Leveling Ragnarok T04)', () {
+      const chapter = [
+        1.3,
+        1.7,
+        13.6,
+        14.7,
+        12.6,
+        14.7,
+        15.7,
+        15.4,
+        16.3,
+        16.2,
+        16.3,
+        15.8,
+        14.4,
+        12.9,
+        16.3,
+        16.3,
+        2.2,
+      ];
+      expect(looksVertical(pages(chapter)), isTrue);
+    });
+
+    test('strips hold the height even when short pages are more numerous', () {
+      expect(looksVertical(pages([...List.filled(12, 1.5), 20, 18, 16])), isTrue);
+    });
+
+    test('a manga or BD with a few fold-outs stays page by page', () {
+      expect(looksVertical(pages([...List.filled(180, 1.45), 4, 4, 5, 3.5])), isFalse);
+      expect(looksVertical(pages(List.filled(48, 1.35))), isFalse);
+    });
+
+    test('two strips are not enough, nor is no page', () {
+      expect(looksVertical(pages([1.4, 20, 20])), isFalse);
+      expect(looksVertical([]), isFalse);
+    });
   });
 
   group('strip layout', () {

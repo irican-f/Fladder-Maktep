@@ -64,6 +64,15 @@ void main() {
     expect(book('/a T01.cbz', ticks: 120000).positionLabel(fr), 'Page 12');
   });
 
+  test('on a tile the number has its own line', () {
+    final chapter = book('/data/books/One Piece/One Piece Ch 1096.cbz');
+    expect(chapter.tileTitle(fr), 'One Piece');
+    expect(chapter.tileSubText(fr), 'Chapitre 1096');
+    final novel = book('/data/books/À tes côtés.epub', name: 'À tes côtés');
+    expect(novel.tileTitle(fr), 'À tes côtés');
+    expect(novel.tileSubText(fr), isNull);
+  });
+
   test('formats the app can\'t open', () {
     expect(book('/a T01.cbr').unsupportedLabel(fr), 'Format CBR non pris en charge');
     expect(book('/a T01.pdf').unsupportedLabel(fr), isNull);

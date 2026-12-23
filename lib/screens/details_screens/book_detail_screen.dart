@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:developer';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -8,12 +11,16 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/items/images_models.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/details_screens/components/book_cover_placeholder.dart';
 import 'package:fladder/screens/details_screens/components/book_series_list.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/media/components/chip_button.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
@@ -21,6 +28,7 @@ import 'package:fladder/screens/shared/media/external_urls.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/books/book_labels.dart';
+import 'package:fladder/util/books/book_tiles.dart';
 import 'package:fladder/util/books/reading_progress.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
@@ -51,11 +59,62 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       LibrarySearchRoute(parentId: [libraryId, name], tags: tags, genres: genres, recursive: false).push(context);
 
   Future<void> openBook(BuildContext context, BookModel book, {bool restart = false}) async {
+    if (!book.playAble) {
+      FladderSnack.show(context.localized.bookNoDownloadRight, context: context);
+      return;
+    }
     await book.play(context, ref, provider: provider, currentPage: restart ? 0 : null);
+  }
+
+  Timer? _offlineCheck;
+
+  /// Nothing else asks whether the server is back while the user stays on this page.
+  void askWhileOffline(bool offline) {
+    _offlineCheck?.cancel();
+    _offlineCheck = !offline
+        ? null
+        : Timer.periodic(const Duration(seconds: 15), (_) {
+            if (mounted && TickerMode.valuesOf(context).enabled) {
+              ref.read(connectivityStatusProvider.notifier).checkConnectivity(immediate: true);
+            }
+          });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    askWhileOffline(ref.read(offlineStateProvider));
+  }
+
+  @override
+  void dispose() {
+    _offlineCheck?.cancel();
+    super.dispose();
+  }
+
+  /// After a cut: the pages read meanwhile are sent first, then the page is loaded again.
+  Future<void> refreshOnline() async {
+    try {
+      await ref.read(bookPositionsProvider).flush().timeout(const Duration(seconds: 10));
+    } catch (e) {
+      log('Reading positions not sent yet', error: e);
+    }
+    if (mounted) {
+      await ref.read(provider.notifier).fetchDetails(widget.item).catchError((Object e) {
+        log('Series not refreshed', error: e);
+        return null;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(offlineStateProvider, (wasOffline, isOffline) {
+      askWhileOffline(isOffline);
+      if (wasOffline == true && !isOffline) {
+        refreshOnline();
+      }
+    });
     final details = ref.watch(provider);
     final progress = details.progress;
     // One-shots and single novels keep the plain book page.
@@ -70,9 +129,11 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     final cover = details.cover?.primary ?? details.book?.getPosters?.primary;
     final libraryId = details.libraryId;
     final type = details.type;
-    final hasMainButton = !isSeries || resume.kind != ResumeKind.upToDate;
+    // The readers download the files, which this account may not do.
+    final canRead = shown?.canDownload != false;
+    final hasMainButton = canRead && (!isSeries || resume.kind != ResumeKind.upToDate);
     // Without a backdrop there is nothing to leave the screen's top half to: the first tomes show at once.
-    final compact = isSeries && !(details.cover?.backDrop?.isNotEmpty ?? false);
+    final compact = (isSeries || isPhone) && !(details.cover?.backDrop?.isNotEmpty ?? false);
     final topSpace =
         MediaQuery.paddingOf(context).top +
         AdaptiveLayout.of(context).topBarHeight +
@@ -110,7 +171,9 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                 : shown.rangeLabel(context.localized) ?? shown.unsupportedLabel(context.localized),
                             name: title,
                             logoAlignment: Alignment.bottomLeft,
-                            summary: isSeries ? _ReadingHeadline(progress: progress) : null,
+                            summary: isSeries || !canRead
+                                ? _ReadingHeadline(progress: isSeries ? progress : null, canRead: canRead)
+                                : null,
                             mainButton: hasMainButton
                                 ? Builder(
                                     builder: (context) {
@@ -185,7 +248,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                             // Beside the title, not as a logo: a logo replaces the name.
                             poster: isPhone
                                 ? _PhoneTitle(image: cover, title: title)
-                                : _Cover(image: cover, maxHeight: 240),
+                                : _Cover(image: cover, title: title, maxHeight: 240),
                             disableheader: isPhone,
                             productionYear: shown.overview.productionYear?.toString(),
                             runTime: shown.overview.runTime,
@@ -227,7 +290,12 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
 String? _mainLabel(BuildContext context, ReadingProgress progress, BookModel book, bool isSeries) {
   final l10n = context.localized;
   if (!isSeries) {
-    return book.userData.played ? l10n.bookReadAgain : null;
+    // The title is right above.
+    return book.userData.played
+        ? l10n.bookReadAgain
+        : ReadingProgress.isUnfinished(book)
+        ? null
+        : l10n.bookRead;
   }
   final started = progress.books.any((e) => e.userData.played || ReadingProgress.isUnfinished(e));
   return switch (progress.resume.kind) {
@@ -240,19 +308,29 @@ String? _mainLabel(BuildContext context, ReadingProgress progress, BookModel boo
 
 class _Cover extends StatelessWidget {
   final ImageData? image;
+  final String title;
   final double maxHeight;
-  const _Cover({required this.image, required this.maxHeight});
+  const _Cover({required this.image, required this.title, required this.maxHeight});
 
   @override
   Widget build(BuildContext context) {
-    if (image == null) {
-      return const SizedBox.shrink();
-    }
+    final placeholder = SizedBox(
+      width: maxHeight * bookCoverRatio,
+      height: maxHeight,
+      child: BookCoverPlaceholder(text: title),
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight, maxWidth: maxHeight * 0.75),
       child: ClipRRect(
         borderRadius: FladderTheme.smallShape.borderRadius,
-        child: FladderImage(image: image, fit: BoxFit.contain, disableBlur: true),
+        child: image == null
+            ? placeholder
+            : FladderImage(
+                image: image,
+                fit: BoxFit.contain,
+                disableBlur: true,
+                imageErrorBuilder: (_, _, _) => Center(child: placeholder),
+              ),
       ),
     );
   }
@@ -269,7 +347,7 @@ class _PhoneTitle extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     spacing: 12,
     children: [
-      _Cover(image: image, maxHeight: 180),
+      _Cover(image: image, title: title, maxHeight: 180),
       Text(
         title,
         maxLines: 2,
@@ -283,21 +361,24 @@ class _PhoneTitle extends StatelessWidget {
 
 /// Where the user stopped, above the button.
 class _ReadingHeadline extends StatelessWidget {
-  final ReadingProgress progress;
-  const _ReadingHeadline({required this.progress});
+  /// Null for a lone book: its button says it all.
+  final ReadingProgress? progress;
+  final bool canRead;
+  const _ReadingHeadline({required this.progress, required this.canRead});
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.localized;
     final style = Theme.of(context).textTheme.titleMedium;
     final centered = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
-    final resume = progress.resume;
+    final resume = progress?.resume;
     final lines = [
-      if (progress.lastTomeRead case final tome?) l10n.bookLastTomeRead(tome),
-      if (progress.lastChapterRead case final chapter?) l10n.bookLastChapterRead(chapter.numberLabel),
-      if (resume.fromChapter case final chapter?) l10n.bookResumeFromChapter(resume.book!.unitTitle(l10n), chapter),
+      if (progress?.lastTomeRead case final tome?) l10n.bookLastTomeRead(tome),
+      if (progress?.lastChapterRead case final chapter?) l10n.bookLastChapterRead(chapter.numberText(l10n)),
+      if (resume?.fromChapter case final chapter?) l10n.bookResumeFromChapter(resume!.book!.unitTitle(l10n), chapter),
+      if (!canRead) l10n.bookNoDownloadRight,
     ];
-    final upToDate = resume.kind == ResumeKind.upToDate;
+    final upToDate = resume?.kind == ResumeKind.upToDate;
     if (lines.isEmpty && !upToDate) {
       return const SizedBox.shrink();
     }

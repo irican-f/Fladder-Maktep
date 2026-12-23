@@ -151,14 +151,15 @@ class PosterListItem extends ConsumerWidget {
                           mainAxisAlignment: MainAxisAlignment.start,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(poster.displayTitle(context.localized), maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(poster.tileTitle(context.localized), maxLines: 1, overflow: TextOverflow.ellipsis),
                             Row(
                               children: [
                                 if (subTitle != null) ...[subTitle!, const Spacer()],
-                                if (poster.subText != null && poster.subText != poster.name)
+                                if (poster.tileSubText(context.localized) case final subText?
+                                    when subText != poster.name)
                                   ClickableText(
                                     opacity: 0.45,
-                                    text: poster.subText!,
+                                    text: subText,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: Theme.of(

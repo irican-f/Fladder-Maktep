@@ -2644,6 +2644,7 @@ class ExtractMediaResponse {
     this.requiresSeasonSelection,
     this.availableSeasons,
     this.mediaTitle,
+    this.joinsSeries,
     this.originalUrl,
     this.addToken,
     this.crawlLink,
@@ -2663,6 +2664,8 @@ class ExtractMediaResponse {
   final int? availableSeasons;
   @JsonKey(name: 'mediaTitle', includeIfNull: false)
   final String? mediaTitle;
+  @JsonKey(name: 'joinsSeries', includeIfNull: false)
+  final String? joinsSeries;
   @JsonKey(name: 'originalUrl', includeIfNull: false)
   final String? originalUrl;
   @JsonKey(name: 'addToken', includeIfNull: false)
@@ -2687,6 +2690,8 @@ class ExtractMediaResponse {
                 const DeepCollectionEquality().equals(other.availableSeasons, availableSeasons)) &&
             (identical(other.mediaTitle, mediaTitle) ||
                 const DeepCollectionEquality().equals(other.mediaTitle, mediaTitle)) &&
+            (identical(other.joinsSeries, joinsSeries) ||
+                const DeepCollectionEquality().equals(other.joinsSeries, joinsSeries)) &&
             (identical(other.originalUrl, originalUrl) ||
                 const DeepCollectionEquality().equals(other.originalUrl, originalUrl)) &&
             (identical(other.addToken, addToken) || const DeepCollectionEquality().equals(other.addToken, addToken)) &&
@@ -2711,6 +2716,7 @@ class ExtractMediaResponse {
       const DeepCollectionEquality().hash(requiresSeasonSelection) ^
       const DeepCollectionEquality().hash(availableSeasons) ^
       const DeepCollectionEquality().hash(mediaTitle) ^
+      const DeepCollectionEquality().hash(joinsSeries) ^
       const DeepCollectionEquality().hash(originalUrl) ^
       const DeepCollectionEquality().hash(addToken) ^
       const DeepCollectionEquality().hash(crawlLink) ^
@@ -2725,6 +2731,7 @@ extension $ExtractMediaResponseExtension on ExtractMediaResponse {
     bool? requiresSeasonSelection,
     int? availableSeasons,
     String? mediaTitle,
+    String? joinsSeries,
     String? originalUrl,
     String? addToken,
     dynamic crawlLink,
@@ -2736,6 +2743,7 @@ extension $ExtractMediaResponseExtension on ExtractMediaResponse {
       requiresSeasonSelection: requiresSeasonSelection ?? this.requiresSeasonSelection,
       availableSeasons: availableSeasons ?? this.availableSeasons,
       mediaTitle: mediaTitle ?? this.mediaTitle,
+      joinsSeries: joinsSeries ?? this.joinsSeries,
       originalUrl: originalUrl ?? this.originalUrl,
       addToken: addToken ?? this.addToken,
       crawlLink: crawlLink ?? this.crawlLink,
@@ -2749,6 +2757,7 @@ extension $ExtractMediaResponseExtension on ExtractMediaResponse {
     Wrapped<bool?>? requiresSeasonSelection,
     Wrapped<int?>? availableSeasons,
     Wrapped<String?>? mediaTitle,
+    Wrapped<String?>? joinsSeries,
     Wrapped<String?>? originalUrl,
     Wrapped<String?>? addToken,
     Wrapped<dynamic>? crawlLink,
@@ -2762,6 +2771,7 @@ extension $ExtractMediaResponseExtension on ExtractMediaResponse {
           : this.requiresSeasonSelection),
       availableSeasons: (availableSeasons != null ? availableSeasons.value : this.availableSeasons),
       mediaTitle: (mediaTitle != null ? mediaTitle.value : this.mediaTitle),
+      joinsSeries: (joinsSeries != null ? joinsSeries.value : this.joinsSeries),
       originalUrl: (originalUrl != null ? originalUrl.value : this.originalUrl),
       addToken: (addToken != null ? addToken.value : this.addToken),
       crawlLink: (crawlLink != null ? crawlLink.value : this.crawlLink),
@@ -6489,6 +6499,7 @@ class AdditionDto {
     this.addedByName,
     this.addedByMe,
     this.state,
+    this.arrived,
     this.progress,
     this.etaSeconds,
     this.newEpisodeDownloading,
@@ -6537,6 +6548,8 @@ class AdditionDto {
     fromJson: additionStateNullableFromJson,
   )
   final enums.AdditionState? state;
+  @JsonKey(name: 'arrived', includeIfNull: false)
+  final bool? arrived;
   @JsonKey(name: 'progress', includeIfNull: false)
   final int? progress;
   @JsonKey(name: 'etaSeconds', includeIfNull: false)
@@ -6579,6 +6592,7 @@ class AdditionDto {
             (identical(other.addedByMe, addedByMe) ||
                 const DeepCollectionEquality().equals(other.addedByMe, addedByMe)) &&
             (identical(other.state, state) || const DeepCollectionEquality().equals(other.state, state)) &&
+            (identical(other.arrived, arrived) || const DeepCollectionEquality().equals(other.arrived, arrived)) &&
             (identical(other.progress, progress) || const DeepCollectionEquality().equals(other.progress, progress)) &&
             (identical(other.etaSeconds, etaSeconds) ||
                 const DeepCollectionEquality().equals(other.etaSeconds, etaSeconds)) &&
@@ -6614,6 +6628,7 @@ class AdditionDto {
       const DeepCollectionEquality().hash(addedByName) ^
       const DeepCollectionEquality().hash(addedByMe) ^
       const DeepCollectionEquality().hash(state) ^
+      const DeepCollectionEquality().hash(arrived) ^
       const DeepCollectionEquality().hash(progress) ^
       const DeepCollectionEquality().hash(etaSeconds) ^
       const DeepCollectionEquality().hash(newEpisodeDownloading) ^
@@ -6640,6 +6655,7 @@ extension $AdditionDtoExtension on AdditionDto {
     String? addedByName,
     bool? addedByMe,
     enums.AdditionState? state,
+    bool? arrived,
     int? progress,
     int? etaSeconds,
     bool? newEpisodeDownloading,
@@ -6663,6 +6679,7 @@ extension $AdditionDtoExtension on AdditionDto {
       addedByName: addedByName ?? this.addedByName,
       addedByMe: addedByMe ?? this.addedByMe,
       state: state ?? this.state,
+      arrived: arrived ?? this.arrived,
       progress: progress ?? this.progress,
       etaSeconds: etaSeconds ?? this.etaSeconds,
       newEpisodeDownloading: newEpisodeDownloading ?? this.newEpisodeDownloading,
@@ -6688,6 +6705,7 @@ extension $AdditionDtoExtension on AdditionDto {
     Wrapped<String?>? addedByName,
     Wrapped<bool?>? addedByMe,
     Wrapped<enums.AdditionState?>? state,
+    Wrapped<bool?>? arrived,
     Wrapped<int?>? progress,
     Wrapped<int?>? etaSeconds,
     Wrapped<bool?>? newEpisodeDownloading,
@@ -6711,6 +6729,7 @@ extension $AdditionDtoExtension on AdditionDto {
       addedByName: (addedByName != null ? addedByName.value : this.addedByName),
       addedByMe: (addedByMe != null ? addedByMe.value : this.addedByMe),
       state: (state != null ? state.value : this.state),
+      arrived: (arrived != null ? arrived.value : this.arrived),
       progress: (progress != null ? progress.value : this.progress),
       etaSeconds: (etaSeconds != null ? etaSeconds.value : this.etaSeconds),
       newEpisodeDownloading: (newEpisodeDownloading != null ? newEpisodeDownloading.value : this.newEpisodeDownloading),
@@ -7151,6 +7170,8 @@ class AddBookDto {
     this.chapters,
     this.firstChapter,
     this.lastChapter,
+    this.fromPacks,
+    this.unknownContent,
     this.atLeast,
     this.tomesOnServer,
     this.chaptersOnServer,
@@ -7177,6 +7198,10 @@ class AddBookDto {
   final double? firstChapter;
   @JsonKey(name: 'lastChapter', includeIfNull: false)
   final double? lastChapter;
+  @JsonKey(name: 'fromPacks', includeIfNull: false)
+  final bool? fromPacks;
+  @JsonKey(name: 'unknownContent', includeIfNull: false)
+  final bool? unknownContent;
   @JsonKey(name: 'atLeast', includeIfNull: false)
   final bool? atLeast;
   @JsonKey(name: 'tomesOnServer', includeIfNull: false)
@@ -7203,6 +7228,10 @@ class AddBookDto {
                 const DeepCollectionEquality().equals(other.firstChapter, firstChapter)) &&
             (identical(other.lastChapter, lastChapter) ||
                 const DeepCollectionEquality().equals(other.lastChapter, lastChapter)) &&
+            (identical(other.fromPacks, fromPacks) ||
+                const DeepCollectionEquality().equals(other.fromPacks, fromPacks)) &&
+            (identical(other.unknownContent, unknownContent) ||
+                const DeepCollectionEquality().equals(other.unknownContent, unknownContent)) &&
             (identical(other.atLeast, atLeast) || const DeepCollectionEquality().equals(other.atLeast, atLeast)) &&
             (identical(other.tomesOnServer, tomesOnServer) ||
                 const DeepCollectionEquality().equals(other.tomesOnServer, tomesOnServer)) &&
@@ -7225,6 +7254,8 @@ class AddBookDto {
       const DeepCollectionEquality().hash(chapters) ^
       const DeepCollectionEquality().hash(firstChapter) ^
       const DeepCollectionEquality().hash(lastChapter) ^
+      const DeepCollectionEquality().hash(fromPacks) ^
+      const DeepCollectionEquality().hash(unknownContent) ^
       const DeepCollectionEquality().hash(atLeast) ^
       const DeepCollectionEquality().hash(tomesOnServer) ^
       const DeepCollectionEquality().hash(chaptersOnServer) ^
@@ -7242,6 +7273,8 @@ extension $AddBookDtoExtension on AddBookDto {
     int? chapters,
     double? firstChapter,
     double? lastChapter,
+    bool? fromPacks,
+    bool? unknownContent,
     bool? atLeast,
     int? tomesOnServer,
     int? chaptersOnServer,
@@ -7256,6 +7289,8 @@ extension $AddBookDtoExtension on AddBookDto {
       chapters: chapters ?? this.chapters,
       firstChapter: firstChapter ?? this.firstChapter,
       lastChapter: lastChapter ?? this.lastChapter,
+      fromPacks: fromPacks ?? this.fromPacks,
+      unknownContent: unknownContent ?? this.unknownContent,
       atLeast: atLeast ?? this.atLeast,
       tomesOnServer: tomesOnServer ?? this.tomesOnServer,
       chaptersOnServer: chaptersOnServer ?? this.chaptersOnServer,
@@ -7272,6 +7307,8 @@ extension $AddBookDtoExtension on AddBookDto {
     Wrapped<int?>? chapters,
     Wrapped<double?>? firstChapter,
     Wrapped<double?>? lastChapter,
+    Wrapped<bool?>? fromPacks,
+    Wrapped<bool?>? unknownContent,
     Wrapped<bool?>? atLeast,
     Wrapped<int?>? tomesOnServer,
     Wrapped<int?>? chaptersOnServer,
@@ -7286,6 +7323,8 @@ extension $AddBookDtoExtension on AddBookDto {
       chapters: (chapters != null ? chapters.value : this.chapters),
       firstChapter: (firstChapter != null ? firstChapter.value : this.firstChapter),
       lastChapter: (lastChapter != null ? lastChapter.value : this.lastChapter),
+      fromPacks: (fromPacks != null ? fromPacks.value : this.fromPacks),
+      unknownContent: (unknownContent != null ? unknownContent.value : this.unknownContent),
       atLeast: (atLeast != null ? atLeast.value : this.atLeast),
       tomesOnServer: (tomesOnServer != null ? tomesOnServer.value : this.tomesOnServer),
       chaptersOnServer: (chaptersOnServer != null ? chaptersOnServer.value : this.chaptersOnServer),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
@@ -11,7 +13,9 @@ import 'package:fladder/models/books/epub/epub_progress.dart';
 import 'package:fladder/models/books/epub/epub_reader_settings.dart';
 import 'package:fladder/models/books/epub_position.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/arguments_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 
 part 'epub_reader_provider.g.dart';
@@ -97,7 +101,21 @@ class EpubReaderPreferences extends _$EpubReaderPreferences {
   static const _key = 'epubReaderSettings';
 
   @override
-  EpubReaderSettings build() => EpubReaderSettings.fromJson(ref.read(sharedPreferencesProvider).getString(_key));
+  EpubReaderSettings build() {
+    final stored = ref.read(sharedPreferencesProvider).getString(_key);
+    final isTv = ref.read(clientSettingsProvider).forceLeanBackMode || ref.read(argumentsStateProvider).leanBackMode;
+    if (stored == null && isTv) {
+      final view = PlatformDispatcher.instance.views.first;
+      return EpubReaderSettings(fontSize: tvFontSize(view.physicalSize.height / view.devicePixelRatio));
+    }
+    return EpubReaderSettings.fromJson(stored);
+  }
+
+  /// Read from a sofa. TVs count 540 to 1080 points for the same height, so the size follows it.
+  static int tvFontSize(double screenHeight) {
+    const step = EpubReaderSettings.fontSizeStep;
+    return math.max(const EpubReaderSettings().fontSize, (screenHeight * 0.028 / step).round() * step);
+  }
 
   void change(EpubReaderSettings settings) {
     state = settings;

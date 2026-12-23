@@ -59,15 +59,16 @@ String _eta(BuildContext context, int seconds) {
 String additionStatusText(BuildContext context, AdditionDto addition, {bool short = false}) {
   final l10n = context.localized;
   final percent = (addition.progress ?? 0).clamp(0, 100);
-  final eta = addition.etaSeconds;
+  final eta = plausibleEta(addition.etaSeconds);
   final book = isBookAddition(addition);
   return switch (additionStatusLabelOf(addition)) {
     AdditionStatusLabel.waiting => l10n.jellybotStatusWaiting,
     AdditionStatusLabel.retrying => l10n.jellybotStatusRetrying,
+    AdditionStatusLabel.arrived => l10n.jellybotStatusArrived,
     // A torrent still at the debrid has no progress yet.
     AdditionStatusLabel.downloading when book && addition.progress == null => l10n.bookStatusDownloading,
     AdditionStatusLabel.downloading =>
-      !short && eta != null && eta > 0
+      !short && eta != null
           ? l10n.jellybotStatusDownloadingEta(percent, _eta(context, eta))
           : l10n.jellybotStatusDownloading(percent),
     AdditionStatusLabel.ready => book ? l10n.bookStatusReady : l10n.jellybotStatusReady,
@@ -96,7 +97,7 @@ Color additionStatusColor(BuildContext context, AdditionDto addition, {bool onDa
   final theme = Theme.of(context);
   final scheme = theme.colorScheme;
   final dark = onDark || theme.brightness == Brightness.dark;
-  if (additionShowsProgress(addition)) {
+  if (additionShowsProgress(addition) || additionStatusLabelOf(addition) == AdditionStatusLabel.arrived) {
     return scheme.primary;
   }
   return switch (additionStatusOf(addition)) {

@@ -7,11 +7,13 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
 import 'package:fladder/models/items/audio_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/movie_model.dart';
 import 'package:fladder/models/items/photos_model.dart';
@@ -184,6 +186,8 @@ extension ItemBaseModelExtensions on ItemBaseModel {
         ref.read(userProvider.select((value) => value?.canDownload ?? false)) && syncAble && (canDownload ?? false);
     final downloadUrl = ref.read(userProvider.notifier).createDownloadUrl(this);
     final syncedItemFuture = ref.read(syncProvider.notifier).getSyncedItem(id);
+    // A series folder is known by its type, the only thing that tells it from any other folder.
+    final isBook = this is BookModel || this is FolderModel && BookType.fromTags(overview.tags) != null;
     final hasSeerrData = overview.seerrUrl?.isNotEmpty == true;
     // Synchronous menu: shows the bell once the (kept-alive) status has been fetched; this read starts the fetch.
     final jellybotSubscription = this is SeriesModel
@@ -298,7 +302,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           ),
       ],
       if (!exclude.contains(ItemActions.playFromStart))
-        if ((userData.progress) > 0)
+        if (userData.progress > 0 && (this is! BookModel || playAble))
           ItemActionButton(
             icon: const Icon(IconsaxPlusLinear.refresh),
             action: (this is BookModel)
@@ -351,12 +355,12 @@ extension ItemBaseModelExtensions on ItemBaseModel {
                 context.refreshData();
               }
             },
-            label: Text(context.localized.markAsWatched),
+            label: Text(isBook ? context.localized.bookMarkRead : context.localized.markAsWatched),
           ),
         if (!exclude.contains(ItemActions.markUnplayed))
           ItemActionButton(
             icon: const Icon(IconsaxPlusLinear.eye_slash),
-            label: Text(context.localized.markAsUnwatched),
+            label: Text(isBook ? context.localized.bookMarkUnread : context.localized.markAsUnwatched),
             action: () async {
               try {
                 final userData = await _trackPending(
@@ -533,7 +537,7 @@ extension ItemBaseModelExtensions on ItemBaseModel {
           action: () async {
             showInfoScreen(context, this);
           },
-          label: Text("${type.label(context.localized)} ${context.localized.info}"),
+          label: Text(isBook ? context.localized.info : "${type.label(context.localized)} ${context.localized.info}"),
         ),
     ];
   }

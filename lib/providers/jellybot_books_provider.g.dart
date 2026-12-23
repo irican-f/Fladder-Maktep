@@ -10,25 +10,26 @@ part of 'jellybot_books_provider.dart';
 // ignore_for_file: type=lint, type=warning
 /// Whether JellyBot can add books. It has no version to read, so this sends an add with no release: a JellyBot that
 /// knows books refuses it with 400 before doing anything, an older one has no such route (404 or 405). Any other
-/// answer counts as no. Asked again whenever the access check is.
+/// answer, or none, is an error that counts as no until [retryKnowsBooks]. Asked again whenever the access check is.
 
 @ProviderFor(jellybotKnowsBooks)
 final jellybotKnowsBooksProvider = JellybotKnowsBooksProvider._();
 
 /// Whether JellyBot can add books. It has no version to read, so this sends an add with no release: a JellyBot that
 /// knows books refuses it with 400 before doing anything, an older one has no such route (404 or 405). Any other
-/// answer counts as no. Asked again whenever the access check is.
+/// answer, or none, is an error that counts as no until [retryKnowsBooks]. Asked again whenever the access check is.
 
-final class JellybotKnowsBooksProvider extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
+final class JellybotKnowsBooksProvider
+    extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
     with $FutureModifier<bool>, $FutureProvider<bool> {
   /// Whether JellyBot can add books. It has no version to read, so this sends an add with no release: a JellyBot that
   /// knows books refuses it with 400 before doing anything, an older one has no such route (404 or 405). Any other
-  /// answer counts as no. Asked again whenever the access check is.
+  /// answer, or none, is an error that counts as no until [retryKnowsBooks]. Asked again whenever the access check is.
   JellybotKnowsBooksProvider._()
     : super(
         from: null,
         argument: null,
-        retry: null,
+        retry: _noRetry,
         name: r'jellybotKnowsBooksProvider',
         isAutoDispose: false,
         dependencies: null,
@@ -40,7 +41,8 @@ final class JellybotKnowsBooksProvider extends $FunctionalProvider<AsyncValue<bo
 
   @$internal
   @override
-  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
+  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
 
   @override
   FutureOr<bool> create(Ref ref) {
@@ -48,7 +50,8 @@ final class JellybotKnowsBooksProvider extends $FunctionalProvider<AsyncValue<bo
   }
 }
 
-String _$jellybotKnowsBooksHash() => r'b716ab21f9a81517682282d92f3601ce8d308c53';
+String _$jellybotKnowsBooksHash() =>
+    r'32aa278dc629a3d441ec70629de63a22a4902dbb';
 
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.
 
@@ -56,7 +59,8 @@ String _$jellybotKnowsBooksHash() => r'b716ab21f9a81517682282d92f3601ce8d308c53'
 final jellybotBookActionsProvider = JellybotBookActionsProvider._();
 
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.
-final class JellybotBookActionsProvider extends $NotifierProvider<JellybotBookActions, void> {
+final class JellybotBookActionsProvider
+    extends $NotifierProvider<JellybotBookActions, void> {
   /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.
   JellybotBookActionsProvider._()
     : super(
@@ -78,11 +82,15 @@ final class JellybotBookActionsProvider extends $NotifierProvider<JellybotBookAc
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(void value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<void>(value));
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<void>(value),
+    );
   }
 }
 
-String _$jellybotBookActionsHash() => r'392941d245146040c18ead7fe5716a36cfc1d1e0';
+String _$jellybotBookActionsHash() =>
+    r'392941d245146040c18ead7fe5716a36cfc1d1e0';
 
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.
 
@@ -92,7 +100,14 @@ abstract class _$JellybotBookActions extends $Notifier<void> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<void, void>;
-    final element = ref.element as $ClassProviderElement<AnyNotifier<void, void>, void, Object?, Object?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<void, void>,
+              void,
+              Object?,
+              Object?
+            >;
     return element.handleCreate(ref, build);
   }
 }

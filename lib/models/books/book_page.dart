@@ -78,8 +78,14 @@ class StripLayout {
   }
 }
 
-/// Webtoon guess for a series opened for the first time: most pages are more than twice as tall as wide.
-bool looksVertical(List<BookPage> pages) => pages.where((page) => page.aspect > 2).length * 2 > pages.length;
+/// Webtoon guess for a series without a type, the same as JellyBot's: strips more than 3 times as tall as wide hold most
+/// of the height, and there are at least 3 of them. Their number alone says little, since a webtoon also has covers,
+/// title cards and cut panels, and a manga can have a few fold-outs.
+bool looksVertical(List<BookPage> pages) {
+  final strips = pages.where((page) => page.aspect > 3);
+  double height(Iterable<BookPage> pages) => pages.fold(0, (sum, page) => sum + page.aspect);
+  return strips.length >= 3 && height(strips) * 2 > height(pages);
+}
 
 const _imageExtensions = {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp'};
 

@@ -144,4 +144,21 @@ void main() {
     expect(addedAgoOf(DateTime(2026, 12, 12, 23), now), isA<AddedYesterday>());
     expect((addedAgoOf(DateTime(2026, 12, 9, 12), now) as AddedDaysAgo).days, 4);
   });
+
+  test('no absurd time left', () {
+    expect(plausibleEta(300), 300);
+    expect(plausibleEta(const Duration(hours: 24).inSeconds), 86400);
+    for (final seconds in [null, 0, -5, 86401, 2147483647]) {
+      expect(plausibleEta(seconds), isNull, reason: '$seconds');
+    }
+  });
+
+  test('arrived: no bar, still counted as not ready', () {
+    const arrived = AdditionDto(type: AddTitleType.movie, state: AdditionState.downloading, arrived: true);
+    expect(additionStatusLabelOf(arrived), AdditionStatusLabel.arrived);
+    expect(additionShowsProgress(arrived), isFalse);
+    expect(countsInMyAddsBadge(arrived, DateTime(2026)), isTrue);
+    const ready = AdditionDto(type: AddTitleType.movie, state: AdditionState.ready, arrived: true);
+    expect(additionStatusLabelOf(ready), AdditionStatusLabel.ready);
+  });
 }

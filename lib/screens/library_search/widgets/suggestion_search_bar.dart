@@ -164,7 +164,13 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Flexible(child: Text(suggestion.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          Flexible(
+                            child: Text(
+                              suggestion.displayTitle(context.localized),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                           if (suggestion.overview.yearAired.toString().isNotEmpty)
                             Flexible(
                               child: Opacity(

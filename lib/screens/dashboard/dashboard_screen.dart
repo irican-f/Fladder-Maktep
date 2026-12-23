@@ -19,6 +19,7 @@ import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
+import 'package:fladder/providers/recent_books_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -137,6 +138,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final bannerType = ref.watch(homeSettingsProvider.select((value) => value.homeBanner));
     final dashboardData = ref.watch(dashboardProvider);
     final views = ref.watch(viewsProvider);
+    final newBooks = ref.watch(newBooksBySeriesProvider);
     final homeBanner = bannerType != HomeBanner.hide;
     final tvChannels = dashboardData.activePrograms;
 
@@ -216,27 +218,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 .where((view) => view.recentlyAdded.isNotEmpty && view.collectionType != CollectionType.livetv)
                 .map(
                   (view) => row(
-                    l10n.recentlyAddedIn(view.name),
+                    // On a phone the end of the title is cut: the library's name comes first.
+                    viewSize == ViewSize.phone ? l10n.recentlyAddedInShort(view.name) : l10n.recentlyAddedIn(view.name),
                     view.recentlyAdded,
                     aspectRatio: view.collectionType.aspectRatio,
                     inBooksLibrary: view.collectionType == CollectionType.books,
+                    posterSubtitle: view.collectionType == CollectionType.books
+                        ? (index) => newBooks[view.recentlyAdded[index].id]?.text(l10n)
+                        : null,
                     onLabelClick: () => context.router.push(
-                      LibrarySearchRoute(
-                        parentId: [view.id],
-                        types: switch (view.collectionType) {
-                          CollectionType.tvshows => {FladderItemType.episode: true},
-                          _ => {},
-                        },
-                        sortingOptions: switch (view.collectionType) {
-                          CollectionType.books ||
-                          CollectionType.boxsets ||
-                          CollectionType.folders ||
-                          CollectionType.music => SortingOptions.dateLastContentAdded,
-                          _ => SortingOptions.dateAdded,
-                        },
-                        sortOrder: SortingOrder.descending,
-                        recursive: true,
-                      ),
+                      view.collectionType == CollectionType.books
+                          // The library as it always opens: its series, not every file.
+                          ? LibrarySearchRoute(parentId: [view.id])
+                          : LibrarySearchRoute(
+                              parentId: [view.id],
+                              types: switch (view.collectionType) {
+                                CollectionType.tvshows => {FladderItemType.episode: true},
+                                _ => {},
+                              },
+                              sortingOptions: switch (view.collectionType) {
+                                CollectionType.boxsets ||
+                                CollectionType.folders ||
+                                CollectionType.music => SortingOptions.dateLastContentAdded,
+                                _ => SortingOptions.dateAdded,
+                              },
+                              sortOrder: SortingOrder.descending,
+                              recursive: true,
+                            ),
                     ),
                   ),
                 ),

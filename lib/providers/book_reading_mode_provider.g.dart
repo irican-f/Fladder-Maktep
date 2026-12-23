@@ -8,14 +8,17 @@ part of 'book_reading_mode_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
+/// follows its type, else the global direction.
 
 @ProviderFor(BookReadingModes)
 final bookReadingModesProvider = BookReadingModesProvider._();
 
-/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
+/// follows its type, else the global direction.
 final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes, Map<String, BookReadingMode>> {
-  /// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
+  /// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
+  /// follows its type, else the global direction.
   BookReadingModesProvider._()
     : super(
         from: null,
@@ -40,9 +43,10 @@ final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes,
   }
 }
 
-String _$bookReadingModesHash() => r'a9e94b175245304bb69d338ff60a9e5bfef0ce4e';
+String _$bookReadingModesHash() => r'94cc1e8861550c2ed2183f3f2db09955a1abbfb8';
 
-/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
+/// follows its type, else the global direction.
 
 abstract class _$BookReadingModes extends $Notifier<Map<String, BookReadingMode>> {
   Map<String, BookReadingMode> build();
@@ -102,4 +106,4 @@ final class CurrentBookReadingModeProvider
   }
 }
 
-String _$currentBookReadingModeHash() => r'7c5bff694ee65cb6c4d1c5e9320c1732b739d301';
+String _$currentBookReadingModeHash() => r'4da3409e48697ce9fb82fda4b9210f4b238604de';

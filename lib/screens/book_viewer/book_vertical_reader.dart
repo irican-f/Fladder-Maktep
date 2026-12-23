@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fladder/models/books/book_page.dart';
+import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 
@@ -21,7 +22,9 @@ class BookVerticalReader extends StatefulWidget {
     required this.onZoomChanged,
     required this.onEndVisible,
     required this.endPage,
+    this.initialFraction = 0,
     this.initialZoom = 1,
+    this.onScrolled,
     super.key,
   });
 
@@ -30,12 +33,18 @@ class BookVerticalReader extends StatefulWidget {
   /// Counted from 1; 0 is the start, `pages.length + 1` the end.
   final int initialPage;
 
-  /// Strip width as a share of the screen width: below 1 it is centred, above it moves sideways.
+  /// How far down [initialPage] to open.
+  final double initialFraction;
+
+  /// Strip width against [comfortableWidth]. A strip wider than the screen moves sideways.
   final double initialZoom;
   final BookViewController viewController;
 
   /// Called with the page at the top of the screen, or `pages.length + 1` once the last one was seen to its end.
   final ValueChanged<int> onPageChanged;
+
+  /// Called at every move with the place at the top of the screen; may come during a layout.
+  final ValueChanged<BookSpot>? onScrolled;
   final ValueChanged<double> onZoomChanged;
 
   /// Whether [endPage] fills most of the screen.
@@ -43,7 +52,12 @@ class BookVerticalReader extends StatefulWidget {
   final Widget endPage;
 
   static const minZoom = 0.3;
-  static const maxZoom = 5.0;
+
+  /// Against the screen width.
+  static const maxWidth = 5.0;
+
+  /// The whole width of a phone; on a wide screen, narrow enough for a panel to fit in the height.
+  static double comfortableWidth(Size view) => math.min(view.width, view.height * 0.72);
 
   @override
   State<BookVerticalReader> createState() => _BookVerticalReaderState();
@@ -55,7 +69,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   late int _page = widget.initialPage;
   bool _endVisible = false;
 
-  late double _zoom = widget.initialZoom.clamp(BookVerticalReader.minZoom, BookVerticalReader.maxZoom);
+  late double _zoom = math.max(widget.initialZoom, BookVerticalReader.minZoom);
 
   /// Zoom the PDF pages are drawn for: follows [_zoom] once the gesture ends.
   late double _sharpZoom = _zoom;
@@ -70,7 +84,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   /// Where an animated key scroll is going, so that holding the key adds up.
   double? _target;
 
-  double get _width => _view.width * _zoom;
+  double get _baseWidth => BookVerticalReader.comfortableWidth(_view);
+  double get _width => math.min(_baseWidth * _zoom, _view.width * BookVerticalReader.maxWidth);
   double get _maxOffset => math.max(0, _layout.height * _width);
 
   @override
@@ -119,8 +134,12 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   }
 
   void _setZoom(double value, Offset focus) {
-    final zoom = value.clamp(BookVerticalReader.minZoom, BookVerticalReader.maxZoom).toDouble();
     final scroll = _scroll;
+    if (_view.isEmpty) {
+      return;
+    }
+    final widest = _view.width * BookVerticalReader.maxWidth / _baseWidth;
+    final zoom = value.clamp(BookVerticalReader.minZoom, widest).toDouble();
     if (zoom == _zoom || scroll == null || !scroll.hasClients) {
       return;
     }
@@ -139,7 +158,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   void _settleZoom() {
     if (_sharpZoom != _zoom) {
       setState(() => _sharpZoom = _zoom);
-      widget.onZoomChanged(_zoom);
+      // Kept for the next books, but never wider than the screen.
+      widget.onZoomChanged(math.min(_zoom, _view.width / _baseWidth));
     }
   }
 
@@ -150,6 +170,11 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     }
     final offset = scroll.offset;
     var page = _layout.pageAt(offset, _width);
+    final pageHeight = widget.pages[page - 1].aspect * _width;
+    widget.onScrolled?.call((
+      page: page,
+      fraction: ((offset - _layout.offsetOf(page, _width)) / pageHeight).clamp(0.0, 1.0).toDouble(),
+    ));
     if (offset + _view.height >= _layout.height * _width && offset > 0) {
       page = widget.pages.length + 1;
     } else if (offset <= 0) {
@@ -192,7 +217,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     if (scroll == null) {
       final offset = widget.initialPage > widget.pages.length
           ? _maxOffset
-          : _layout.offsetOf(widget.initialPage, _width);
+          : _layout.offsetOf(widget.initialPage, _width) +
+                widget.initialFraction * widget.pages[math.max(0, widget.initialPage - 1)].aspect * _width;
       _scroll = ScrollController(initialScrollOffset: offset)..addListener(_track);
       _left = _clampLeft((view.width - _width) / 2);
       _prepareNext();
@@ -289,7 +315,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
                           image: widget.pages[tile.page].tileImage(
                             tile.tile,
                             viewWidth: _view.width * _pixelRatio,
-                            zoom: _sharpZoom,
+                            zoom: _sharpZoom * _baseWidth / _view.width,
                           ),
                           fit: BoxFit.fill,
                           gaplessPlayback: true,

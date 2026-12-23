@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_addition.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
@@ -84,10 +85,7 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
         title: Text(context.localized.jellybotCancelDownload),
         content: Text(context.localized.jellybotCancelDownloadConfirm(download.name ?? 'Unknown')),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(context.localized.cancel),
-          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(context.localized.cancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
             onPressed: () => Navigator.pop(context, true),
@@ -118,8 +116,9 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
 
     // Stats for filter badges
     final runningCount = _downloads.where((d) => d.isRunning == true).length;
-    final queuedCount =
-        _downloads.where((d) => d.isRunning != true && d.isCompleted != true && d.isCancelled != true).length;
+    final queuedCount = _downloads
+        .where((d) => d.isRunning != true && d.isCompleted != true && d.isCancelled != true)
+        .length;
 
     return NestedScaffold(
       body: Padding(
@@ -142,10 +141,7 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
                     collapsedHeight: 80,
                     automaticallyImplyLeading: false,
                     leading: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
-                        ? IconButton(
-                            icon: const Icon(Icons.arrow_back),
-                            onPressed: () => context.router.maybePop(),
-                          )
+                        ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.router.maybePop())
                         : null,
                     primary: true,
                     pinned: floatingAppBar,
@@ -179,10 +175,7 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
                           children: [
                             const Icon(IconsaxPlusLinear.arrow_down_2),
                             const SizedBox(width: 12),
-                            Text(
-                              context.localized.jellybotDownloads,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
+                            Text(context.localized.jellybotDownloads, style: Theme.of(context).textTheme.titleMedium),
                             const Spacer(),
                             if (runningCount > 0)
                               Container(
@@ -193,10 +186,7 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
                                 ),
                                 child: Text(
                                   '$runningCount ${context.localized.jellybotActive}',
-                                  style: TextStyle(
-                                    color: Theme.of(context).colorScheme.onPrimary,
-                                    fontSize: 12,
-                                  ),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.onPrimary, fontSize: 12),
                                 ),
                               ),
                           ],
@@ -223,23 +213,18 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
                   ),
                   // Loading indicator
                   if (_isLoading && _downloads.isEmpty)
-                    const SliverFillRemaining(
-                      child: Center(child: CircularProgressIndicator()),
-                    )
+                    const SliverFillRemaining(child: Center(child: CircularProgressIndicator()))
                   else if (filteredDownloads.isNotEmpty)
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                          (context, index) {
-                            final download = filteredDownloads[index];
-                            return _DownloadCard(
-                              download: download,
-                              onCancel: download.isCompleted != true ? () => _cancelDownload(download) : null,
-                            );
-                          },
-                          childCount: filteredDownloads.length,
-                        ),
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final download = filteredDownloads[index];
+                          return _DownloadCard(
+                            download: download,
+                            onCancel: download.isCompleted != true ? () => _cancelDownload(download) : null,
+                          );
+                        }, childCount: filteredDownloads.length),
                       ),
                     )
                   else
@@ -254,17 +239,12 @@ class _JellybotDownloadsPageState extends ConsumerState<JellybotDownloadsPage> {
                               color: Theme.of(context).colorScheme.outline,
                             ),
                             const SizedBox(height: 16),
-                            Text(
-                              context.localized.jellybotNoDownloads,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
+                            Text(context.localized.jellybotNoDownloads, style: Theme.of(context).textTheme.titleMedium),
                           ],
                         ),
                       ),
                     ),
-                  SliverPadding(
-                    padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 80),
-                  ),
+                  SliverPadding(padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 80)),
                 ],
               ),
             ),
@@ -407,16 +387,18 @@ class _DownloadCard extends StatelessWidget {
                     color: isRunning
                         ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                         : (isCompleted
-                            ? Colors.green.withValues(alpha: 0.1)
-                            : (isDeadLink ? Colors.red.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1))),
+                              ? Colors.green.withValues(alpha: 0.1)
+                              : (isDeadLink
+                                    ? Colors.red.withValues(alpha: 0.1)
+                                    : Colors.orange.withValues(alpha: 0.1))),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     isRunning
                         ? IconsaxPlusBold.arrow_down
                         : (isCompleted
-                            ? IconsaxPlusBold.tick_circle
-                            : (isDeadLink ? IconsaxPlusBold.link_21 : IconsaxPlusBold.timer_1)),
+                              ? IconsaxPlusBold.tick_circle
+                              : (isDeadLink ? IconsaxPlusBold.link_21 : IconsaxPlusBold.timer_1)),
                     color: isRunning
                         ? Theme.of(context).colorScheme.primary
                         : (isCompleted ? Colors.green : (isDeadLink ? Colors.red : Colors.orange)),
@@ -431,9 +413,7 @@ class _DownloadCard extends StatelessWidget {
                     children: [
                       Text(
                         download.name ?? 'Unknown',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -441,9 +421,9 @@ class _DownloadCard extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           download.fileName!,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -478,9 +458,9 @@ class _DownloadCard extends StatelessWidget {
                   Text(
                     '${progress.toStringAsFixed(1)}%',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                   Text(
                     '${download.speed?.toStringAsFixed(1) ?? 0} ${download.speedUnit ?? 'MB/s'}',
@@ -490,7 +470,11 @@ class _DownloadCard extends StatelessWidget {
                     '${download.sizeReceived?.toStringAsFixed(1) ?? 0} / ${download.totalSize?.toStringAsFixed(1) ?? 0} ${download.totalSizeUnit ?? 'MB'}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  if (download.estimatedTime != null)
+                  if ((download.speed ?? 0) > 0 &&
+                      plausibleEta(
+                            (download.estimatedTime ?? 0) * (download.estimatedTimeUnit == 'minutes' ? 60 : 1),
+                          ) !=
+                          null)
                     Text(
                       '~${download.estimatedTime} ${download.estimatedTimeUnit ?? 'min'}',
                       style: Theme.of(context).textTheme.bodySmall,

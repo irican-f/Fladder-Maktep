@@ -104,7 +104,7 @@ class PosterWidget extends ConsumerWidget {
                               _ => poster.parentBaseModel.navigateTo(context),
                             }
                           : null,
-                      text: poster.displayTitle(context.localized),
+                      text: poster.tileTitle(context.localized),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -120,12 +120,12 @@ class PosterWidget extends ConsumerWidget {
                       // Sorted by a rating with a main score: that line takes the year's place.
                       if (scoreLine)
                         const SizedBox.shrink()
-                      else if (poster.subText?.isNotEmpty ?? false)
+                      else if (poster.tileSubText(context.localized)?.isNotEmpty ?? false)
                         Flexible(
                           child: ClickableText(
                             onTap: subtitleClick,
                             opacity: opacity,
-                            text: poster.subText ?? "",
+                            text: poster.tileSubText(context.localized) ?? "",
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),

@@ -32,6 +32,9 @@ abstract class JellybotAddFlowState with _$JellybotAddFlowState {
     int? selectedSeason,
     CrawlLinkDto? previewLink,
     MediaSearchResultDto? existingMedia,
+
+    /// The followed book series this page belongs to, when the site files it under another title or section.
+    String? joinsSeries,
     String? mediaTitle,
     AddFlowFailure? failure,
     String? failureDetail,

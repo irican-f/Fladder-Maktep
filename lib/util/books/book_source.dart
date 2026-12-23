@@ -16,7 +16,7 @@ class BookSource {
   final Future<void> Function() dispose;
 }
 
-enum BookFailure { download, unsupported, unreadable, empty, tooLarge }
+enum BookFailure { download, forbidden, unsupported, unreadable, empty, tooLarge }
 
 class BookOpenException implements Exception {
   const BookOpenException(this.failure, [this.format]);

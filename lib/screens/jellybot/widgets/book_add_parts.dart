@@ -38,8 +38,10 @@ class BookConfirmBody extends StatelessWidget {
       spacing: 8,
       children: [
         if (onServer != null) Text(onServer, style: style),
+        if (book.unknownContent == true) Text(l10n.bookUnknownContent, style: style),
+        if (book.fromPacks == true) Text(l10n.bookFromPacks, style: style),
         // Without a number there may be no next one.
-        if (bookListedText(l10n, book) != null) Text(l10n.bookAddNextOnes, style: style),
+        if ((book.tomes ?? 0) + (book.chapters ?? 0) > 0) Text(l10n.bookAddNextOnes, style: style),
         Text(l10n.bookAddConfirmBody, style: style),
       ],
     );

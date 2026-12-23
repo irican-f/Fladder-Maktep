@@ -9,7 +9,9 @@ import 'package:http/http.dart' as http;
 
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_page.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
@@ -19,6 +21,9 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/books/book_file_io.dart'
     if (dart.library.js_interop) 'package:fladder/util/books/book_file_web.dart';
 import 'package:fladder/util/books/book_source.dart';
+
+/// A place in a book: the page, from 1, and how far down it, from 0 to 1.
+typedef BookSpot = ({int page, double fraction});
 
 class BookViewerModel {
   final BookModel? book;
@@ -31,6 +36,9 @@ class BookViewerModel {
   /// Key of the reading mode: the series folder, or the book when it is alone.
   final String? series;
 
+  /// Reading mode of the type of the series, for a series whose mode was never chosen.
+  final BookReadingMode? typeMode;
+
   /// Why [book] can't be shown.
   final BookOpenException? error;
   BookViewerModel({
@@ -40,6 +48,7 @@ class BookViewerModel {
     this.currentPage = 0,
     this.error,
     this.series,
+    this.typeMode,
   });
 
   /// What Jellyfin stores.
@@ -56,6 +65,7 @@ class BookViewerModel {
     int? currentPage,
     ValueGetter<BookOpenException?>? error,
     String? series,
+    BookReadingMode? typeMode,
   }) {
     return BookViewerModel(
       book: book != null ? book.call() : this.book,
@@ -64,6 +74,7 @@ class BookViewerModel {
       currentPage: currentPage ?? this.currentPage,
       error: error != null ? error.call() : this.error,
       series: series ?? this.series,
+      typeMode: typeMode ?? this.typeMode,
     );
   }
 }
@@ -96,12 +107,21 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   /// The book whose position is reported; null when nothing must be sent (reading a finished book again).
   BookModel? _reported;
-  int _reportedPage = 0;
+  int _reportedTicks = 0;
   Timer? _reportTimer;
 
-  /// Page the book was opened at. Nothing is sent before the user leaves it.
-  int _startPage = 0;
+  /// Place the book was opened at. Nothing is sent before the user leaves it.
+  BookSpot _start = (page: 0, fraction: 0);
   bool _moved = false;
+
+  /// Place on screen, inside the page as well in vertical mode.
+  BookSpot _spot = (page: 0, fraction: 0);
+
+  /// The part of the ticks below a page holds the place inside it: `currentPage` and older versions still read the page.
+  int get _ticks => _spot.page * 10000 + (_spot.fraction * 9999).round();
+
+  /// Set while the file is not entirely there: whatever fails then is the download, not the file.
+  BookFailure? _downloadFailure;
 
   int _nextOpening() {
     _abortDownload?.complete();
@@ -117,6 +137,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     _source = null;
     state = BookViewerModel(book: book, loading: book != null);
     final abort = _abortDownload = Completer<void>();
+    _downloadFailure = null;
 
     await saving.timeout(_saveWait, onTimeout: () {});
     await oldSource?.dispose();
@@ -124,13 +145,16 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       return;
     }
 
+    var mayDownload = true;
     try {
       final (current, folder) = await (ref.read(currentBookProvider)(book), _seriesFolder(book)).wait;
       if (opening != _opening) {
         return;
       }
-      final modeKey = folder ?? book.id;
-      state = state.copyWith(book: () => current, series: modeKey);
+      mayDownload = current.canDownload != false;
+      final modeKey = folder?.id ?? book.id;
+      final type = BookType.fromTags(current.overview.tags) ?? BookType.fromTags(folder?.overview.tags ?? const []);
+      state = state.copyWith(book: () => current, series: modeKey, typeMode: BookReadingMode.ofType(type));
       if (current.format case BookFormat.unsupported || BookFormat.epub) {
         throw const BookOpenException(BookFailure.unsupported);
       }
@@ -142,13 +166,16 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       _source = source;
       _reported = current.isReread ? null : current;
       // A shorter file can have replaced the one the position was saved in.
-      _startPage = (startPage ?? current.currentPage).clamp(0, source.pages.length);
-      _reportedPage = _startPage;
+      final page = (startPage ?? current.currentPage).clamp(1, source.pages.length).toInt();
+      final isSaved = startPage == null && page == current.currentPage;
+      _spot = _start = (page: page, fraction: isSaved ? current.userData.playbackPositionTicks % 10000 / 9999 : 0);
+      _reportedTicks = _ticks;
       _moved = false;
-      ref.read(bookReadingModesProvider.notifier)
-        ..adopt(modeKey, [book.id, ...series.map((e) => e.id)])
-        ..guess(modeKey, source.pages);
-      state = state.copyWith(pages: source.pages, currentPage: _startPage, loading: false);
+      final modes = ref.read(bookReadingModesProvider.notifier)..adopt(modeKey, [book.id, ...series.map((e) => e.id)]);
+      if (type == null) {
+        modes.guess(modeKey, source.pages);
+      }
+      state = state.copyWith(pages: source.pages, currentPage: page, loading: false);
     } catch (e) {
       if (opening != _opening) {
         return;
@@ -156,14 +183,20 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       log('Unable to open book: $e');
       state = state.copyWith(
         loading: false,
-        error: () => e is BookOpenException ? e : const BookOpenException(BookFailure.unreadable),
+        error: () => switch ((_downloadFailure, e)) {
+          // A browser hides the status of a refusal: the server also says it on the book.
+          (_?, _) when !mayDownload => const BookOpenException(BookFailure.forbidden),
+          (final failure?, _) => BookOpenException(failure),
+          (_, final BookOpenException e) => e,
+          _ => const BookOpenException(BookFailure.unreadable),
+        },
       );
     }
   }
 
-  Future<String?> _seriesFolder(BookModel book) async {
+  Future<ItemBaseModel?> _seriesFolder(BookModel book) async {
     try {
-      return (await bookFolder(api, book.id, null).timeout(_saveWait))?.id;
+      return await bookFolder(api, book.id, null).timeout(_saveWait);
     } catch (e) {
       log('Unable to find the series folder: $e');
       return null;
@@ -172,6 +205,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   Stream<List<int>> _download(BookModel book, Future<void> abort) async* {
     final client = http.Client();
+    _downloadFailure = BookFailure.download;
     try {
       final request = http.AbortableRequest(
         'GET',
@@ -180,40 +214,62 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       )..headers.addAll(ref.read(userProvider)?.credentials.header(ref) ?? const {});
       final response = await client.send(request).timeout(_downloadStall);
       if (response.statusCode != 200) {
+        if (response.statusCode == 403) {
+          _downloadFailure = BookFailure.forbidden;
+        }
         throw http.ClientException('HTTP ${response.statusCode}');
       }
       yield* response.stream.timeout(_downloadStall);
+      _downloadFailure = null;
     } finally {
       client.close();
     }
   }
 
-  /// The page on screen. [scrolling] sends it at most once per interval: a strip goes through pages quickly.
+  /// The page on screen: 0 is the start page, one more than the last page the end. In vertical mode the place itself
+  /// comes from [scrolledTo].
   void updatePlayback(int page, {bool scrolling = false}) {
     if (state.pages.isEmpty) {
       return;
     }
-    _moved = _moved || page != _startPage;
+    _moved = _moved || page != _start.page;
     if (page != state.currentPage) {
       state = state.copyWith(currentPage: page);
     }
-    if (_reported == null || state.clampedCurrentPage == _reportedPage) {
+    if (scrolling) {
       return;
     }
-    if (scrolling) {
-      _reportTimer ??= Timer(_scrollReportInterval, _report);
-    } else {
+    if (_spot.page != state.clampedCurrentPage) {
+      _spot = (page: state.clampedCurrentPage, fraction: 0);
+    }
+    if (_reported != null && _moved && _ticks != _reportedTicks) {
       _report();
     }
   }
+
+  /// Vertical mode: the top of the screen. Sent at most once per interval, since a strip goes through pages quickly.
+  /// Can be called during a layout, so the state is left alone.
+  void scrolledTo(BookSpot spot) {
+    if (state.pages.isEmpty) {
+      return;
+    }
+    _spot = spot;
+    _moved = _moved || spot.page != _start.page || (spot.fraction - _start.fraction).abs() > 0.0005;
+    if (_reported != null && _moved && _ticks != _reportedTicks) {
+      _reportTimer ??= Timer(_scrollReportInterval, _report);
+    }
+  }
+
+  /// How far down [page] the user is, when a vertical strip opens on it.
+  double fractionAt(int page) => _spot.page == page ? _spot.fraction : 0;
 
   void _report() {
     _reportTimer?.cancel();
     _reportTimer = null;
     final book = _reported;
     if (book != null) {
-      _reportedPage = state.clampedCurrentPage;
-      unawaited(_positions.save(book.id, _reportedPage * 10000));
+      _reportedTicks = _ticks;
+      unawaited(_positions.save(book.id, _reportedTicks));
     }
   }
 
@@ -224,16 +280,15 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     if (book == null || state.pages.isEmpty) {
       return;
     }
-    final page = state.clampedCurrentPage;
-    // Not currentBookReadingModeProvider, which depends on this one. Vertical is always a stored choice.
-    final vertical = ref.read(bookReadingModesProvider)[state.series] == BookReadingMode.vertical;
-    final finished = _moved && state.isFinished(vertical: vertical);
+    // Not currentBookReadingModeProvider, which depends on this one. Vertical never comes from the global direction.
+    final mode = ref.read(bookReadingModesProvider)[state.series] ?? state.typeMode;
+    final finished = _moved && state.isFinished(vertical: mode == BookReadingMode.vertical);
     if (leaving || finished) {
       _reported = null;
     }
-    if (finished || page != _reportedPage) {
-      _reportedPage = page;
-      await _positions.save(book.id, page * 10000, finished: finished);
+    if (finished || (_moved && _ticks != _reportedTicks)) {
+      _reportedTicks = _ticks;
+      await _positions.save(book.id, _reportedTicks, finished: finished);
     } else {
       // Waits for the positions already on their way.
       await _positions.flush();

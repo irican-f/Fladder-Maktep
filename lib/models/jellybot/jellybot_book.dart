@@ -16,6 +16,7 @@ AddBookDto? bookOf(AddTitleDto title) => switch (title.book) {
 bool bookIsComplete(AddBookDto? book) =>
     book == null ||
     book.atLeast != true &&
+        book.unknownContent != true &&
         (book.tomesOnServer ?? 0) >= (book.tomes ?? 0) &&
         (book.chaptersOnServer ?? 0) >= (book.chapters ?? 0);
 

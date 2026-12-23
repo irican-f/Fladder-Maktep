@@ -148,6 +148,10 @@ class ItemBaseModel with ItemBaseModelMappable {
   /// [title] for posters and lists, with what needs translating.
   String displayTitle(AppLocalizations l10n) => title;
 
+  /// The two lines under a poster: narrow, so what tells two items apart must not be at the end of the first one.
+  String tileTitle(AppLocalizations l10n) => displayTitle(l10n);
+  String? tileSubText(AppLocalizations l10n) => subText;
+
   String windowTitle(AppLocalizations l10n) => name;
 
   ///Used for retrieving the correct id when fetching queue

@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/books/epub/epub_book.dart';
 import 'package:fladder/models/books/epub/epub_reader_settings.dart';
 import 'package:fladder/providers/epub_reader_provider.dart';
+import 'package:fladder/screens/book_viewer/reader_choice.dart';
 import 'package:fladder/screens/shared/default_title_bar.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -294,7 +295,8 @@ class _DisplaySettings extends ConsumerWidget {
               ),
             ],
           ),
-          _Choice(
+          const SizedBox(height: 20),
+          ReaderChoice(
             label: l10n.bookEpubColors,
             values: {
               EpubColors.light: l10n.bookEpubLight,
@@ -304,7 +306,8 @@ class _DisplaySettings extends ConsumerWidget {
             selected: settings.colors,
             onSelected: (value) => change(settings.copyWith(colors: value)),
           ),
-          _Choice(
+          const SizedBox(height: 20),
+          ReaderChoice(
             label: l10n.bookEpubMargins,
             values: {
               EpubMargins.small: l10n.bookEpubMarginSmall,
@@ -316,47 +319,6 @@ class _DisplaySettings extends ConsumerWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Choice<T> extends StatelessWidget {
-  final String label;
-  final Map<T, String> values;
-  final T selected;
-  final ValueChanged<T> onSelected;
-  const _Choice({required this.label, required this.values, required this.selected, required this.onSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 20),
-        Text(label, style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final MapEntry(key: value, value: name) in values.entries)
-              Semantics(
-                selected: value == selected,
-                child: TvFocusCard(
-                  margin: EdgeInsets.zero,
-                  color: value == selected ? colors.primary : colors.surfaceContainerHighest,
-                  onTap: () => onSelected(value),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: Text(name, style: TextStyle(color: value == selected ? colors.onPrimary : colors.onSurface)),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
     );
   }
 }

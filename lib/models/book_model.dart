@@ -48,11 +48,21 @@ class BookModel extends ItemBaseModel {
   @override
   String displayTitle(AppLocalizations l10n) => seriesUnitTitle(l10n);
 
+  bool get _hasSeriesAndUnit => seriesName != null && unit.kind != BookUnitKind.unnumbered;
+
+  @override
+  String tileTitle(AppLocalizations l10n) => _hasSeriesAndUnit ? seriesName! : displayTitle(l10n);
+
+  /// The number on its own line: "One Piece · Chapitre 1096" loses it on a tile.
+  @override
+  String? tileSubText(AppLocalizations l10n) => _hasSeriesAndUnit ? unitTitle(l10n) : subText;
+
   @override
   String windowTitle(AppLocalizations l10n) => displayTitle(l10n);
 
   @override
-  bool get playAble => true;
+  /// The readers download the file: the server says whether this account may.
+  bool get playAble => canDownload != false;
 
   BookFormat? get format => BookFormat.fromPath(path);
 
@@ -87,7 +97,7 @@ class BookModel extends ItemBaseModel {
   String playButtonLabel(AppLocalizations l10n) => progress != 0
       ? (format == BookFormat.epub ? l10n.bookContinueAt(positionLabel(l10n)) : l10n.continuePage(currentPage))
       : userData.played == true
-      ? "${l10n.restart} ${displayTitle(l10n)}"
+      ? l10n.bookRestart
       : l10n.read(displayTitle(l10n));
 
   factory BookModel.fromBaseDto(BaseItemDto item, Ref? ref) {

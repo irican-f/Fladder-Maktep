@@ -7,7 +7,7 @@ const additionFreshWindow = Duration(days: 2);
 enum AdditionStatus { waiting, downloading, ready, problem }
 
 /// What the status line of a Mes ajouts row says (spec §6). The screen turns it into copy.
-enum AdditionStatusLabel { waiting, retrying, downloading, ready, readyEpisodes, newEpisode, problem }
+enum AdditionStatusLabel { waiting, retrying, downloading, arrived, ready, readyEpisodes, newEpisode, problem }
 
 /// Plain reason of a problem (spec §6, from `CrawlErrorReason`).
 enum AdditionProblemReason { noVersion, repeatedFailures, unknown }
@@ -24,7 +24,7 @@ bool isSeriesAddition(AdditionDto addition) =>
 
 AdditionStatusLabel additionStatusLabelOf(AdditionDto addition) => switch (additionStatusOf(addition)) {
   AdditionStatus.waiting => addition.retrying == true ? AdditionStatusLabel.retrying : AdditionStatusLabel.waiting,
-  AdditionStatus.downloading => AdditionStatusLabel.downloading,
+  AdditionStatus.downloading => _arrived(addition) ? AdditionStatusLabel.arrived : AdditionStatusLabel.downloading,
   AdditionStatus.problem => AdditionStatusLabel.problem,
   AdditionStatus.ready =>
     addition.newEpisodeDownloading == true
@@ -33,6 +33,9 @@ AdditionStatusLabel additionStatusLabelOf(AdditionDto addition) => switch (addit
         ? AdditionStatusLabel.readyEpisodes
         : AdditionStatusLabel.ready,
 };
+
+/// The files are stored and Jellyfin is scanning them: nothing downloads any more.
+bool _arrived(AdditionDto addition) => addition.arrived == true && addition.state == AdditionState.downloading;
 
 /// `problem` is a `CrawlErrorReason2` name; the generated model keeps it untyped.
 AdditionProblemReason additionProblemReasonOf(AdditionDto addition) => switch ('${addition.problem ?? ''}') {
@@ -43,7 +46,8 @@ AdditionProblemReason additionProblemReasonOf(AdditionDto addition) => switch ('
 
 /// A bar shows while something downloads: the addition itself, or a new episode of a ready series.
 bool additionShowsProgress(AdditionDto addition) =>
-    additionStatusOf(addition) == AdditionStatus.downloading || addition.newEpisodeDownloading == true;
+    additionStatusOf(addition) == AdditionStatus.downloading && !_arrived(addition) ||
+    addition.newEpisodeDownloading == true;
 
 bool _readyRecently(AdditionDto addition, DateTime now) {
   final readyAt = addition.readyAt;
@@ -124,3 +128,7 @@ AddedAgo addedAgoOf(DateTime createdAt, DateTime now) {
   }
   return AddedDaysAgo(days);
 }
+
+/// The time left to show, or null when it makes no sense: nothing yet, or so long that the speed was just zero.
+int? plausibleEta(int? seconds) =>
+    seconds != null && seconds > 0 && seconds <= const Duration(hours: 24).inSeconds ? seconds : null;

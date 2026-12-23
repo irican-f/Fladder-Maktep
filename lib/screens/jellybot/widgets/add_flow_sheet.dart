@@ -47,16 +47,21 @@ Future<AddFlowExit?> showAddFlowSheet(
   return _present(context, addFlow, width: 480);
 }
 
-/// Opens the summary confirm for a title of the Ajouter grid.
-Future<AddFlowExit?> showAddTitleFlow(BuildContext context, WidgetRef ref, AddTitleDto group) {
+/// Opens the summary confirm for a title of the Ajouter grid. [onAdded] is called when the sheet closes on a success.
+Future<AddFlowExit?> showAddTitleFlow(BuildContext context, WidgetRef ref, AddTitleDto group, {VoidCallback? onAdded}) {
   final addFlow = ref.read(jellybotAddFlowProvider.notifier);
   addFlow.startGroup(group);
-  return _present(context, addFlow, width: 680);
+  return _present(context, addFlow, width: 680, onAdded: onAdded);
 }
 
 // Capture the notifier up front: the page's ref may be disposed by the time the sheet closes (auth redirect, deep
 // navigation), but the keepAlive notifier itself stays valid.
-Future<AddFlowExit?> _present(BuildContext context, JellybotAddFlow addFlow, {required double width}) async {
+Future<AddFlowExit?> _present(
+  BuildContext context,
+  JellybotAddFlow addFlow, {
+  required double width,
+  VoidCallback? onAdded,
+}) async {
   final AddFlowExit? exit;
   if (AdaptiveLayout.layoutModeOf(context) == LayoutMode.single) {
     exit = await showModalBottomSheet<AddFlowExit>(
@@ -75,6 +80,9 @@ Future<AddFlowExit?> _present(BuildContext context, JellybotAddFlow addFlow, {re
         child: SizedBox(width: width, child: const AddFlowSheet()),
       ),
     );
+  }
+  if (addFlow.succeeded) {
+    onAdded?.call();
   }
   addFlow.cancel();
   return exit;
@@ -511,6 +519,17 @@ class _ConfirmStepState extends ConsumerState<_ConfirmStep> {
             child: Text(
               '$aired / $total ${context.localized.jellybotEpisodes(total)}',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
+        if ((widget.state.joinsSeries ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              spacing: 8,
+              children: [
+                Icon(IconsaxPlusLinear.info_circle, size: 18, color: theme.colorScheme.tertiary),
+                Expanded(child: Text(context.localized.bookJoinsSeries(widget.state.joinsSeries!))),
+              ],
             ),
           ),
         const SizedBox(height: 12),

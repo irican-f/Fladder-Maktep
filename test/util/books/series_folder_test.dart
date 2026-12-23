@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/util/books/series_folder.dart';
@@ -56,6 +57,48 @@ void main() {
     expect(series('Rayon', ['Rayon/Alpha T01.cbz', 'Rayon/Beta T01.cbz']), isNull);
     expect(series('Rayon', ['Rayon/Alpha T01.cbz', 'Rayon/Loose.cbz']), isNull);
     expect(series('Herbert', ['Herbert/Dune/Dune 1.epub', 'Herbert/Dune/Dune 2.epub']), isNull);
+  });
+
+  test('a search keeps the series rather than its files', () {
+    FolderModel folder(String id) => FolderModel(
+      items: const [],
+      overview: const OverviewModel(),
+      parentId: 'library',
+      playlistId: null,
+      images: null,
+      childCount: null,
+      primaryRatio: null,
+      userData: const UserData(),
+      name: id,
+      id: id,
+    );
+    BookModel file(String path, String parent) {
+      final it = book(path);
+      return BookModel(
+        name: it.name,
+        id: it.id,
+        path: it.path,
+        parentName: null,
+        overview: it.overview,
+        parentId: parent,
+        playlistId: null,
+        images: null,
+        childCount: null,
+        primaryRatio: null,
+        userData: it.userData,
+        canDownload: false,
+        canDelete: false,
+      );
+    }
+
+    final found = seriesRatherThanFiles([
+      folder('one'),
+      file('One Piece/One Piece T01.cbz', 'one'),
+      file('One Piece/One Piece Ch 0100.cbz', 'one'),
+      file('One Punch.cbz', 'library'),
+      file('Autre/Autre T01.cbz', 'other'),
+    ]);
+    expect(found.map((e) => e.id), ['one', 'One Punch.cbz', 'Autre/Autre T01.cbz']);
   });
 
   test('from a shelf, a book keeps the company of its own series only', () {
