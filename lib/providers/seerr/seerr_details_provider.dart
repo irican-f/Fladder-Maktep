@@ -41,75 +41,125 @@ class SeerrDetails extends _$SeerrDetails {
     final currentMediaType = state.mediaType;
     if (currentTmdbId == null || currentMediaType == null) return;
 
-    SeerrDashboardPosterModel? poster = state.poster;
-
-    final refreshedPoster = await api.fetchDashboardPosterFromIds(
-      tmdbId: currentTmdbId,
-      mediaType: currentMediaType,
-    );
-    if (!ref.mounted) return;
-
-    poster = refreshedPoster ?? poster;
-    if (poster == null) return;
-
-    state = state.copyWith(poster: poster);
-
-    final currentUserBody = await ref.read(seerrUserProvider.notifier).refreshUser();
-    if (!ref.mounted) return;
     final isTv = currentMediaType == SeerrMediaType.tvshow;
+    final existingUser = ref.read(seerrUserProvider);
+
+    // Fetch details (once — eliminating the duplicate tvDetails/movieDetails call!),
+    // user, ratings, recommended, and similar all concurrently (6 RTTs -> 1 RTT).
     if (isTv) {
-      final tvDetailsResponse = await api.tvDetails(tvId: poster.tmdbId);
+      final (tvDetailsResponse, currentUserBody, ratings, recommended, related) = await (
+        api.tvDetails(tvId: currentTmdbId),
+        existingUser != null
+            ? Future<SeerrUserModel?>.value(existingUser)
+            : ref.read(seerrUserProvider.notifier).refreshUser(),
+        api.tvRatings(currentTmdbId),
+        api.discoverRecommendedSeries(tmdbId: currentTmdbId),
+        api.discoverRelatedSeries(tmdbId: currentTmdbId),
+      ).wait;
+
       if (!ref.mounted) return;
-      if (tvDetailsResponse.isSuccessful && tvDetailsResponse.body != null) {
-        final details = tvDetailsResponse.body!;
 
+      final details = tvDetailsResponse.isSuccessful ? tvDetailsResponse.body : null;
+      SeerrDashboardPosterModel? poster = state.poster;
+      if (details != null) {
         final seasonStatusMap = SeerrHelpers.buildSeasonStatusMap(details);
-
+        final firstAirDate = details.firstAirDate;
+        final releaseYear =
+            (firstAirDate != null && firstAirDate.isNotEmpty) ? firstAirDate.split('-').first : poster?.releaseYear;
+        final derivedPoster = (poster ??
+                SeerrDashboardPosterModel(
+                  id: (details.id ?? currentTmdbId).toString(),
+                  tmdbId: details.id?.toInt() ?? currentTmdbId,
+                  jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
+                  type: SeerrMediaType.tvshow,
+                  title: details.name ?? '',
+                  overview: details.overview ?? '',
+                  images: ImagesData(
+                    primary: details.posterUrl != null
+                        ? ImageData(path: details.posterUrl!, key: 'seerr_tv_poster_$currentTmdbId')
+                        : null,
+                    backDrop: details.backdropUrl != null
+                        ? [ImageData(path: details.backdropUrl!, key: 'seerr_tv_backdrop_$currentTmdbId')]
+                        : null,
+                  ),
+                  mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
+                  releaseYear: releaseYear,
+                ))
+            .copyWith(
+          seasons: details.seasons,
+          seasonStatuses: seasonStatusMap.isEmpty ? poster?.seasonStatuses : seasonStatusMap,
+          mediaInfo: details.mediaInfo,
+        );
         final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
         final contentRating = SeerrHelpers.extractContentRating(details.contentRatings, userRegion);
 
-        final ratings = await api.tvRatings(poster.tmdbId);
-        if (!ref.mounted) return;
-
-        final updatedPoster = poster.copyWith(
-          seasons: details.seasons,
-          seasonStatuses: seasonStatusMap.isEmpty ? poster.seasonStatuses : seasonStatusMap,
-          mediaInfo: details.mediaInfo,
-        );
-
         state = state.copyWith(
-          poster: updatedPoster,
-          genres: details.genres ?? [],
+          poster: derivedPoster,
+          genres: details.genres ?? const [],
           relatedVideos: details.relatedVideos ?? const [],
           voteAverage: details.voteAverage,
           contentRating: contentRating,
           releaseDate: details.firstAirDate,
           people: _mapCredits(details.credits),
-          seasonStatuses: updatedPoster.seasonStatuses ?? const {},
+          seasonStatuses: derivedPoster.seasonStatuses ?? const {},
           externalIds: details.externalIds ?? state.externalIds,
-          ratings: SeerrRatingsResponse(
-            rt: ratings,
-          ),
+          ratings: SeerrRatingsResponse(rt: ratings),
+          recommended: recommended,
+          similar: related,
+          currentUser: currentUserBody,
+        );
+      } else if (poster != null) {
+        state = state.copyWith(
+          recommended: recommended,
+          similar: related,
+          currentUser: currentUserBody,
         );
       }
     } else {
-      final movieDetailsResponse = await api.movieDetails(tmdbId: poster.tmdbId);
+      final (movieDetailsResponse, currentUserBody, ratings, recommended, related) = await (
+        api.movieDetails(tmdbId: currentTmdbId),
+        existingUser != null
+            ? Future<SeerrUserModel?>.value(existingUser)
+            : ref.read(seerrUserProvider.notifier).refreshUser(),
+        api.movieRatings(currentTmdbId),
+        api.discoverRecommendedMovies(tmdbId: currentTmdbId),
+        api.discoverRelatedMovies(tmdbId: currentTmdbId),
+      ).wait;
+
       if (!ref.mounted) return;
-      if (movieDetailsResponse.isSuccessful && movieDetailsResponse.body != null) {
-        final details = movieDetailsResponse.body!;
+
+      final details = movieDetailsResponse.isSuccessful ? movieDetailsResponse.body : null;
+      SeerrDashboardPosterModel? poster = state.poster;
+      if (details != null) {
+        final releaseDate = details.releaseDate;
+        final releaseYear =
+            (releaseDate != null && releaseDate.isNotEmpty) ? releaseDate.split('-').first : poster?.releaseYear;
+        final derivedPoster = (poster ??
+                SeerrDashboardPosterModel(
+                  id: (details.id ?? currentTmdbId).toString(),
+                  tmdbId: details.id?.toInt() ?? currentTmdbId,
+                  jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
+                  type: SeerrMediaType.movie,
+                  title: details.title ?? '',
+                  overview: details.overview ?? '',
+                  images: ImagesData(
+                    primary: details.posterUrl != null
+                        ? ImageData(path: details.posterUrl!, key: 'seerr_movie_poster_$currentTmdbId')
+                        : null,
+                    backDrop: details.backdropUrl != null
+                        ? [ImageData(path: details.backdropUrl!, key: 'seerr_movie_backdrop_$currentTmdbId')]
+                        : null,
+                  ),
+                  mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
+                  releaseYear: releaseYear,
+                ))
+            .copyWith(mediaInfo: details.mediaInfo);
         final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
         final contentRating = SeerrHelpers.extractContentRating(details.contentRatings, userRegion);
 
-        final updatedPoster = poster.copyWith(
-          mediaInfo: details.mediaInfo,
-        );
-
-        final ratings = await api.movieRatings(poster.tmdbId);
-        if (!ref.mounted) return;
-
         state = state.copyWith(
-          poster: updatedPoster,
-          genres: details.genres ?? [],
+          poster: derivedPoster,
+          genres: details.genres ?? const [],
           relatedVideos: details.relatedVideos ?? const [],
           voteAverage: details.voteAverage,
           contentRating: contentRating,
@@ -117,28 +167,18 @@ class SeerrDetails extends _$SeerrDetails {
           people: _mapCredits(details.credits),
           externalIds: details.externalIds ?? state.externalIds,
           ratings: ratings,
+          recommended: recommended,
+          similar: related,
+          currentUser: currentUserBody,
+        );
+      } else if (poster != null) {
+        state = state.copyWith(
+          recommended: recommended,
+          similar: related,
+          currentUser: currentUserBody,
         );
       }
     }
-
-    if (currentMediaType == SeerrMediaType.movie) {
-      final recommended = await api.discoverRecommendedMovies(tmdbId: poster.tmdbId);
-      final related = await api.discoverRelatedMovies(tmdbId: poster.tmdbId);
-      if (!ref.mounted) return;
-      state = state.copyWith(recommended: recommended, similar: related);
-    } else {
-      final recommended = await api.discoverRecommendedSeries(tmdbId: poster.tmdbId);
-      final related = await api.discoverRelatedSeries(tmdbId: poster.tmdbId);
-      if (!ref.mounted) return;
-      state = state.copyWith(recommended: recommended, similar: related);
-    }
-
-    state = state.copyWith(
-      currentUser: currentUserBody,
-      poster: poster.copyWith(
-        mediaInfo: refreshedPoster?.mediaInfo == null ? null : poster.mediaInfo,
-      ),
-    );
   }
 
   List<Person> _mapCredits(SeerrCredits? credits) {

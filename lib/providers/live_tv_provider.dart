@@ -98,4 +98,33 @@ class LiveTv extends _$LiveTv {
 
     return programs;
   }
+
+  /// Batches program queries for multiple channels into a single Jellyfin API request
+  /// and groups the returned programs by channel ID.
+  Future<Map<String, List<ChannelProgram>>> fetchProgramsForChannels(List<ChannelModel> channels) async {
+    if (channels.isEmpty) return const {};
+    DateTime minStart = channels.first.startDate;
+    DateTime maxEnd = channels.first.endDate;
+    for (var i = 1; i < channels.length; i++) {
+      final c = channels[i];
+      if (c.startDate.isBefore(minStart)) minStart = c.startDate;
+      if (c.endDate.isAfter(maxEnd)) maxEnd = c.endDate;
+    }
+
+    final programsResponse = await api.liveTvChannelPrograms(
+      channelIds: [for (final c in channels) c.id],
+      maxStartDate: maxEnd.add(const Duration(hours: 2)).toUtc(),
+      minEndDate: minStart.toUtc(),
+    );
+
+    final items = programsResponse.body?.items;
+    if (items == null || items.isEmpty) return const {};
+
+    final grouped = <String, List<ChannelProgram>>{};
+    for (var i = 0; i < items.length; i++) {
+      final program = ChannelProgram.fromBaseDto(items[i], ref);
+      (grouped[program.channelId] ??= <ChannelProgram>[]).add(program);
+    }
+    return grouped;
+  }
 }

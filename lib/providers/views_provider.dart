@@ -38,9 +38,22 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
   late final JellyService api = ref.read(jellyApiProvider);
 
   final _requests = LatestRequests();
+  Future<ViewsModel?>? _inFlightFetch;
 
-  Future<ViewsModel?> fetchViews() async {
-    if (state.loading) return null;
+  Future<ViewsModel?> fetchViews() {
+    final existing = _inFlightFetch;
+    if (existing != null) return existing;
+    final future = _doFetchViews();
+    _inFlightFetch = future;
+    return future.whenComplete(() {
+      if (identical(_inFlightFetch, future)) {
+        _inFlightFetch = null;
+      }
+    });
+  }
+
+  Future<ViewsModel?> _doFetchViews() async {
+    state = state.copyWith(loading: true);
     try {
       final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
       final response = await api.usersUserIdViewsGet();
@@ -52,11 +65,15 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
               .toList() ??
           [];
 
-      state = state.copyWith(
-          views: _applyLibraryOrdering(newList), dashboardViews: _dashboardViews(newList), loading: false);
+      final ordered = _applyLibraryOrdering(newList);
+      final user = ref.read(userProvider);
+      final dashboard = ordered.where((element) => !(user?.latestItemsExcludes.contains(element.id) ?? true)).toList();
+
+      state = state.copyWith(views: ordered, dashboardViews: dashboard, loading: false);
       return state;
     } catch (e) {
-      return state.copyWith(loading: false);
+      state = state.copyWith(loading: false);
+      return state;
     }
   }
 
@@ -122,9 +139,6 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       dashboardViews: state.dashboardViews.map(removeFromView).toList(),
     );
   }
-
-  List<ViewModel> _dashboardViews(List<ViewModel> views) => _applyLibraryOrdering(
-      views.where((element) => !(ref.read(userProvider)?.latestItemsExcludes.contains(element.id) ?? true)).toList());
 
   List<ViewModel> _applyLibraryOrdering(List<ViewModel> views) {
     final orderedViews = ref.read(userProvider)?.userConfiguration?.orderedViews ?? [];

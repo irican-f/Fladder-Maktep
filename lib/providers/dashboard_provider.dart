@@ -219,10 +219,53 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
         ...DashboardSorting.values,
       };
 
+      // Start all independent sections concurrently while awaiting them in display order so
+      // visual progressive reveal order stays identical with parallel network execution.
+      final futures = <DashboardSorting, Future<void>>{};
+      final discoveryResults = <DashboardSorting, Future<bool>>{};
+
+      bool needsDiscovery(DashboardSorting section) =>
+          !state.loadedSections.contains(section) || _failedDiscoverySections.contains(section);
+
+      // Next-up always starts first because recommendations depend on its latest episode.
+      final nextUpFuture = _fetchNextUpAndResume();
+      futures[DashboardSorting.nextUp] = nextUpFuture;
+
+      for (final section in sections) {
+        if (section == DashboardSorting.nextUp) continue;
+        if (_discoverySections.contains(section)) {
+          if (!needsDiscovery(section)) continue;
+          if (section == DashboardSorting.recommendations) {
+            discoveryResults[section] = nextUpFuture.then((_) => _loadDiscoverySection(section));
+          } else {
+            discoveryResults[section] = _loadDiscoverySection(section);
+          }
+          continue;
+        }
+        switch (section) {
+          case DashboardSorting.liveTV:
+            futures[section] = _fetchLiveTV();
+          case DashboardSorting.recentlyAdded:
+            futures[section] = ref.read(viewsProvider.notifier).fetchRecentlyAdded();
+          case DashboardSorting.filters:
+            futures[section] = fetchDashboardFilters();
+          case DashboardSorting.letterboxdTop250 ||
+              DashboardSorting.imdbTop250 ||
+              DashboardSorting.tmdbTrendingWeek ||
+              DashboardSorting.netflixFr ||
+              DashboardSorting.primeVideoFr ||
+              DashboardSorting.disneyPlusFr:
+            ref.invalidate(externalListProvider(section));
+          default:
+            break;
+        }
+      }
+
       for (final section in sections) {
         if (_discoverySections.contains(section)) {
-          if (!state.loadedSections.contains(section) || _failedDiscoverySections.contains(section)) {
-            if (await _loadDiscoverySection(section)) {
+          final future = discoveryResults[section];
+          if (future != null) {
+            if (await future) {
               _failedDiscoverySections.remove(section);
             } else {
               _failedDiscoverySections.add(section);
@@ -232,28 +275,9 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
           }
           continue;
         }
-        switch (section) {
-          case DashboardSorting.liveTV:
-            await _fetchLiveTV();
-          case DashboardSorting.nextUp:
-            await _fetchNextUpAndResume();
-          case DashboardSorting.recentlyAdded:
-            await ref.read(viewsProvider.notifier).fetchRecentlyAdded();
-          case DashboardSorting.filters:
-            await fetchDashboardFilters();
-          case DashboardSorting.recommendations ||
-              DashboardSorting.popular ||
-              DashboardSorting.genres ||
-              DashboardSorting.topRated:
-            break;
-          // External rows load on their own; a refresh asks Moonbase and the lookup again.
-          case DashboardSorting.letterboxdTop250 ||
-              DashboardSorting.imdbTop250 ||
-              DashboardSorting.tmdbTrendingWeek ||
-              DashboardSorting.netflixFr ||
-              DashboardSorting.primeVideoFr ||
-              DashboardSorting.disneyPlusFr:
-            ref.invalidate(externalListProvider(section));
+        final future = futures[section];
+        if (future != null) {
+          await future;
         }
         state = state.copyWith(loadedSections: {...state.loadedSections, section});
       }
@@ -313,12 +337,13 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
         )).body?.items?.map((e) => ChannelModel.fromBaseDto(e, ref)).toList() ??
         [];
 
-    channels = await Future.wait(
-      channels.map((e) async {
-        final programs = await ref.read(liveTvProvider.notifier).fetchProgramsForChannel(e);
-        return e.copyChannelWith(programs: programs);
-      }),
-    );
+    if (channels.isNotEmpty) {
+      final programsByChannel = await ref.read(liveTvProvider.notifier).fetchProgramsForChannels(channels);
+      channels = [
+        for (final channel in channels)
+          channel.copyChannelWith(programs: programsByChannel[channel.id] ?? const []),
+      ];
+    }
 
     state = state.copyWith(activePrograms: channels);
   }
@@ -338,24 +363,23 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
     final revision = requests.start(DashboardSorting.nextUp);
     final viewTypes = _viewTypes;
 
-    // Fetched together and applied in one update so the banner and rows don't pop in one by one
-    final (resumeVideo, resumeAudio, resumeBooks) = await (
+    // Fetched together (resume + nextUp in parallel) and applied in one update.
+    final (resumeVideo, resumeAudio, resumeBooks, nextResponse) = await (
       viewTypes.containsAny([CollectionType.movies, CollectionType.tvshows])
           ? _fetchResume(MediaType.video)
-          : Future.value(null),
-      viewTypes.contains(CollectionType.music) ? _fetchResume(MediaType.audio) : Future.value(null),
-      viewTypes.contains(CollectionType.books) ? _fetchResume(MediaType.book) : Future.value(null),
-    ).wait;
-
-    final nextResponse = await api.showsNextUpGet(
-      nextUpDateCutoff: DateTime.now().subtract(
-        ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28))),
+          : Future<List<ItemBaseModel>?>.value(null),
+      viewTypes.contains(CollectionType.music) ? _fetchResume(MediaType.audio) : Future<List<ItemBaseModel>?>.value(null),
+      viewTypes.contains(CollectionType.books) ? _fetchResume(MediaType.book) : Future<List<ItemBaseModel>?>.value(null),
+      api.showsNextUpGet(
+        nextUpDateCutoff: DateTime.now().subtract(
+          ref.read(clientSettingsProvider.select((value) => value.nextUpDateCutoff ?? const Duration(days: 28))),
+        ),
+        fields: _fieldsToFetch,
+        enableImageTypes: _imagesToFetch,
+        imageTypeLimit: 1,
+        limit: _limit,
       ),
-      fields: _fieldsToFetch,
-      enableImageTypes: _imagesToFetch,
-      imageTypeLimit: 1,
-      limit: _limit,
-    );
+    ).wait;
 
     final next = await skipHiddenNextUp(
       ref,

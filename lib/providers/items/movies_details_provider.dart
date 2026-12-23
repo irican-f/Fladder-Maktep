@@ -36,10 +36,26 @@ class MovieDetails extends _$MovieDetails {
       if (item is MovieModel) {
         state = state ?? item;
       }
-      MovieModel? newState;
-      final response = await api.usersUserIdItemsItemIdGet(itemId: item.id);
+
+      // Fetch item metadata, special features, and related titles concurrently (3 RTTs -> 1 RTT).
+      final specialFeaturesFuture = api.itemsItemIdSpecialFeaturesGet(itemId: item.id).then(
+        (res) => res.body ?? <BaseItemDto>[],
+        onError: (Object e, StackTrace s) {
+          log(
+            "Failed to get special features for movie id ${item.id} due to $e",
+            level: logging.Level.WARNING.value,
+            error: e,
+            stackTrace: s,
+          );
+          return <BaseItemDto>[];
+        },
+      );
+      final relatedFuture = ref.read(relatedUtilityProvider).relatedContent(item.id);
+      final itemFuture = api.usersUserIdItemsItemIdGet(itemId: item.id);
+
+      final response = await itemFuture;
       if (!ref.mounted || response.body == null) return null;
-      newState = (response.bodyOrThrow as MovieModel).copyWith(
+      final newState = (response.bodyOrThrow as MovieModel).copyWith(
         related: state?.related ?? const [],
         seerrRelated: state?.seerrRelated ?? const [],
         seerrRecommended: state?.seerrRecommended ?? const [],
@@ -47,47 +63,38 @@ class MovieDetails extends _$MovieDetails {
 
       state = newState;
 
-      List<BaseItemDto> specialFeatures;
-      try {
-        specialFeatures = (await api.itemsItemIdSpecialFeaturesGet(itemId: item.id)).body ?? [];
-      } on Exception catch (e, s) {
-        specialFeatures = [];
-        log(
-          "Failed to get special features for movie id ${item.id} due to $e",
-          level: logging.Level.WARNING.value,
-          error: e,
-          stackTrace: s,
-        );
-      }
+      // Launch all 3 Seerr calls in parallel while awaiting already-in-flight specialFeatures & related.
+      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
+      final tmdbId = seerrCreds?.isConfigured == true ? newState.tmdbId : null;
+      final seerr = tmdbId != null ? ref.read(seerrApiProvider) : null;
 
-      final related = await ref.read(relatedUtilityProvider).relatedContent(item.id);
+      final (specialFeatures, related, seerrRelated, seerrRecommended, seerrPoster) = await (
+        specialFeaturesFuture,
+        relatedFuture,
+        seerr != null
+            ? seerr.discoverRelatedMovies(tmdbId: tmdbId!)
+            : Future<List<SeerrDashboardPosterModel>>.value(const []),
+        seerr != null
+            ? seerr.discoverRecommendedMovies(tmdbId: tmdbId!)
+            : Future<List<SeerrDashboardPosterModel>>.value(const []),
+        seerr != null
+            ? seerr.fetchDashboardPosterFromIds(tmdbId: tmdbId!, mediaType: SeerrMediaType.movie)
+            : Future<SeerrDashboardPosterModel?>.value(null),
+      ).wait;
+
+      if (!ref.mounted) return null;
+
       final List<SpecialFeatureModel> specialFeatureModel = SpecialFeatureModel.specialFeaturesFromDto(
         specialFeatures,
         ref,
       ).toList();
 
-      List<SeerrDashboardPosterModel> seerrRelated = const [];
-      List<SeerrDashboardPosterModel> seerrRecommended = const [];
-
       String? seerrUrl;
-
-      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
-      if (seerrCreds?.isConfigured == true) {
-        final tmdbId = newState.tmdbId;
-        if (tmdbId != null) {
-          final seerr = ref.read(seerrApiProvider);
-          seerrRelated = await seerr.discoverRelatedMovies(tmdbId: tmdbId);
-          seerrRecommended = await seerr.discoverRecommendedMovies(tmdbId: tmdbId);
-          final seerrPoster = await seerr.fetchDashboardPosterFromIds(tmdbId: tmdbId, mediaType: SeerrMediaType.movie);
-          final status = seerrPoster?.mediaInfo?.mediaStatus;
-          if (status != SeerrMediaStatus.unknown) {
-            final seerrServerUrl = ref.read(userProvider.select((value) => value?.seerrCredentials?.serverUrl));
-            seerrUrl = '${seerrServerUrl}movie/$tmdbId';
-          }
-        }
+      if (tmdbId != null && seerrPoster?.mediaInfo?.mediaStatus != SeerrMediaStatus.unknown) {
+        final seerrServerUrl = ref.read(userProvider.select((value) => value?.seerrCredentials?.serverUrl));
+        seerrUrl = '${seerrServerUrl}movie/$tmdbId';
       }
 
-      if (!ref.mounted) return null;
       state = newState.copyWith(
         related: related.body,
         seerrRelated: seerrRelated,

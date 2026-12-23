@@ -19,25 +19,22 @@ class FolderDetailsNotifier extends StateNotifier<FolderModel?> {
   late final JellyService api = ref.read(jellyApiProvider);
 
   Future<Response?> fetchDetails(String id) async {
-    if (state == null) {
-      final folderItem = await api.usersUserIdItemsItemIdGet(itemId: id);
+    final (folderItem, response) = await (
+      state == null ? api.usersUserIdItemsItemIdGet(itemId: id) : Future.value(null),
+      api.itemsGet(
+        parentId: id,
+        sortBy: [ItemSortBy.sortname, ItemSortBy.name],
+        sortOrder: [SortOrder.ascending],
+        fields: [
+          ItemFields.primaryimageaspectratio,
+          ItemFields.childcount,
+        ],
+      ),
+    ).wait;
 
-      if (folderItem.body != null) {
-        state = folderItem.bodyOrThrow as FolderModel;
-      }
-    }
-
-    final response = await api.itemsGet(
-      parentId: id,
-      sortBy: [ItemSortBy.sortname, ItemSortBy.name],
-      sortOrder: [SortOrder.ascending],
-      fields: [
-        ItemFields.primaryimageaspectratio,
-        ItemFields.childcount,
-      ],
-    );
-
-    state = state?.copyWith(items: response.body?.items.where((element) => element.childCount != 0).toList());
+    if (!mounted) return response;
+    final baseFolder = (folderItem?.body != null ? folderItem!.bodyOrThrow as FolderModel : state);
+    state = baseFolder?.copyWith(items: response.body?.items.where((element) => element.childCount != 0).toList());
     return response;
   }
 }

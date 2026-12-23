@@ -45,8 +45,10 @@ class AlbumDetailsNotifier extends StateNotifier<AlbumModel?> {
       relatedAlbums: state?.relatedAlbums ?? const [],
       relatedTracks: state?.relatedTracks ?? const [],
     );
-    await fetchTracks();
-    await fetchArtistRelated();
+    await Future.wait([
+      fetchTracks(),
+      fetchArtistRelated(),
+    ]);
     return response;
   }
 
@@ -108,33 +110,34 @@ class AlbumDetailsNotifier extends StateNotifier<AlbumModel?> {
       final artistIds = state!.artistIds.isNotEmpty ? state!.artistIds : state!.albumArtistIds;
       if (artistIds.isEmpty) return;
 
-      final albumsResponse = await api.itemsGet(
-        parentId: state!.parentId,
-        includeItemTypes: [BaseItemKind.musicalbum],
-        enableUserData: true,
-        enableImages: true,
-        imageTypeLimit: 1,
-        fields: [ItemFields.primaryimageaspectratio],
-        sortBy: [ItemSortBy.sortname],
-        sortOrder: [SortOrder.ascending],
-        limit: 25,
-      );
+      final (albumsResponse, songsResponse) = await (
+        api.itemsGet(
+          parentId: state!.parentId,
+          includeItemTypes: [BaseItemKind.musicalbum],
+          enableUserData: true,
+          enableImages: true,
+          imageTypeLimit: 1,
+          fields: [ItemFields.primaryimageaspectratio],
+          sortBy: [ItemSortBy.sortname],
+          sortOrder: [SortOrder.ascending],
+          limit: 25,
+        ),
+        api.itemsGet(
+          artistIds: artistIds,
+          parentId: state!.id,
+          includeItemTypes: [BaseItemKind.audio],
+          enableUserData: true,
+          enableImages: true,
+          imageTypeLimit: 1,
+          fields: [ItemFields.primaryimageaspectratio],
+          sortBy: [ItemSortBy.sortname],
+          sortOrder: [SortOrder.ascending],
+          limit: 25,
+        ),
+      ).wait;
 
       final relatedAlbums =
           albumsResponse.body?.items.whereType<AlbumModel>().where((album) => album.id != state!.id).toList();
-
-      final songsResponse = await api.itemsGet(
-        artistIds: artistIds,
-        parentId: state!.id,
-        includeItemTypes: [BaseItemKind.audio],
-        enableUserData: true,
-        enableImages: true,
-        imageTypeLimit: 1,
-        fields: [ItemFields.primaryimageaspectratio],
-        sortBy: [ItemSortBy.sortname],
-        sortOrder: [SortOrder.ascending],
-        limit: 25,
-      );
 
       final relatedTracks =
           songsResponse.body?.items.whereType<AudioModel>().where((track) => track.albumId != state!.id).toList();

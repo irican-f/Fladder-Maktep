@@ -46,22 +46,25 @@ class SeerrService {
   Future<List<SeerrSonarrServer>> sonarrServers() async {
     final servers = await _api.getSonarrServers();
 
-    List<SeerrSonarrServer> sonarrServers = [];
+    if (!servers.isSuccessful || servers.body?.isNotEmpty != true) return const [];
 
-    if (servers.isSuccessful && servers.body?.isNotEmpty == true) {
-      for (final server in servers.body!) {
-        final serverSettings = await _api.getSonarrServer(server.id ?? 0);
-        if (serverSettings.isSuccessful && serverSettings.body != null) {
-          final response = serverSettings.body!;
-          final server = response.server;
-          if (server != null) {
-            final updatedServer = server.copyWith(
+    final details = await Future.wait(
+      servers.body!.map((server) => _api.getSonarrServer(server.id ?? 0)),
+    );
+
+    final sonarrServers = <SeerrSonarrServer>[];
+    for (final serverSettings in details) {
+      if (serverSettings.isSuccessful && serverSettings.body != null) {
+        final response = serverSettings.body!;
+        final server = response.server;
+        if (server != null) {
+          sonarrServers.add(
+            server.copyWith(
               profiles: response.profiles,
               tags: response.tags ?? server.tags,
               rootFolders: response.rootFolders ?? server.rootFolders,
-            );
-            sonarrServers.add(updatedServer);
-          }
+            ),
+          );
         }
       }
     }
@@ -72,23 +75,25 @@ class SeerrService {
   Future<List<SeerrRadarrServer>> radarrServers() async {
     final servers = await _api.getRadarrServers();
 
-    List<SeerrRadarrServer> radarrServers = [];
+    if (!servers.isSuccessful || servers.body?.isNotEmpty != true) return const [];
 
-    if (servers.isSuccessful && servers.body?.isNotEmpty == true) {
-      for (final server in servers.body!) {
-        final serverSettings = await _api.getRadarrServer(server.id ?? 0);
-        if (serverSettings.isSuccessful && serverSettings.body != null) {
-          final response = serverSettings.body!;
-          final server = response.server;
-          if (server != null) {
-            radarrServers.add(
-              server.copyWith(
-                profiles: response.profiles,
-                tags: response.tags ?? server.tags,
-                rootFolders: response.rootFolders,
-              ),
-            );
-          }
+    final details = await Future.wait(
+      servers.body!.map((server) => _api.getRadarrServer(server.id ?? 0)),
+    );
+
+    final radarrServers = <SeerrRadarrServer>[];
+    for (final serverSettings in details) {
+      if (serverSettings.isSuccessful && serverSettings.body != null) {
+        final response = serverSettings.body!;
+        final server = response.server;
+        if (server != null) {
+          radarrServers.add(
+            server.copyWith(
+              profiles: response.profiles,
+              tags: response.tags ?? server.tags,
+              rootFolders: response.rootFolders,
+            ),
+          );
         }
       }
     }

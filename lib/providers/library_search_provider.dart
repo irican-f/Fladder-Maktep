@@ -138,11 +138,6 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final activeFilter =
         defaultOrFavourite ?? userSorted(firstView?.collectionType.defaultFilters ?? const LibraryFilterModel());
 
-    if (firstView != null && state.views.isNotEmpty) {
-      await loadFilters(activeFilter);
-    }
-    if (!mounted) return;
-
     if (!wasInitialized) {
       wasInitialized = true;
       final baseFilter = userSorted(firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel());
@@ -153,7 +148,11 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     }
 
     _loadingFilters = state.filters;
-    await loadMore(init: true);
+    // Fetch initial posters and filter metadata concurrently instead of blocking first paint on filter pickers.
+    await Future.wait([
+      if (firstView != null && state.views.isNotEmpty) loadFilters(activeFilter),
+      loadMore(init: true),
+    ]);
   }
 
   Future<void> loadMore({bool? init}) async {
@@ -609,32 +608,60 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   LibrarySearchModel selectAll(bool select) => state = state.copyWith(selectedPosters: select ? state.posters : []);
 
-  Future<void> setSelectedAsFavorite(bool bool) async {
+  Future<void> setSelectedAsFavorite(bool value) async {
+    final posters = List<ItemBaseModel>.of(state.selectedPosters);
+    if (posters.isEmpty) return;
     final Map<String, UserData> updateInfo = {};
     final user = ref.read(userProvider.notifier);
-    for (var i = 0; i < state.selectedPosters.length; i++) {
-      final response = await user.setAsFavorite(bool, state.selectedPosters[i].id);
-      final userData = response?.bodyOrThrow;
-      if (userData != null) {
-        updateInfo.putIfAbsent(state.selectedPosters[i].id, () => userData);
+    const maxConcurrency = 6;
+    var nextIndex = 0;
+
+    Future<void> worker() async {
+      while (true) {
+        final idx = nextIndex++;
+        if (idx >= posters.length) return;
+        final id = posters[idx].id;
+        final response = await user.setAsFavorite(value, id);
+        final userData = response?.bodyOrThrow;
+        if (userData != null) {
+          updateInfo[id] = userData;
+        }
       }
     }
+
+    await Future.wait(
+      List.generate(posters.length < maxConcurrency ? posters.length : maxConcurrency, (_) => worker()),
+    );
     if (!mounted) return;
-    updateMultiUserData(updateInfo);
+    await updateMultiUserData(updateInfo);
   }
 
-  Future<void> setSelectedAsWatched(bool bool) async {
+  Future<void> setSelectedAsWatched(bool value) async {
+    final posters = List<ItemBaseModel>.of(state.selectedPosters);
+    if (posters.isEmpty) return;
     final Map<String, UserData> updateInfo = {};
     final user = ref.read(userProvider.notifier);
-    for (var i = 0; i < state.selectedPosters.length; i++) {
-      final response = await user.markAsPlayed(bool, state.selectedPosters[i].id);
-      final userData = response?.bodyOrThrow;
-      if (userData != null) {
-        updateInfo.putIfAbsent(state.selectedPosters[i].id, () => userData);
+    const maxConcurrency = 6;
+    var nextIndex = 0;
+
+    Future<void> worker() async {
+      while (true) {
+        final idx = nextIndex++;
+        if (idx >= posters.length) return;
+        final id = posters[idx].id;
+        final response = await user.markAsPlayed(value, id);
+        final userData = response?.bodyOrThrow;
+        if (userData != null) {
+          updateInfo[id] = userData;
+        }
       }
     }
+
+    await Future.wait(
+      List.generate(posters.length < maxConcurrency ? posters.length : maxConcurrency, (_) => worker()),
+    );
     if (!mounted) return;
-    updateMultiUserData(updateInfo);
+    await updateMultiUserData(updateInfo);
   }
 
   Future<Response> removeSelectedFromCollection() async {
@@ -682,8 +709,19 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   Future<void> updateMultiUserData(Map<String, UserData?> newData) async {
-    for (var element in newData.entries) {
-      updateUserData(element.key, element.value);
+    if (newData.isEmpty) return;
+    final posters = state.posters;
+    var changed = false;
+    final updated = List<ItemBaseModel>.generate(posters.length, (i) {
+      final item = posters[i];
+      if (!newData.containsKey(item.id)) return item;
+      final replacement = newData[item.id];
+      if (replacement == null) return item;
+      changed = true;
+      return item.copyWith(userData: replacement);
+    });
+    if (changed) {
+      state = state.copyWith(posters: updated);
     }
   }
 

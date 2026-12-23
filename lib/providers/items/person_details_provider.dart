@@ -29,45 +29,64 @@ class PersonDetailsNotifier extends StateNotifier<PersonModel?> {
   late final SeerrService seerrApi = ref.read(seerrApiProvider);
 
   Future<Response?> fetchPerson(Person person) async {
-    final response = await api.usersUserIdItemsItemIdGet(itemId: person.id);
+    final (response, movies, series) = await (
+      api.usersUserIdItemsItemIdGet(itemId: person.id),
+      api.itemsGet(
+        personIds: [person.id],
+        limit: 25,
+        sortBy: [ItemSortBy.premieredate, ItemSortBy.communityrating, ItemSortBy.sortname, ItemSortBy.productionyear],
+        sortOrder: [SortOrder.descending],
+        recursive: true,
+        fields: [ItemFields.primaryimageaspectratio],
+        includeItemTypes: [BaseItemKind.movie],
+      ),
+      api.itemsGet(
+        personIds: [person.id],
+        limit: 25,
+        sortBy: [ItemSortBy.premieredate, ItemSortBy.communityrating, ItemSortBy.sortname, ItemSortBy.productionyear],
+        sortOrder: [SortOrder.descending],
+        recursive: true,
+        fields: [ItemFields.primaryimageaspectratio],
+        includeItemTypes: [BaseItemKind.series],
+      ),
+    ).wait;
 
+    if (!mounted) return response;
     if (response.isSuccessful && response.body != null) {
-      state = response.bodyOrThrow as PersonModel;
-      await fetchMovies();
+      state = (response.bodyOrThrow as PersonModel).copyWith(
+        movies: movies.body?.items.whereType<MovieModel>().toList(),
+        series: series.body?.items.whereType<SeriesModel>().toList(),
+      );
+      await fetchSeerrCredits();
     }
 
     return response;
   }
 
   Future<Response?> fetchMovies() async {
-    final movies = await api.itemsGet(
-      personIds: [state?.id ?? ""],
-      limit: 25,
-      sortBy: [ItemSortBy.premieredate, ItemSortBy.communityrating, ItemSortBy.sortname, ItemSortBy.productionyear],
-      sortOrder: [SortOrder.descending],
-      recursive: true,
-      fields: [
-        ItemFields.primaryimageaspectratio,
-      ],
-      includeItemTypes: [
-        BaseItemKind.movie,
-      ],
-    );
+    final personId = state?.id ?? "";
+    final (movies, series) = await (
+      api.itemsGet(
+        personIds: [personId],
+        limit: 25,
+        sortBy: [ItemSortBy.premieredate, ItemSortBy.communityrating, ItemSortBy.sortname, ItemSortBy.productionyear],
+        sortOrder: [SortOrder.descending],
+        recursive: true,
+        fields: [ItemFields.primaryimageaspectratio],
+        includeItemTypes: [BaseItemKind.movie],
+      ),
+      api.itemsGet(
+        personIds: [personId],
+        limit: 25,
+        sortBy: [ItemSortBy.premieredate, ItemSortBy.communityrating, ItemSortBy.sortname, ItemSortBy.productionyear],
+        sortOrder: [SortOrder.descending],
+        recursive: true,
+        fields: [ItemFields.primaryimageaspectratio],
+        includeItemTypes: [BaseItemKind.series],
+      ),
+    ).wait;
 
-    final series = await api.itemsGet(
-      personIds: [state?.id ?? ""],
-      limit: 25,
-      sortBy: [ItemSortBy.premieredate, ItemSortBy.communityrating, ItemSortBy.sortname, ItemSortBy.productionyear],
-      sortOrder: [SortOrder.descending],
-      recursive: true,
-      fields: [
-        ItemFields.primaryimageaspectratio,
-      ],
-      includeItemTypes: [
-        BaseItemKind.series,
-      ],
-    );
-
+    if (!mounted) return movies;
     state = state?.copyWith(
       movies: movies.body?.items.whereType<MovieModel>().toList(),
       series: series.body?.items.whereType<SeriesModel>().toList(),
