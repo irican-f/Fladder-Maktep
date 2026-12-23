@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:punycoder/punycoder.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -14,6 +17,7 @@ import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/jellyfin_json_converter.dart';
 part 'api_provider.g.dart';
 
 final serverUrlProvider = StateProvider<String?>((ref) {
@@ -35,28 +39,44 @@ final serverUrlProvider = StateProvider<String?>((ref) {
   return normalizeUrl(newUrl ?? "");
 });
 
+http.Client? _createJellyfinHttpClient() {
+  if (kIsWeb) return null;
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 10)
+    ..idleTimeout = const Duration(seconds: 30)
+    ..maxConnectionsPerHost = 12;
+  return IOClient(client);
+}
+
 @Riverpod(keepAlive: true)
 class JellyApi extends _$JellyApi {
   @override
   JellyService build() {
+    final httpClient = _createJellyfinHttpClient();
     final api = JellyfinOpenApi.create(
+      httpClient: httpClient,
+      converter: const JellyfinFastJsonConverter(),
       interceptors: [
         JellyRequest(ref),
         JellyResponse(ref),
-        HttpLoggingInterceptor(level: Level.basic),
+        if (kDebugMode) HttpLoggingInterceptor(level: Level.basic),
       ],
     );
-    ref.onDispose(api.client.dispose);
+    ref.onDispose(() {
+      api.client.dispose();
+      httpClient?.close();
+    });
     return JellyService(ref, api);
   }
 }
 
 JellyfinOpenApi createJellyfinApiForAccount(Ref ref, String baseUrl, Map<String, String> headers) {
   return JellyfinOpenApi.create(
+    converter: const JellyfinFastJsonConverter(),
     interceptors: [
       _TempJellyRequest(baseUrl: baseUrl, headers: headers),
       JellyResponse(ref),
-      HttpLoggingInterceptor(level: Level.basic),
+      if (kDebugMode) HttpLoggingInterceptor(level: Level.basic),
     ],
   );
 }
@@ -82,10 +102,18 @@ bool _isConnectionError(Object e) {
   return e is IOException || e is TimeoutException;
 }
 
+class _JellyRequestCache {
+  String? serverUrl;
+  Uri? serverUri;
+  Object? loginModel;
+  Map<String, String>? headers;
+}
+
 class JellyRequest implements Interceptor {
   JellyRequest(this.ref);
 
   final Ref ref;
+  final _JellyRequestCache _cache = _JellyRequestCache();
 
   @override
   FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) async {
@@ -103,16 +131,32 @@ class JellyRequest implements Interceptor {
       throw UnimplementedError();
     }
 
-    final headers = loginModel.header(ref);
+    final Uri baseUri;
+    if (_cache.serverUrl == serverUrl && _cache.serverUri != null) {
+      baseUri = _cache.serverUri!;
+    } else {
+      baseUri = Uri.parse(serverUrl);
+      _cache.serverUrl = serverUrl;
+      _cache.serverUri = baseUri;
+    }
+
+    final Map<String, String> headers;
+    if (identical(_cache.loginModel, loginModel) && _cache.headers != null) {
+      headers = _cache.headers!;
+    } else {
+      headers = loginModel.header(ref);
+      _cache.loginModel = loginModel;
+      _cache.headers = headers;
+    }
+
+    final requestWithHeaders = applyHeaders(
+      chain.request.copyWith(baseUri: baseUri),
+      headers,
+    );
 
     for (var attempt = 0; attempt <= _maxRetries; attempt++) {
       try {
-        final response = await chain.proceed(
-          applyHeaders(
-            chain.request.copyWith(baseUri: Uri.parse(serverUrl)),
-            headers,
-          ),
-        );
+        final response = await chain.proceed(requestWithHeaders);
         unawaited(connectivityNotifier.checkConnectivityThrottled());
         return response;
       } catch (e) {
@@ -195,13 +239,21 @@ Future<ProbeResult> probeAndNormalizeUrl(String url, Future<String?> Function(St
   return (url: normalizeUrl(url), probed: true);
 }
 
+String? _lastParsedBaseUrl;
+Uri? _lastParsedBaseUri;
+
 Uri? tryParseServerBaseUri(String? url) {
   if (url == null) return null;
+  if (identical(url, _lastParsedBaseUrl) || url == _lastParsedBaseUrl) {
+    return _lastParsedBaseUri;
+  }
   final trimmed = url.trim();
   if (trimmed.isEmpty) return null;
 
   final parsed = Uri.tryParse(trimmed);
   if (parsed == null || parsed.scheme.isEmpty || parsed.host.isEmpty) return null;
+  _lastParsedBaseUrl = url;
+  _lastParsedBaseUri = parsed;
   return parsed;
 }
 

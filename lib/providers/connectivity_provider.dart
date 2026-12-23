@@ -80,7 +80,20 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   Future<void> checkConnectivityThrottled() async {
     final lastProbe = _lastProbe;
     if (lastProbe != null && DateTime.now().difference(lastProbe) < const Duration(seconds: 30)) return;
-    return checkConnectivity(immediate: true);
+    // A request just succeeded; only re-probe in the background (without blocking other requests)
+    // when the user has a localUrl configured and we aren't already on local.
+    final user = ref.read(userProvider);
+    final hasLocalUrl = user?.credentials.localUrl?.isNotEmpty == true;
+    final onLocal = ref.read(localConnectionAvailableProvider);
+    if (!hasLocalUrl || onLocal) {
+      _lastProbe = DateTime.now();
+      return;
+    }
+    final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    final hardwareState = _parseHardwareState(results);
+    if (hardwareState != ConnectionState.offline) {
+      _queueProbe(hardwareState, immediate: true, blocking: false);
+    }
   }
 
   Future<void> waitForProbe() async => _probeCompleter?.future;
@@ -99,10 +112,12 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     _queueProbe(hardwareState, immediate: immediate);
   }
 
-  void _queueProbe(ConnectionState candidateState, {bool immediate = false}) {
+  void _queueProbe(ConnectionState candidateState, {bool immediate = false, bool blocking = true}) {
     _debounceTimer?.cancel();
     final id = ++_probeId;
-    _probeCompleter ??= Completer<void>();
+    if (blocking) {
+      _probeCompleter ??= Completer<void>();
+    }
 
     if (immediate) {
       unawaited(_probeReachability(id, candidateState));
@@ -121,32 +136,31 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       if (user == null) return;
 
       final localUrl = user.credentials.localUrl;
-      if (localUrl != null && localUrl.isNotEmpty) {
-        final permission = await checkLocalNetworkPermission();
-        if (permission == LocalNetworkPermissionStatus.granted) {
-          final localConnection = await fetchSystemInfoDynamic(normalizeUrl(localUrl));
+      final remoteUrl = user.credentials.url;
 
-          if (_probeId != id) return;
+      // Probe local and remote in parallel so an unreachable LAN URL never adds a 2s timeout
+      // in front of reaching the remote URL.
+      final Future<PublicSystemInfo?> localFuture = (localUrl != null && localUrl.isNotEmpty)
+          ? checkLocalNetworkPermission().then((permission) {
+              if (permission != LocalNetworkPermissionStatus.granted) return null;
+              return fetchSystemInfoDynamic(normalizeUrl(localUrl));
+            })
+          : Future.value(null);
 
-          if (localConnection?.id == user.credentials.serverId) {
-            _updateState(candidateState, isLocal: true);
-            return;
-          }
-        }
-      }
+      final Future<PublicSystemInfo?> remoteFuture =
+          remoteUrl.isNotEmpty ? fetchSystemInfoDynamic(normalizeUrl(remoteUrl)) : Future.value(null);
 
+      final (localConnection, remoteConnection) = await (localFuture, remoteFuture).wait;
       if (_probeId != id) return;
 
-      final remoteUrl = user.credentials.url;
-      if (remoteUrl.isNotEmpty) {
-        final checkServer = await fetchSystemInfoDynamic(normalizeUrl(remoteUrl));
+      if (localConnection?.id == user.credentials.serverId) {
+        _updateState(candidateState, isLocal: true);
+        return;
+      }
 
-        if (_probeId != id) return;
-
-        if (checkServer != null) {
-          _updateState(candidateState, isLocal: false);
-          return;
-        }
+      if (remoteConnection != null) {
+        _updateState(candidateState, isLocal: false);
+        return;
       }
 
       if (_probeId == id) {
@@ -180,13 +194,15 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   }
 }
 
+final http.Client _probeHttpClient = http.Client();
+
 Future<PublicSystemInfo?> fetchSystemInfoDynamic(String baseUrl) async {
   if (baseUrl.isEmpty) return null;
   try {
     final uri = buildServerUriFromBase(baseUrl, pathSegments: const ['System', 'Info', 'Public']);
     if (uri == null) return null;
 
-    final response = await http.get(uri).timeout(const Duration(seconds: 2));
+    final response = await _probeHttpClient.get(uri).timeout(const Duration(seconds: 2));
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return PublicSystemInfo.fromJson(jsonDecode(response.body));

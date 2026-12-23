@@ -34,8 +34,20 @@ typedef PlatformAppBuilder = Widget Function(
   AutoRouter autoRouter,
 );
 
-const _defaultImageCacheBytes = 100 << 20;
+const _defaultImageCacheBytes = 150 << 20;
+const _desktopImageCacheBytes = 256 << 20;
 const _lowResourceImageCacheBytes = 48 << 20;
+
+int _resolvedImageCacheBytes(bool lowResourceMode) {
+  if (lowResourceMode) return _lowResourceImageCacheBytes;
+  if (!kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.macOS)) {
+    return _desktopImageCacheBytes;
+  }
+  return _defaultImageCacheBytes;
+}
 
 abstract class BaseAppWrapper extends ConsumerStatefulWidget {
   const BaseAppWrapper({super.key, required this.builder});
@@ -72,16 +84,22 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     _initializeAppLinks();
     ref.listenManual(
       lowResourceModeProvider,
-      (_, lowResourceMode) => PaintingBinding.instance.imageCache.maximumSizeBytes =
-          lowResourceMode ? _lowResourceImageCacheBytes : _defaultImageCacheBytes,
+      (_, lowResourceMode) {
+        final cache = PaintingBinding.instance.imageCache;
+        cache.maximumSizeBytes = _resolvedImageCacheBytes(lowResourceMode);
+        if (lowResourceMode) {
+          cache.maximumSize = 250;
+        }
+      },
       fireImmediately: true,
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(sharedUtilityProvider).loadSettings();
-      await FladderConfig.loadBundledConfig();
-      await platformInit();
-      _platformReady = true;
-      await _initializeNotifications();
+      await FladderConfig.loadBundledConfig(sharedPreferences: ref.read(sharedPreferencesProvider));
+      await Future.wait([
+        platformInit().then((_) => _platformReady = true),
+        _initializeNotifications(),
+      ]);
     });
   }
 

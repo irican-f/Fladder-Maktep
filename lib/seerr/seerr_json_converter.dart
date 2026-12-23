@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:chopper/chopper.dart';
 
 import 'seerr_models.dart';
 
+final _seerrUtf8JsonDecoder = utf8.decoder.fuse(json.decoder);
+
 class SeerrJsonConverter extends JsonConverter {
   const SeerrJsonConverter();
 
-  static Map<Type, Function> get _typeDeserializers => {
+  static final Map<Type, Function> _typeDeserializers = {
         SeerrStatus: SeerrStatus.fromJson,
         SeerrUserModel: SeerrUserModel.fromJson,
         SeerrUserSettings: SeerrUserSettings.fromJson,
@@ -57,12 +60,23 @@ class SeerrJsonConverter extends JsonConverter {
   FutureOr<Response<ResultType>> convertResponse<ResultType, Item>(
     Response response,
   ) async {
-    if (response.bodyString.isEmpty) return response.copyWith();
+    final bytes = response.bodyBytes;
+    if (bytes.isEmpty && response.body == null) return response.copyWith();
 
     try {
-      final dynamic decodedBody = response.body is String ? jsonDecode(response.body as String) : response.body;
+      final dynamic decodedBody;
+      if (bytes.isNotEmpty && (response.body == null || response.body is String)) {
+        decodedBody = _seerrUtf8JsonDecoder.convert(bytes);
+      } else if (response.body is String) {
+        final str = response.body as String;
+        if (str.isEmpty) return response.copyWith();
+        decodedBody = jsonDecode(str);
+      } else {
+        decodedBody = response.body;
+      }
 
-      final dynamic convertedData = _decodeInternal<Item>(decodedBody);
+      final factory = _typeDeserializers[Item];
+      final dynamic convertedData = _decodeInternal<Item>(decodedBody, factory);
 
       if (convertedData is! ResultType) {
         throw Exception('Type Mismatch: Expected $ResultType but got ${convertedData.runtimeType}. '
@@ -71,18 +85,31 @@ class SeerrJsonConverter extends JsonConverter {
 
       return response.copyWith<ResultType>(body: convertedData);
     } catch (e, stackTrace) {
-      print('Serialization Error: $e\n$stackTrace');
+      developer.log('Seerr serialization error: $e', error: e, stackTrace: stackTrace);
       return response.copyWith<ResultType>(body: null, bodyError: e);
     }
   }
 
-  dynamic _decodeInternal<Item>(dynamic data) {
+  dynamic _decodeInternal<Item>(dynamic data, Function? factory) {
     if (data is List) {
-      return data.map((item) => _decodeInternal<Item>(item)).toList().cast<Item>();
+      final length = data.length;
+      if (factory != null) {
+        return List<Item>.generate(
+          length,
+          (i) {
+            final item = data[i];
+            if (item is Map<String, dynamic>) {
+              return factory(item) as Item;
+            }
+            return _decodeInternal<Item>(item, factory) as Item;
+          },
+          growable: true,
+        );
+      }
+      return data.map((item) => _decodeInternal<Item>(item, factory)).toList().cast<Item>();
     }
 
     if (data is Map<String, dynamic>) {
-      final factory = _typeDeserializers[Item];
       if (factory != null) {
         return factory(data);
       }

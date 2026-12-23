@@ -9,20 +9,22 @@ import 'package:fladder/models/settings/client_settings_model.dart';
 import 'package:fladder/util/string_extensions.dart';
 
 extension WindowHelperSetup on WindowManager {
-  Future<void> setupFladderWindowChrome(
+  Future<bool> setupFladderWindowChrome(
     ArgumentsModel startupArguments,
-    ClientSettingsModel clientSettings,
-    PackageInfo packageInfo,
-  ) async {
+    ClientSettingsModel clientSettings, {
+    PackageInfo? packageInfo,
+    String? appName,
+  }) async {
     final isFullScreen = await windowManager.isFullScreen();
     final isMacDebug = defaultTargetPlatform == TargetPlatform.macOS && kDebugMode;
     final shouldResizeAndShow = !isMacDebug || !isFullScreen;
+    final resolvedTitle = (appName?.isNotEmpty == true ? appName! : packageInfo?.appName ?? '').capitalize();
 
     final options = WindowOptions(
       backgroundColor: Colors.transparent,
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.hidden,
-      title: packageInfo.appName.capitalize(),
+      title: resolvedTitle,
     );
 
     // Apply window chrome consistently; only skip waitUntilReadyToShow on macOS debug to avoid breaking full-screen during hot reloads.
@@ -43,10 +45,12 @@ extension WindowHelperSetup on WindowManager {
       await windowManager.setBackgroundColor(options.backgroundColor!);
       await windowManager.setSkipTaskbar(options.skipTaskbar ?? false);
       await windowManager.setTitleBarStyle(options.titleBarStyle!);
-      await windowManager.setTitle(options.title ?? packageInfo.appName.capitalize());
+      await windowManager.setTitle(options.title ?? resolvedTitle);
       await applyWindowState();
     } else {
       await windowManager.waitUntilReadyToShow(options, applyWindowState);
     }
+
+    return startupArguments.htpcMode || isFullScreen;
   }
 }

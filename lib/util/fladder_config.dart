@@ -31,24 +31,30 @@ class FladderConfig {
 
   static void fromJson(Map<String, dynamic> json) => _instance = FladderConfig._fromJson(json);
 
+  static bool _bundledConfigLoaded = false;
+
   /// Loads [config/config.json] from the asset bundle (all platforms), overlaid
   /// with the git-ignored [config/config.local.json] holding private values
   /// (e.g. the Jellybot access tokens) that must stay out of the repository.
-  static Future<void> loadBundledConfig() async {
-    final base = await _loadJsonAsset('config/config.json', logFailure: true);
-    final local = await _loadJsonAsset('config/config.local.json');
+  static Future<void> loadBundledConfig({SharedPreferences? sharedPreferences, bool force = false}) async {
+    if (_bundledConfigLoaded && !force) return;
+    final (base, local) = await (
+      _loadJsonAsset('config/config.json', logFailure: true),
+      _loadJsonAsset('config/config.local.json'),
+    ).wait;
     if (base != null || local != null) {
       fromJson({...?base, ...?local});
     }
-    await _applySavedJellybotToken();
+    await _applySavedJellybotToken(sharedPreferences: sharedPreferences);
+    _bundledConfigLoaded = true;
   }
 
   static const jellybotAccessTokenIdKey = 'jellybotAccessTokenId';
   static const jellybotAccessTokenKey = 'jellybotAccessToken';
 
   /// A JellyBot token saved in the app's settings wins over the bundled one: TV builds bundle none.
-  static Future<void> _applySavedJellybotToken() async {
-    final prefs = await SharedPreferences.getInstance();
+  static Future<void> _applySavedJellybotToken({SharedPreferences? sharedPreferences}) async {
+    final prefs = sharedPreferences ?? await SharedPreferences.getInstance();
     final tokenId = prefs.getString(jellybotAccessTokenIdKey);
     final token = prefs.getString(jellybotAccessTokenKey);
     if (tokenId != null) {
