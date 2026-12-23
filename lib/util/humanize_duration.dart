@@ -55,6 +55,10 @@ extension DurationExtensions on Duration? {
   }
 }
 
+final Map<String, DateFormat> _yMMMEdCache = {};
+
+DateFormat _yMMMEdFormat(String locale) => _yMMMEdCache[locale] ??= DateFormat.yMMMEd(locale);
+
 extension DateTimeExtension on DateTime? {
   String? dateInDays(AppLocalizations l10n) {
     final airDate = this;
@@ -67,7 +71,7 @@ extension DateTimeExtension on DateTime? {
     if (difference.inDays >= 0 && difference.inDays <= 7) {
       return l10n.airsIn(difference.inDays, l10n.days(difference.inDays).toLowerCase());
     } else {
-      return DateFormat.yMMMEd(l10n.localeName).format(airDate);
+      return _yMMMEdFormat(l10n.localeName).format(airDate);
     }
   }
 

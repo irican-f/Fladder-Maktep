@@ -80,24 +80,43 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
 
   factory LibraryFilterModel.fromJson(Map<String, dynamic> json) => _$LibraryFilterModelFromJson(json);
 
+  static bool _sameIncluded<T>(Map<T, bool> a, Map<T, bool> b) {
+    if (identical(a, b)) return true;
+    if (a.isEmpty && b.isEmpty) return true;
+    int countA = 0;
+    for (final entry in a.entries) {
+      if (entry.value) {
+        if (b[entry.key] != true) return false;
+        countA++;
+      }
+    }
+    int countB = 0;
+    for (final value in b.values) {
+      if (value) countB++;
+    }
+    return countA == countB;
+  }
+
   @override
   bool operator ==(covariant LibraryFilterModel other) {
     if (identical(this, other)) return true;
-    return listEquals(other.genres.included, genres.included) &&
-        listEquals(other.studios.included, studios.included) &&
-        listEquals(other.tags.included, tags.included) &&
-        listEquals(other.years.included, years.included) &&
-        listEquals(other.officialRatings.included, officialRatings.included) &&
-        listEquals(other.types.included, types.included) &&
-        listEquals(other.itemFilters.included, itemFilters.included) &&
-        other.sortingOption == sortingOption &&
-        other.sortOrder == sortOrder &&
-        other.favourites == favourites &&
-        other.rated == rated &&
-        other.recursive == recursive &&
-        other.groupBy == groupBy &&
-        other.hideEmptyShows == hideEmptyShows &&
-        other.searchQuery == searchQuery;
+    if (other.searchQuery != searchQuery ||
+        other.sortingOption != sortingOption ||
+        other.sortOrder != sortOrder ||
+        other.favourites != favourites ||
+        other.rated != rated ||
+        other.recursive != recursive ||
+        other.groupBy != groupBy ||
+        other.hideEmptyShows != hideEmptyShows) {
+      return false;
+    }
+    return _sameIncluded(other.genres, genres) &&
+        _sameIncluded(other.studios, studios) &&
+        _sameIncluded(other.tags, tags) &&
+        _sameIncluded(other.years, years) &&
+        _sameIncluded(other.officialRatings, officialRatings) &&
+        _sameIncluded(other.types, types) &&
+        _sameIncluded(other.itemFilters, itemFilters);
   }
 
   @override

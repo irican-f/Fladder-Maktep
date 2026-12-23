@@ -15,9 +15,11 @@ extension MapExtensions<T> on Map<T, bool> {
   }
 
   Map<T, bool> setKeys(Iterable<T?> wantedKey, bool enable) {
-    var tempMap = map((key, value) => MapEntry(key, value));
-    for (var element in wantedKey) {
-      tempMap = tempMap.setKey(element, enable);
+    final tempMap = Map<T, bool>.of(this);
+    for (final element in wantedKey) {
+      if (element != null && tempMap.containsKey(element)) {
+        tempMap[element] = enable;
+      }
     }
     return tempMap;
   }
@@ -85,8 +87,9 @@ extension MapExtensions<T> on Map<T, bool> {
   }
 
   Map<T, bool> sortByKey(String Function(T value) keySelector) {
-    final sortedEntries = entries.toList()..sort((a, b) => keySelector(a.key).compareTo(keySelector(b.key)));
-    return Map<T, bool>.fromEntries(sortedEntries);
+    final keyed = [for (final entry in entries) (entry: entry, sortKey: keySelector(entry.key))]
+      ..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+    return {for (final item in keyed) item.entry.key: item.entry.value};
   }
 }
 
@@ -96,9 +99,11 @@ extension MapExtensionsGeneric<K, V> on Map<K, V> {
   }
 
   Map<K, V> setKeys(Iterable<K?> wantedKey, V value) {
-    var tempMap = map((key, value) => MapEntry(key, value));
-    for (var element in wantedKey) {
-      tempMap = tempMap.setKey(element, value);
+    final tempMap = Map<K, V>.of(this);
+    for (final element in wantedKey) {
+      if (element != null && tempMap.containsKey(element)) {
+        tempMap[element] = value;
+      }
     }
     return tempMap;
   }

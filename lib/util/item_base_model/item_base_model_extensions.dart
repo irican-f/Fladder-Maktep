@@ -183,7 +183,8 @@ extension ItemBaseModelExtensions on ItemBaseModel {
     final downloadEnabled =
         ref.read(userProvider.select((value) => value?.canDownload ?? false)) && syncAble && (canDownload ?? false);
     final downloadUrl = ref.read(userProvider.notifier).createDownloadUrl(this);
-    final syncedItemFuture = ref.read(syncProvider.notifier).getSyncedItem(id);
+    final shouldCheckSync = !kIsWeb && downloadEnabled && !exclude.contains(ItemActions.download);
+    final syncedItemFuture = shouldCheckSync ? ref.read(syncProvider.notifier).getSyncedItem(id) : Future.value(null);
     final hasSeerrData = overview.seerrUrl?.isNotEmpty == true;
     // Synchronous menu: shows the bell once the (kept-alive) status has been fetched; this read starts the fetch.
     final jellybotSubscription = this is SeriesModel

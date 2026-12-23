@@ -26,7 +26,12 @@ enum SortingOptions {
   const SortingOptions(this.value);
   final List<ItemSortBy> value;
 
-  List<ItemSortBy> get toSortBy => [...value, ItemSortBy.sortname, ItemSortBy.name];
+  static final Map<SortingOptions, List<ItemSortBy>> _cachedSortBy = {
+    for (final option in SortingOptions.values)
+      option: List<ItemSortBy>.unmodifiable([...option.value, ItemSortBy.sortname, ItemSortBy.name]),
+  };
+
+  List<ItemSortBy> get toSortBy => _cachedSortBy[this]!;
 
   String label(BuildContext context) => switch (this) {
     sortName => context.localized.name,
@@ -108,10 +113,14 @@ extension ItemFilterExtension on ItemFilter {
   }
 }
 
+final DateTime _sortEpoch = DateTime(0);
+
 int sortItems(ItemBaseModel a, ItemBaseModel b, SortingOptions sortingOption, SortingOrder sortingOrder) {
-  for (var sortBy in sortingOption.toSortBy) {
+  final fields = sortingOption.toSortBy;
+  final ascending = sortingOrder == SortingOrder.ascending;
+  for (var i = 0; i < fields.length; i++) {
     int comparison = 0;
-    switch (sortBy) {
+    switch (fields[i]) {
       case ItemSortBy.communityrating:
         comparison = (a.overview.communityRating ?? 0).compareTo(b.overview.communityRating ?? 0);
         break;
@@ -132,7 +141,7 @@ int sortItems(ItemBaseModel a, ItemBaseModel b, SortingOptions sortingOption, So
             : -1;
         break;
       case ItemSortBy.dateplayed:
-        comparison = (a.userData.lastPlayed ?? DateTime(0)).compareTo(b.userData.lastPlayed ?? DateTime(0));
+        comparison = (a.userData.lastPlayed ?? _sortEpoch).compareTo(b.userData.lastPlayed ?? _sortEpoch);
         break;
       case ItemSortBy.playcount:
         comparison = a.userData.playCount.compareTo(b.userData.playCount);
@@ -148,7 +157,7 @@ int sortItems(ItemBaseModel a, ItemBaseModel b, SortingOptions sortingOption, So
         comparison = a.name.compareTo(b.name);
     }
     if (comparison != 0) {
-      return sortingOrder == SortingOrder.ascending ? comparison : -comparison;
+      return ascending ? comparison : -comparison;
     }
   }
   return 0;

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -13,6 +14,83 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/providers/image_provider.dart';
 import 'package:fladder/util/custom_cache_manager.dart';
 import 'package:fladder/util/image_sizing.dart';
+
+final math.Random _backdropRng = math.Random();
+final RegExp _tmdbSizeSegment = RegExp(r'(https?://image\.tmdb\.org/t/p/)(?:w\d+|original)(/)');
+
+String _tmdbTierForWidth(int? width) {
+  if (width == null) return 'original';
+  if (width <= 185) return 'w185';
+  if (width <= 342) return 'w342';
+  if (width <= 500) return 'w500';
+  if (width <= 780) return 'w780';
+  if (width <= 1280) return 'w1280';
+  return 'original';
+}
+
+String _rewriteJellyfinSizeParams(String path, ImageRequestSize size, bool fillBox) {
+  final qIdx = path.indexOf('?');
+  final widthKey = fillBox ? 'fillWidth' : 'maxWidth';
+  final heightKey = fillBox ? 'fillHeight' : 'maxHeight';
+  final sb = StringBuffer();
+  if (qIdx < 0) {
+    sb.write(path);
+    var first = true;
+    if (size.width != null) {
+      sb.write('?');
+      first = false;
+      sb.write(widthKey);
+      sb.write('=');
+      sb.write(size.width);
+    }
+    if (size.height != null) {
+      sb.write(first ? '?' : '&');
+      sb.write(heightKey);
+      sb.write('=');
+      sb.write(size.height);
+    }
+    return sb.toString();
+  }
+
+  sb.write(path.substring(0, qIdx));
+  final query = path.substring(qIdx + 1);
+  var first = true;
+  var start = 0;
+  while (start <= query.length) {
+    final amp = query.indexOf('&', start);
+    final end = amp < 0 ? query.length : amp;
+    if (end > start) {
+      final eq = query.indexOf('=', start);
+      final keyEnd = (eq >= 0 && eq < end) ? eq : end;
+      final keyLen = keyEnd - start;
+      final isSizeParam = (keyLen == 9 &&
+              (query.startsWith('fillWidth', start) || query.startsWith('maxHeight', start))) ||
+          (keyLen == 10 && query.startsWith('fillHeight', start)) ||
+          (keyLen == 8 && query.startsWith('maxWidth', start));
+      if (!isSizeParam) {
+        sb.write(first ? '?' : '&');
+        first = false;
+        sb.write(query.substring(start, end));
+      }
+    }
+    if (amp < 0) break;
+    start = amp + 1;
+  }
+  if (size.width != null) {
+    sb.write(first ? '?' : '&');
+    first = false;
+    sb.write(widthKey);
+    sb.write('=');
+    sb.write(size.width);
+  }
+  if (size.height != null) {
+    sb.write(first ? '?' : '&');
+    sb.write(heightKey);
+    sb.write('=');
+    sb.write(size.height);
+  }
+  return sb.toString();
+}
 
 class ImagesData {
   final ImageData? primary;
@@ -35,7 +113,12 @@ class ImagesData {
     return primary ?? thumb ?? backDrop?.firstOrNull;
   }
 
-  ImageData? get randomBackDrop => (backDrop?.toList()?..shuffle())?.firstOrNull ?? primary;
+  ImageData? get randomBackDrop {
+    final list = backDrop;
+    if (list == null || list.isEmpty) return primary;
+    if (list.length == 1) return list.first;
+    return list[_backdropRng.nextInt(list.length)];
+  }
 
   static ImagesData? fromBaseItem(
     dto.BaseItemDto item,
@@ -296,30 +379,32 @@ class ImageData {
         path,
       );
     } else {
-      return Image.file(
-        key: Key(key),
-        File(path),
-      ).image;
+      return FileImage(File(path));
     }
   }
 
   ImageProvider sizedImageProvider(ImageRequestSize size, BoxFit fit) {
-    if (size.isEmpty || !path.startsWith("http")) return imageProvider;
-    final uri = Uri.parse(path);
+    if (size.isEmpty) return imageProvider;
+    if (!path.startsWith("http")) {
+      return ResizeImage.resizeIfNeeded(size.width, size.height, FileImage(File(path)));
+    }
     final fillBox = switch (fit) {
       BoxFit.contain || BoxFit.scaleDown || BoxFit.none => false,
       _ => true,
     };
-    final queryParameters = Map.of(uri.queryParameters)
-      ..removeWhere((key, _) => const {'fillWidth', 'fillHeight', 'maxWidth', 'maxHeight'}.contains(key))
-      ..addAll({
-        if (size.width != null) (fillBox ? 'fillWidth' : 'maxWidth'): size.width.toString(),
-        if (size.height != null) (fillBox ? 'fillHeight' : 'maxHeight'): size.height.toString(),
-      });
+    final String resolvedUrl;
+    if (path.contains('image.tmdb.org/t/p/')) {
+      final tier = _tmdbTierForWidth(size.width ?? size.height);
+      resolvedUrl = path.replaceFirstMapped(_tmdbSizeSegment, (m) => '${m.group(1)}$tier${m.group(2)}');
+    } else {
+      resolvedUrl = _rewriteJellyfinSizeParams(path, size, fillBox);
+    }
     return CachedNetworkImageProvider(
       cacheKey: '${key}_${fillBox ? 'fill' : 'max'}_${size.cacheSuffix}',
       cacheManager: CustomCacheManager.instance,
-      uri.replace(queryParameters: queryParameters).toString(),
+      maxWidth: size.width,
+      maxHeight: size.height,
+      resolvedUrl,
     );
   }
 
@@ -331,10 +416,7 @@ class ImageData {
         path,
       );
     } else {
-      return Image.file(
-        key: Key(key),
-        File(path),
-      ).image;
+      return FileImage(File(path));
     }
   }
 

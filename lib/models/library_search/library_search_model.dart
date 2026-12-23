@@ -165,59 +165,87 @@ extension LibrarySearchModelX on LibrarySearchModel {
         }.contains(view.collectionType),
       );
 
+  static const Set<FladderItemType> _openMultipleTypes = {
+    FladderItemType.folder,
+    FladderItemType.photoAlbum,
+    FladderItemType.musicAlbum,
+    FladderItemType.musicArtist,
+    FladderItemType.series,
+    FladderItemType.season,
+  };
+
+  static const Set<FladderItemType> _playButtonTypes = {
+    FladderItemType.series,
+    FladderItemType.episode,
+    FladderItemType.season,
+    FladderItemType.movie,
+    FladderItemType.musicVideo,
+    FladderItemType.tvchannel,
+    FladderItemType.folder,
+  };
+
+  static const Set<FladderItemType> _galleryButtonTypes = {
+    FladderItemType.photo,
+    FladderItemType.video,
+    FladderItemType.photoAlbum,
+    FladderItemType.folder,
+  };
+
+  static const Set<FladderItemType> _musicButtonTypes = {
+    FladderItemType.audio,
+    FladderItemType.musicAlbum,
+    FladderItemType.musicArtist,
+    FladderItemType.folder,
+  };
+
   bool get showOpenMultiple {
     if (totalItemCount == 0) return false;
     if (selectedPosters.isNotEmpty) {
-      return selectedPosters.none(
-        (element) => !{
-          FladderItemType.folder,
-          FladderItemType.photoAlbum,
-          FladderItemType.musicAlbum,
-          FladderItemType.musicArtist,
-          FladderItemType.series,
-          FladderItemType.season,
-        }.contains(element.type),
-      );
+      for (var i = 0; i < selectedPosters.length; i++) {
+        if (!_openMultipleTypes.contains(selectedPosters[i].type)) return false;
+      }
+      return true;
     }
     return false;
   }
 
   bool get showPlayButtons {
     if (totalItemCount == 0) return false;
-    if (activePosters.isNotEmpty) {
-      return activePosters.any(
-        (element) => {...FladderItemType.playable, FladderItemType.folder}.contains(element.type),
-      );
+    final list = activePosters;
+    if (list.isNotEmpty) {
+      for (var i = 0; i < list.length; i++) {
+        if (_playButtonTypes.contains(list[i].type)) return true;
+      }
+      return false;
     }
-    return filters.types.included.isEmpty ||
-        filters.types.included.containsAny({...FladderItemType.playable, FladderItemType.folder});
+    final included = filters.types.included;
+    return included.isEmpty || included.containsAny(_playButtonTypes);
   }
 
   bool get showGalleryButtons {
     if (totalItemCount == 0) return false;
-    if (activePosters.isNotEmpty) {
-      return activePosters.any(
-        (element) =>
-            {...FladderItemType.galleryItem, FladderItemType.photoAlbum, FladderItemType.folder}.contains(element.type),
-      );
+    final list = activePosters;
+    if (list.isNotEmpty) {
+      for (var i = 0; i < list.length; i++) {
+        if (_galleryButtonTypes.contains(list[i].type)) return true;
+      }
+      return false;
     }
-    return filters.types.included.isEmpty ||
-        filters.types.included.containsAny({
-          ...FladderItemType.galleryItem,
-          FladderItemType.photoAlbum,
-          FladderItemType.folder,
-        });
+    final included = filters.types.included;
+    return included.isEmpty || included.containsAny(_galleryButtonTypes);
   }
 
   bool get showMusicButtons {
     if (totalItemCount == 0) return false;
-    if (activePosters.isNotEmpty) {
-      return activePosters.any(
-        (element) => {...FladderItemType.musicPlayable, FladderItemType.folder}.contains(element.type),
-      );
+    final list = activePosters;
+    if (list.isNotEmpty) {
+      for (var i = 0; i < list.length; i++) {
+        if (_musicButtonTypes.contains(list[i].type)) return true;
+      }
+      return false;
     }
-    return filters.types.included.isEmpty ||
-        filters.types.included.containsAny({...FladderItemType.musicPlayable, FladderItemType.folder});
+    final included = filters.types.included;
+    return included.isEmpty || included.containsAny(_musicButtonTypes);
   }
 
   LibrarySearchModel resetLazyLoad() {

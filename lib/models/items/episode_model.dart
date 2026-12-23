@@ -213,17 +213,18 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
       );
     }
 
+    final overview = OverviewModel.fromBaseItemDto(item, ref);
     return EpisodeModel(
       seriesName: item.seriesName,
       name: item.name ?? "",
       id: item.id ?? "",
       childCount: item.childCount,
-      overview: OverviewModel.fromBaseItemDto(item, ref),
+      overview: overview,
       userData: UserData.fromDto(item.userData),
       parentId: item.seriesId,
       playlistId: item.playlistItemId,
       dateAired: item.premiereDate,
-      chapters: Chapter.chaptersFromInfo(item.id ?? "", item.chapters ?? [], ref),
+      chapters: overview.chapters ?? const [],
       images: ImagesData.fromBaseItem(item, ref),
       primaryRatio: item.primaryImageAspectRatio,
       season: item.parentIndexNumber ?? 0,
@@ -251,11 +252,9 @@ extension EpisodeListExtensions on List<EpisodeModel> {
       groupedItems.putIfAbsent(seasonIndex, () => []).add(this[i]);
     }
 
-    String addPadding(int value) => value.toString().padLeft(6, '0');
-
     return SplayTreeMap<int, List<EpisodeModel>>.from(
       groupedItems,
-      (a, b) => addPadding(a).compareTo(addPadding(b)),
+      (a, b) => a.compareTo(b),
     );
   }
 

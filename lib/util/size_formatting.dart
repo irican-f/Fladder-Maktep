@@ -4,6 +4,15 @@ import 'package:intl/intl.dart';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
 
+final Map<String, NumberFormat> _decimalFormatCache = {};
+final Map<String, NumberFormat> _integerFormatCache = {};
+
+NumberFormat _decimalFormat(String locale) =>
+    _decimalFormatCache[locale] ??= NumberFormat('#,##0.#', locale);
+
+NumberFormat _integerFormat(String locale) =>
+    _integerFormatCache[locale] ??= NumberFormat('#,##0', locale);
+
 extension IntExtension on int? {
   String? get byteFormat {
     final bytes = this;
@@ -31,13 +40,12 @@ extension IntExtension on int? {
     const int KB = 1024;
     const int MB = KB * KB;
     const int GB = MB * KB;
-    final number = NumberFormat('#,##0.#', l10n.localeName);
     if (bytes >= GB) {
-      return l10n.sizeGigabytes(number.format(bytes / GB));
+      return l10n.sizeGigabytes(_decimalFormat(l10n.localeName).format(bytes / GB));
     }
     if (bytes >= MB) {
-      return l10n.sizeMegabytes(NumberFormat('#,##0', l10n.localeName).format(bytes / MB));
+      return l10n.sizeMegabytes(_integerFormat(l10n.localeName).format(bytes / MB));
     }
-    return l10n.sizeKilobytes(NumberFormat('#,##0', l10n.localeName).format(bytes / KB));
+    return l10n.sizeKilobytes(_integerFormat(l10n.localeName).format(bytes / KB));
   }
 }

@@ -85,34 +85,78 @@ class MediaStreamsModel {
     );
   }
 
+  static String? _fastBasePrefix(Ref ref) {
+    final raw = ref.read(serverUrlProvider);
+    if (raw == null || raw.isEmpty) return null;
+    final parsed = tryParseServerBaseUri(raw);
+    if (parsed == null || parsed.hasQuery || parsed.hasFragment) return null;
+    final segments = parsed.pathSegments.where((s) => s.isNotEmpty);
+    final pathPrefix = segments.isEmpty ? '' : '/${segments.join('/')}';
+    final authority = parsed.hasPort ? '${parsed.host}:${parsed.port}' : parsed.host;
+    final userInfo = parsed.userInfo.isNotEmpty ? '${parsed.userInfo}@' : '';
+    return '${parsed.scheme}://$userInfo$authority$pathPrefix';
+  }
+
   static MediaStreamsModel fromMediaStreamsList(List<dto.MediaSourceInfo>? mediaSource, Ref ref) {
+    if (mediaSource == null || mediaSource.isEmpty) {
+      return MediaStreamsModel(versionStreams: const []);
+    }
+    final basePrefix = _fastBasePrefix(ref);
     return MediaStreamsModel(
-      defaultAudioStreamIndex: mediaSource?.firstOrNull?.defaultAudioStreamIndex,
-      defaultSubStreamIndex: mediaSource?.firstOrNull?.defaultSubtitleStreamIndex,
-      versionStreams:
-          mediaSource?.mapIndexed((index, element) {
-            final streams = element.mediaStreams ?? [];
-            return VersionStreamModel(
-              name: element.name ?? "",
-              index: index,
-              id: element.id,
-              defaultAudioStreamIndex: element.defaultAudioStreamIndex,
-              defaultSubStreamIndex: element.defaultSubtitleStreamIndex,
-              videoStreams: streams
-                  .where((element) => element.type == dto.MediaStreamType.video)
-                  .map((e) => VideoStreamModel.fromMediaStream(e))
-                  .sortByExternal(),
-              audioStreams: streams
-                  .where((element) => element.type == dto.MediaStreamType.audio)
-                  .map((e) => AudioStreamModel.fromMediaStream(e))
-                  .sortByExternal(),
-              subStreams: streams
-                  .where((element) => element.type == dto.MediaStreamType.subtitle)
-                  .map((sub) => SubStreamModel.fromMediaStream(sub, ref))
-                  .sortByExternal(),
-            );
-          }).toList() ??
-          [],
+      defaultAudioStreamIndex: mediaSource.first.defaultAudioStreamIndex,
+      defaultSubStreamIndex: mediaSource.first.defaultSubtitleStreamIndex,
+      versionStreams: List<VersionStreamModel>.generate(mediaSource.length, (index) {
+        final element = mediaSource[index];
+        final streams = element.mediaStreams;
+        final videoInternal = <VideoStreamModel>[];
+        final videoExternal = <VideoStreamModel>[];
+        final audioInternal = <AudioStreamModel>[];
+        final audioExternal = <AudioStreamModel>[];
+        final subInternal = <SubStreamModel>[];
+        final subExternal = <SubStreamModel>[];
+
+        if (streams != null) {
+          for (var i = 0; i < streams.length; i++) {
+            final s = streams[i];
+            switch (s.type) {
+              case dto.MediaStreamType.video:
+                final model = VideoStreamModel.fromMediaStream(s);
+                if (model.isExternal) {
+                  videoExternal.add(model);
+                } else {
+                  videoInternal.add(model);
+                }
+              case dto.MediaStreamType.audio:
+                final model = AudioStreamModel.fromMediaStream(s);
+                if (model.isExternal) {
+                  audioExternal.add(model);
+                } else {
+                  audioInternal.add(model);
+                }
+              case dto.MediaStreamType.subtitle:
+                final model = SubStreamModel.fromMediaStream(s, ref, fastBasePrefix: basePrefix);
+                if (model.isExternal) {
+                  subExternal.add(model);
+                } else {
+                  subInternal.add(model);
+                }
+              default:
+                break;
+            }
+          }
+        }
+
+        return VersionStreamModel(
+          name: element.name ?? "",
+          index: index,
+          id: element.id,
+          defaultAudioStreamIndex: element.defaultAudioStreamIndex,
+          defaultSubStreamIndex: element.defaultSubtitleStreamIndex,
+          videoStreams: videoExternal.isEmpty ? videoInternal : [...videoInternal, ...videoExternal],
+          audioStreams: audioExternal.isEmpty ? audioInternal : [...audioInternal, ...audioExternal],
+          subStreams: subExternal.isEmpty ? subInternal : [...subInternal, ...subExternal],
+        );
+      }),
     );
   }
 
@@ -404,12 +448,22 @@ class SubStreamModel extends AudioAndSubStreamModel {
     }
   }
 
-  factory SubStreamModel.fromMediaStream(dto.MediaStream stream, Ref ref) {
+  factory SubStreamModel.fromMediaStream(dto.MediaStream stream, Ref ref, {String? fastBasePrefix}) {
     final deliveryUrl = stream.deliveryUrl;
-    final deliveryUri = Uri.tryParse(deliveryUrl ?? '');
-    final relativeSrtUrl = deliveryUri?.replace(path: deliveryUri.path.replaceAll('.vtt', '.srt')).toString();
-
-    final subStreamUrl = relativeSrtUrl == null ? null : buildServerUrl(ref, relativeUrl: relativeSrtUrl);
+    String? subStreamUrl;
+    if (deliveryUrl != null && deliveryUrl.isNotEmpty) {
+      if (fastBasePrefix != null && deliveryUrl.startsWith('/') && !deliveryUrl.startsWith('//')) {
+        final qIdx = deliveryUrl.indexOf('?');
+        final pathPart = qIdx >= 0 ? deliveryUrl.substring(0, qIdx) : deliveryUrl;
+        final queryPart = qIdx >= 0 ? deliveryUrl.substring(qIdx) : '';
+        final rewrittenPath = pathPart.contains('.vtt') ? pathPart.replaceAll('.vtt', '.srt') : pathPart;
+        subStreamUrl = '$fastBasePrefix$rewrittenPath$queryPart';
+      } else {
+        final deliveryUri = Uri.tryParse(deliveryUrl);
+        final relativeSrtUrl = deliveryUri?.replace(path: deliveryUri.path.replaceAll('.vtt', '.srt')).toString();
+        subStreamUrl = relativeSrtUrl == null ? null : buildServerUrl(ref, relativeUrl: relativeSrtUrl);
+      }
+    }
 
     return SubStreamModel(
       name: stream.title ?? "",
