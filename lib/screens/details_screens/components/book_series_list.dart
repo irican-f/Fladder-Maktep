@@ -297,7 +297,7 @@ class BookRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final unsupported = book.unsupportedLabel(context.localized);
-    final range = book.rangeLabel(context.localized);
+    final range = book.rangeLabel(context.localized, short: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone);
     final numbered = book.unit.kind != BookUnitKind.unnumbered;
     final placeholder = BookCoverPlaceholder(text: numbered ? book.unit.numberText(context.localized) : book.name);
 

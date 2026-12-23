@@ -12,7 +12,13 @@ BookModel book(String unit, {String? chapters, bool read = false, int position =
       id: '$unit.$ext',
       path: '/data/books/One Piece/One Piece $unit.$ext',
       parentName: null,
-      overview: OverviewModel(tags: ['Shonen', if (chapters != null) 'chapters:$chapters']),
+      overview: OverviewModel(
+        tags: [
+          'Shonen',
+          if (chapters != null)
+            for (final range in chapters.split(',')) 'chapters:$range',
+        ],
+      ),
       parentId: null,
       playlistId: null,
       images: null,
@@ -374,6 +380,97 @@ void main() {
       final progress = ReadingProgress([book('T01')]);
       expect(progress.next(book('T09')), isNull);
       expect(progress.previous(book('T09')), isNull);
+    });
+  });
+
+  group('a tome with a missing chapter', () {
+    // T05 holds 51 to 62 without 60.
+    List<BookModel> series({bool tome = false, bool ch59 = false, bool ch60 = false, bool ch63 = false}) => [
+      book('T05', chapters: '51-59,61-62', read: tome),
+      book('Ch 0059', read: ch59),
+      book('Ch 0060', read: ch60),
+      book('Ch 0063', read: ch63),
+      book('Ch 0064'),
+    ];
+
+    test('the chapter on its own is not folded', () {
+      final progress = ReadingProgress(series(tome: true));
+      expect(names(progress.foldedChapters), ['Ch 0059']);
+      expect(names(progress.chapters), ['Ch 0060', 'Ch 0063', 'Ch 0064']);
+      expect(progress.isRead(progress.chapters.first), isFalse);
+      expect(progress.lastChapterRead.toString(), 'chapter 62');
+    });
+
+    test('Reprendre: the missing chapter after the tome, then what follows', () {
+      expectResume(series(tome: true), ResumeKind.next, 'Ch 0060');
+      expectResume(series(tome: true, ch60: true), ResumeKind.next, 'Ch 0063');
+      // Left aside: not asked for again.
+      expectResume(series(tome: true, ch63: true), ResumeKind.next, 'Ch 0064');
+      expectResume(series(ch59: true), ResumeKind.next, 'Ch 0060');
+      expectResume(series(ch59: true, ch60: true), ResumeKind.next, 'T05', 61);
+      expectResume([book('T05', chapters: '51-59,61-62'), book('Ch 0059', read: true)], ResumeKind.next, 'T05', 61);
+      expectResume([book('T05', chapters: '51-59,61-62', read: true)], ResumeKind.upToDate);
+    });
+
+    test('next and previous, on a first reading and on a second one', () {
+      String? next(List<BookModel> books, int from) => ReadingProgress(books).next(books[from])?.name;
+      String? previous(List<BookModel> books, int from) => ReadingProgress(books).previous(books[from])?.name;
+      expect(next(series(), 0), 'Ch 0060');
+      expect(next(series(tome: true), 2), 'Ch 0063');
+      expect(next(series(), 2), 'T05');
+      final again = series(tome: true, ch59: true, ch60: true, ch63: true);
+      expect(next(again, 0), 'Ch 0060');
+      expect(next(again, 2), 'Ch 0063');
+      expect(previous(again, 3), 'T05');
+      expect(previous([again[0], again[2]], 1), 'T05');
+    });
+
+    test('read once each chapter it holds is read', () {
+      List<BookModel> books(int last) => [
+        book('T01', chapters: '0-1,3-4'),
+        for (final number in [0, 1, 3, 4].take(last)) book('Ch 000$number', read: true),
+      ];
+      expect(ReadingProgress(books(4)).isRead(books(4).first), isTrue);
+      expect(ReadingProgress(books(3)).isRead(books(3).first), isFalse);
+    });
+  });
+
+  group('tomes of two editions overlap', () {
+    const chapters = ['144-156', '157-168', '169-179', '151-160', '161-170', '171-180', '181-190'];
+    List<BookModel> tomes(Set<int> read) => [
+      for (final (index, range) in chapters.indexed)
+        book('T${index + 13}', chapters: range, read: read.contains(index + 13)),
+    ];
+    String? next(Set<int> read, int from) {
+      final books = tomes(read);
+      return ReadingProgress(books).next(books[from - 13])?.name;
+    }
+
+    test('after T15 comes T18, from chapter 180', () {
+      expectResume(tomes({13, 14, 15}), ResumeKind.next, 'T18', 180);
+      expect(next({13, 14, 15}, 15), 'T18');
+      // The one being finished isn't marked yet.
+      expect(next({13, 14}, 15), 'T18');
+    });
+
+    test('what was read in the other edition is read', () {
+      final books = tomes({13, 14, 15});
+      final progress = ReadingProgress(books);
+      expect(
+        [
+          for (final tome in books)
+            if (progress.isRead(tome)) tome.name,
+        ],
+        ['T13', 'T14', 'T15', 'T16', 'T17'],
+      );
+    });
+
+    test('"À jour" is reached, by one edition or the other', () {
+      expectResume(tomes({13, 14, 15, 18}), ResumeKind.next, 'T19');
+      expectResume(tomes({13, 14, 15, 18, 19}), ResumeKind.upToDate);
+      expect(next({13, 14, 15, 18}, 19), isNull);
+      expectResume(tomes({13, 16, 17}), ResumeKind.next, 'T15', 171);
+      expectResume(tomes({13, 16, 17, 18, 19}), ResumeKind.upToDate);
     });
   });
 }

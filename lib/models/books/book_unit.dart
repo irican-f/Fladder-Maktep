@@ -68,30 +68,12 @@ class BookUnit implements Comparable<BookUnit> {
   String toString() => '${kind.name} $numberLabel';
 }
 
-/// Chapters held by a tome. JellyBot writes it on the Jellyfin item as the tag `chapters:36-44`.
+/// Consecutive chapters.
 class ChapterRange {
-  static const tagPrefix = 'chapters:';
-
   final int first;
   final int last;
 
   const ChapterRange(this.first, this.last);
-
-  bool contains(BookUnit chapter) =>
-      chapter.kind == BookUnitKind.chapter && chapter.number >= first && chapter.number <= last;
-
-  /// Technical tag: never shown as a tag.
-  static bool isRangeTag(String tag) => tag.toLowerCase().startsWith(tagPrefix);
-
-  static ChapterRange? fromTags(Iterable<String> tags) {
-    for (final tag in tags.where(isRangeTag)) {
-      final bounds = tag.substring(tagPrefix.length).split('-').map(int.tryParse).toList();
-      if (bounds case [final int first, final int last] when first >= 0 && first <= last) {
-        return ChapterRange(first, last);
-      }
-    }
-    return null;
-  }
 
   @override
   bool operator ==(Object other) => other is ChapterRange && other.first == first && other.last == last;
@@ -101,6 +83,85 @@ class ChapterRange {
 
   @override
   String toString() => '$first-$last';
+}
+
+/// Chapters held by a tome. JellyBot writes them on the Jellyfin item as the tag `chapters:36-44`, several times when a
+/// chapter in between is absent or damaged.
+class ChapterRanges {
+  static const tagPrefix = 'chapters:';
+
+  /// In order, with at least one chapter missing between two of them.
+  final List<ChapterRange> parts;
+
+  const ChapterRanges._(this.parts);
+
+  factory ChapterRanges(Iterable<ChapterRange> ranges) {
+    final parts = <ChapterRange>[];
+    for (final range in ranges.toList()..sort((a, b) => a.first.compareTo(b.first))) {
+      if (parts.lastOrNull case final previous? when range.first <= previous.last + 1) {
+        parts.last = ChapterRange(previous.first, range.last > previous.last ? range.last : previous.last);
+      } else {
+        parts.add(range);
+      }
+    }
+    return ChapterRanges._(List.unmodifiable(parts));
+  }
+
+  int get first => parts.first.first;
+  int get last => parts.last.last;
+
+  /// The part holding chapter [number].
+  ChapterRange? partOf(int number) => parts.where((part) => number >= part.first && number <= part.last).firstOrNull;
+
+  bool contains(BookUnit chapter) => chapter.kind == BookUnitKind.chapter && partOf(chapter.number) != null;
+
+  /// True for a chapter that belongs between two chapters of the tome, but isn't in it.
+  bool lacks(BookUnit chapter) =>
+      chapter.kind == BookUnitKind.chapter &&
+      chapter.number > first &&
+      chapter.number < last &&
+      partOf(chapter.number) == null;
+
+  /// First chapter held from [number] on.
+  int? firstFrom(int number) {
+    final part = parts.where((part) => part.last >= number).firstOrNull;
+    return part == null || part.first > number ? part?.first : number;
+  }
+
+  /// Last chapter held up to [number].
+  int? lastUpTo(int number) {
+    final part = parts.where((part) => part.first <= number).lastOrNull;
+    return part == null || part.last < number ? part?.last : number;
+  }
+
+  /// Numbers missing in between.
+  List<int> get missing => [
+    for (var i = 1; i < parts.length; i++)
+      for (var number = parts[i - 1].last + 1; number < parts[i].first; number++) number,
+  ];
+
+  /// Technical tag: never shown as a tag.
+  static bool isRangeTag(String tag) => tag.toLowerCase().startsWith(tagPrefix);
+
+  static ChapterRanges? fromTags(Iterable<String> tags) {
+    final ranges = <ChapterRange>[];
+    for (final tag in tags.where(isRangeTag)) {
+      final bounds = tag.substring(tagPrefix.length).split('-').map(int.tryParse).toList();
+      if (bounds case [final int first, final int last] when first >= 0 && first <= last) {
+        ranges.add(ChapterRange(first, last));
+      }
+    }
+    return ranges.isEmpty ? null : ChapterRanges(ranges);
+  }
+
+  @override
+  bool operator ==(Object other) => other is ChapterRanges && other.toString() == toString();
+
+  @override
+  int get hashCode => toString().hashCode;
+
+  @override
+  String toString() => parts.join(',');
 }
 
 /// How a book file is opened, from its extension.

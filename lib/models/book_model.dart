@@ -70,7 +70,7 @@ class BookModel extends ItemBaseModel {
   BookUnit get unit => BookUnit.fromPath(path ?? name);
 
   /// Chapters of this tome, when known.
-  ChapterRange? get chapterRange => ChapterRange.fromTags(overview.tags);
+  ChapterRanges? get chapterRanges => ChapterRanges.fromTags(overview.tags);
 
   /// Read stays read: a reader opened on a finished book must report nothing to Jellyfin.
   bool get isReread => userData.played;

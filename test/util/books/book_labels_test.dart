@@ -54,6 +54,13 @@ void main() {
     expect(book('/a T05.cbz', tags: ['chapters:36-44']).rangeLabel(fr), 'ch. 36 à 44');
     expect(book('/a T05.cbz', tags: ['chapters:7-7']).rangeLabel(fr), 'ch. 7');
     expect(book('/a T05.cbz').rangeLabel(fr), isNull);
+    expect(book('/a T05.cbz', tags: ['chapters:36-44']).rangeLabel(fr, short: true), 'ch. 36 à 44');
+    BookModel holes(List<String> ranges) => book('/a T05.cbz', tags: [for (final range in ranges) 'chapters:$range']);
+    expect(holes(['51-59', '61-62']).rangeLabel(fr), 'ch. 51 à 59, 61 et 62');
+    expect(holes(['51-59', '61-61']).rangeLabel(fr), 'ch. 51 à 59 et 61');
+    expect(holes(['0-3', '5-5', '7-9']).rangeLabel(fr), 'ch. 0 à 3, 5 et 7 à 9');
+    expect(holes(['51-59', '61-62']).rangeLabel(fr, short: true), 'ch. 51 à 62 sauf 60');
+    expect(holes(['51-55', '61-62']).rangeLabel(fr, short: true), 'ch. 51 à 62, incomplet');
   });
 
   test('a percentage in an EPUB, a page elsewhere', () {

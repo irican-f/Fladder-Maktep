@@ -4195,7 +4195,7 @@
   "bookReaderLockWhenZoomed": "Don't turn pages while zoomed",
   "bookReaderRememberZoom": "Remember the zoom of each page",
   "bookReaderKeepZoom": "Keep the zoom on the next page",
-  "bookReaderPageError": "Page {page} can't be displayed",
+  "bookReaderPageError": "Page {page} can't be read",
   "@bookReaderPageError": {
     "placeholders": {
       "page": {
@@ -4502,5 +4502,59 @@
   },
   "bookReadingSeriesKeep": "Series with their own setting keep it",
   "bookReadingReset": "Reset",
-  "bookReaderModeByPages": "Based on the pages"
+  "bookReaderModeByPages": "Based on the pages",
+  "bookReaderPageIncomplete": "Incomplete page",
+  "bookChapterSpan": "{first} to {last}",
+  "@bookChapterSpan": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "bookChapterList": "ch. {chapters} and {last}",
+  "@bookChapterList": {
+    "placeholders": {
+      "chapters": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "bookChapterRangeExcept": "ch. {first} to {last} except {missing}",
+  "@bookChapterRangeExcept": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      },
+      "missing": {
+        "type": "int"
+      }
+    }
+  },
+  "bookChapterRangeIncomplete": "ch. {first} to {last}, incomplete",
+  "@bookChapterRangeIncomplete": {
+    "placeholders": {
+      "first": {
+        "type": "int"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "bookLanguage": "Language",
+  "bookLanguageAll": "All",
+  "bookLanguageFrench": "French",
+  "bookLanguageEnglish": "English",
+  "bookReadInFrench": "Read in French",
+  "bookReadInEnglish": "Read in English"
 }

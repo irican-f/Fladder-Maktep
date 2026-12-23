@@ -66,7 +66,7 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
       genres: genres.replaceMap(model.genres),
       itemFilters: itemFilters.replaceMap(model.itemFilters),
       studios: studios.replaceMap(model.studios),
-      tags: tags.replaceMap(model.tags).selectBookTypesOf(model.tags),
+      tags: tags.replaceMap(model.tags).selectBookTagsOf(model.tags),
       years: years.setAll(false).replaceMap(model.years),
       officialRatings: officialRatings.replaceMap(model.officialRatings),
       types: types.replaceMap(model.types),

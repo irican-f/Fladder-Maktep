@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:developer';
 import 'dart:io';
 
 import 'package:chopper/chopper.dart';
@@ -24,7 +26,10 @@ class BookProviderModel {
 
   /// The library the books are in, for the links that filter it.
   final String? libraryId;
-  BookProviderModel({this.chapters = const [], this.parentModel, this.libraryId});
+
+  /// The same series in another language.
+  final ({ItemBaseModel item, BookLanguage language})? otherVersion;
+  BookProviderModel({this.chapters = const [], this.parentModel, this.libraryId, this.otherVersion});
 
   BookModel? get book => chapters.firstOrNull;
 
@@ -32,6 +37,11 @@ class BookProviderModel {
   BookType? get type =>
       BookType.fromTags(parentModel?.overview.tags ?? const []) ??
       BookType.fromTags(chapters.expand((e) => e.overview.tags));
+
+  BookLanguage? get language => BookLanguage.of([
+    ...?parentModel?.overview.tags,
+    ...chapters.expand((e) => e.overview.tags),
+  ], parentModel?.name ?? book?.name ?? '');
 
   /// Without the type, which some files repeat as a genre.
   List<GenreItems> get genres {
@@ -94,11 +104,17 @@ class BookProviderModel {
   /// Unread chapters are left after [book], but which one follows is unknown: the user picks it.
   bool chooseNext(BookModel book) => progress.chooseNext(book);
 
-  BookProviderModel copyWith({List<BookModel>? chapters, ValueGetter<ItemBaseModel?>? parentModel, String? libraryId}) {
+  BookProviderModel copyWith({
+    List<BookModel>? chapters,
+    ValueGetter<ItemBaseModel?>? parentModel,
+    String? libraryId,
+    ({ItemBaseModel item, BookLanguage language})? otherVersion,
+  }) {
     return BookProviderModel(
       chapters: chapters ?? this.chapters,
       parentModel: parentModel != null ? parentModel.call() : this.parentModel,
       libraryId: libraryId ?? this.libraryId,
+      otherVersion: otherVersion ?? this.otherVersion,
     );
   }
 }
@@ -120,6 +136,25 @@ Future<({ItemBaseModel? folder, String? libraryId})> _bookPlace(JellyService api
     },
     libraryId: ancestors.firstWhereOrNull((e) => e.type == BaseItemKind.collectionfolder)?.id,
   );
+}
+
+/// Among [found], the series named like [series] but for the mark of its language, in another language. Beside an
+/// English one, a series that says nothing is the French one.
+({ItemBaseModel item, BookLanguage language})? otherVersionOf(
+  ItemBaseModel series,
+  BookLanguage? language,
+  List<ItemBaseModel> found,
+) {
+  String key(ItemBaseModel item) => BookLanguage.withoutMark(item.name).toLowerCase();
+  for (final item in found) {
+    final other =
+        BookLanguage.of(item.overview.tags, item.name) ??
+        (language == BookLanguage.english ? BookLanguage.french : null);
+    if (item.id != series.id && key(item) == key(series) && other != null && other != language) {
+      return (item: item, language: other);
+    }
+  }
+  return null;
 }
 
 final bookDetailsProvider = StateNotifierProvider.autoDispose
@@ -155,6 +190,7 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
     }
     if (folder == null) {
       state = state.copyWith(parentModel: () => null, chapters: [await _fetchBook(book.id)]);
+      unawaited(_findOtherVersion());
       return null;
     }
 
@@ -189,7 +225,33 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
       parentModel: () => _folder,
       chapters: ReadingProgress(series ?? seriesOnShelf(opened ?? await _fetchBook(book.id), all)).books,
     );
+    unawaited(_findOtherVersion());
     return response;
+  }
+
+  Future<void> _findOtherVersion() async {
+    // Jellyfin shows a folder with a single file as a book of that name, here and in the answer below.
+    final series = _folder ?? (state.chapters.length == 1 ? state.book : null);
+    if (series == null || state.libraryId == null || state.otherVersion != null) {
+      return;
+    }
+    try {
+      final found = await api.itemsGet(
+        parentId: state.libraryId,
+        recursive: true,
+        // The exact name comes first, then those that start with it, in order: "(EN)" is before any tome.
+        searchTerm: BookLanguage.withoutMark(series.name),
+        limit: 50,
+        fields: [ItemFields.parentid, ItemFields.tags],
+        includeItemTypes: [BaseItemKind.folder, BaseItemKind.book],
+      );
+      final other = otherVersionOf(series, state.language, found.body?.items ?? const []);
+      if (mounted && other != null) {
+        state = state.copyWith(otherVersion: other);
+      }
+    } catch (e) {
+      log('Unable to look for another version of the series: $e');
+    }
   }
 
   Future<BookModel> _fetchBook(String id) async =>

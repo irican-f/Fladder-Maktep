@@ -138,7 +138,8 @@ class _BookViewerChaptersState extends ConsumerState<BookViewerChapters> {
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(color: onCard),
                             ),
-                            if (book.rangeLabel(l10n) case final range?)
+                            if (book.rangeLabel(l10n, short: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone)
+                                case final range?)
                               Text(
                                 range,
                                 maxLines: 1,

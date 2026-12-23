@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer';
 
 import 'package:extended_image/extended_image.dart';
 import 'package:fladder/models/book_model.dart';
@@ -224,7 +225,20 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
       return;
     }
     viewController.atEdge = false;
-    unawaited(notifier.fetchBook(book, series: ref.read(widget.provider).chapters));
+    unawaited(openAndRefresh(book));
+  }
+
+  /// Then what was just read is known, for the next "next".
+  Future<void> openAndRefresh(BookModel book) async {
+    await notifier.fetchBook(book, series: ref.read(widget.provider).chapters);
+    if (!mounted) {
+      return;
+    }
+    try {
+      await ref.read(widget.provider.notifier).fetchDetails(book);
+    } catch (e) {
+      log('Unable to refresh the series: $e');
+    }
   }
 
   void chooseChapter() => showBookViewerChapters(

@@ -54,6 +54,31 @@ void main() {
     expect(BookType.bd.label(lookupAppLocalizations(const Locale('en'))), 'BD');
   });
 
+  test('language: from the tags, else the mark of the English version', () {
+    expect(BookLanguage.of(['Manga', 'français'], 'One Piece'), BookLanguage.french);
+    expect(BookLanguage.of(['Anglais'], 'One Piece'), BookLanguage.english);
+    expect(BookLanguage.of(['Manga'], 'Solo Leveling (EN)'), BookLanguage.english);
+    expect(BookLanguage.of(['Manga'], 'Solo Leveling (EN) T01'), BookLanguage.english);
+    expect(BookLanguage.of(['Manga'], 'Solo Leveling'), isNull);
+    expect(BookLanguage.withoutMark('Solo Leveling (EN)'), 'Solo Leveling');
+    expect(BookLanguage.withoutMark('Solo Leveling (EN) T01'), 'Solo Leveling T01');
+    expect(BookLanguage.withoutMark('Enfer (Encre)'), 'Enfer (Encre)');
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    expect(BookLanguage.values.map((e) => e.label(fr)), ['Français', 'Anglais']);
+    expect(BookLanguage.values.map((e) => e.readIn(fr)), ['Lire en français', 'Lire en anglais']);
+  });
+
+  test('types and languages are selected and cleared apart', () {
+    const tags = {'Anglais': false, 'Français': false, 'Manga': false, 'Papier': true};
+    expect(tags.bookLanguages, [BookLanguage.french, BookLanguage.english]);
+    final both = tags.toggleBookTag(BookType.manga).toggleBookTag(BookLanguage.english);
+    expect(both.selectedBookLanguages, {BookLanguage.english});
+    expect(both.selectedBookTypes, {BookType.manga});
+    expect(both.clearBookTags<BookType>().included, ['Anglais', 'Papier']);
+    expect(both.clearBookTags<BookLanguage>().included, ['Manga', 'Papier']);
+    expect(both.withoutBookTags, {'Papier': true});
+  });
+
   group('type filter', () {
     const tags = {'BD': false, 'Papier': true, 'Roman': false, 'manga': false};
 
@@ -63,18 +88,18 @@ void main() {
     });
 
     test('several at once, back to none, ordinary tags untouched', () {
-      final two = tags.toggleBookType(BookType.manga).toggleBookType(BookType.bd);
+      final two = tags.toggleBookTag(BookType.manga).toggleBookTag(BookType.bd);
       expect(two.selectedBookTypes, {BookType.manga, BookType.bd});
       expect(two.included, ['BD', 'Papier', 'manga']);
-      expect(two.toggleBookType(BookType.bd).included, ['Papier', 'manga']);
-      expect(two.clearBookTypes(), tags);
-      expect(two.withoutBookTypes, {'Papier': true});
+      expect(two.toggleBookTag(BookType.bd).included, ['Papier', 'manga']);
+      expect(two.clearBookTags<BookType>(), tags);
+      expect(two.withoutBookTags, {'Papier': true});
     });
 
     test('a link selects the type however the library writes it, and even when it does not list it', () {
-      expect(tags.selectBookTypesOf(const {'Manga': true}).included, ['Papier', 'manga']);
-      expect(const {'Papier': false}.selectBookTypesOf(const {'Manga': true}).included, ['Manga']);
-      expect(tags.selectBookTypesOf(const {'Papier': true}), tags);
+      expect(tags.selectBookTagsOf(const {'Manga': true}).included, ['Papier', 'manga']);
+      expect(const {'Papier': false}.selectBookTagsOf(const {'Manga': true}).included, ['Manga']);
+      expect(tags.selectBookTagsOf(const {'Papier': true}), tags);
       final loaded = const LibraryFilterModel(tags: tags).loadModel(const LibraryFilterModel(tags: {'Manga': true}));
       expect(loaded.tags.included, ['manga']);
     });

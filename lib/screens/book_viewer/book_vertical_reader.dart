@@ -303,6 +303,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
                         index < _layout.tiles.length ? _layout.extentOf(index, _width, _pixelRatio) : null,
                     itemBuilder: (context, index) {
                       final tile = _layout.tiles[index];
+                      final page = widget.pages[tile.page];
                       final height = _layout.extentOf(index, _width, _pixelRatio);
                       return OverflowBox(
                         alignment: Alignment(spare < 0 ? _left / (spare / 2) - 1 : 0, -1),
@@ -311,15 +312,18 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
                         // One pixel under the next piece: between two offsets a dark line would show at the joint.
                         minHeight: height + 1 / _pixelRatio,
                         maxHeight: height + 1 / _pixelRatio,
-                        child: Image(
-                          image: widget.pages[tile.page].tileImage(
-                            tile.tile,
-                            viewWidth: _view.width * _pixelRatio,
-                            zoom: _sharpZoom * _baseWidth / _view.width,
-                          ),
-                          fit: BoxFit.fill,
-                          gaplessPlayback: true,
-                          errorBuilder: (context, error, stackTrace) => BookPageError(page: tile.page + 1),
+                        child: _Tile(
+                          number: tile.page + 1,
+                          isFirst: tile.tile == 0,
+                          isLast: tile.tile == page.tileCount - 1,
+                          damage: page.damage,
+                          image: page.damage == PageDamage.unreadable
+                              ? null
+                              : page.tileImage(
+                                  tile.tile,
+                                  viewWidth: _view.width * _pixelRatio,
+                                  zoom: _sharpZoom * _baseWidth / _view.width,
+                                ),
                         ),
                       );
                     },
@@ -337,5 +341,42 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
         );
       },
     );
+  }
+}
+
+/// One piece of a page.
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.number,
+    required this.isFirst,
+    required this.isLast,
+    required this.damage,
+    required this.image,
+  });
+
+  final int number;
+  final bool isFirst;
+  final bool isLast;
+  final PageDamage damage;
+
+  /// Null for a page that can't be read.
+  final ImageProvider? image;
+
+  @override
+  Widget build(BuildContext context) {
+    final image = this.image;
+    if (image == null) {
+      return BookPageError(page: number);
+    }
+    final picture = Image(
+      image: image,
+      fit: BoxFit.fill,
+      gaplessPlayback: true,
+      // Said once for a page in several pieces.
+      errorBuilder: (context, error, stackTrace) => isFirst ? BookPageError(page: number) : const SizedBox.expand(),
+    );
+    return isLast && damage == PageDamage.incomplete
+        ? Stack(fit: StackFit.expand, children: [picture, const BookPageIncomplete()])
+        : picture;
   }
 }

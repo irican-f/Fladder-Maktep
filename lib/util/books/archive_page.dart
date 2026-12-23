@@ -4,7 +4,7 @@ import 'package:fladder/models/books/book_page.dart';
 
 /// A page that is an image file. [source] is where its bytes are: a temporary file, or memory on web.
 abstract class ArchivePage extends BookPage {
-  const ArchivePage({required super.width, required super.height});
+  const ArchivePage({required super.width, required super.height, super.damage});
 
   ImageProvider get source;
 

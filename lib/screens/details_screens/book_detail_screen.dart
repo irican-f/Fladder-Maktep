@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
@@ -122,13 +123,17 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     final resume = progress.resume;
     final shown = details.nextUp;
     final opened = details.chapters.firstWhereOrNull((e) => e.id == widget.item.id) ?? details.book;
-    final title = isSeries
-        ? details.parentModel?.name ?? opened?.seriesName ?? widget.item.name
-        : (details.book ?? widget.item).displayTitle(context.localized);
+    // The language is shown beside the type.
+    final title = BookLanguage.withoutMark(
+      isSeries
+          ? details.parentModel?.name ?? opened?.seriesName ?? widget.item.name
+          : (details.book ?? widget.item).displayTitle(context.localized),
+    );
     final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     final cover = details.cover?.primary ?? details.book?.getPosters?.primary;
     final libraryId = details.libraryId;
-    final type = details.type;
+    final bookTags = <BookTag>[?details.type, ?details.language];
+    final otherVersion = details.otherVersion;
     // The readers download the files, which this account may not do.
     final canRead = shown?.canDownload != false;
     final hasMainButton = canRead && (!isSeries || resume.kind != ResumeKind.upToDate);
@@ -241,6 +246,13 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                     );
                                   },
                                 ),
+                                if (otherVersion != null)
+                                  SelectableIconButton(
+                                    refreshOnEnd: false,
+                                    onPressed: () => otherVersion.item.navigateTo(context, ref: ref),
+                                    label: otherVersion.language.readIn(context.localized),
+                                    icon: Icons.translate_rounded,
+                                  ),
                               ],
                             ),
                             minHeight: compact ? 0 : null,
@@ -256,13 +268,20 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                             onGenreClicked: libraryId == null
                                 ? null
                                 : (genre) => openLibrary(libraryId, 'genre ${genre.name}', genres: {genre.name: true}),
-                            genreLeading: type == null
+                            genreLeading: bookTags.isEmpty
                                 ? null
-                                : ChipButton(
-                                    label: type.label(context.localized),
-                                    onPressed: libraryId == null
-                                        ? null
-                                        : () => openLibrary(libraryId, 'type ${type.tag}', tags: {type.tag: true}),
+                                : Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final tag in bookTags)
+                                        ChipButton(
+                                          label: tag.label(context.localized),
+                                          onPressed: libraryId == null
+                                              ? null
+                                              : () => openLibrary(libraryId, 'type ${tag.tag}', tags: {tag.tag: true}),
+                                        ),
+                                    ],
                                   ),
                             studios: shown.overview.studios,
                             officialRating: shown.overview.parentalRating,

@@ -13,6 +13,7 @@ import 'package:web/web.dart' as web;
 import 'package:fladder/util/books/archive_page.dart';
 import 'package:fladder/util/books/book_source.dart';
 import 'package:fladder/util/books/loaded_image.dart';
+import 'package:fladder/util/books/page_repair.dart';
 import 'package:fladder/util/books/pdf_pages.dart';
 
 /// Downloads a book to memory and opens it. Pages are unzipped here once, so turning a page costs nothing.
@@ -37,8 +38,8 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
     if (isCancelled()) {
       break;
     }
-    final page = readEntry(entry, budget);
-    pages.add(MemoryPage(page, readImageSize(page) ?? unknownPageSize));
+    final page = checkPage(readEntry(entry, budget));
+    pages.add(MemoryPage(page.bytes, page.size, damage: page.damage));
     // No isolate on web: let the loading animation run, but not after each page, since every pause can cost a frame.
     if (sinceFrame.elapsedMilliseconds > 30) {
       await Future<void>.delayed(Duration.zero);
@@ -49,7 +50,8 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
 }
 
 class MemoryPage extends ArchivePage {
-  MemoryPage(this.bytes, PixelSize size) : super(width: size.width.toDouble(), height: size.height.toDouble());
+  MemoryPage(this.bytes, PixelSize size, {super.damage})
+    : super(width: size.width.toDouble(), height: size.height.toDouble());
 
   final Uint8List bytes;
 

@@ -12,9 +12,11 @@ import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/util/books/archive_page.dart';
 import 'package:fladder/util/books/book_source.dart';
 import 'package:fladder/util/books/loaded_image.dart';
+import 'package:fladder/util/books/page_repair.dart';
 import 'package:fladder/util/books/pdf_pages.dart';
 
 const _folderPrefix = 'fladder_book_';
@@ -54,21 +56,24 @@ Future<BookSource> openBookFolder(Directory folder, File file) async {
   final (folderPath, filePath) = (folder.path, file.path);
   final files = await Isolate.run(() => _extract(filePath, folderPath, container));
   await file.delete();
-  return BookSource(pages: [for (final (path, size) in files) FilePage(path, size)], dispose: () => _delete(folder));
+  return BookSource(
+    pages: [for (final (path, size, damage) in files) FilePage(path, size, damage: damage)],
+    dispose: () => _delete(folder),
+  );
 }
 
 /// Pages are written under their rank: archive names come from outside and could leave the folder.
-List<(String, PixelSize)> _extract(String file, String folder, BookContainer container) {
+List<(String, PixelSize, PageDamage)> _extract(String file, String folder, BookContainer container) {
   final input = InputFileStream(file);
   final budget = UnpackBudget();
   try {
     return [
       for (final (index, entry) in pageEntries(input, container).indexed)
         () {
-          final bytes = readEntry(entry, budget);
+          final (:bytes, :size, :damage) = checkPage(readEntry(entry, budget));
           final path = '$folder/$index';
           File(path).writeAsBytesSync(bytes);
-          return (path, readImageSize(bytes) ?? unknownPageSize);
+          return (path, size, damage);
         }(),
     ];
   } finally {
@@ -109,7 +114,8 @@ Future<void> _deleteLeftovers(Directory temporary) async {
 }
 
 class FilePage extends ArchivePage {
-  FilePage(this.path, PixelSize size) : super(width: size.width.toDouble(), height: size.height.toDouble());
+  FilePage(this.path, PixelSize size, {super.damage})
+    : super(width: size.width.toDouble(), height: size.height.toDouble());
 
   final String path;
 

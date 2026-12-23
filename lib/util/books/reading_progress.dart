@@ -43,10 +43,10 @@ class ReadingProgress {
 
   // Parsed once: the getters read the file name and the tags on every call, and a series can hold a thousand files.
   late final Map<String, BookUnit> _units = {for (final book in _source) book.id: book.unit};
-  late final Map<String, ChapterRange?> _ranges = {for (final book in _source) book.id: book.chapterRange};
+  late final Map<String, ChapterRanges?> _ranges = {for (final book in _source) book.id: book.chapterRanges};
 
   BookUnit _unit(BookModel book) => _units[book.id] ?? book.unit;
-  ChapterRange? _range(BookModel book) => _ranges[book.id];
+  ChapterRanges? _range(BookModel book) => _ranges[book.id];
 
   /// Unnumbered books by name, then tomes and chapters by number.
   late final List<BookModel> books = _source.sorted((a, b) {
@@ -71,27 +71,37 @@ class ReadingProgress {
 
   bool _covers(BookModel tome, BookModel chapter) => _range(tome)?.contains(_unit(chapter)) ?? false;
 
-  static int? _end(ChapterRange? range) => range == null ? null : range.last * 10 + 9;
+  static int? _end(ChapterRanges? range) => range == null ? null : range.last * 10 + 9;
 
   late final Set<BookUnit> _playedUnits = {
     for (final book in [...tomes, ..._allChapters])
       if (book.userData.played) _unit(book),
   };
 
-  /// Marked read, or its content was read in other files: a duplicate, the tome holding this chapter, or every chapter
-  /// of this tome.
+  late final List<ChapterRanges> _playedRanges = [
+    for (final tome in tomes)
+      if (tome.userData.played) ?_range(tome),
+  ];
+
+  bool _isChapterRead(int number) =>
+      _playedUnits.contains(BookUnit.chapter(number)) || _playedRanges.any((e) => e.partOf(number) != null);
+
+  /// Marked read, or its content was read in other files: a duplicate, the tome holding this chapter, or, for a tome,
+  /// every chapter of it, as files or in tomes of another edition.
   bool isRead(BookModel book) {
     if (book.userData.played || _playedUnits.contains(_unit(book))) {
       return true;
     }
     final range = _range(book);
     if (_unit(book).kind == BookUnitKind.tome && range != null) {
-      for (var number = range.first; number <= range.last; number++) {
-        if (!_playedUnits.contains(BookUnit.chapter(number))) {
-          return false;
+      return range.parts.every((part) {
+        for (var number = part.first; number <= part.last; number++) {
+          if (!_isChapterRead(number)) {
+            return false;
+          }
         }
-      }
-      return true;
+        return true;
+      });
     }
     return tomes.any((e) => e.userData.played && _covers(e, book));
   }
@@ -180,7 +190,9 @@ class ReadingProgress {
     final readUntil = _readUntil;
     if (readUntil != null) {
       final endsWithTome = furthestTome != null && _end(_range(furthestTome)) == readUntil;
-      final next = _after(readUntil, tome: endsWithTome ? furthestTome : null);
+      final next =
+          (endsWithTome ? _lackedBy(furthestTome) : null) ??
+          _after(readUntil, tome: endsWithTome ? furthestTome : null);
       return next == null
           ? const ResumeTarget.upToDate()
           : ResumeTarget.next(next, fromChapter: _startedInside(next, readUntil));
@@ -199,23 +211,30 @@ class ReadingProgress {
     if (range == null || readUntil == null) {
       return null;
     }
-    final next = readUntil ~/ 10 + 1;
-    return next > range.first && next <= range.last ? next : null;
+    final next = range.firstFrom(readUntil ~/ 10 + 1);
+    return next != null && next > range.first ? next : null;
   }
+
+  /// The first chapter file that [tome] has a hole for: read right after it, since it can't be opened in the middle.
+  BookModel? _lackedBy(BookModel tome, {bool skipRead = true}) =>
+      _allChapters.firstWhereOrNull((e) => (_range(tome)?.lacks(_unit(e)) ?? false) && !(skipRead && isRead(e)));
 
   /// The next tome by number.
   BookModel? _tomeAfter(BookModel tome, {bool skipRead = true}) =>
       tomes.firstWhereOrNull((e) => _unit(e).tenths > _unit(tome).tenths && !(skipRead && isRead(e)));
 
   /// The book holding what follows [end]: a chapter file before a tome. [tome] is the tome that ends there, if any.
-  BookModel? _after(int end, {BookModel? tome, bool skipRead = true}) {
+  /// [chapter] is the file that ends there: a tome read before it, which has a hole for it, doesn't come back.
+  BookModel? _after(int end, {BookModel? tome, BookModel? chapter, bool skipRead = true}) {
     final nextNumber = end ~/ 10 + 1;
     final candidates = <(int, BookModel)>[
       for (final chapter in _allChapters)
         if (_unit(chapter).tenths > end && !(skipRead && isRead(chapter))) (_unit(chapter).tenths, chapter),
       for (final other in tomes)
-        if (_range(other) case final range? when range.last >= nextNumber && !(skipRead && isRead(other)))
-          ((range.first > nextNumber ? range.first : nextNumber) * 10, other),
+        if (_range(other)?.firstFrom(nextNumber) case final first?
+            when !(skipRead && isRead(other)) &&
+                !(chapter != null && other.userData.played && _range(other)!.lacks(_unit(chapter))))
+          (first * 10, other),
     ];
     mergeSort(candidates, compare: (a, b) => a.$1.compareTo(b.$1));
     final (start, next) = candidates.firstOrNull ?? (null, null);
@@ -244,11 +263,17 @@ class ReadingProgress {
       return _tomeAfter(current, skipRead: skipRead);
     }
     final isTome = unit.kind == BookUnitKind.tome;
+    if (isTome) {
+      final lacked = _lackedBy(current, skipRead: skipRead);
+      if (lacked != null) {
+        return lacked;
+      }
+    }
     var end = isTome ? _end(range)! : unit.tenths;
     if (skipRead) {
       end = _skipRead(end);
     }
-    return _after(end, tome: isTome ? current : null, skipRead: skipRead);
+    return _after(end, tome: isTome ? current : null, chapter: isTome ? null : current, skipRead: skipRead);
   }
 
   /// True after a tome without a range when only chapters are left: one of them follows, but which one is unknown.
@@ -268,11 +293,9 @@ class ReadingProgress {
   int _skipRead(int end) {
     while (true) {
       final number = end ~/ 10 + 1;
-      final tome = tomes.firstWhereOrNull(
-        (e) => e.userData.played && (_range(e)?.contains(BookUnit.chapter(number)) ?? false),
-      );
-      if (tome != null) {
-        end = _end(_range(tome))!;
+      final part = tomes.where((e) => e.userData.played).map((e) => _range(e)?.partOf(number)).nonNulls.firstOrNull;
+      if (part != null) {
+        end = part.last * 10 + 9;
       } else if (_playedUnits.contains(BookUnit.chapter(number))) {
         end = number * 10;
       } else {
@@ -303,9 +326,8 @@ class ReadingProgress {
     final candidates = <(int, BookModel)>[
       if (tomes)
         for (final tome in this.tomes)
-          if (_range(tome) case final range? when range.first * 10 < start)
-            // A tome holding [start] too ends, for this purpose, at the chapter before it.
-            (range.last * 10 + 9 < start ? range.last * 10 : (start - 1) ~/ 10 * 10, tome),
+          // A tome holding [start] too ends, for this purpose, at the chapter before it.
+          if (_range(tome)?.lastUpTo((start - 1) ~/ 10) case final last?) (last * 10, tome),
       for (final chapter in _allChapters)
         if (_unit(chapter).tenths < start) (_unit(chapter).tenths, chapter),
     ];

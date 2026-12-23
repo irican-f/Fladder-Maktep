@@ -90,21 +90,52 @@ WidgetStateProperty<BorderSide?> focusedBorder(Color color) => WidgetStateProper
   (states) => states.contains(WidgetState.focused) ? BorderSide(color: color, width: 3) : null,
 );
 
-/// In place of a page whose image is damaged.
+/// In place of a page that can't be read.
 class BookPageError extends StatelessWidget {
   const BookPageError({required this.page, super.key});
 
   final int page;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        const Icon(Icons.broken_image_rounded),
-        Text(context.localized.bookReaderPageError('$page'), textAlign: TextAlign.center),
-      ],
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: colors.surfaceContainer,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Icon(Icons.broken_image_rounded, size: 40, color: colors.onSurfaceVariant),
+            Text(
+              context.localized.bookReaderPageError('$page'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Over the bottom of a page of which only a part is left.
+class BookPageIncomplete extends StatelessWidget {
+  const BookPageIncomplete({super.key});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Align(
+      alignment: Alignment.bottomCenter,
+      child: Container(
+        margin: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(12)),
+        child: Text(
+          context.localized.bookReaderPageIncomplete,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(color: Colors.white),
+        ),
+      ),
     ),
   );
 }

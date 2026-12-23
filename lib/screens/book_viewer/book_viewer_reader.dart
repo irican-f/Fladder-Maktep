@@ -51,6 +51,7 @@ class BookViewerReader extends ConsumerWidget {
       return initialScale;
     }
 
+    final page = pages[index - 1];
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTapUp: (tapDetails) {
@@ -65,57 +66,82 @@ class BookViewerReader extends ConsumerWidget {
           bookViewSettings.readDirection == ReadDirection.leftToRight ? nextPage() : previousPage();
         }
       },
-      child: ExtendedImage(
-        fit: BoxFit.contain,
-        loadStateChanged: (state) =>
-            state.extendedImageLoadState == LoadState.failed ? BookPageError(page: index) : null,
-        mode: ExtendedImageMode.gesture,
-        initGestureConfigHandler: (state) {
-          double? initialScale = !bookViewSettings.keepPageZoom
-              ? switch (bookViewSettings.initZoomState) {
-                  InitZoomState.contained => 1.0,
-                  InitZoomState.covered => 1.75,
-                }
-              : lastScale;
+      child: _DamagedPage(
+        page: page,
+        number: index,
+        builder: () => ExtendedImage(
+          fit: BoxFit.contain,
+          loadStateChanged: (state) =>
+              state.extendedImageLoadState == LoadState.failed ? BookPageError(page: index) : null,
+          mode: ExtendedImageMode.gesture,
+          initGestureConfigHandler: (state) {
+            double? initialScale = !bookViewSettings.keepPageZoom
+                ? switch (bookViewSettings.initZoomState) {
+                    InitZoomState.contained => 1.0,
+                    InitZoomState.covered => 1.75,
+                  }
+                : lastScale;
 
-          if (state.extendedImageInfo != null) {
-            initialScale = initScale(
-              size: MediaQuery.sizeOf(context),
-              initialScale: initialScale,
-              imageSize: Size(
-                state.extendedImageInfo!.image.width.toDouble(),
-                state.extendedImageInfo!.image.height.toDouble(),
-              ),
+            if (state.extendedImageInfo != null) {
+              initialScale = initScale(
+                size: MediaQuery.sizeOf(context),
+                initialScale: initialScale,
+                imageSize: Size(
+                  state.extendedImageInfo!.image.width.toDouble(),
+                  state.extendedImageInfo!.image.height.toDouble(),
+                ),
+              );
+            }
+
+            return GestureConfig(
+              inertialSpeed: 300,
+              inPageView: true,
+              initialScale: initialScale!,
+              initialAlignment: bookViewSettings.initZoomState == InitZoomState.contained && initialScale == 1.0
+                  ? InitialAlignment.center
+                  : switch (bookViewSettings.readDirection) {
+                      ReadDirection.rightToLeft => InitialAlignment.topRight,
+                      ReadDirection.leftToRight => InitialAlignment.topLeft,
+                    },
+              reverseMousePointerScrollDirection: true,
+              maxScale: math.max(initialScale, 5.0),
+              minScale: math.min(initialScale, 1),
+              animationMaxScale: math.max(initialScale, 5.0),
+              gestureDetailsIsChanged: (details) {
+                if (bookViewSettings.keepPageZoom) {
+                  if (lastScale != (details?.totalScale ?? initialScale)) {
+                    newScale(details?.totalScale ?? 1.0);
+                  }
+                }
+              },
+              cacheGesture: bookViewSettings.cachePageZoom,
+              hitTestBehavior: HitTestBehavior.translucent,
             );
-          }
-
-          return GestureConfig(
-            inertialSpeed: 300,
-            inPageView: true,
-            initialScale: initialScale!,
-            initialAlignment: bookViewSettings.initZoomState == InitZoomState.contained && initialScale == 1.0
-                ? InitialAlignment.center
-                : switch (bookViewSettings.readDirection) {
-                    ReadDirection.rightToLeft => InitialAlignment.topRight,
-                    ReadDirection.leftToRight => InitialAlignment.topLeft,
-                  },
-            reverseMousePointerScrollDirection: true,
-            maxScale: math.max(initialScale, 5.0),
-            minScale: math.min(initialScale, 1),
-            animationMaxScale: math.max(initialScale, 5.0),
-            gestureDetailsIsChanged: (details) {
-              if (bookViewSettings.keepPageZoom) {
-                if (lastScale != (details?.totalScale ?? initialScale)) {
-                  newScale(details?.totalScale ?? 1.0);
-                }
-              }
-            },
-            cacheGesture: bookViewSettings.cachePageZoom,
-            hitTestBehavior: HitTestBehavior.translucent,
-          );
-        },
-        image: pages[index - 1].image(MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context)),
+          },
+          image: page.image(MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context)),
+        ),
       ),
     );
   }
+}
+
+/// What is said in place of, or over, a page whose file is damaged.
+class _DamagedPage extends StatelessWidget {
+  const _DamagedPage({required this.page, required this.number, required this.builder});
+
+  final BookPage page;
+  final int number;
+  final Widget Function() builder;
+
+  @override
+  Widget build(BuildContext context) => switch (page.damage) {
+    PageDamage.none => builder(),
+    PageDamage.incomplete => Stack(fit: StackFit.expand, children: [builder(), const BookPageIncomplete()]),
+    PageDamage.unreadable => Center(
+      child: AspectRatio(
+        aspectRatio: page.width / page.height,
+        child: BookPageError(page: number),
+      ),
+    ),
+  };
 }

@@ -123,4 +123,36 @@ void main() {
     await press(tester, LogicalKeyboardKey.enter);
     expect(tags.included, ['Papier', 'Roman']);
   });
+
+  testWidgets('languages beside the types, only when there are several', (tester) async {
+    await pump(tester, const {'Français': false, 'Manga': false});
+    expect(find.text('Français'), findsNothing);
+    await pump(tester, const {'Anglais': false, 'Français': false, 'Manga': false, 'Papier': true});
+    expect(tester.widgetList<FilterChip>(find.byType(FilterChip)).map((e) => (e.label as Text).data), [
+      'Tout',
+      'Manga',
+      'Toutes',
+      'Français',
+      'Anglais',
+    ]);
+    await press(tester, LogicalKeyboardKey.tab);
+    for (final _ in ['Manga', 'Toutes', 'Français', 'Anglais']) {
+      await press(tester, LogicalKeyboardKey.arrowRight);
+    }
+    await press(tester, LogicalKeyboardKey.enter);
+    await tester.tap(find.text('Manga'));
+    await tester.pumpAndSettle();
+    expect(tags.included, ['Anglais', 'Manga', 'Papier']);
+    await tester.tap(find.text('Toutes'));
+    await tester.pumpAndSettle();
+    expect(tags.included, ['Manga', 'Papier']);
+  });
+
+  testWidgets('a narrow screen: the languages are under the types', (tester) async {
+    await pump(tester, {...all, 'Français': false, 'Anglais': false}, width: 360);
+    expect(
+      tester.getTopLeft(find.widgetWithText(FilterChip, 'Toutes')).dy,
+      greaterThan(tester.getTopLeft(find.widgetWithText(FilterChip, 'Tout')).dy),
+    );
+  });
 }

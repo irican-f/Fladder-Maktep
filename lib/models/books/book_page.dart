@@ -1,12 +1,22 @@
 import 'package:flutter/painting.dart';
 
+/// What is wrong with the file of a page.
+enum PageDamage {
+  none,
+
+  /// Cut: only its top, or a less sharp version, can be shown.
+  incomplete,
+  unreadable,
+}
+
 /// One page of an opened book. [width] and [height] are known before anything is decoded.
 abstract class BookPage {
-  const BookPage({required this.width, required this.height});
+  const BookPage({required this.width, required this.height, this.damage = PageDamage.none});
 
   /// Pixels for an image, points for a PDF.
   final double width;
   final double height;
+  final PageDamage damage;
 
   double get aspect => height / width;
 

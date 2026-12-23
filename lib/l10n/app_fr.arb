@@ -3043,7 +3043,7 @@
   "bookReaderLockWhenZoomed": "Ne pas changer de page pendant un zoom",
   "bookReaderRememberZoom": "Retenir le zoom de chaque page",
   "bookReaderKeepZoom": "Garder le zoom à la page suivante",
-  "bookReaderPageError": "La page {page} ne peut pas être affichée",
+  "bookReaderPageError": "Page {page} illisible",
   "bookReaderDownloadFailed": "Le fichier {format} n'a pas pu être téléchargé. Vérifiez votre connexion et réessayez.",
   "bookReaderUnreadable": "Ce fichier {format} est abîmé ou protégé et ne peut pas être ouvert",
   "bookReaderEmpty": "Ce fichier {format} ne contient aucune page",
@@ -3125,5 +3125,16 @@
   "bookReadingFollowType": "{type, select, manga{Revenir au réglage des mangas} webtoon{Revenir au réglage des webtoons} manhwa{Revenir au réglage des manhwas} manhua{Revenir au réglage des manhuas} bd{Revenir au réglage des BD} comics{Revenir au réglage des comics} lightNovel{Revenir au réglage des light novels} novel{Revenir au réglage des romans} other{Revenir au réglage par défaut}}",
   "bookReadingSeriesKeep": "Les séries qui ont leur propre réglage le gardent",
   "bookReadingReset": "Réinitialiser",
-  "bookReaderModeByPages": "Selon les pages"
+  "bookReaderModeByPages": "Selon les pages",
+  "bookReaderPageIncomplete": "Page incomplète",
+  "bookChapterSpan": "{first} à {last}",
+  "bookChapterList": "ch. {chapters} et {last}",
+  "bookChapterRangeExcept": "ch. {first} à {last} sauf {missing}",
+  "bookChapterRangeIncomplete": "ch. {first} à {last}, incomplet",
+  "bookLanguage": "Langue",
+  "bookLanguageAll": "Toutes",
+  "bookLanguageFrench": "Français",
+  "bookLanguageEnglish": "Anglais",
+  "bookReadInFrench": "Lire en français",
+  "bookReadInEnglish": "Lire en anglais"
 }

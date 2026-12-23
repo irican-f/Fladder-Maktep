@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/folder_model.dart';
@@ -21,6 +22,8 @@ bool _inFolder(BookModel book, String folder) => book.path != null && folderOfPa
 List<BookModel>? seriesOfFolder(String folder, List<BookModel> books) {
   final direct = books.where((e) => _inFolder(e, folder)).toList();
   final folderName = _key(folder.split(RegExp(r'[/\\]')).lastWhere((e) => e.isNotEmpty, orElse: () => ''));
+  // "Solo Leveling (EN)" may hold files named without the mark.
+  final bareName = BookLanguage.withoutMark(folderName);
   final names = {for (final book in direct.where(_numbered)) _key(book.seriesName!)};
   if (direct.isEmpty || names.length > 1) {
     return null;
@@ -28,9 +31,9 @@ List<BookModel>? seriesOfFolder(String folder, List<BookModel> books) {
   final series = names.firstOrNull;
   // A book without a number (a guide, a novel) belongs to a folder that is clearly one series. Beside sub-folders, or
   // beside tomes the folder is not named after, it is a loose book, unless its name says otherwise.
-  final oneSeries = series == null ? direct.length == books.length : series == folderName;
+  final oneSeries = series == null ? direct.length == books.length : BookLanguage.withoutMark(series) == bareName;
   final loose = direct.whereNot(_numbered);
-  if (!oneSeries && !loose.every((e) => _key(e.seriesName!).startsWith(series ?? folderName))) {
+  if (!oneSeries && !loose.every((e) => _key(e.seriesName!).startsWith(series ?? bareName))) {
     return null;
   }
   names.add(folderName);

@@ -63,4 +63,39 @@ void main() {
     expect(genres(_series(book: _overview(['Manga'], ['manga', 'Action']))), ['Action']);
     expect(genres(_series(book: _overview([], ['Manga']))), ['Manga']);
   });
+
+  group('the other version of a series', () {
+    FolderModel folder(String name, [List<String> tags = const []]) => FolderModel(
+      items: const [],
+      overview: OverviewModel(tags: tags),
+      parentId: null,
+      playlistId: null,
+      images: null,
+      childCount: null,
+      primaryRatio: null,
+      userData: const UserData(),
+      name: name,
+      id: name,
+    );
+    final french = folder('Solo Leveling', ['Webtoon', 'Français']);
+    final english = folder('Solo Leveling (EN)', ['Webtoon', 'Anglais']);
+    final others = [
+      folder('Solo Leveling Ragnarok (EN)', ['Anglais']),
+      folder('Solo Leveling T01', ['Anglais']),
+    ];
+
+    test('same name without the mark, in another language', () {
+      final found = [...others, french, english];
+      expect(otherVersionOf(french, BookLanguage.french, found), (item: english, language: BookLanguage.english));
+      expect(otherVersionOf(english, BookLanguage.english, found), (item: french, language: BookLanguage.french));
+      expect(otherVersionOf(french, BookLanguage.french, [...others, french]), isNull);
+    });
+
+    test('without language tags', () {
+      final untagged = folder('Solo Leveling');
+      expect(otherVersionOf(untagged, null, [untagged, english])?.language, BookLanguage.english);
+      expect(otherVersionOf(english, BookLanguage.english, [untagged, english])?.language, BookLanguage.french);
+      expect(otherVersionOf(untagged, null, [untagged, folder('solo leveling')]), isNull);
+    });
+  });
 }

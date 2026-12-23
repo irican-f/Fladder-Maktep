@@ -389,7 +389,7 @@ String _typeLabel(BuildContext context, ItemBaseModel item) {
 
 Map<String, List<ItemBaseModel>> groupByList(BuildContext context, List<ItemBaseModel> items, bool tags) {
   List<String> groupLabels(ItemBaseModel item) =>
-      tags ? item.overview.tags.whereNot(ChapterRange.isRangeTag).toList() : item.overview.genres;
+      tags ? item.overview.tags.whereNot(ChapterRanges.isRangeTag).toList() : item.overview.genres;
 
   Map<String, int> tagsCount = {};
   for (var item in items) {

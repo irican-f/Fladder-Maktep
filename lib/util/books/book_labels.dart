@@ -47,12 +47,33 @@ extension BookLabels on BookModel {
     return series == null || unit.kind == BookUnitKind.unnumbered ? name : '$series · ${unitTitle(l10n)}';
   }
 
-  /// "ch. 36 à 44"; null when the chapters of the tome are unknown.
-  String? rangeLabel(AppLocalizations l10n) => switch (chapterRange) {
-    null => null,
-    final range when range.first == range.last => l10n.bookChapterSingle(range.first),
-    final range => l10n.bookChapterRange(range.first, range.last),
-  };
+  /// "ch. 36 à 44", "ch. 51 à 59, 61 et 62"; null when the chapters of the tome are unknown. [short] is for narrow rows:
+  /// "ch. 51 à 62 sauf 60".
+  String? rangeLabel(AppLocalizations l10n, {bool short = false}) {
+    final ranges = chapterRanges;
+    if (ranges == null) {
+      return null;
+    }
+    if (ranges.parts.length > 1) {
+      if (short) {
+        final missing = ranges.missing;
+        return missing.length == 1
+            ? l10n.bookChapterRangeExcept(ranges.first, ranges.last, missing.single)
+            : l10n.bookChapterRangeIncomplete(ranges.first, ranges.last);
+      }
+      final items = [
+        for (final part in ranges.parts)
+          if (part.last - part.first > 1)
+            l10n.bookChapterSpan(part.first, part.last)
+          else
+            for (var number = part.first; number <= part.last; number++) '$number',
+      ];
+      return l10n.bookChapterList(items.take(items.length - 1).join(', '), items.last);
+    }
+    return ranges.first == ranges.last
+        ? l10n.bookChapterSingle(ranges.first)
+        : l10n.bookChapterRange(ranges.first, ranges.last);
+  }
 
   /// "42 %" in an EPUB, "Page 12" elsewhere.
   String positionLabel(AppLocalizations l10n) =>

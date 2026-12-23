@@ -375,7 +375,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     final tags = mappedList
         .expand((element) => element?.tags ?? <String>[])
-        .whereNot(ChapterRange.isRangeTag)
+        .whereNot(ChapterRanges.isRangeTag)
         .sorted((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
     var tempState = state.copyWith();
@@ -393,7 +393,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           for (var element in {ItemFilter.isplayed, ItemFilter.isunplayed, ItemFilter.isresumable}) element: false,
         }.replaceMap(filters.itemFilters),
         years: {for (var element in years) element: false}.replaceMap(filters.years),
-        tags: {for (var element in tags) element: false}.replaceMap(filters.tags).selectBookTypesOf(filters.tags),
+        tags: {for (var element in tags) element: false}.replaceMap(filters.tags).selectBookTagsOf(filters.tags),
       ),
     );
 
@@ -445,19 +445,26 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     Set<FladderItemType>? types,
   }) async {
     final searchString = searchTerm ?? (state.filters.searchQuery.isNotEmpty ? state.filters.searchQuery : null);
-    // Jellyfin returns what has any of the tags. With a book type and an ordinary tag, it filters on the ordinary one
-    // and the type is applied here, on everything at once so that the count and the pages stay right.
-    final bookTypes = state.isBooksLibrary ? state.filters.tags.selectedBookTypes : const <BookType>{};
+    // Jellyfin returns what has any of the tags, and can't ask for a type and a language. It gets the ordinary tags, or
+    // else the types; the rest is applied here, on everything at once so that the count and the pages stay right.
+    final tags = state.filters.tags;
+    final bookTypes = state.isBooksLibrary ? tags.selectedBookTypes : const <BookType>{};
+    final languages = state.isBooksLibrary ? tags.selectedBookLanguages : const <BookLanguage>{};
     final otherTags = state.panelTags.included;
-    final filterTypesHere = bookTypes.isNotEmpty && otherTags.isNotEmpty;
+    final kinds = [
+      otherTags,
+      tags.included.where((e) => bookTypes.contains(BookType.fromTag(e))).toList(),
+      tags.included.where((e) => languages.contains(BookLanguage.fromTag(e))).toList(),
+    ].where((e) => e.isNotEmpty);
+    final filterTagsHere = kinds.length > 1;
     // A search finds a series and each of its files: only the series is kept, which again needs the whole answer.
     final searchesBooks = state.isBooksLibrary && searchString?.isNotEmpty == true;
-    final wholeAnswer = filterTypesHere || searchesBooks;
+    final wholeAnswer = filterTagsHere || searchesBooks;
     final response = await (await _itemsService()).itemsGet(
       parentId: viewModel?.id ?? id,
       searchTerm: searchString,
       genres: state.filters.genres.included,
-      tags: filterTypesHere ? otherTags : state.filters.tags.included,
+      tags: kinds.firstOrNull ?? const [],
       recursive: searchString?.isNotEmpty == true ? true : recursive ?? state.filters.recursive,
       officialRatings: state.filters.officialRatings.included,
       years: state.filters.years.included,
@@ -490,8 +497,14 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final body = response.body;
     if (wholeAnswer && body != null) {
       var items = body.items;
-      if (filterTypesHere) {
-        items = items.where((e) => bookTypes.contains(BookType.fromTags(e.overview.tags))).toList();
+      if (filterTagsHere) {
+        items = items
+            .where(
+              (e) =>
+                  (bookTypes.isEmpty || bookTypes.contains(BookType.fromTags(e.overview.tags))) &&
+                  (languages.isEmpty || languages.contains(BookLanguage.of(e.overview.tags, e.name))),
+            )
+            .toList();
       }
       if (searchesBooks) {
         items = seriesRatherThanFiles(items);

@@ -177,5 +177,5 @@ PixelSize? readImageSize(Uint8List bytes) {
   return null;
 }
 
-/// Shape given to a page whose header can't be read.
+/// Shape given to a page that can't be read: the one of an ordinary page.
 const PixelSize unknownPageSize = (width: 1000, height: 1500);

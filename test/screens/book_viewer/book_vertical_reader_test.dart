@@ -3,15 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 
 final _pixel = img.encodePng(img.Image(width: 1, height: 1));
 
 class _Page extends BookPage {
-  const _Page(double width, double height) : super(width: width, height: height);
+  const _Page(double width, double height, {super.damage}) : super(width: width, height: height);
 
   @override
   bool get isStrip => height > 4096;
@@ -47,6 +50,9 @@ void main() {
     last = null;
     await tester.pumpWidget(
       MaterialApp(
+        locale: const Locale('fr'),
+        localizationsDelegates: FladderLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: BookVerticalReader(
           pages: only ?? pages,
           initialPage: page,
@@ -173,5 +179,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(last!.page, 4);
     expect(last!.fraction, closeTo(fraction + 800 * 0.3 / (15000 / 800 * 576), 0.001));
+  });
+
+  testWidgets('damaged pages keep their place, and reading goes on to the end', (tester) async {
+    const pages = [
+      _Page(800, 1200),
+      _Page(1000, 1500, damage: PageDamage.unreadable),
+      _Page(800, 5000, damage: PageDamage.incomplete),
+      _Page(1000, 1500, damage: PageDamage.unreadable),
+    ];
+    await open(tester, page: 2, only: pages);
+    expect(offset(tester), closeTo(1.5 * width, 0.01));
+    expect(find.text('Page 2 illisible'), findsOneWidget);
+    expect(tester.getSize(find.byType(BookPageError).first).height, closeTo(1.5 * width, 1));
+    controller.jumpToPage!(3);
+    await tester.pumpAndSettle();
+    expect(last!.page, 3);
+    // Once, at the end of a page in three pieces.
+    expect(find.text('Page incomplète', skipOffstage: false), findsOneWidget);
+    for (var i = 0; i < 12; i++) {
+      controller.turn!(1);
+      await tester.pumpAndSettle();
+    }
+    expect(seen.last, 5);
+    expect(ends.last, isTrue);
+    expect(tester.takeException(), isNull);
   });
 }

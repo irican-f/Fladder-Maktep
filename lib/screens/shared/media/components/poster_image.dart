@@ -152,6 +152,7 @@ class PosterImage extends ConsumerWidget {
             progressPadding: padding,
           ),
           if (inlineTitle) InlineTitleOverlay(title: poster.displayTitle(context.localized).maxLength(limitTo: 25)),
+          BookLanguageOverlay(poster: poster),
           UnplayedWatchedOverlay(poster: poster),
           VideoDurationOverlay(poster: poster, padding: padding),
           IgnorePointer(

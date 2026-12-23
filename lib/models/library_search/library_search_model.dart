@@ -54,9 +54,9 @@ extension LibrarySearchModelX on LibrarySearchModel {
       (folderOverwrite.isNotEmpty ? folderOverwrite.included.map((e) => e.name) : views.included.map((e) => e.name))
           .join(", ");
 
-  bool get hasActiveFilters => activeFilterCount > 0 || isBooksLibrary && filters.tags.selectedBookTypes.isNotEmpty;
+  bool get hasActiveFilters => activeFilterCount > 0 || isBooksLibrary && filters.tags.selectedBookTags.isNotEmpty;
 
-  /// Only books libraries, not a folder: their types are a filter of their own, above the grid.
+  /// Only books libraries, not a folder: their types and languages are filters of their own, above the grid.
   bool get isBooksLibrary {
     final included = views.included;
     return folderOverwrite.isEmpty &&
@@ -65,7 +65,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
   }
 
   /// The tags of the filter panel.
-  Map<String, bool> get panelTags => isBooksLibrary ? filters.tags.withoutBookTypes : filters.tags;
+  Map<String, bool> get panelTags => isBooksLibrary ? filters.tags.withoutBookTags : filters.tags;
 
   /// The movie and series libraries, in the user's view order: the global search's library tabs.
   List<ViewModel> get videoLibraries => views.keys
@@ -84,7 +84,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
       differs(f.genres, b.genres),
       differs(f.years, b.years),
       differs(f.studios, b.studios),
-      differs(panelTags, isBooksLibrary ? b.tags.withoutBookTypes : b.tags),
+      differs(panelTags, isBooksLibrary ? b.tags.withoutBookTags : b.tags),
       differs(f.officialRatings, b.officialRatings),
       differs(f.types.setKeys(typeTab.itemTypes, false), b.types.setKeys(typeTab.itemTypes, false)),
       f.recursive != b.recursive || f.hideEmptyShows != b.hideEmptyShows || f.groupBy != b.groupBy,
