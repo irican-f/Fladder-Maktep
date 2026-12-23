@@ -111,8 +111,8 @@ void main() {
     File(path).writeAsBytesSync(img.encodeJpg(_picture(400, 9000)));
     final page = FilePage(path, (width: 400, height: 9000))..prepare();
     expect(page.preview, isNotNull);
-    Future<int> rows(int tile) async => (await (page.strip(tile) as LoadedImage).load()).height;
-    expect([for (var i = 0; i < page.tileCount; i++) await rows(i)], [2048, 2048, 2048, 2048, 808]);
+    Future<int> rowsOf(FilePage page, int tile) async => (await (page.strip(tile) as LoadedImage).load()).height;
+    expect([for (var i = 0; i < page.tileCount; i++) await rowsOf(page, i)], [2048, 2048, 2048, 2048, 808]);
 
     File('${folder.path}/1').writeAsStringSync('not an image');
     final broken = FilePage('${folder.path}/1', (width: 400, height: 9000));
@@ -120,7 +120,8 @@ void main() {
     // The next one still works.
     File('${folder.path}/2').writeAsBytesSync(img.encodeJpg(_picture(400, 5000)));
     final next = FilePage('${folder.path}/2', (width: 400, height: 5000));
-    expect((await (next.strip(0) as LoadedImage).load()).height, 2048);
+    // All of it: the folder can't be deleted while a strip is still being cut.
+    expect([for (var i = 0; i < next.tileCount; i++) await rowsOf(next, i)], [2048, 2048, 904]);
   });
 
   group('progressive: each pass covers the whole picture', () {

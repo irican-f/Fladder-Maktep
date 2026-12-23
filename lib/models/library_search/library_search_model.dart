@@ -119,7 +119,7 @@ extension LibrarySearchModelX on LibrarySearchModel {
 
   /// Resets the filters to [baseFilters], keeping the search query and the current type tab.
   LibrarySearchModel clearFiltersKeepTab() {
-    final cleared = filters.clear().loadModel(baseFilters);
+    final cleared = filters.clear().loadModel(baseFilters, books: isBooksLibrary);
     return copyWith(
       filters: cleared.copyWith(searchQuery: filters.searchQuery, types: _tabTypes(cleared.types, typeTab)),
     );

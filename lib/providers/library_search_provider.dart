@@ -150,10 +150,10 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
       wasInitialized = true;
       final baseFilter = userSorted(firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel());
       state = state.copyWith(
-        filters: state.filters.loadModel(activeFilter),
-        baseFilters: state.filters.loadModel(baseFilter),
+        filters: state.filters.loadModel(activeFilter, books: state.isBooksLibrary),
+        baseFilters: state.filters.loadModel(baseFilter, books: state.isBooksLibrary),
       );
-      if (firstView != null && filters?.isDefault != true) {
+      if (state.isBooksLibrary && filters?.isDefault != true) {
         // Opened from a genre, a type or a year: that is a filter, counted and cleared like the others.
         final base = state.baseFilters;
         state = state.copyWith(
@@ -378,6 +378,8 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
         .whereNot(ChapterRanges.isRangeTag)
         .sorted((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 
+    final loadedTags = {for (var element in tags) element: false}.replaceMap(filters.tags);
+
     var tempState = state.copyWith();
     var tempFilters = tempState.filters;
 
@@ -393,7 +395,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
           for (var element in {ItemFilter.isplayed, ItemFilter.isunplayed, ItemFilter.isresumable}) element: false,
         }.replaceMap(filters.itemFilters),
         years: {for (var element in years) element: false}.replaceMap(filters.years),
-        tags: {for (var element in tags) element: false}.replaceMap(filters.tags).selectBookTagsOf(filters.tags),
+        tags: state.isBooksLibrary ? loadedTags.selectBookTagsOf(filters.tags) : loadedTags,
       ),
     );
 
@@ -1147,7 +1149,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
   }
 
   void loadModel(LibraryFiltersModel model) {
-    state = state.copyWith(filters: state.filters.loadModel(model.filter));
+    state = state.copyWith(filters: state.filters.loadModel(model.filter, books: state.isBooksLibrary));
   }
 
   void saveFilter(LibraryFiltersModel model) => ref

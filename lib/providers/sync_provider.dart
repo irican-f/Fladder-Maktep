@@ -41,6 +41,7 @@ import 'package:fladder/models/syncing/transcode_music_download_model.dart';
 import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/profiles/default_profile.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -51,7 +52,6 @@ import 'package:fladder/providers/sync/sync_provider_overlay.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/syncing/book_downloads.dart';
-import 'package:fladder/util/books/book_downloads.dart';
 import 'package:fladder/util/duration_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
@@ -80,8 +80,8 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   bool updatingSyncStatus = false;
 
-  /// The running comparison of the downloaded books with the server.
-  Future<void>? booksCheck;
+  /// What sync_provider_books.dart has under way.
+  final books = BookWork();
 
   StreamSubscription<List<SyncedItem>>? _subscription;
 
@@ -92,23 +92,15 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   }
 
   Future<void> updateSyncStates() async {
-    final lastState = (await _db.getAllItems.get())
-        .where((item) => item.unSyncedData && item.userData != null)
-        .toList();
+    final unSynced = (await _db.getAllItems.get()).where((item) => item.unSyncedData && item.userData != null).toList();
+    // Books on their own: compared with the server first, and neither waits for the other.
+    unawaited(sendBookMarks(unSynced.where((item) => item.itemModel is BookModel).toList()));
+    final lastState = unSynced.where((item) => item.itemModel is! BookModel).toList();
     if (updatingSyncStatus || lastState.isEmpty) return;
     updatingSyncStatus = true;
     try {
       for (final item in lastState) {
         if (item.userData == null) continue;
-        if (item.itemModel is BookModel) {
-          // Compared first: a book can have been read elsewhere meanwhile. Its position goes through BookPositions.
-          final server = (await api.api.itemsItemIdGet(userId: item.userId, itemId: item.id)).bodyOrThrow.userData;
-          final body = bookMarkToSend(item.id, item.userData!, server);
-          final sent = await api.api.userItemsItemIdUserDataPost(userId: item.userId, itemId: item.id, body: body);
-          if (!sent.isSuccessful) break;
-          await _db.insertItem(item.copyWith(unSyncedData: false));
-          continue;
-        }
         final updatedItem = await ref
             .read(jellyApiProvider)
             .userItemsItemIdUserDataPost(itemId: item.id, body: item.userData);
@@ -139,7 +131,9 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
     ref.listen(connectivityStatusProvider, (_, next) {
       if (next != ConnectionState.offline) {
         updateSyncStates();
-        lookAfterBooks();
+        unawaited(ref.read(bookPositionsProvider).flush());
+        // The one that runs may be failing since the cut.
+        unawaited((books.check ?? Future<void>.value()).then((_) => lookAfterBooks()));
       }
     });
     _initializeQueryStream();
@@ -172,8 +166,7 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
   Future<void> cleanupTemporaryFiles() async {
     final activeDownloads = ref.read(activeDownloadTasksProvider);
     if (activeDownloads.isNotEmpty) return;
-    // Downloads go on without the app on Android: a new start doesn't know them yet.
-    if ((await ref.read(backgroundDownloaderProvider)?.allTasks())?.isNotEmpty ?? false) return;
+    if (await isDownloadingBooks()) return;
 
     // List of directories to check
     final directories = [
@@ -286,6 +279,18 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
 
   Stream<List<SyncedItem>> watchItems({String? parentId, List<String> ids = const []}) =>
       (parentId == null ? _db.getItems(ids) : _db.getChildren(parentId)).watch();
+
+  Future<List<SyncedItem>> itemsOf(Iterable<String> ids) => _db.getItems(ids.toList()).get();
+
+  /// Changes rows as they are at this moment, all in one write: after each one the app reads every synced item again.
+  /// [change] returns the same row when there is nothing to change. A row deleted meanwhile stays deleted.
+  Future<void> editItems(Iterable<String> ids, SyncedItem Function(SyncedItem row) change) => _db.transaction(() async {
+    final changed = [
+      for (final row in await itemsOf(ids))
+        if (change(row) case final after when !identical(after, row)) after,
+    ];
+    if (changed.isNotEmpty) await _db.insertMultipleEntries(changed);
+  });
 
   /// On this device only: nothing is sent.
   Future<void> saveItems(List<SyncedItem> items) => _db.insertMultipleEntries(items);
@@ -890,25 +895,18 @@ class SyncNotifier extends StateNotifier<SyncSettingsModel> {
       SyncedItem updatedItem = item.copyWith(userData: updatedUserData, unSyncedData: !responseSuccessful);
 
       List<SyncedItem> children = [];
-      final isBookFolder = item.itemModel is FolderModel;
-      final shouldUpdateChildren =
-          isBookFolder || {FladderItemType.series, FladderItemType.season}.contains(item.itemModel?.type);
+      final shouldUpdateChildren = {FladderItemType.series, FladderItemType.season}.contains(item.itemModel?.type);
       if (shouldUpdateChildren) {
         // Update child items with the same played status, jellyfin server does this was well
         // when marking a series or season as played
         children = (await getNestedChildren(item))
             .map(
-              (e) => e.copyWith(
-                userData: e.userData?.copyWith(
-                  played: played,
-                  playbackPositionTicks: 0,
-                  progress: 0.0,
-                  lastPlayed: isBookFolder ? updatedUserData?.lastPlayed : null,
-                ),
-                unSyncedData: e.unSyncedData || isBookFolder && !responseSuccessful,
-              ),
+              (e) =>
+                  e.copyWith(userData: e.userData?.copyWith(played: played, playbackPositionTicks: 0, progress: 0.0)),
             )
             .toList();
+      } else if (item.itemModel is FolderModel) {
+        children = markedBooks(await getNestedChildren(item), updatedUserData, sent: responseSuccessful);
       }
       await _db.insertMultipleEntries([updatedItem, ...children]);
     });

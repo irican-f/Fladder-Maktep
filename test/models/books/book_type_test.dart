@@ -100,8 +100,10 @@ void main() {
       expect(tags.selectBookTagsOf(const {'Manga': true}).included, ['Papier', 'manga']);
       expect(const {'Papier': false}.selectBookTagsOf(const {'Manga': true}).included, ['Manga']);
       expect(tags.selectBookTagsOf(const {'Papier': true}), tags);
-      final loaded = const LibraryFilterModel(tags: tags).loadModel(const LibraryFilterModel(tags: {'Manga': true}));
-      expect(loaded.tags.included, ['manga']);
+      const link = LibraryFilterModel(tags: {'Manga': true});
+      expect(const LibraryFilterModel(tags: tags).loadModel(link, books: true).tags.included, ['manga']);
+      // Films: only the very same tag, as before books.
+      expect(const LibraryFilterModel(tags: tags).loadModel(link).tags.included, isEmpty);
     });
   });
 

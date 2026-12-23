@@ -60,13 +60,15 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
 
   bool get hasActiveFilters => this != defaultFilter;
 
-  LibraryFilterModel loadModel(LibraryFilterModel model) {
+  /// [books]: in a books library, where the types and languages among the tags are filters of their own.
+  LibraryFilterModel loadModel(LibraryFilterModel model, {bool books = false}) {
+    final loadedTags = tags.replaceMap(model.tags);
     return copyWith(
       searchQuery: model.searchQuery,
       genres: genres.replaceMap(model.genres),
       itemFilters: itemFilters.replaceMap(model.itemFilters),
       studios: studios.replaceMap(model.studios),
-      tags: tags.replaceMap(model.tags).selectBookTagsOf(model.tags),
+      tags: books ? loadedTags.selectBookTagsOf(model.tags) : loadedTags,
       years: years.setAll(false).replaceMap(model.years),
       officialRatings: officialRatings.replaceMap(model.officialRatings),
       types: types.replaceMap(model.types),

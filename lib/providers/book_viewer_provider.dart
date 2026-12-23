@@ -216,6 +216,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
         error: () => switch ((_downloadFailure, e)) {
           // A browser hides the status of a refusal: the server also says it on the book.
           (_?, _) when !mayDownload => const BookOpenException(BookFailure.forbidden),
+          (_, final BookOpenException e) when e.failure == BookFailure.noSpace => e,
           (final failure?, _) => BookOpenException(failure),
           (_, final BookOpenException e) => e,
           _ => const BookOpenException(BookFailure.unreadable),
@@ -234,7 +235,8 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
         return await openLocalBook(local);
       } catch (e) {
         log('Unable to open the local file: $e');
-        if (offline) {
+        // Without room to unpack it, downloading it again would not help.
+        if (offline || e is BookOpenException && e.failure == BookFailure.noSpace) {
           rethrow;
         }
         isDamaged = true;

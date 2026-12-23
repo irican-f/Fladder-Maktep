@@ -3179,5 +3179,6 @@
   "bookRepaired": "Chapitre réparé",
   "bookRepairedOffer": "Le chapitre {number} existe en version complète.",
   "bookRepairedRead": "Lire le chapitre {number}",
-  "bookRepairedStay": "Rester dans le tome"
+  "bookRepairedStay": "Rester dans le tome",
+  "bookReaderNoSpace": "Il n'y a plus assez de place sur cet appareil pour ouvrir ce livre."
 }

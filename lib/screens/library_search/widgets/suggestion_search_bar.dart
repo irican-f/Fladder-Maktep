@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/library_search_provider.dart';
 import 'package:fladder/screens/shared/outlined_text_field.dart';
@@ -166,7 +167,7 @@ class _SearchBarState extends ConsumerState<SuggestionSearchBar> {
                         children: [
                           Flexible(
                             child: Text(
-                              suggestion.displayTitle(context.localized),
+                              suggestion is BookModel ? suggestion.displayTitle(context.localized) : suggestion.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),

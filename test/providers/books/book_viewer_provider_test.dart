@@ -362,6 +362,20 @@ void main() {
     await reader().stopPlayback();
     await reader().release();
     expect(open.single.existsSync(), isFalse);
+
+    // In a sandbox, the app that was killed can have had the number of this one.
+    final sameNumber = folder('fladder_book_${pid}_abc');
+    await deleteBookLeftovers(temporary);
+    expect(sameNumber.existsSync(), isTrue);
+    await deleteBookLeftovers(temporary, DateTime.now().add(const Duration(days: 2)));
+    expect(sameNumber.existsSync(), isFalse);
+  });
+
+  test('a full disk is not a damaged book', () {
+    FileSystemException error(int code) => FileSystemException('', 'path', OSError('', code));
+    expect(isDiskFull(error(Platform.isWindows ? 112 : 28)), isTrue);
+    expect(isDiskFull(error(2)), isFalse);
+    expect(isDiskFull(const FileSystemException('')), isFalse);
   });
 
   test('back into a tome: past the pages of the chapters read on their own; a restart starts at the start', () async {

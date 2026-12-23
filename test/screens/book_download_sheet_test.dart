@@ -111,6 +111,7 @@ void main() {
     List<SyncedItem> items = const [],
     Map<String, DownloadStream> streams = const {},
     bool offline = false,
+    String ids = '1,2,3,4,5',
     InputDevice input = InputDevice.touch,
     Size size = const Size(420, 860),
   }) async {
@@ -127,7 +128,7 @@ void main() {
           offlineStateProvider.overrideWithValue(offline),
           downloadedBooksProvider(
             folderId: null,
-            bookIds: '1,2,3,4,5',
+            bookIds: ids,
           ).overrideWith((ref) => Stream.value({for (final item in items) item.id: item})),
           for (final MapEntry(:key, :value) in streams.entries) downloadTasksProvider(key).overrideWith((ref) => value),
         ],
@@ -318,5 +319,19 @@ void main() {
     );
     await shoot(tester, 'offer_tv');
     expect(find.text('Lire le chapitre 1'), findsOneWidget);
+  });
+
+  testWidgets('books the server no longer has can be deleted too', (tester) async {
+    final gone = item(3).copyWith(itemModel: _book(3));
+    final left = BookProviderModel(chapters: [_book(1), _book(2), _book(4), _book(5)]);
+    await pump(
+      tester,
+      BookDownloadSheet(details: left),
+      items: [item(1), gone],
+      ids: '1,2,4,5',
+    );
+    expect(find.text('Tome 3'), findsOneWidget);
+    expect(find.text('2 livres sur cet appareil · 6 Mo'), findsOneWidget);
+    expect(find.text("Tout supprimer de l'appareil"), findsOneWidget);
   });
 }

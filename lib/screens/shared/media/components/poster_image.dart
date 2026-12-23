@@ -11,6 +11,7 @@ import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
+import 'package:fladder/screens/shared/media/components/book_language_overlay.dart';
 import 'package:fladder/screens/shared/media/components/poster_overlays.dart';
 import 'package:fladder/screens/shared/media/components/poster_placeholder.dart';
 import 'package:fladder/screens/syncing/sync_button.dart';

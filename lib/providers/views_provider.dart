@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -69,15 +71,15 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
     final views = state.dashboardViews.where((view) => libraryIds.isEmpty || libraryIds.contains(view.id));
     if (views.isEmpty) return;
     final revision = _requests.startAll(views.map((view) => view.id));
+    // On their own: several requests, which the other rows neither wait for nor depend on.
+    final books = Future.wait([
+      for (final view in views)
+        if (view.collectionType == CollectionType.books) _fetchRecentBooks(view.id, revision),
+    ]);
     try {
       final recentlyAdded = Map.fromEntries(
         await Future.wait(
-          views.map((e) async {
-            if (e.collectionType == CollectionType.books) {
-              final recent = await fetchRecentBooks(api, e.id);
-              ref.read(newBooksBySeriesProvider.notifier).add(recent.news);
-              return MapEntry(e.id, recent.items);
-            }
+          views.where((view) => view.collectionType != CollectionType.books).map((e) async {
             final recents = await api.usersUserIdItemsLatestGet(
               parentId: e.id,
               imageTypeLimit: 1,
@@ -101,14 +103,32 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
         ),
       )..removeWhere((id, _) => !_requests.isLatest(id, revision));
 
-      ViewModel withRecents(ViewModel view) =>
-          recentlyAdded.containsKey(view.id) ? view.copyWith(recentlyAdded: recentlyAdded[view.id]) : view;
-
-      state = state.copyWith(
-        views: state.views.map(withRecents).toList(),
-        dashboardViews: state.dashboardViews.map(withRecents).toList(),
-      );
+      _showRecents(recentlyAdded);
     } catch (_) {}
+    await books;
+  }
+
+  /// Without an answer, the row keeps what it shows.
+  Future<void> _fetchRecentBooks(String viewId, int revision) async {
+    try {
+      final recent = await fetchRecentBooks(api, viewId);
+      if (_requests.isLatest(viewId, revision)) {
+        ref.read(newBooksBySeriesProvider.notifier).add(recent.news);
+        _showRecents({viewId: recent.items});
+      }
+    } catch (e) {
+      log('Unable to load the recent books: $e');
+    }
+  }
+
+  void _showRecents(Map<String, List<ItemBaseModel>> recentlyAdded) {
+    ViewModel withRecents(ViewModel view) =>
+        recentlyAdded.containsKey(view.id) ? view.copyWith(recentlyAdded: recentlyAdded[view.id]) : view;
+
+    state = state.copyWith(
+      views: state.views.map(withRecents).toList(),
+      dashboardViews: state.dashboardViews.map(withRecents).toList(),
+    );
   }
 
   void updateRecentlyAddedItems(ItemBaseModel Function(ItemBaseModel) update) {

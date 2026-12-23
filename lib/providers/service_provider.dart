@@ -63,9 +63,12 @@ class ServerQueryResult {
   }
 }
 
-/// The TMDB id lets posters sorted by a rating show their main score (see moonbase_ratings_provider.dart); the path
-/// tells the tome or chapter of a book.
-const _posterFields = [ItemFields.providerids, ItemFields.path];
+/// The TMDB id lets posters sorted by a rating show their main score (see moonbase_ratings_provider.dart).
+const _posterRatingFields = [ItemFields.providerids];
+
+/// The path tells the tome or chapter of a book. Not asked for a list that can't hold any.
+bool _canHoldBooks(List<BaseItemKind>? types) =>
+    types == null || types.isEmpty || types.contains(BaseItemKind.book) || types.contains(BaseItemKind.folder);
 
 class JellyService {
   JellyService(this.ref, this._api);
@@ -364,7 +367,13 @@ class JellyService {
       sortOrder: sortOrder,
       sortBy: sortBy,
       parentId: parentId,
-      fields: {...?fields, ..._posterFields, ItemFields.candelete, ItemFields.candownload}.toList(),
+      fields: {
+        ...?fields,
+        ..._posterRatingFields,
+        if (_canHoldBooks(includeItemTypes)) ItemFields.path,
+        ItemFields.candelete,
+        ItemFields.candownload,
+      }.toList(),
       excludeItemTypes: excludeItemTypes,
       includeItemTypes: includeItemTypes,
       filters: filters,

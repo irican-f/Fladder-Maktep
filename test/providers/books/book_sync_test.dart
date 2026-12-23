@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -17,6 +18,7 @@ import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/items/folder_model.dart';
+import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/syncing/database_item.dart';
 import 'package:fladder/models/syncing/sync_item.dart';
 import 'package:fladder/providers/api_provider.dart';
@@ -68,8 +70,19 @@ class _Network extends ConnectivityStatus {
 class _Downloader implements FileDownloader {
   final queue = <DownloadTask>[];
 
-  /// What goes on without the app.
+  /// What goes on without the app, paused ones too.
   final native = <Task>[];
+  final paused = <String>{};
+  final resumed = <String>[];
+
+  @override
+  late final Database database = _Records(paused);
+
+  @override
+  Future<bool> resume(DownloadTask task) async {
+    resumed.add(task.taskId);
+    return true;
+  }
 
   @override
   Future<bool> enqueue(Task task) async {
@@ -86,6 +99,22 @@ class _Downloader implements FileDownloader {
     queue.removeWhere((task) => task.taskId == taskId);
     return true;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Records implements Database {
+  _Records(this.paused);
+  final Set<String> paused;
+
+  @override
+  Future<TaskRecord?> recordForId(String taskId) async => TaskRecord(
+    DownloadTask(taskId: taskId, url: 'http://server'),
+    paused.contains(taskId) ? TaskStatus.paused : TaskStatus.running,
+    0.5,
+    100,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -123,6 +152,11 @@ void main() {
   late Map<String, DateTime> modified;
   late Map<String, Map<String, dynamic>> books;
   late List<(String method, String path, Object? body)> requests;
+  late int listings;
+  late bool isDown;
+
+  /// Lets a test do something while the server answers.
+  Future<void> Function(HttpRequest request)? meanwhile;
 
   Map<String, dynamic> folder() => {
     'Id': 'series',
@@ -133,6 +167,11 @@ void main() {
   };
 
   Future<void> answer(HttpRequest request) async {
+    if (isDown) {
+      request.response.statusCode = 503;
+      await request.response.close();
+      return;
+    }
     final path = request.uri.path;
     final text = await utf8.decodeStream(request);
     final body = text.isEmpty ? null : jsonDecode(text);
@@ -142,6 +181,7 @@ void main() {
       requests.add(('GET', path, null));
     }
     final parts = request.uri.pathSegments;
+    await meanwhile?.call(request);
     final response = request.response;
     void json(Object? value) => response
       ..headers.contentType = ContentType.json
@@ -170,7 +210,11 @@ void main() {
       case ['Items', final id] when books[id] != null:
         json(books[id]);
       case ['Items']:
+        listings++;
         json({'Items': books.values.toList(), 'TotalRecordCount': books.length, 'StartIndex': 0});
+      case ['UserItems', final id, 'UserData'] when !books.containsKey(id):
+        // A film.
+        json({'Key': id, 'ItemId': id, 'Played': true, 'PlaybackPositionTicks': 0, 'IsFavorite': false});
       case ['UserItems', final id, 'UserData']:
         (books[id]!['UserData'] as Map<String, dynamic>).addAll(
           (body as Map<String, dynamic>)..removeWhere((_, value) => value == null),
@@ -238,15 +282,17 @@ void main() {
 
   /// Lets the queued downloads end.
   Future<void> download() async {
+    final noted = <Future<void>>[];
     for (final task in [...downloader.queue]) {
       final response = await (await HttpClient().getUrl(Uri.parse(task.url))).close();
       final file = File('${task.directory}/${task.filename}');
       await file.create(recursive: true);
       await file.writeAsBytes([for (final part in await response.toList()) ...part]);
       downloader.queue.remove(task);
-      await sync().bookDownloaded(task.taskId);
+      noted.add(sync().bookDownloaded(task.taskId));
       container.read(downloadTasksProvider(task.taskId).notifier).state = container.read(downloadTasksProvider('none'));
     }
+    await Future.wait(noted);
     requests.clear();
   }
 
@@ -272,6 +318,34 @@ void main() {
 
   Future<SyncedItem> stored(String id) async => (await sync().getSyncedItem(id))!;
 
+  Future<void> settle([int milliseconds = 200]) => Future<void>.delayed(Duration(milliseconds: milliseconds));
+
+  /// How many times the rows are written during [action]: each time, the app reads all of them again.
+  Future<int> writes(Future<void> Function() action) async {
+    var count = 0;
+    final subscription = database.tableUpdates().listen((_) => count++);
+    await action();
+    await settle();
+    await subscription.cancel();
+    return count;
+  }
+
+  /// A row of something that is not a book.
+  Future<void> store(String id, String type, {String? parent, UserData? userData, bool unsynced = false}) async {
+    final folder = Directory('${disk.path}/$id')..createSync();
+    File('${folder.path}/data.json').writeAsStringSync(jsonEncode({'Id': id, 'Name': id, 'Type': type}));
+    await sync().saveItems([
+      SyncedItem(
+        id: id,
+        parentId: parent,
+        userId: 'me',
+        path: folder.path,
+        userData: userData ?? const UserData(),
+        unSyncedData: unsynced,
+      ),
+    ]);
+  }
+
   setUp(() async {
     disk = Directory.systemTemp.createTempSync('book_sync_test');
     binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -282,6 +356,9 @@ void main() {
     modified = {};
     books = {};
     requests = [];
+    listings = 0;
+    isDown = false;
+    meanwhile = null;
     addBook('T01', tags: ['chapters:0-8'], played: true);
     addBook('T02', tags: ['chapters:9-17']);
     addBook('T03', tags: ['chapters:18-26']);
@@ -295,6 +372,7 @@ void main() {
   });
 
   tearDown(() async {
+    meanwhile = null;
     await container.read(bookViewerProvider.notifier).fetchBook(null);
     await Future<void>.delayed(const Duration(milliseconds: 50));
     container.dispose();
@@ -499,5 +577,244 @@ void main() {
     expect(await sync().removeBooks([await stored('T03')]), isTrue);
     expect(await sync().getSyncedItem('series'), isNull);
     expect(Directory(path).existsSync(), isFalse);
+  });
+
+  test('a series of episodes marked watched: their own dates stay, online and offline', () async {
+    final date = DateTime.utc(2026, 5);
+    await store('show', 'Series');
+    await store('season', 'Season', parent: 'show');
+    await store(
+      'dated',
+      'Episode',
+      parent: 'season',
+      userData: UserData(lastPlayed: date),
+    );
+    await store('new', 'Episode', parent: 'season');
+    for (final online in [true, false]) {
+      await sync().updatePlayedItem('show', played: true, responseSuccessful: online);
+      await settle();
+      final [dated, fresh] = [await stored('dated'), await stored('new')];
+      expect((dated.userData!.played, dated.userData!.lastPlayed), (true, date), reason: 'online: $online');
+      expect((fresh.userData!.played, fresh.userData!.lastPlayed), (true, null));
+      expect(dated.unSyncedData, isFalse);
+    }
+  });
+
+  test('a series of books marked read offline: each one is sent, with the date', () async {
+    await downloadTomes(['T02', 'T03']);
+    await network(ConnectionState.offline);
+    isDown = true;
+    final date = DateTime.utc(2026, 12, 23);
+    await sync().updatePlayedItem('series', played: true, datePlayed: date);
+    await settle();
+    for (final id in ['T02', 'T03']) {
+      final book = await stored(id);
+      expect((book.userData!.played, book.userData!.lastPlayed, book.unSyncedData), (true, date, true));
+    }
+  });
+
+  test('comparing writes nothing when nothing changed, and once for all that did', () async {
+    // As Jellyfin writes them: seven digits.
+    for (final id in ['T02', 'T03', 'T04']) {
+      (books[id]!['UserData'] as Map<String, dynamic>).addAll({
+        'PlaybackPositionTicks': 20000,
+        'PlayedPercentage': 12.345678901234567,
+        'LastPlayedDate': '2026-12-21T10:00:00.1234567Z',
+      });
+    }
+    await downloadTomes(['T02', 'T03', 'T04']);
+    await sync().refreshBooks(await stored('series'));
+    final series = await stored('series');
+    listings = 0;
+    expect(await writes(() => sync().refreshBooks(series)), 0);
+    expect(listings, 1);
+
+    for (final id in ['T02', 'T04']) {
+      (books[id]!['UserData'] as Map<String, dynamic>)['Played'] = true;
+    }
+    books['T03']!
+      ..['Etag'] = 'second'
+      ..['Tags'] = ['Manga', 'chapters:18-20'];
+    expect(await writes(() => sync().refreshBooks(series)), 1);
+    expect((await stored('T04')).userData?.played, isTrue);
+    expect(((await stored('T03')).itemModel as BookModel).chapterRanges.toString(), '18-20');
+  });
+
+  test('the network comes back: the position is sent, by itself', () async {
+    await downloadTomes(['T02']);
+    await network(ConnectionState.offline);
+    isDown = true;
+    await container.read(bookPositionsProvider).save('T02', 30000);
+    // One that is not on the device, too.
+    await container.read(bookPositionsProvider).save('T05', 40000);
+    isDown = false;
+    await network(ConnectionState.wifi);
+    await settle(400);
+    expect(books['T02']!['UserData']['PlaybackPositionTicks'], 30000);
+    expect(books['T05']!['UserData']['PlaybackPositionTicks'], 40000);
+    expect(requests.where((request) => request.$1 == 'POST').length, 2);
+  });
+
+  test('a mark on a book deleted from the server holds back no other, films included', () async {
+    await downloadTomes(['T02', 'T03']);
+    await network(ConnectionState.offline);
+    isDown = true;
+    books.remove('T02');
+    await store('film', 'Movie', userData: const UserData(played: true), unsynced: true);
+    await sync().updatePlayedItem('T02', played: true);
+    await sync().updatePlayedItem('T03', played: true);
+    await settle();
+    requests.clear();
+    isDown = false;
+    await network(ConnectionState.wifi);
+    await settle(400);
+    expect(books['T03']!['UserData']['Played'], isTrue);
+    expect(requests.map((request) => request.$2), contains('/UserItems/film/UserData'));
+    for (final id in ['T02', 'T03', 'film']) {
+      expect((await stored(id)).unSyncedData, isFalse, reason: id);
+    }
+  });
+
+  test('a mark being sent: a page turned meanwhile stays, a book deleted meanwhile does not come back', () async {
+    await downloadTomes(['T02', 'T03']);
+    var turned = false;
+    var deleted = false;
+    meanwhile = (request) async {
+      if (request.method == 'GET' && request.uri.path == '/Items/T02' && !turned) {
+        turned = true;
+        final row = await stored('T02');
+        await sync().saveItems([
+          row.copyWith(
+            userData: row.userData!.copyWith(playbackPositionTicks: 70000, lastPlayed: DateTime.now().toUtc()),
+          ),
+        ]);
+      }
+      if (request.method == 'GET' && request.uri.path == '/Items/T03' && !deleted) {
+        deleted = true;
+        await sync().deleteItems([await stored('T03')]);
+      }
+    };
+    await sync().updateFavoriteItem('T02', isFavorite: true);
+    await sync().updateFavoriteItem('T03', isFavorite: true);
+    await settle(500);
+    expect((await stored('T02')).userData?.playbackPositionTicks, 70000);
+    expect(deleted, isTrue);
+    expect(await sync().getSyncedItem('T03'), isNull);
+  });
+
+  test('a book repaired while it is being read or downloaded is compared later', () async {
+    await downloadTomes(['T02']);
+    final path = (await stored('T02')).videoFile.path;
+    openLocalBooks.add(path);
+    addTearDown(openLocalBooks.clear);
+    files['T02'] = _cbz(9);
+    modified['T02'] = DateTime.now().toUtc().add(const Duration(hours: 1));
+    books['T02']!['Etag'] = 'second';
+    await sync().refreshBooks(await stored('series'));
+    expect(downloader.queue, isEmpty);
+    openLocalBooks.clear();
+    await sync().refreshBooks(await stored('series'));
+    expect(downloader.queue.map((task) => task.taskId), ['T02']);
+  });
+
+  test('a download paused before a restart goes on; the running ones are left alone', () async {
+    final details = await openSeries();
+    await sync().downloadBooks(details.chapters.skip(1).take(2).toList(), folder: details.parentModel);
+    final tasks = [...downloader.queue];
+    container.dispose();
+    await database.close();
+
+    start();
+    downloader.native.addAll(tasks);
+    downloader.paused.add('T02');
+    await sync().lookAfterBooks();
+    await settle();
+    expect(downloader.resumed, ['T02']);
+    expect(downloader.queue, isEmpty);
+    expect(container.read(downloadTasksProvider('T02')).status, TaskStatus.enqueued);
+  });
+
+  test('two comparisons at once are one', () async {
+    await downloadTomes(['T02']);
+    final series = await stored('series');
+    listings = 0;
+    await Future.wait([sync().refreshBooks(series), sync().refreshBooks(series)]);
+    expect(listings, 1);
+  });
+
+  test('a favourite set offline stays, though the book was read elsewhere since', () async {
+    await downloadTomes(['T02']);
+    await network(ConnectionState.offline);
+    isDown = true;
+    await sync().updateFavoriteItem('T02', isFavorite: true);
+    await settle();
+    isDown = false;
+    (books['T02']!['UserData'] as Map<String, dynamic>).addAll({
+      'PlaybackPositionTicks': 20000,
+      'LastPlayedDate': '2026-12-22T10:00:00.000Z',
+    });
+    await sync().refreshBooks(await stored('series'));
+    final here = await stored('T02');
+    expect((here.userData!.isFavourite, here.userData!.playbackPositionTicks), (true, 20000));
+  });
+
+  test('turning pages writes the rows once in a while, not at each page', () async {
+    await downloadTomes(['T02']);
+    final positions = container.read(bookPositionsProvider);
+    final count = await writes(() async {
+      for (var page = 1; page <= 10; page++) {
+        await positions.save('T02', page * 10000);
+      }
+    });
+    expect(count, lessThanOrEqualTo(1));
+    // And nobody sees an old one.
+    expect((await sync().offlineSeries('series')).books[1].userData.playbackPositionTicks, 100000);
+  });
+
+  test('killed while a big choice is being prepared: the choice is kept', () async {
+    books['T04']!['ImageTags'] = {'Primary': 'cover'};
+    final details = await openSeries();
+    final never = Completer<void>();
+    addTearDown(() => never.isCompleted ? null : never.complete());
+    meanwhile = (request) async {
+      if (request.uri.path.contains('/Images/') && !request.uri.path.contains('series')) {
+        await never.future;
+      }
+    };
+    unawaited(sync().downloadBooks(details.chapters.skip(1).toList(), folder: details.parentModel));
+    await settle(600);
+    for (final id in ['T02', 'T03', 'T04', 'T05']) {
+      expect((await sync().getSyncedItem(id))?.syncing, isTrue, reason: id);
+    }
+    never.complete();
+    await settle();
+  });
+
+  test('left the server: the window still finds what is here, to delete it', () async {
+    await downloadTomes(['T02', 'T03']);
+    final series = (await stored('series')).itemModel!;
+    books.clear();
+    final local = await sync().localBooks(series);
+    expect(local?.chapters.map((book) => book.id), ['T02', 'T03']);
+    expect(local?.parentModel?.id, 'series');
+    expect((await sync().localBooks((await stored('T02')).itemModel!))?.chapters.single.id, 'T02');
+    await sync().removeBooks([await stored('T02'), await stored('T03')]);
+    expect(await sync().localBooks(series), isNull);
+  });
+
+  test('temporary files: as before while a film is downloaded, kept while a book is', () async {
+    await store('film', 'Movie');
+    await downloadTomes(['T02']);
+    final left = File('${disk.path}/temp/com.bbflight.background_downloader1')..createSync(recursive: true);
+    DownloadTask task(String id) => DownloadTask(taskId: id, url: 'http://server');
+    for (final (id, isKept) in [('T02', true), ('film', false)]) {
+      left.writeAsStringSync('part');
+      downloader.native
+        ..clear()
+        ..add(task(id));
+      container.read(activeDownloadTasksProvider.notifier).state = [];
+      await sync().cleanupTemporaryFiles();
+      expect(left.existsSync(), isKept, reason: id);
+    }
   });
 }

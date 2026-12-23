@@ -19,7 +19,7 @@ class BookSource {
   final Future<void> Function() dispose;
 }
 
-enum BookFailure { download, forbidden, unsupported, unreadable, empty, tooLarge, offline }
+enum BookFailure { download, forbidden, unsupported, unreadable, empty, tooLarge, offline, noSpace }
 
 /// Downloaded books that a reader holds open, by path: a PDF is read from its own file. Not to be deleted or replaced.
 final openLocalBooks = <String>{};

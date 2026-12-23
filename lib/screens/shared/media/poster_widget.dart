@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart' as jelly;
+import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/album_model.dart';
 import 'package:fladder/models/items/artist_model.dart';
+import 'package:fladder/models/items/folder_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/screens/shared/media/components/poster_image.dart';
 import 'package:fladder/screens/shared/media/ratings_section.dart';
@@ -131,7 +133,7 @@ class PosterWidget extends ConsumerWidget {
                             style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                           ),
                         )
-                      else if (subTitle == null || (poster.subTextShort(context.localized)?.isNotEmpty ?? false))
+                      else if (subTitle == null || poster is! BookModel && poster is! FolderModel)
                         Flexible(
                           child: ClickableText(
                             onTap: subtitleClick,

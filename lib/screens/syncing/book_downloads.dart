@@ -41,7 +41,6 @@ extension BookProviderDownloads on BookProviderModel {
 /// choices open.
 Future<void> showBookDownloads(BuildContext context, ItemBaseModel item) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final l10n = context.localized;
   BookModel? book;
   try {
     book = item is BookModel ? item : await _firstBook(container, item.id);
@@ -52,7 +51,7 @@ Future<void> showBookDownloads(BuildContext context, ItemBaseModel item) async {
     return;
   }
   if (book == null) {
-    FladderSnack.show(l10n.bookDownloadUnable, context: context);
+    await _showLocal(context, container, item);
     return;
   }
   final provider = bookDetailsProvider(book.id);
@@ -76,10 +75,23 @@ Future<void> showBookDownloads(BuildContext context, ItemBaseModel item) async {
   } catch (e) {
     log('Unable to open the downloads of a book: $e');
     if (context.mounted) {
-      FladderSnack.show(l10n.bookDownloadUnable, context: context);
+      await _showLocal(context, container, item);
     }
   } finally {
     subscription.close();
+  }
+}
+
+/// Without an answer of the server, or when it no longer has [item]: what is here can still be deleted.
+Future<void> _showLocal(BuildContext context, ProviderContainer container, ItemBaseModel item) async {
+  final details = await container.read(syncProvider.notifier).localBooks(item);
+  if (!context.mounted) {
+    return;
+  }
+  if (details == null) {
+    FladderSnack.show(context.localized.bookDownloadUnable, context: context);
+  } else {
+    await _showSheet(context, details, only: item is BookModel ? details.chapters : null);
   }
 }
 
@@ -329,6 +341,10 @@ class _BookDownloadSheetState extends ConsumerState<BookDownloadSheet> {
     final rows = [
       for (final book in all)
         if (downloads[book.id] case final item?) (book: book, item: item),
+      // Those the server no longer has.
+      if (only == null)
+        for (final item in downloads.values)
+          if (item.itemModel case final BookModel book when !all.any((e) => e.id == book.id)) (book: book, item: item),
     ];
     final ready = rows.where((row) => row.item.videoFile.existsSync()).toList();
     final size = ready.map((row) => row.item.videoFile.lengthSync()).sum;

@@ -39,7 +39,7 @@ Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Funct
       await sink.addStream(download);
     } catch (e) {
       log('Unable to download book: $e');
-      throw const BookOpenException(BookFailure.download);
+      throw BookOpenException(isDiskFull(e) ? BookFailure.noSpace : BookFailure.download);
     } finally {
       await sink.close();
     }
@@ -92,7 +92,12 @@ Future<BookSource> openBookFolder(Directory folder, File file, {bool keepFile = 
   }
 
   final (folderPath, filePath) = (folder.path, file.path);
-  final files = await Isolate.run(() => _extract(filePath, folderPath, container));
+  final List<(String, PixelSize, PageDamage, String)> files;
+  try {
+    files = await Isolate.run(() => _extract(filePath, folderPath, container));
+  } on FileSystemException catch (e) {
+    throw isDiskFull(e) ? const BookOpenException(BookFailure.noSpace) : e;
+  }
   if (!keepFile) {
     await file.delete();
   }
@@ -102,6 +107,11 @@ Future<BookSource> openBookFolder(Directory folder, File file, {bool keepFile = 
     dispose: () => _delete(folder),
   );
 }
+
+/// ENOSPC, and what Windows says: ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL.
+bool isDiskFull(Object error) =>
+    error is FileSystemException &&
+    (Platform.isWindows ? const {39, 112} : const {28}).contains(error.osError?.errorCode);
 
 /// Pages are written under their rank: archive names come from outside and could leave the folder.
 List<(String, PixelSize, PageDamage, String)> _extract(String file, String folder, BookContainer container) {
@@ -140,10 +150,10 @@ Future<void> _delete(Directory folder) async {
 }
 
 /// Unpacked books of a reader that was killed, for the start of the app. Those another window reads are left alone.
-Future<void> deleteBookLeftovers([Directory? temporary]) async {
+Future<void> deleteBookLeftovers([Directory? temporary, DateTime? now]) async {
   try {
     await for (final entity in (temporary ?? await getTemporaryDirectory()).list()) {
-      if (entity is Directory && await _isLeftover(entity)) {
+      if (entity is Directory && await _isLeftover(entity, now ?? DateTime.now())) {
         await _delete(entity);
       }
     }
@@ -153,20 +163,18 @@ Future<void> deleteBookLeftovers([Directory? temporary]) async {
   }
 }
 
-Future<bool> _isLeftover(Directory folder) async {
+Future<bool> _isLeftover(Directory folder, DateTime now) async {
   final name = folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
   if (!name.startsWith(_folderPrefix)) {
     return false;
   }
   final owner = int.tryParse(name.substring(_folderPrefix.length).split('_').first);
   final lock = File('${folder.path}/$_lockName');
-  if (owner == null || !lock.existsSync()) {
+  // Windows of one app share a process, whose locks some systems don't refuse to itself. In a sandbox (Flatpak), a killed
+  // app can also have had the number of this one.
+  if (owner == null || owner == pid || !lock.existsSync()) {
     // Another version of the app, or killed right at the start.
-    return (await folder.stat()).modified.isBefore(DateTime.now().subtract(const Duration(days: 1)));
-  }
-  // Windows of one app share a process, whose locks some systems don't refuse to itself.
-  if (owner == pid) {
-    return false;
+    return (await folder.stat()).modified.isBefore(now.subtract(const Duration(days: 1)));
   }
   final file = await lock.open(mode: FileMode.append);
   try {
