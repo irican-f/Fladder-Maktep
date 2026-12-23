@@ -238,6 +238,26 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
       );
       futures[DashboardSorting.nextUp] = nextUpFuture;
 
+      // Pre-start movie recommendations alongside views when enabled (does not depend on nextUp).
+      // Captured into a safe record so a failure before nextUpFuture finishes never leaks an unhandled error.
+      Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})> captureMovieRecs() async {
+        try {
+          if (!hadViews) await viewsFuture;
+          if (!_viewTypes.contains(CollectionType.movies)) {
+            return (rows: const <RecommendedModel>[], error: null, stack: null);
+          }
+          final rows = await fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit);
+          return (rows: rows, error: null, stack: null);
+        } catch (e, s) {
+          return (rows: null, error: e, stack: s);
+        }
+      }
+
+      final Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})>? earlyMovieRecsFuture =
+          sections.contains(DashboardSorting.recommendations) && needsDiscovery(DashboardSorting.recommendations)
+          ? captureMovieRecs()
+          : null;
+
       for (final section in sections) {
         if (section == DashboardSorting.nextUp) continue;
         if (_discoverySections.contains(section)) {
@@ -246,7 +266,7 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
             discoveryResults[section] = Future.wait<void>([
               nextUpFuture,
               if (!hadViews) viewsFuture,
-            ]).then((_) => _loadDiscoverySection(section));
+            ]).then((_) => _loadDiscoverySection(section, prestartedMovieRecs: earlyMovieRecsFuture));
           } else {
             discoveryResults[section] = _loadDiscoverySection(section);
           }
@@ -464,11 +484,14 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
 
   /// Loads one discovery row in isolation: a failure is logged and leaves that row empty, without flagging the
   /// dashboard as failed or stopping the sections after it. Returns false on failure.
-  Future<bool> _loadDiscoverySection(DashboardSorting section) async {
+  Future<bool> _loadDiscoverySection(
+    DashboardSorting section, {
+    Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})>? prestartedMovieRecs,
+  }) async {
     try {
       switch (section) {
         case DashboardSorting.recommendations:
-          await _fetchRecommendations();
+          await _fetchRecommendations(prestartedMovieRecs: prestartedMovieRecs);
         case DashboardSorting.popular:
           await _fetchPopular();
         case DashboardSorting.genres:
@@ -494,13 +517,23 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
 
   /// Up to two "because you watched" rows: movies similar to recently played (`/Movies/Recommendations`) and
   /// titles similar to the series of the latest resume/next-up episode.
-  Future<void> _fetchRecommendations() async {
+  Future<void> _fetchRecommendations({
+    Future<({List<RecommendedModel>? rows, Object? error, StackTrace? stack})>? prestartedMovieRecs,
+  }) async {
     final lastEpisode = [...state.resumeVideo, ...state.nextUp].whereType<EpisodeModel>().firstOrNull;
     final seriesId = lastEpisode?.parentId;
+    final Future<List<RecommendedModel>> movieRowsFuture = prestartedMovieRecs != null
+        ? prestartedMovieRecs.then((captured) {
+            if (captured.error != null) {
+              Error.throwWithStackTrace(captured.error!, captured.stack ?? StackTrace.current);
+            }
+            return captured.rows ?? const <RecommendedModel>[];
+          })
+        : (_viewTypes.contains(CollectionType.movies)
+              ? fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit)
+              : Future.value(<RecommendedModel>[]));
     final (movieRows, similar) = await (
-      _viewTypes.contains(CollectionType.movies)
-          ? fetchMovieRecommendations(api, ref, categoryLimit: 2, itemLimit: _limit)
-          : Future.value(<RecommendedModel>[]),
+      movieRowsFuture,
       seriesId != null ? api.itemsItemIdSimilarGet(itemId: seriesId, limit: _limit) : Future.value(null),
     ).wait;
 

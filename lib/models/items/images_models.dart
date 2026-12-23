@@ -397,7 +397,7 @@ class ImageData {
       _ => true,
     };
     final String resolvedUrl;
-    if (path.contains('image.tmdb.org/t/p/')) {
+    if (path.length > 26 && path.codeUnitAt(8) == 105 && path.contains('image.tmdb.org/t/p/')) {
       final tier = _tmdbTierForWidth(size.width ?? size.height);
       resolvedUrl = path.replaceFirstMapped(_tmdbSizeSegment, (m) => '${m.group(1)}$tier${m.group(2)}');
     } else {

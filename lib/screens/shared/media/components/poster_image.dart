@@ -31,6 +31,11 @@ import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/status_card.dart';
 
 class PosterImage extends ConsumerWidget {
+  static final BoxDecoration _posterBorderDecoration = BoxDecoration(
+    borderRadius: FladderTheme.smallShape.borderRadius,
+    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+  );
+
   final ItemBaseModel poster;
   final bool? selected;
   final ValueChanged<bool>? playVideo;
@@ -124,10 +129,7 @@ class PosterImage extends ConsumerWidget {
           decoration: BoxDecoration(borderRadius: radius, color: backgroundColor),
           child: DecoratedBox(
             position: DecorationPosition.foreground,
-            decoration: BoxDecoration(
-              borderRadius: radius,
-              border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
-            ),
+            decoration: _posterBorderDecoration,
             child: () {
               final resolvedImage = _resolveImage();
               if (resolvedImage == null) {

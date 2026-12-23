@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter/services.dart';
@@ -16,7 +15,6 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/l10n/generated/app_localizations_fr.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
-import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
@@ -387,7 +385,7 @@ void main() {
         episode: (i % 20) + 1,
         episodeEnd: null,
         seriesName: 'Series',
-        overview: OverviewModel(),
+        overview: const OverviewModel(),
         userData: const UserData(),
         canDelete: false,
         canDownload: false,

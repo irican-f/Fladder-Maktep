@@ -26,48 +26,60 @@ class ImageNotifier {
   final Ref ref;
   ImageNotifier({
     required this.ref,
-  });
+  }) {
+    _updatePrefix(ref.read(serverUrlProvider));
+    ref.listen<String?>(serverUrlProvider, (_, next) => _updatePrefix(next));
+  }
 
-  String? _lastServerUrl;
   String? _cachedBasePrefix;
   bool _hasQueryOrFragment = false;
+  String? _lastSimpleSegment;
 
   String get currentServerUrl {
     return ref.read(serverUrlProvider) ?? "";
   }
 
-  /// Returns the normalized base URL without trailing slash (e.g. `https://host:8096/jellyfin`),
-  /// cached across calls while `serverUrlProvider` stays unchanged.
-  String? _fastBasePrefix() {
-    final raw = ref.read(serverUrlProvider);
-    if (raw == null || raw.isEmpty) return null;
-    if (identical(raw, _lastServerUrl) || raw == _lastServerUrl) {
-      return _hasQueryOrFragment ? null : _cachedBasePrefix;
+  void _updatePrefix(String? raw) {
+    if (raw == null || raw.isEmpty) {
+      _cachedBasePrefix = null;
+      _hasQueryOrFragment = false;
+      return;
     }
-    _lastServerUrl = raw;
     final parsed = tryParseServerBaseUri(raw);
     if (parsed == null) {
       _cachedBasePrefix = null;
       _hasQueryOrFragment = false;
-      return null;
+      return;
     }
     _hasQueryOrFragment = parsed.hasQuery || parsed.hasFragment;
     if (_hasQueryOrFragment) {
       _cachedBasePrefix = null;
-      return null;
+      return;
     }
     final segments = parsed.pathSegments.where((s) => s.isNotEmpty);
     final pathPrefix = segments.isEmpty ? '' : '/${segments.join('/')}';
     final authority = parsed.hasPort ? '${parsed.host}:${parsed.port}' : parsed.host;
     final userInfo = parsed.userInfo.isNotEmpty ? '${parsed.userInfo}@' : '';
     _cachedBasePrefix = '${parsed.scheme}://$userInfo$authority$pathPrefix';
-    return _cachedBasePrefix;
+  }
+
+  /// Returns the normalized base URL without trailing slash (e.g. `https://host:8096/jellyfin`),
+  /// kept in sync reactively via `ref.listen(serverUrlProvider, ...)` (zero `ref.read` per URL).
+  String? _fastBasePrefix() => _hasQueryOrFragment ? null : _cachedBasePrefix;
+
+  bool _isSimpleCached(String value) {
+    if (identical(value, _lastSimpleSegment)) return true;
+    if (_isSimplePathSegment(value)) {
+      _lastSimpleSegment = value;
+      return true;
+    }
+    return false;
   }
 
   String getUserImageUrl(String id, {String? tag}) {
     final typeValue = ImageType.primary.value ?? 'Primary';
     final prefix = _fastBasePrefix();
-    if (prefix != null && _isSimplePathSegment(id) && (tag == null || _isSimplePathSegment(tag))) {
+    if (prefix != null && _isSimpleCached(id) && (tag == null || _isSimplePathSegment(tag))) {
       return tag != null
           ? '$prefix/Users/$id/Images/$typeValue?tag=$tag'
           : '$prefix/Users/$id/Images/$typeValue';
@@ -85,7 +97,7 @@ class ImageNotifier {
     if (itemId == null || itemId.isEmpty) return "";
     final typeValue = type.value ?? 'Primary';
     final prefix = _fastBasePrefix();
-    if (prefix != null && _isSimplePathSegment(itemId)) {
+    if (prefix != null && _isSimpleCached(itemId)) {
       return '$prefix/Items/$itemId/Images/$typeValue?fillHeight=$maxHeight&fillWidth=$maxWidth&quality=$quality';
     }
     try {
@@ -107,7 +119,7 @@ class ImageNotifier {
     if (itemId == null || itemId.isEmpty) return "";
     final typeValue = type.value ?? 'Primary';
     final prefix = _fastBasePrefix();
-    if (prefix != null && _isSimplePathSegment(itemId)) {
+    if (prefix != null && _isSimpleCached(itemId)) {
       return '$prefix/Items/$itemId/Images/$typeValue';
     }
     try {
@@ -123,7 +135,7 @@ class ImageNotifier {
     String hash,
   ) {
     final prefix = _fastBasePrefix();
-    if (prefix != null && _isSimplePathSegment(itemId) && _isSimplePathSegment(hash)) {
+    if (prefix != null && _isSimpleCached(itemId) && _isSimplePathSegment(hash)) {
       return '$prefix/Items/$itemId/Images/Backdrop/$index?tag=$hash';
     }
     try {
@@ -148,7 +160,7 @@ class ImageNotifier {
     int quality = _defaultQuality,
   }) {
     final prefix = _fastBasePrefix();
-    if (prefix != null && _isSimplePathSegment(itemId) && _isSimplePathSegment(hash)) {
+    if (prefix != null && _isSimpleCached(itemId) && _isSimplePathSegment(hash)) {
       return '$prefix/Items/$itemId/Images/Backdrop/$index?tag=$hash&fillHeight=$maxHeight&fillWidth=$maxWidth&quality=$quality';
     }
     try {
@@ -176,7 +188,7 @@ class ImageNotifier {
     int quality = _defaultQuality,
   }) {
     final prefix = _fastBasePrefix();
-    if (prefix != null && _isSimplePathSegment(itemId)) {
+    if (prefix != null && _isSimpleCached(itemId)) {
       return '$prefix/Items/$itemId/Images/Chapter/$index?fillHeight=$maxHeight&fillWidth=$maxWidth&quality=$quality';
     }
     try {

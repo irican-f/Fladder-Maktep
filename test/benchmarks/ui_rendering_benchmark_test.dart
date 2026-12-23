@@ -1,8 +1,6 @@
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -223,7 +221,6 @@ void main() {
     });
 
     final movies = List.generate(24, _makeMovie);
-    final tracks = List.generate(200, _makeTrack);
     int childBuildCount = 0;
 
     // Part A: Measure FocusButton hover sweep across 18 cards

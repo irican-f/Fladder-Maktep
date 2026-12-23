@@ -2,7 +2,6 @@ import 'dart:collection';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:collection/collection.dart';
 import 'package:dart_mappable/dart_mappable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -246,25 +245,30 @@ class EpisodeModel extends ItemStreamModel with EpisodeModelMappable {
 
 extension EpisodeListExtensions on List<EpisodeModel> {
   Map<int, List<EpisodeModel>> get episodesBySeason {
-    final Map<int, List<EpisodeModel>> groupedItems = {};
+    final groupedItems = SplayTreeMap<int, List<EpisodeModel>>();
     for (int i = 0; i < length; i++) {
-      final int seasonIndex = this[i].season;
-      groupedItems.putIfAbsent(seasonIndex, () => []).add(this[i]);
+      final episode = this[i];
+      (groupedItems[episode.season] ??= <EpisodeModel>[]).add(episode);
     }
-
-    return SplayTreeMap<int, List<EpisodeModel>>.from(
-      groupedItems,
-      (a, b) => a.compareTo(b),
-    );
+    return groupedItems;
   }
 
   EpisodeModel? get nextUp {
-    final episodes = where((e) => e.season > 0 && e.status == EpisodeStatus.available).toList();
+    final episodes = [
+      for (var i = 0; i < length; i++)
+        if (this[i].season > 0 && this[i].status == EpisodeStatus.available) this[i],
+    ];
     if (episodes.isEmpty) return null;
 
-    final lastProgressIndex = episodes.lastIndexWhere((e) => e.userData.progress != 0);
-    final lastPlayedIndex = episodes.lastIndexWhere((e) => e.userData.played);
-    final lastWatchedIndex = [lastProgressIndex, lastPlayedIndex].reduce((a, b) => a > b ? a : b);
+    var lastProgressIndex = -1;
+    var lastPlayedIndex = -1;
+    for (var i = episodes.length - 1; i >= 0; i--) {
+      final ud = episodes[i].userData;
+      if (lastProgressIndex < 0 && ud.progress != 0) lastProgressIndex = i;
+      if (lastPlayedIndex < 0 && ud.played) lastPlayedIndex = i;
+      if (lastProgressIndex >= 0 && lastPlayedIndex >= 0) break;
+    }
+    final lastWatchedIndex = lastProgressIndex > lastPlayedIndex ? lastProgressIndex : lastPlayedIndex;
 
     if (lastWatchedIndex >= 0) {
       final current = episodes[lastWatchedIndex];
@@ -279,14 +283,16 @@ extension EpisodeListExtensions on List<EpisodeModel> {
           return next;
         }
 
-        final nextUnplayed = episodes.sublist(nextIndex).firstWhereOrNull(
-              (e) => e.status == EpisodeStatus.available && !e.userData.played,
-            );
-        if (nextUnplayed != null) return nextUnplayed;
+        for (var i = nextIndex; i < episodes.length; i++) {
+          final e = episodes[i];
+          if (e.status == EpisodeStatus.available && !e.userData.played) {
+            return e;
+          }
+        }
       }
     }
 
-    return episodes.firstOrNull;
+    return episodes.first;
   }
 
   bool get allPlayed {

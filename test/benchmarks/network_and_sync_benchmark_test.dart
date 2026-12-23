@@ -15,13 +15,10 @@ import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' as dto;
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/item_base_model.dart';
-import 'package:fladder/models/items/channel_model.dart';
 import 'package:fladder/models/items/episode_model.dart';
 import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
-import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/items/movie_model.dart';
-import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/seerr/seerr_dashboard_model.dart';
 import 'package:fladder/models/seerr_credentials_model.dart';
@@ -40,7 +37,6 @@ import 'package:fladder/providers/live_tv_provider.dart';
 import 'package:fladder/providers/seerr/seerr_details_provider.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/seerr_service_provider.dart';
-import 'package:fladder/providers/seerr_user_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -118,7 +114,7 @@ class _SimulatedJellyService implements JellyService {
   }) async {
     await _delay();
     return _ok(
-      dto.BaseItemDtoQueryResult(
+      const dto.BaseItemDtoQueryResult(
         items: [
           dto.BaseItemDto(id: 'lib-movies', name: 'Films', collectionType: enums.CollectionType.movies),
           dto.BaseItemDto(id: 'lib-tv', name: 'Séries', collectionType: enums.CollectionType.tvshows),

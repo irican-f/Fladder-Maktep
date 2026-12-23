@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:chopper/chopper.dart';
@@ -69,7 +70,14 @@ class MovieDetails extends _$MovieDetails {
       }
 
       final response = await itemFuture;
-      if (!ref.mounted || response.body == null) return null;
+      if (!ref.mounted || response.body == null) {
+        specialFeaturesFuture.ignore();
+        relatedFuture.ignore();
+        earlySeerrRelated?.ignore();
+        earlySeerrRecommended?.ignore();
+        earlySeerrPoster?.ignore();
+        return null;
+      }
       final newState = (response.bodyOrThrow as MovieModel).copyWith(
         related: state?.related ?? const [],
         seerrRelated: state?.seerrRelated ?? const [],

@@ -187,7 +187,7 @@ class LibraryViews extends ConsumerWidget {
                 autoFocus: index == 0,
                 child: PosterListItem(
                   poster: poster,
-                  selected: selected.contains(poster),
+                  selected: selectedSet.contains(poster),
                   excludeActions: excludeActions,
                   otherActions: otherActions(poster),
                   subTitle: poster.subTitle(sortingOptions),
@@ -247,7 +247,7 @@ class LibraryViews extends ConsumerWidget {
                         key: Key(item.id),
                         poster: item,
                         aspectRatio: item.primaryRatio,
-                        selected: selected.contains(item),
+                        selected: selectedSet.contains(item),
                         inlineTitle: true,
                         subTitle: item.subTitle(sortingOptions),
                         excludeActions: excludeActions,
@@ -275,7 +275,7 @@ class LibraryViews extends ConsumerWidget {
                 poster: item,
                 key: Key(item.id),
                 aspectRatio: item.primaryRatio,
-                selected: selected.contains(item),
+                selected: selectedSet.contains(item),
                 inlineTitle: true,
                 excludeActions: excludeActions,
                 otherActions: otherActions(item),
@@ -325,11 +325,13 @@ class LibraryViews extends ConsumerWidget {
     switch (groupOption) {
       case GroupBy.dateAdded:
         final formatter = DateFormat.yMMMMd(context.localized.localeName);
+        final formattedDays = <int, String>{};
         return groupBy(
           items,
           (poster) {
             final d = poster.overview.dateAdded!;
-            return formatter.format(DateTime(d.year, d.month, d.day));
+            final dayKey = (d.year << 9) | (d.month << 5) | d.day;
+            return formattedDays[dayKey] ??= formatter.format(DateTime(d.year, d.month, d.day));
           },
         );
       case GroupBy.releaseDate:

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:chopper/chopper.dart';
@@ -88,7 +89,16 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
       }
 
       final response = await itemFuture;
-      if (!mounted || response.body == null) return null;
+      if (!mounted || response.body == null) {
+        seasonsFuture.ignore();
+        episodesFuture.ignore();
+        specialFeaturesFuture.ignore();
+        relatedFuture.ignore();
+        earlySeerrRelated?.ignore();
+        earlySeerrRecommended?.ignore();
+        earlySeerrPoster?.ignore();
+        return null;
+      }
       var newState = (response.bodyOrThrow as SeriesModel).copyWith(
         related: state?.related ?? const [],
         seerrRelated: state?.seerrRelated ?? const [],

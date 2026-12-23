@@ -459,6 +459,28 @@ class _TrackListItemState extends State<_TrackListItem> {
     final phoneSize = widget.phoneSize;
     final primaryImage = widget.track.images?.primary;
 
+    final needsHoverArt =
+        !widget.showAlbum || widget.onTrackPlayTap != null || widget.track.userData.isFavourite == true;
+    final staticAlbumBox = widget.showAlbum
+        ? (primaryImage != null
+              ? Container(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    color: colorScheme.surfaceContainer,
+                    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                  ),
+                  clipBehavior: Clip.hardEdge,
+                  child: FladderImage(image: primaryImage, fit: BoxFit.cover),
+                )
+              : DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    color: colorScheme.surfaceContainer,
+                    border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                  ),
+                ))
+        : null;
+
     final rowContent = Padding(
       padding: const EdgeInsets.symmetric(vertical: 12).add(const EdgeInsets.only(left: 4, right: 16)),
       child: Row(
@@ -466,70 +488,54 @@ class _TrackListItemState extends State<_TrackListItem> {
         children: [
           SizedBox.square(
             dimension: _TrackColumn.position.width!,
-            child: ValueListenableBuilder<bool>(
-              valueListenable: _hovering,
-              child: widget.showAlbum
-                  ? (primaryImage != null
-                      ? Container(
-                          decoration: BoxDecoration(
-                            borderRadius: radius,
-                            color: colorScheme.surfaceContainer,
-                            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+            child: !needsHoverArt && staticAlbumBox != null
+                ? staticAlbumBox
+                : ValueListenableBuilder<bool>(
+                    valueListenable: _hovering,
+                    child: staticAlbumBox,
+                    builder: (context, hovering, albumArt) => Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (albumArt != null)
+                          albumArt
+                        else if (!hovering)
+                          Text('${widget.index}', style: textTheme.bodyLarge),
+                        if (widget.track.userData.isFavourite == true)
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: Transform.translate(
+                              offset: const Offset(6, -6),
+                              child: Icon(IconsaxPlusBold.heart, color: colorScheme.primary),
+                            ),
                           ),
-                          clipBehavior: Clip.hardEdge,
-                          child: FladderImage(image: primaryImage, fit: BoxFit.cover),
-                        )
-                      : DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: radius,
-                            color: colorScheme.surfaceContainer,
-                            border: Border.all(width: 1, color: Colors.white.withAlpha(45)),
+                        if (hovering)
+                          IconButton(
+                            onPressed: widget.onTrackPlayTap != null
+                                ? () => widget.onTrackPlayTap?.call(widget.track)
+                                : null,
+                            icon: const Icon(IconsaxPlusBold.play),
                           ),
-                        ))
-                  : null,
-              builder: (context, hovering, albumArt) => Stack(
-                alignment: Alignment.center,
-                children: [
-                  if (albumArt != null)
-                    albumArt
-                  else if (!hovering)
-                    Text('${widget.index}', style: textTheme.bodyLarge),
-                  if (widget.track.userData.isFavourite == true)
-                    Align(
-                      alignment: Alignment.topRight,
-                      child: Transform.translate(
-                        offset: const Offset(6, -6),
-                        child: Icon(IconsaxPlusBold.heart, color: colorScheme.primary),
-                      ),
+                      ],
                     ),
-                  if (hovering)
-                    IconButton(
-                      onPressed: widget.onTrackPlayTap != null
-                          ? () => widget.onTrackPlayTap?.call(widget.track)
-                          : null,
-                      icon: const Icon(IconsaxPlusBold.play),
-                    ),
-                ],
-              ),
-            ),
+                  ),
           ),
           const SizedBox(width: _trackCellSpacing),
           Expanded(
             flex: _TrackColumn.title.flex!,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(widget.track.name, style: textTheme.titleMedium),
-                if (trackArtists != null) ...[
-                  const SizedBox(height: 4),
-                  ClickableText(
-                    text: trackArtists,
-                    style: textTheme.bodySmall,
-                    onTap: widget.onArtistTap != null ? () => widget.onArtistTap?.call(widget.track) : null,
+            child: trackArtists == null
+                ? Text(widget.track.name, style: textTheme.titleMedium)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(widget.track.name, style: textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      ClickableText(
+                        text: trackArtists,
+                        style: textTheme.bodySmall,
+                        onTap: widget.onArtistTap != null ? () => widget.onArtistTap?.call(widget.track) : null,
+                      ),
+                    ],
                   ),
-                ],
-              ],
-            ),
           ),
           if (!compactLayout && widget.showAlbum && _TrackColumn.album.flex != null) ...[
             const SizedBox(width: _trackCellSpacing),
