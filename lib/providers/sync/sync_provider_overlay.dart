@@ -51,10 +51,12 @@ extension SyncOverlayHelpers on SyncNotifier {
           };
 
           await syncItem.overlayFile.writeAsString(jsonEncode(overlay));
+          SyncedItem.invalidateItemModelCache(syncItem.id);
         }
       } else {
         if (syncItem.overlayFile.existsSync()) {
           await syncItem.overlayFile.delete();
+          SyncedItem.invalidateItemModelCache(syncItem.id);
         }
       }
       return;
