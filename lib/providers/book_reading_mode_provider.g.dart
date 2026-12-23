@@ -8,14 +8,14 @@ part of 'book_reading_mode_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Reading mode of each series, kept on the device. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
 
 @ProviderFor(BookReadingModes)
 final bookReadingModesProvider = BookReadingModesProvider._();
 
-/// Reading mode of each series, kept on the device. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
 final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes, Map<String, BookReadingMode>> {
-  /// Reading mode of each series, kept on the device. A series without one follows the global direction.
+  /// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
   BookReadingModesProvider._()
     : super(
         from: null,
@@ -40,9 +40,9 @@ final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes,
   }
 }
 
-String _$bookReadingModesHash() => r'1b29bd52bc471f42c3b9131d85176afa8e713de2';
+String _$bookReadingModesHash() => r'a9e94b175245304bb69d338ff60a9e5bfef0ce4e';
 
-/// Reading mode of each series, kept on the device. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
 
 abstract class _$BookReadingModes extends $Notifier<Map<String, BookReadingMode>> {
   Map<String, BookReadingMode> build();
@@ -102,4 +102,4 @@ final class CurrentBookReadingModeProvider
   }
 }
 
-String _$currentBookReadingModeHash() => r'50d99e06b3d3631ac69c3f7a472f452487749d8b';
+String _$currentBookReadingModeHash() => r'7c5bff694ee65cb6c4d1c5e9320c1732b739d301';

@@ -12,6 +12,7 @@ import 'package:workmanager/workmanager.dart';
 import 'package:fladder/background/update_notifications_worker.dart' as update_worker;
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/providers/arguments_provider.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/deep_link_provider.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
@@ -76,6 +77,11 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
           lowResourceMode ? _lowResourceImageCacheBytes : _defaultImageCacheBytes,
       fireImmediately: true,
     );
+    // The user is only known a little after the start.
+    ref.listenManual(
+      userProvider.select((user) => user?.id),
+      (_, _) => _sendKeptBookPositions(),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(sharedUtilityProvider).loadSettings();
       await FladderConfig.loadBundledConfig();
@@ -86,6 +92,13 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
   }
 
   Future<void> platformInit() async {}
+
+  /// Reading positions the server didn't take earlier. No request when there is none.
+  void _sendKeptBookPositions() {
+    if (ref.read(userProvider) != null) {
+      unawaited(ref.read(bookPositionsProvider).flush());
+    }
+  }
 
   Future<void> onAppLinkReceived() async {}
 
@@ -150,6 +163,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     switch (state) {
       case AppLifecycleState.resumed:
         ref.read(connectivityStatusProvider.notifier).checkConnectivity();
+        _sendKeptBookPositions();
         if (_hidden) {
           _enableTimeOut();
           _hidden = false;

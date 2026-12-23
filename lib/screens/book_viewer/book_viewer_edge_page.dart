@@ -12,6 +12,7 @@ class BookViewerEdgePage extends StatelessWidget {
     required this.neighbour,
     required this.onOpen,
     this.alignment = CrossAxisAlignment.center,
+    this.onChoose,
     this.focusNode,
     super.key,
   });
@@ -23,6 +24,9 @@ class BookViewerEdgePage extends StatelessWidget {
   final BookModel? neighbour;
   final void Function(BookModel book) onOpen;
   final CrossAxisAlignment alignment;
+
+  /// Set when books follow but which one is unknown: the user picks it.
+  final VoidCallback? onChoose;
   final FocusNode? focusNode;
 
   @override
@@ -51,6 +55,15 @@ class BookViewerEdgePage extends StatelessWidget {
               style: ButtonStyle(side: focusedBorder(theme.colorScheme.onSurface)),
               onPressed: () => onOpen(neighbour),
               child: Text(neighbour.unitTitle(l10n)),
+            ),
+          ] else if (onChoose case final onChoose?) ...[
+            Text(l10n.bookReaderChooseNext, style: theme.textTheme.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            FilledButton(
+              focusNode: focusNode,
+              style: ButtonStyle(side: focusedBorder(theme.colorScheme.onSurface)),
+              onPressed: onChoose,
+              child: Text(l10n.bookChooseChapter),
             ),
           ] else
             Card(

@@ -180,6 +180,7 @@ class _Failure extends StatelessWidget {
               switch (problem) {
                 EpubProblem.protected => l10n.bookEpubProtected,
                 EpubProblem.broken => l10n.bookEpubBroken,
+                EpubProblem.forbidden => l10n.bookEpubForbidden,
                 null => l10n.bookEpubDownloadError,
               },
               textAlign: TextAlign.center,
@@ -243,6 +244,9 @@ class _ReaderState extends ConsumerState<_Reader> {
   /// Places left by following a link.
   final _history = <EpubLocation>[];
 
+  /// A note is being looked at: the reading position is still the place it was opened from.
+  bool _note = false;
+
   late final _status = ValueNotifier<EpubReadingStatus>((
     fraction: _book.fractionOf(_location),
     tocIndex: _book.tocIndexAt(_location),
@@ -251,6 +255,7 @@ class _ReaderState extends ConsumerState<_Reader> {
   final _node = FocusNode(debugLabel: 'epub reader', skipTraversal: true);
   final _firstControl = FocusNode();
   final _endButton = FocusNode();
+  final _returnButton = FocusNode();
   bool? _controls;
   bool _controlsFocused = false;
   double? _width;
@@ -283,6 +288,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     _node.dispose();
     _firstControl.dispose();
     _endButton.dispose();
+    _returnButton.dispose();
     super.dispose();
   }
 
@@ -311,51 +317,106 @@ class _ReaderState extends ConsumerState<_Reader> {
     }
   }
 
-  void _go(EpubLocation location, {bool reading = false, bool isMove = true}) {
+  void _go(EpubLocation location, {bool reading = false, bool note = false}) {
     setState(() {
       _location = location;
       _opened = location;
       _view = GlobalKey();
       _readInto = reading;
+      _note = note;
       _atEnd = false;
     });
-    if (isMove) {
+    if (!note) {
       widget.progress.moved(_book.fractionOf(location));
     }
   }
 
-  void _next() {
-    _history.clear();
-    if (!_isLastSection) {
+  /// Same place, laid out again.
+  void _reopen() => setState(() {
+    _opened = _location;
+    _view = GlobalKey();
+    _atEnd = false;
+  });
+
+  /// Next section. At the end of the text, someone who [isScrolling] is offered the next book before the notes and licence.
+  void _next({bool isScrolling = false}) {
+    if (isScrolling && _note) {
+      _focusButton(_returnButton);
+    } else if (!_isLastSection && !(isScrolling && _location.section == _book.bodyEnd)) {
+      _forgetLinks();
       _go(EpubLocation(_location.section + 1, 0), reading: true);
     } else if (_atEnd) {
-      _endButton.requestFocus();
-      if (_endButton.context case final button?) {
-        Scrollable.ensureVisible(button, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
-      }
-    } else {
-      _go(_book.end, reading: true);
+      _focusButton(_note ? _returnButton : _endButton);
+    } else if (_view.currentState case final view?) {
+      // No section left: go on by a page, not straight to the end, which would mark the book as read.
+      view.scrollBy(view.pageHeight * 0.85);
     }
   }
 
   void _previous() {
-    _history.clear();
+    _forgetLinks();
     _go(EpubLocation(_location.section > 0 ? _location.section - 1 : 0, 0));
+  }
+
+  /// Reading on after a link. The way back from a note stays for one more section, in case it was a slip.
+  void _forgetLinks() {
+    if (!_note) {
+      _history.clear();
+    }
+  }
+
+  void _focusButton(FocusNode button) {
+    _showControls(false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && button.context != null) {
+        button.requestFocus();
+        Scrollable.maybeOf(button.context!)?.position.ensureVisible(
+          button.context!.findRenderObject()!,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
+    WidgetsBinding.instance.scheduleFrame();
   }
 
   void _onPosition(int offset, {required bool atEnd, required bool moved}) {
     final location = EpubLocation(_location.section, offset);
     _location = location;
     _atEnd = atEnd;
-    final finished = atEnd && _isLastSection;
-    final fraction = finished ? 1.0 : _book.fractionOf(location);
+    final isOver = atEnd && _isLastSection;
+    final fraction = isOver ? 1.0 : _book.fractionOf(location);
     _status.value = (fraction: fraction, tocIndex: _book.tocIndexAt(location));
-    if (finished && (moved || _readInto)) {
+    if (_note && !(moved && _hasLeftNote(location))) {
+      return;
+    }
+    // The end of the text counts, or the last page for whoever read up to it: opening the notes from the contents doesn't.
+    if ((atEnd && location.section == _book.bodyEnd && (moved || _readInto)) || (isOver && _readInto)) {
       widget.progress.finish();
     } else if (moved) {
       widget.progress.moved(fraction);
     }
   }
+
+  /// Characters read on from a note before it is taken for ordinary reading.
+  static const _noteLength = 6000;
+
+  /// The user went back to the text by scrolling, or is reading on from where a link led.
+  bool _hasLeftNote(EpubLocation location) {
+    final left = _history.last;
+    final isBack = location.section == left.section && location.offset <= left.offset + 200;
+    final isReading = !_book.sections[location.section].isBackMatter && location.offset > _opened.offset + _noteLength;
+    if (isBack || isReading) {
+      setState(() {
+        _note = false;
+        if (isBack) {
+          _history.removeLast();
+        }
+      });
+    }
+    return isBack || isReading;
+  }
+
+  void _return() => _go(_history.removeLast(), note: false);
 
   void _openLink(String url) {
     final target = parseEpubUrl(url);
@@ -369,11 +430,22 @@ class _ReaderState extends ConsumerState<_Reader> {
       return;
     }
     final location = _book.resolve(target.path, target.anchor);
-    if (location != null) {
-      _history.add(_location);
-      _showControls(false);
-      _go(location);
+    if (location == null) {
+      return;
     }
+    _showControls(false);
+    if (_note && location.section == _history.last.section && location <= _location) {
+      // The link back at the end of a note: to the very line that was left.
+      _return();
+      return;
+    }
+    final isBackMatter =
+        _book.sections[location.section].isBackMatter && !_book.sections[_location.section].isBackMatter;
+    // From one note to another, the place to come back to stays the same.
+    if (!_note) {
+      _history.add(_location);
+    }
+    _go(location, note: _note || isBackMatter || (target.isNote && _location <= location));
   }
 
   void _openNext(BookModel next) {
@@ -416,7 +488,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     }
     if (!_node.hasPrimaryFocus) {
       // On a button. From the end of the book, up goes back to the text.
-      if (_endButton.hasFocus && key == LogicalKeyboardKey.arrowUp) {
+      if ((_endButton.hasFocus || _returnButton.hasFocus) && key == LogicalKeyboardKey.arrowUp) {
         _node.requestFocus();
         return KeyEventResult.handled;
       }
@@ -433,7 +505,7 @@ class _ReaderState extends ConsumerState<_Reader> {
         _showControls(false);
         // A held key stops at the end of the section.
         if (!view.scrollBy(view.pageHeight * step) && isPress) {
-          _next();
+          _next(isScrolling: true);
         }
       case LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.pageUp:
         view.scrollBy(-view.pageHeight * (key == LogicalKeyboardKey.arrowUp ? 0.25 : 0.85));
@@ -466,7 +538,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     final settings = ref.watch(epubReaderPreferencesProvider);
     ref.listen(epubReaderPreferencesProvider, (previous, next) {
       if (previous?.fontSize != next.fontSize || previous?.margins != next.margins) {
-        _go(_location, isMove: false);
+        _reopen();
       }
     });
     final isTelevision = AdaptiveLayout.viewSizeOf(context) == ViewSize.television;
@@ -517,9 +589,17 @@ class _ReaderState extends ConsumerState<_Reader> {
                           maxWidth: settings.margins.maxWidth,
                           onLink: _openLink,
                           onPosition: _onPosition,
-                          footer: _opened.section == _book.sections.length - 1
-                              ? _BookEnd(next: _nextBook, focusNode: _endButton, onNext: _openNext)
-                              : _SectionEnd(onNext: _next, onPrevious: _opened.section > 0 ? _previous : null),
+                          footer: switch (_opened.section) {
+                            _ when _note => const SizedBox(height: 200),
+                            final section when section == _book.bodyEnd || section == _book.sections.length - 1 =>
+                              _BookEnd(
+                                next: _nextBook,
+                                focusNode: _endButton,
+                                onNext: _openNext,
+                                onNextSection: section < _book.sections.length - 1 ? _next : null,
+                              ),
+                            final section => _SectionEnd(onNext: _next, onPrevious: section > 0 ? _previous : null),
+                          },
                         ),
                       );
                     },
@@ -564,7 +644,8 @@ class _ReaderState extends ConsumerState<_Reader> {
                 child: Padding(
                   padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom + 80),
                   child: FilledButton.icon(
-                    onPressed: () => _go(_history.removeLast()),
+                    focusNode: _returnButton,
+                    onPressed: _return,
                     icon: const Icon(Icons.undo_rounded),
                     label: Text(context.localized.bookEpubReturn),
                   ),
@@ -583,7 +664,7 @@ class _ReaderState extends ConsumerState<_Reader> {
     if (previous != null && previous != width) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _go(_location, isMove: false);
+          _reopen();
         }
       });
     }
@@ -617,7 +698,10 @@ class _BookEnd extends StatelessWidget {
   final BookModel? next;
   final FocusNode focusNode;
   final ValueChanged<BookModel> onNext;
-  const _BookEnd({required this.next, required this.focusNode, required this.onNext});
+
+  /// Notes or licence after the text.
+  final VoidCallback? onNextSection;
+  const _BookEnd({required this.next, required this.focusNode, required this.onNext, required this.onNextSection});
 
   @override
   Widget build(BuildContext context) {
@@ -642,6 +726,10 @@ class _BookEnd extends StatelessWidget {
             onPressed: () => Navigator.of(context).maybePop(),
             child: Text(l10n.close),
           ),
+          if (onNextSection != null) ...[
+            const SizedBox(height: 12),
+            TextButton(onPressed: onNextSection, child: Text(l10n.bookEpubNextSection)),
+          ],
         ],
       ),
     );

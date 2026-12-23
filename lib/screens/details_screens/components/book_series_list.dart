@@ -1,9 +1,12 @@
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/books/book_labels.dart';
 import 'package:fladder/util/books/reading_progress.dart';
@@ -16,80 +19,211 @@ import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 
 /// The books of a series: those without a number, the tomes, then the chapters.
+///
+/// A box as tall as all its rows, which only builds those near the screen: the page scrolls as a whole and a series can
+/// hold a thousand chapters. Rows have a fixed height, so any of them can be reached without building the others.
 class BookSeriesList extends StatefulWidget {
   final ReadingProgress progress;
   final void Function(BuildContext context, BookModel book) onOpen;
 
-  /// On the Chapitres title, so that "Choisir le chapitre" can go there.
-  final GlobalKey chaptersKey;
-
-  /// On the first unread chapter, for the remote.
-  final FocusNode chapterFocusNode;
-
-  const BookSeriesList({
-    required this.progress,
-    required this.onOpen,
-    required this.chaptersKey,
-    required this.chapterFocusNode,
-    super.key,
-  });
+  const BookSeriesList({required this.progress, required this.onOpen, super.key});
 
   @override
-  State<BookSeriesList> createState() => _BookSeriesListState();
+  State<BookSeriesList> createState() => BookSeriesListState();
 }
 
-class _BookSeriesListState extends State<BookSeriesList> {
-  bool showFolded = false;
+/// A section title, a book, or the row that unfolds the chapters (neither).
+typedef _Line = ({String? title, BookModel? book});
+
+class BookSeriesListState extends State<BookSeriesList> {
+  /// Rows built before the first measure.
+  static const _firstRows = 12;
+
+  bool _showFolded = false;
+  ScrollPosition? _position;
+
+  /// The row [show] goes to; it holds [_targetFocus].
+  BookModel? _target;
+  final _targetFocus = FocusNode();
+
+  List<_Line> _lines = const [];
+
+  /// The top of each line, then the height of the list.
+  List<double> _tops = const [0];
+  int _first = 0;
+  int _last = _firstRows;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _position) {
+      _position?.removeListener(_updateWindow);
+      _position = position?..addListener(_updateWindow);
+    }
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_updateWindow);
+    _targetFocus.dispose();
+    super.dispose();
+  }
+
+  void _measure() {
+    final l10n = context.localized;
+    final progress = widget.progress;
+    _Line title(String text) => (title: text, book: null);
+    _Line row(BookModel book) => (title: null, book: book);
+    _lines = [
+      if (progress.unnumbered.isNotEmpty) ...[
+        title(l10n.mediaTypeBook(progress.unnumbered.length)),
+        ...progress.unnumbered.map(row),
+      ],
+      if (progress.tomes.isNotEmpty) ...[title(l10n.bookTomes), ...progress.tomes.map(row)],
+      if (progress.chapters.isNotEmpty || progress.foldedChapters.isNotEmpty) ...[
+        title(l10n.bookChapters),
+        ...progress.chapters.map(row),
+        if (progress.foldedChapters.isNotEmpty) (title: null, book: null),
+        if (_showFolded) ...progress.foldedChapters.map(row),
+      ],
+    ];
+    final titleHeight = _SectionTitle.heightOf(context);
+    final rowHeight = BookRow.heightOf(context);
+    _tops = [0];
+    for (final line in _lines) {
+      _tops.add(_tops.last + (line.title != null ? titleHeight : rowHeight));
+    }
+  }
+
+  /// Where the list starts, in the page's scroll offsets.
+  double? get _listTop {
+    final box = context.findRenderObject();
+    return box is RenderBox && box.attached && box.hasSize
+        ? RenderAbstractViewport.maybeOf(box)?.getOffsetToReveal(box, 0).offset
+        : null;
+  }
+
+  int _lineAt(double offset) => (lowerBound(_tops, offset) - 1).clamp(0, _lines.length - 1);
+
+  void _updateWindow() {
+    final position = _position;
+    if (!mounted || position == null || !position.hasViewportDimension || _lines.isEmpty) {
+      return;
+    }
+    final top = _listTop;
+    if (top == null) {
+      return;
+    }
+    // One screen more on each side, for the remote and quick scrolls.
+    final start = position.pixels - top;
+    final first = _lineAt(start - position.viewportDimension);
+    final last = _lineAt(start + 2 * position.viewportDimension) + 1;
+    if (first != _first || last != _last) {
+      setState(() {
+        _first = first;
+        _last = last;
+      });
+    }
+  }
+
+  /// Goes to the first unread chapter.
+  Future<void> showChapters() {
+    final progress = widget.progress;
+    return show(progress.chapters.firstWhereOrNull((e) => !progress.isRead(e)) ?? progress.chapters.firstOrNull);
+  }
+
+  /// Brings the row of [book] into view, however far it is, and focuses it with a remote.
+  Future<void> show(BookModel? book) async {
+    final position = _position;
+    final top = _listTop;
+    if (book == null || position == null || top == null) {
+      return;
+    }
+    setState(() {
+      _target = book;
+      _showFolded = _showFolded || widget.progress.foldedChapters.contains(book);
+    });
+    // The list has its new height after this frame.
+    await WidgetsBinding.instance.endOfFrame;
+    final index = _lines.indexWhere((e) => e.book == book);
+    if (!mounted || index == -1) {
+      return;
+    }
+    // A jump: an animation would build every row on its way.
+    final offset = top + _tops[index] - position.viewportDimension / 3;
+    position.jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad) {
+      _targetFocus.requestFocus();
+    }
+  }
+
+  Widget _line(_Line line) {
+    if (line.title case final title?) {
+      return _SectionTitle(title);
+    }
+    final book = line.book;
+    if (book == null) {
+      return _FoldedChaptersRow(
+        count: widget.progress.foldedChapters.length,
+        expanded: _showFolded,
+        onTap: () => setState(() => _showFolded = !_showFolded),
+      );
+    }
+    return BookRow(
+      book: book,
+      read: widget.progress.isRead(book),
+      current: book == widget.progress.resume.book,
+      focusNode: book == _target ? _targetFocus : null,
+      onOpen: (context) => widget.onOpen(context, book),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final progress = widget.progress;
-    final current = progress.resume.book;
-    final firstUnreadChapter = progress.chapters.where((e) => !progress.isRead(e)).firstOrNull;
-
-    BookRow row(BookModel book) => BookRow(
-      key: ValueKey(book.id),
-      book: book,
-      read: progress.isRead(book),
-      current: book == current,
-      focusNode: book == firstUnreadChapter ? widget.chapterFocusNode : null,
-      onOpen: (context) => widget.onOpen(context, book),
-    );
-
+    _measure();
+    // Which rows are near the screen is known after the layout.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _updateWindow());
+    final last = _last.clamp(0, _lines.length);
     return FocusTraversalGroup(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (progress.unnumbered.isNotEmpty) ...[
-            _SectionTitle(context.localized.mediaTypeBook(progress.unnumbered.length)),
-            ...progress.unnumbered.map(row),
-          ],
-          if (progress.tomes.isNotEmpty) ...[_SectionTitle(context.localized.bookTomes), ...progress.tomes.map(row)],
-          if (progress.chapters.isNotEmpty || progress.foldedChapters.isNotEmpty) ...[
-            _SectionTitle(context.localized.bookChapters, key: widget.chaptersKey),
-            ...progress.chapters.map(row),
-            if (progress.foldedChapters.isNotEmpty)
-              _FoldedChaptersRow(
-                count: progress.foldedChapters.length,
-                expanded: showFolded,
-                onTap: () => setState(() => showFolded = !showFolded),
+      child: SizedBox(
+        height: _tops.last,
+        child: Stack(
+          children: [
+            for (var i = _first.clamp(0, last); i < last; i++)
+              Positioned(
+                key: ValueKey(_lines[i].book?.id ?? _lines[i].title ?? 'folded'),
+                top: _tops[i],
+                left: 0,
+                right: 0,
+                height: _tops[i + 1] - _tops[i],
+                child: _line(_lines[i]),
               ),
-            if (showFolded) ...progress.foldedChapters.map(row),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
+/// Height of [lines] lines of [style] at the current text scale.
+double _linesHeight(BuildContext context, TextStyle? style, int lines) =>
+    MediaQuery.textScalerOf(context).scale(style?.fontSize ?? 14) * (style?.height ?? 1.5) * lines;
+
 class _SectionTitle extends StatelessWidget {
   final String title;
-  const _SectionTitle(this.title, {super.key});
+  const _SectionTitle(this.title);
+
+  static double heightOf(BuildContext context) => 28 + _linesHeight(context, Theme.of(context).textTheme.titleLarge, 1);
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 24, bottom: 8),
-    child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleLarge)),
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.bottomStart,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Semantics(header: true, child: Text(title, maxLines: 1, style: Theme.of(context).textTheme.titleLarge)),
+    ),
   );
 }
 
@@ -111,12 +245,14 @@ class _FoldedChaptersRow extends StatelessWidget {
       button: true,
       expanded: expanded,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           spacing: 12,
           children: [
             Icon(expanded ? Icons.expand_more_rounded : Icons.chevron_right_rounded),
-            Expanded(child: Text(context.localized.bookFoldedChapters(count))),
+            Expanded(
+              child: Text(context.localized.bookFoldedChapters(count), maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
           ],
         ),
       ),
@@ -143,6 +279,15 @@ class BookRow extends ConsumerWidget {
     super.key,
   });
 
+  static const _coverHeight = 64.0;
+
+  /// The same for every row: three lines of text at most, or the cover.
+  static double heightOf(BuildContext context) {
+    final texts = Theme.of(context).textTheme;
+    final text = _linesHeight(context, texts.titleMedium, 2) + _linesHeight(context, texts.bodyMedium, 1) + 2;
+    return (text > _coverHeight ? text : _coverHeight) + 20;
+  }
+
   List<ItemAction> _actions(BuildContext context, WidgetRef ref) =>
       book.generateActions(context, ref, exclude: {ItemActions.openParent, ItemActions.details});
 
@@ -152,6 +297,7 @@ class BookRow extends ConsumerWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
     final unsupported = book.unsupportedLabel(context.localized);
     final range = book.rangeLabel(context.localized);
+    final numbered = book.unit.kind != BookUnitKind.unnumbered;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -190,24 +336,39 @@ class BookRow extends ConsumerWidget {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(4),
-                        child: SizedBox(width: 44, height: 64, child: FladderImage(image: book.getPosters?.primary)),
+                        child: SizedBox(
+                          width: 44,
+                          height: _coverHeight,
+                          child: FladderImage(image: book.getPosters?.primary),
+                        ),
                       ),
                       Expanded(
                         child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 2,
                           children: [
                             Text(
                               book.unitTitle(context.localized),
-                              maxLines: 2,
+                              maxLines: numbered ? 1 : 2,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleMedium?.copyWith(color: read ? muted : null),
                             ),
-                            if (range != null) Text(range, style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
-                            if (unsupported != null)
-                              Text(
-                                unsupported,
-                                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error),
+                            if (range != null || unsupported != null)
+                              Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(text: range),
+                                    if (range != null && unsupported != null) const TextSpan(text: ' · '),
+                                    TextSpan(
+                                      text: unsupported,
+                                      style: TextStyle(color: theme.colorScheme.error),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: numbered ? 2 : 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
                               ),
                           ],
                         ),

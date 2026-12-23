@@ -1,6 +1,20 @@
+import 'package:intl/intl.dart';
+
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_texts.dart';
+
+extension BookUnitNumber on BookUnit {
+  /// "5", "43,5" in French; empty without a number.
+  String numberText(AppLocalizations l10n) {
+    if (kind == BookUnitKind.unnumbered) {
+      return '';
+    }
+    final locale = Intl.verifiedLocale(l10n.localeName, NumberFormat.localeExists, onFailure: (_) => 'en');
+    return NumberFormat('0.#', locale).format(tenths / 10);
+  }
+}
 
 extension BookLabels on BookModel {
   static final _marker = RegExp(
@@ -10,20 +24,27 @@ extension BookLabels on BookModel {
 
   /// "Tome 5", "Chapitre 46"; the item name without a marker.
   String unitTitle(AppLocalizations l10n) => switch (unit.kind) {
-    BookUnitKind.tome => l10n.bookTome(unit.numberLabel),
-    BookUnitKind.chapter => l10n.bookChapter(unit.numberLabel),
+    BookUnitKind.tome => l10n.bookTome(unit.numberText(l10n)),
+    BookUnitKind.chapter => l10n.bookChapter(unit.numberText(l10n)),
     BookUnitKind.unnumbered => name,
   };
 
-  /// "Goze Hotaru · Tome 5"; the item name when the path is unknown or has no marker.
-  String seriesUnitTitle(AppLocalizations l10n) {
+  /// "Goze Hotaru" for `Goze Hotaru T05.cbz`: the file name without its extension and marker. Null without a path.
+  String? get seriesName {
     final path = this.path;
-    if (path == null || unit.kind == BookUnitKind.unnumbered) {
-      return name;
+    if (path == null) {
+      return null;
     }
     final fileName = path.substring(path.lastIndexOf(RegExp(r'[/\\]')) + 1);
-    final series = fileName.substring(0, fileName.lastIndexOf('.')).replaceFirst(_marker, '').trim();
-    return '$series · ${unitTitle(l10n)}';
+    final dot = fileName.lastIndexOf('.');
+    final name = dot > 0 ? fileName.substring(0, dot) : fileName;
+    return (unit.kind == BookUnitKind.unnumbered ? name : name.replaceFirst(_marker, '')).trim();
+  }
+
+  /// "Goze Hotaru · Tome 5"; the item name when the path is unknown or has no marker.
+  String seriesUnitTitle(AppLocalizations l10n) {
+    final series = seriesName;
+    return series == null || unit.kind == BookUnitKind.unnumbered ? name : '$series · ${unitTitle(l10n)}';
   }
 
   /// "ch. 36 à 44"; null when the chapters of the tome are unknown.
@@ -38,7 +59,6 @@ extension BookLabels on BookModel {
       format == BookFormat.epub ? l10n.bookPercent((epubFraction * 100).floor()) : l10n.page(currentPage);
 
   /// "Format CBR non pris en charge"; null when the app opens the file.
-  String? unsupportedLabel(AppLocalizations l10n) => format == BookFormat.unsupported
-      ? l10n.bookUnsupportedFormat(path!.substring(path!.lastIndexOf('.') + 1).toUpperCase())
-      : null;
+  String? unsupportedLabel(AppLocalizations l10n) =>
+      format == BookFormat.unsupported ? l10n.bookUnsupportedFormat(bookFormatLabel(this)) : null;
 }

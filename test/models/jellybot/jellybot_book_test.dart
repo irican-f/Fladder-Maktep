@@ -27,11 +27,24 @@ void main() {
 
   test('card: a book on the server can still be added, a followed one cannot', () {
     expect(addCardActionsOf(book()), const AddCardActions(canAdd: true, canWatch: false, available: false));
-    expect(addCardActionsOf(book(onServer: true)), const AddCardActions(canAdd: true, canWatch: true, available: true));
+    // Some of it only: not "Déjà disponible".
+    expect(
+      addCardActionsOf(book(onServer: true)),
+      const AddCardActions(canAdd: true, canWatch: true, available: false),
+    );
     expect(
       addCardActionsOf(book(onServer: true, followed: true)),
-      const AddCardActions(canAdd: false, canWatch: true, available: true),
+      const AddCardActions(canAdd: false, canWatch: true, available: false),
     );
+  });
+
+  test('a book is complete when everything listed is on the server', () {
+    expect(bookIsComplete(const AddBookDto(tomes: 12, chapters: 3, tomesOnServer: 3)), isFalse);
+    expect(bookIsComplete(const AddBookDto(tomes: 12, chapters: 3, tomesOnServer: 12)), isFalse);
+    expect(bookIsComplete(const AddBookDto(tomes: 12, chapters: 3, tomesOnServer: 12, chaptersOnServer: 3)), isTrue);
+    expect(bookIsComplete(const AddBookDto(tomes: 12, atLeast: true, tomesOnServer: 12)), isFalse);
+    // A one-shot has no count.
+    expect(bookIsComplete(const AddBookDto(tomes: 0, chapters: 0)), isTrue);
   });
 
   test('one confirmation sends every release', () {

@@ -14,9 +14,10 @@ String bookErrorText(AppLocalizations l10n, BookOpenException error, BookModel? 
   final format = error.format ?? bookFormatLabel(book);
   final text = switch (error.failure) {
     BookFailure.download => l10n.bookReaderDownloadFailed(format),
-    BookFailure.unsupported => l10n.bookReaderUnsupported(format),
+    BookFailure.unsupported => l10n.bookUnsupportedFormat(format),
     BookFailure.unreadable => l10n.bookReaderUnreadable(format),
     BookFailure.empty => l10n.bookReaderEmpty(format),
+    BookFailure.tooLarge => l10n.bookReaderTooLarge(format),
   };
   // Without a known format the sentence still reads well.
   return text.replaceAll('  ', ' ').trim();

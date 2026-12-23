@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chopper/chopper.dart';
@@ -5,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
@@ -17,6 +20,9 @@ import 'package:fladder/screens/jellybot/widgets/add_flow_sheet.dart';
 import 'package:fladder/screens/jellybot/widgets/addition_status.dart';
 import 'package:fladder/screens/jellybot/widgets/book_sites_dialog.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
+import 'package:fladder/screens/jellybot/widgets/scroll_hint_row.dart';
+import 'package:fladder/shaders/fade_edges.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
@@ -28,12 +34,15 @@ class _NoUser extends User {
 }
 
 class _FakeActions extends JellybotBookActions {
+  /// Holds the answer of an add until completed.
+  Completer<void>? gate;
   final stopped = <String>[];
   final added = <String>[];
 
   @override
   Future<Response<AddBookResultDto>> add(AddTitleDto group, List<String> releaseRefs) async {
     added.addAll(releaseRefs);
+    await gate?.future;
     final result = AddBookResultDto(
       added: 1,
       sites: [AddBookSiteDto(releaseRef: releaseRefs.first, crawlLinkId: 'new-link')],
@@ -118,6 +127,16 @@ void main() {
     expect(find.text('Lire'), findsOneWidget);
     expect(find.text('Regarder'), findsNothing);
     expect(find.text('Ajouter'), findsOneWidget);
+    expect(find.text('Déjà disponible'), findsNothing);
+  });
+
+  testWidgets('card: the badge of a book', (tester) async {
+    await pump(tester, card(_book(tomes: 3, chapters: 0, onServer: 3)));
+    expect(find.text('Déjà disponible'), findsOneWidget);
+    await pump(tester, card(_book(onServer: 3, followed: true)));
+    expect(find.text('Déjà suivi'), findsOneWidget);
+    expect(find.text('Déjà disponible'), findsNothing);
+    expect(find.text('3 tomes sur le serveur'), findsOneWidget);
   });
 
   testWidgets('card: a novel without a number, already followed, still takes the remote', (tester) async {
@@ -129,6 +148,45 @@ void main() {
     await tester.pump();
     expect(find.descendant(of: find.byType(AddTitleCard), matching: find.byType(Focus)), findsWidgets);
     expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<AddTitleCard>(), isNotNull);
+  });
+
+  testWidgets('card: a film without a button takes no stop, as before', (tester) async {
+    const film = AddTitleDto(title: 'Big Film', year: 2001, type: AddTitleType.movie, onServer: true);
+    await pump(tester, card(film));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorWidgetOfExactType<AddTitleCard>(), isNull);
+  });
+
+  testWidgets('tabs: faded on the side where more is hidden', (tester) async {
+    Widget row(double width) => Center(
+      child: SizedBox(
+        width: 300,
+        height: 50,
+        child: ScrollHintRow(
+          children: [
+            SizedBox(width: width / 2),
+            SizedBox(width: width / 2),
+          ],
+        ),
+      ),
+    );
+    (double, double) fades() {
+      final edges = tester.widget<FadeEdges>(find.byType(FadeEdges));
+      return (edges.leftFade, edges.rightFade);
+    }
+
+    await pump(tester, row(280));
+    await tester.pump();
+    expect(fades(), (0, 0));
+    await pump(tester, row(500));
+    await tester.pump();
+    expect(fades().$1, 0);
+    expect(fades().$2, greaterThan(0));
+    await tester.drag(find.byType(ScrollHintRow), const Offset(-400, 0));
+    await tester.pumpAndSettle();
+    expect(fades().$1, greaterThan(0));
+    expect(fades().$2, 0);
   });
 
   group('sheet', () {
@@ -171,6 +229,8 @@ void main() {
       await show(tester, flow(AddFlowStep.committing));
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.textContaining('30 secondes'), findsOneWidget);
+      expect(find.byIcon(IconsaxPlusLinear.book_1), findsOneWidget);
+      expect(find.byIcon(IconsaxPlusLinear.video_play), findsNothing);
     });
 
     testWidgets('partial success', (tester) async {
@@ -219,6 +279,39 @@ void main() {
     expect(find.text('Arrêter'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('closing the sites while one is added: the change and the message still come', (tester) async {
+    var changes = 0;
+    late BuildContext page;
+    await pump(
+      tester,
+      Builder(
+        builder: (context) {
+          page = context;
+          FladderSnack.setContext(context);
+          return const SizedBox();
+        },
+      ),
+      size: const Size(960, 540),
+    );
+    showBookSitesDialog(page, _book(), () => changes++);
+    await tester.pumpAndSettle();
+    final gate = actions.gate = Completer<void>();
+    await tester.tap(find.text('Ajouter'));
+    await tester.pump();
+    Navigator.of(page).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BookSitesDialog), findsNothing);
+    expect(changes, 0);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(changes, 1);
+    expect(find.text(AppLocalizations.of(page).bookSiteAdded), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Mes ajouts: tomes and chapters, nothing for an unknown count', (tester) async {

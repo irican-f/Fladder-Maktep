@@ -19,7 +19,7 @@ void main() {
       expect(line(['T04']), 'Tome 4 disponible');
       expect(line(['Ch 1097', 'Ch 1096']), 'Chapitres 1096 et 1097 disponibles');
       expect(line(['T10', 'T09', 'T11']), 'Tomes 9, 10 et 11 disponibles');
-      expect(line(['Ch 43.5']), 'Chapitre 43.5 disponible');
+      expect(line(['Ch 43.5']), 'Chapitre 43,5 disponible');
       expect(line(['Ch 1096', 'T04']), 'Tome 4 et chapitre 1096 disponibles');
       expect(bookUnitsLine(['T04', 'T05'], en), 'Volumes 4 and 5 available');
     });

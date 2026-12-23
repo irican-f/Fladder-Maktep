@@ -123,13 +123,31 @@ class ReadingProgress {
   /// The first rule that applies wins; the numbers are those of the design.
   late final ResumeTarget resume = _resume();
 
+  static BookModel? _lastOpened(Iterable<BookModel> books) =>
+      books.sortedBy((e) => e.userData.lastPlayed ?? DateTime(0)).lastOrNull;
+
   ResumeTarget _resume() {
-    // 1. The unfinished book opened most recently.
-    final unfinished = books.where(isUnfinished).sortedBy((e) => e.userData.lastPlayed ?? DateTime(0)).lastOrNull;
-    if (unfinished != null) {
+    // 1. The unfinished book opened most recently, unless another one was finished since: it was left aside.
+    final unfinished = _lastOpened(books.where(isUnfinished));
+    if (unfinished == null) {
+      return _goOn();
+    }
+    final openedAt = unfinished.userData.lastPlayed;
+    final finishedAt = _lastOpened(books.where((e) => e.userData.played))?.userData.lastPlayed;
+    if (openedAt == null || finishedAt == null || !finishedAt.isAfter(openedAt)) {
       return ResumeTarget.unfinished(unfinished);
     }
+    final target = _goOn();
+    return switch (target.book) {
+      final book? when isUnfinished(book) => ResumeTarget.unfinished(book),
+      // Nothing follows: the book left aside is all there is to read.
+      _ when target.kind == ResumeKind.upToDate => ResumeTarget.unfinished(unfinished),
+      _ => target,
+    };
+  }
 
+  /// From the furthest point read, whatever was left unfinished.
+  ResumeTarget _goOn() {
     final numbered = [...tomes, ..._allChapters];
     if (numbered.isEmpty) {
       return _orUpToDate(unnumbered.firstWhereOrNull((e) => !e.userData.played));
@@ -137,10 +155,7 @@ class ReadingProgress {
 
     final furthestTome = _furthestTome;
     if (furthestTome != null && _furthestTomeHasNoRange) {
-      final lastFinished = numbered
-          .where((e) => e.userData.played)
-          .sortedBy((e) => e.userData.lastPlayed ?? DateTime(0))
-          .last;
+      final lastFinished = _lastOpened(numbered.where((e) => e.userData.played))!;
       // 3. The user went on with chapters.
       if (_unit(lastFinished).kind == BookUnitKind.chapter) {
         final next = _allChapters.firstWhereOrNull(
@@ -234,6 +249,19 @@ class ReadingProgress {
       end = _skipRead(end);
     }
     return _after(end, tome: isTome ? current : null, skipRead: skipRead);
+  }
+
+  /// True after a tome without a range when only chapters are left: one of them follows, but which one is unknown.
+  bool chooseNext(BookModel book) {
+    final index = books.indexOf(book);
+    if (index == -1) {
+      return false;
+    }
+    final current = books[index];
+    return _unit(current).kind == BookUnitKind.tome &&
+        _range(current) == null &&
+        next(current) == null &&
+        _allChapters.any((e) => !isRead(e));
   }
 
   /// Moves [end] over the chapters read right after it.

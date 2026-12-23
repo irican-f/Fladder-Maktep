@@ -66,11 +66,13 @@ Uint8List _novel() => zipEpub({
 
 void main() {
   late List<String> reports;
+  late List<double> saved;
   late SharedPreferences preferences;
   late FocusNode behind;
 
   setUp(() async {
     reports = [];
+    saved = [];
     behind = FocusNode();
     SharedPreferences.setMockInitialValues({});
     preferences = await SharedPreferences.getInstance();
@@ -111,7 +113,10 @@ void main() {
             epubProgressProvider(book.id, book.isReread).overrideWith((ref) {
               final progress = EpubProgress(
                 isReread: book.isReread,
-                savePosition: (fraction) async => reports.add('${book.id} save'),
+                savePosition: (fraction) async {
+                  reports.add('${book.id} save');
+                  saved.add(fraction);
+                },
                 markRead: () async => reports.add('${book.id} read'),
               );
               ref.onDispose(progress.flush);
@@ -397,6 +402,129 @@ void main() {
     await tester.tapAt(const Offset(400, 300));
     await tester.pumpAndSettle();
     expect(opacity(), 1);
+  });
+
+  Future<void> press(WidgetTester tester, LogicalKeyboardKey key, [int times = 1]) async {
+    for (var i = 0; i < times; i++) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  testWidgets('reading the notes to their end neither moves the position nor marks the book as read', (tester) async {
+    // Long enough to be scrolled.
+    final notes = [
+      for (var i = 1; i < 60; i++) '<p id="n$i"><a href="a.xhtml#m$i">{$i}</a> Note numero $i.</p>',
+    ].join();
+    await open(
+      tester,
+      book: _book(1),
+      bytes: zipEpub({
+        'OEBPS/content.opf': opf({'a': 'a.xhtml', 'n': 'n.xhtml'}),
+        'OEBPS/a.xhtml': page(
+          '<h1>Un</h1><p>Un texte <a id="m2" href="n.xhtml#n2">{2}</a></p>'
+          '${[for (var i = 0; i < 40; i++) '<p>[a$i] ${'un mot ' * 30}</p>'].join()}',
+        ),
+        'OEBPS/n.xhtml': page(notes),
+      }),
+    );
+    await tester.tapOnText(find.textRange.ofSubstring('{2}'));
+    await tester.pumpAndSettle();
+    expect(text('Note numero 2.'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.pageDown, 8);
+    await tester.pump(EpubProgress.interval);
+    expect(text('Note numero 59.'), findsOneWidget);
+    expect(reports, isEmpty);
+    // At the bottom, down leads to the way back.
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(text('Un texte'), findsOneWidget);
+    expect(find.text("Revenir où j'en étais"), findsNothing);
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(reports, ['book1 save']);
+    expect(saved.last, lessThan(0.01));
+  });
+
+  testWidgets('the link back of a note returns to the line that was left', (tester) async {
+    await open(tester, book: _book(1, at: await fractionOf(tester, 'b0')));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tapOnText(find.textRange.ofSubstring('appel-b'));
+    await tester.pumpAndSettle();
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    // A slip to another section keeps the way back.
+    await tester.tap(find.text("Revenir où j'en étais"));
+    await tester.pumpAndSettle();
+    expect(text('appel-b'), findsOneWidget);
+  });
+
+  testWidgets('next section in the last one goes on by a page, without marking it as read', (tester) async {
+    await open(
+      tester,
+      book: _book(1),
+      bytes: zipEpub({
+        'OEBPS/content.opf': opf({'a': 'a.xhtml'}),
+        'OEBPS/a.xhtml': page([for (var i = 0; i < 40; i++) '<p>[a$i] ${'un mot ' * 30}</p>'].join()),
+      }),
+    );
+    await press(tester, LogicalKeyboardKey.arrowRight);
+    expect(topParagraph(tester), isNot(anyOf('a0', 'a39')));
+    await press(tester, LogicalKeyboardKey.escape);
+    expect(reports, ['book1 save']);
+  });
+
+  testWidgets('the end of the text marks as read and offers the next book, before the notes', (tester) async {
+    final books = [_book(1), _book(2)];
+    await open(tester, book: books.first, series: books);
+    await press(tester, LogicalKeyboardKey.arrowRight, 2);
+    expect(topParagraph(tester), 'c0');
+    expect(reports, isEmpty);
+    for (var i = 0; i < 30 && !reports.contains('book1 read'); i++) {
+      await press(tester, LogicalKeyboardKey.pageDown);
+    }
+    expect(reports.last, 'book1 read');
+    await press(tester, LogicalKeyboardKey.pageDown, 2);
+    expect(find.text('Lire la suite : Roman · Tome 2'), findsOneWidget);
+    expect(find.text('Section suivante'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(tester.widget<EpubReaderScreen>(find.byType(EpubReaderScreen)).book.id, 'book2');
+  });
+
+  testWidgets('opening the notes from the table of contents does not mark as read', (tester) async {
+    await open(tester, book: _book(1), input: InputDevice.dPad);
+    await press(tester, LogicalKeyboardKey.select);
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowDown, 3);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(text('seconde note'), findsOneWidget);
+    await press(tester, LogicalKeyboardKey.arrowDown, 2);
+    await tester.pump(EpubProgress.interval);
+    expect(reports, everyElement('book1 save'));
+  });
+
+  testWidgets('a black drawing is shown on paper on the dark page', (tester) async {
+    await open(
+      tester,
+      book: _book(1),
+      bytes: zipEpub({
+        'OEBPS/content.opf': opf({'a': 'a.xhtml'}),
+        'OEBPS/a.xhtml': page('<p>x</p><p><svg viewBox="0 0 40 20"><rect width="9" height="9"/></svg></p>'),
+      }),
+    );
+    final paper = find.byWidgetPredicate((e) => e is ColoredBox && e.color == const Color(0xFFE6E6E6));
+    expect(tester.getSize(paper), const Size(40, 20));
+  });
+
+  testWidgets('a drawing that cannot be shown gives its words', (tester) async {
+    await open(
+      tester,
+      book: _book(1),
+      bytes: zipEpub({
+        'OEBPS/content.opf': opf({'a': 'a.xhtml'}),
+        'OEBPS/a.xhtml': page('<p>x</p><svg viewBox="0 0 400 200"><path d="nonsense"/><text>Bonjour</text></svg>'),
+      }),
+    );
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text('Bonjour'), findsOneWidget);
   });
 
   testWidgets('read stays read', (tester) async {

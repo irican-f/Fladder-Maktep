@@ -173,6 +173,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       List<ItemBaseModel> posters, {
       String? subtext,
       double? aspectRatio,
+      bool inBooksLibrary = false,
       Function()? onLabelClick,
       String? Function(int index)? posterSubtitle,
     }) => PosterRow(
@@ -181,6 +182,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       label: label,
       subtext: subtext,
       collectionAspectRatio: aspectRatio,
+      inBooksLibrary: inBooksLibrary,
       onLabelClick: onLabelClick,
       posterSubtitle: posterSubtitle,
       posters: posters,
@@ -217,6 +219,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     l10n.recentlyAddedIn(view.name),
                     view.recentlyAdded,
                     aspectRatio: view.collectionType.aspectRatio,
+                    inBooksLibrary: view.collectionType == CollectionType.books,
                     onLabelClick: () => context.router.push(
                       LibrarySearchRoute(
                         parentId: [view.id],

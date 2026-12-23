@@ -946,7 +946,6 @@
     "speed": "Vitesse",
     "playbackRate": "Vitesse de lecture",
     "unableToPlayMedia": "Une erreur s'est produite lors de la recherche d'un format multimédia compatible",
-    "unableToPlayBooksOnWeb": "Les livres ne sont pas encore pris en charge sur le web",
     "clientSettingsRequireWifiTitle": "Exiger le Wi-Fi",
     "clientSettingsRequireWifiDesc": "Télécharger uniquement lors d'une connexion Wi-Fi",
     "settingsPlayerBufferSizeTitle": "Taille du tampon vidéo",
@@ -3046,7 +3045,6 @@
   "bookReaderKeepZoom": "Garder le zoom à la page suivante",
   "bookReaderPageError": "La page {page} ne peut pas être affichée",
   "bookReaderDownloadFailed": "Le fichier {format} n'a pas pu être téléchargé. Vérifiez la connexion et que votre compte peut télécharger.",
-  "bookReaderUnsupported": "Les fichiers {format} ne peuvent pas être lus dans l'application",
   "bookReaderUnreadable": "Ce fichier {format} est abîmé ou protégé et ne peut pas être ouvert",
   "bookReaderEmpty": "Ce fichier {format} ne contient aucune page",
   "bookTab": "Livres",
@@ -3079,6 +3077,7 @@
   "bookStatusDownloading": "Téléchargement en cours",
   "bookStatusNewUnit": "Nouveau tome ou chapitre en cours",
   "bookEpubDownloadError": "Impossible de télécharger ce livre. Vérifie ta connexion et réessaie.",
+  "bookEpubForbidden": "Ton compte n'a pas le droit de télécharger les livres. Demande à la personne qui gère le serveur.",
   "bookEpubBroken": "Ce fichier EPUB est abîmé, il ne peut pas être lu.",
   "bookEpubProtected": "Ce livre est protégé contre la copie (DRM). Il ne peut pas être lu ici.",
   "bookEpubToc": "Table des matières",
@@ -3101,5 +3100,8 @@
   "bookEpubReturn": "Revenir où j'en étais",
   "bookEpubExternalLink": "Lien vers {url}",
   "bookEpubOpenLink": "Ouvrir",
-  "bookEpubPercent": "{percent} %"
+  "bookEpubPercent": "{percent} %",
+  "bookReaderPositionKept": "Le serveur ne répond pas : votre page est gardée sur cet appareil et sera envoyée plus tard",
+  "bookReaderTooLarge": "Ce fichier {format} est trop volumineux pour être ouvert",
+  "bookReaderChooseNext": "Le chapitre suivant n'est pas connu"
 }

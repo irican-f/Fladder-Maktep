@@ -18,11 +18,14 @@ import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/screens/jellybot/widgets/book_add_parts.dart';
 import 'package:fladder/screens/jellybot/widgets/book_sites_dialog.dart';
 import 'package:fladder/screens/jellybot/widgets/provider_search_parts.dart';
+import 'package:fladder/screens/jellybot/widgets/scroll_hint_row.dart';
 import 'package:fladder/screens/jellybot/widgets/search_advanced_controls.dart';
 import 'package:fladder/screens/library_search/widgets/library_control_strip.dart';
 import 'package:fladder/screens/shared/outlined_text_field.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/position_provider.dart';
+import 'package:fladder/widgets/shared/ensure_visible.dart';
 
 /// The Ajouter tab (spec §6): search field, type tabs, then one poster card per title. JellyBot groups the
 /// releases and picks the best one; the user only sees titles.
@@ -137,11 +140,12 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
 
   Future<void> _otherVersions(AddTitleDto group) async {
     if (isBookTitle(group)) {
-      if (await showBookSitesDialog(context, group) && mounted) {
-        // What is followed changed.
-        ref.invalidate(jellybotAddSearchProvider(_query, _tab));
-      }
-      return;
+      // What is followed changed.
+      return showBookSitesDialog(context, group, () {
+        if (mounted) {
+          ref.invalidate(jellybotAddSearchProvider(_query, _tab));
+        }
+      });
     }
     final exit = await showOtherVersionsDialog(context, ref, group);
     if (exit == AddFlowExit.viewMyAdds) {
@@ -170,6 +174,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     }
     final isAdmin = ref.watch(userProvider.select((user) => user?.policy?.isAdministrator ?? false));
     final knowsBooks = ref.watch(jellybotKnowsBooksProvider).value ?? false;
+    final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
     final advanced = ref.watch(jellybotAddAdvancedSearchProvider);
     if (advanced) {
       // Keeps the auto-dispose search controller alive while the advanced view shows it.
@@ -251,19 +256,34 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
                         ),
                       ),
                     ),
+                    // On a phone its chip would hide half of the tabs.
+                    if (isPhone)
+                      IconButton(
+                        tooltip: l10n.jellybotAddAdvancedSearch,
+                        isSelected: advanced,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size.square(48),
+                          foregroundColor: advanced ? theme.colorScheme.primary : null,
+                          backgroundColor: advanced ? theme.colorScheme.secondaryContainer : null,
+                        ),
+                        onPressed: _toggleAdvanced,
+                        icon: const Icon(IconsaxPlusLinear.setting_4),
+                      ),
                   ],
                 ),
                 _TypeTabs(
                   current: _tab,
                   onChanged: _selectTab,
                   books: knowsBooks,
-                  trailing: FilterChip(
-                    avatar: const Icon(IconsaxPlusLinear.setting_4, size: 18),
-                    showCheckmark: false,
-                    label: Text(l10n.jellybotAddAdvancedSearch),
-                    selected: advanced,
-                    onSelected: (_) => _toggleAdvanced(),
-                  ),
+                  trailing: isPhone
+                      ? null
+                      : FilterChip(
+                          avatar: const Icon(IconsaxPlusLinear.setting_4, size: 18),
+                          showCheckmark: false,
+                          label: Text(l10n.jellybotAddAdvancedSearch),
+                          selected: advanced,
+                          onSelected: (_) => _toggleAdvanced(),
+                        ),
                 ),
                 if (advanced) ...[
                   SingleChildScrollView(
@@ -369,19 +389,25 @@ class _TypeTabs extends StatelessWidget {
           spacing: 8,
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  spacing: 4,
-                  children: AddSearchTab.values
-                      // Stays while selected, if JellyBot stops answering.
-                      .where((tab) => tab != AddSearchTab.books || books || tab == current)
-                      .map(
-                        (tab) =>
-                            UnderlineTab(selected: tab == current, label: label(tab), onPressed: () => onChanged(tab)),
-                      )
-                      .toList(),
-                ),
+              child: ScrollHintRow(
+                spacing: 4,
+                children: AddSearchTab.values
+                    // Stays while selected, if JellyBot stops answering.
+                    .where((tab) => tab != AddSearchTab.books || books || tab == current)
+                    .map(
+                      (tab) => Builder(
+                        builder: (context) => UnderlineTab(
+                          selected: tab == current,
+                          label: label(tab),
+                          onPressed: () {
+                            onChanged(tab);
+                            // A tab cut at the edge comes fully into view.
+                            context.ensureVisible();
+                          },
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
             ),
             ?trailing,
@@ -428,31 +454,37 @@ class _AddTitleCardState extends State<AddTitleCard> {
     final versions = title.versions?.length ?? 0;
     final otherVersions = showOtherVersions(title, isAdmin: widget.isAdmin);
     final book = bookOf(title);
-    final hasButton = actions.canAdd || actions.canWatch || otherVersions;
+    final focusable = book != null && !actions.canAdd && !actions.canWatch && !otherVersions;
     final titleStyle = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
     const buttonSize = Size.fromHeight(48);
 
+    final followed = book?.followed == true;
+    final done = followed || actions.available;
     final badge = DecoratedBox(
       decoration: BoxDecoration(
-        color: actions.available ? scheme.tertiaryContainer : scheme.surfaceContainerHighest.withAlpha(230),
+        color: done ? scheme.tertiaryContainer : scheme.surfaceContainerHighest.withAlpha(230),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         child: Text(
-          actions.available ? l10n.jellybotAddAvailable : addTitleLabel(context, title),
+          followed
+              ? l10n.bookFollowed
+              : actions.available
+              ? l10n.jellybotAddAvailable
+              : addTitleLabel(context, title),
           style: theme.textTheme.labelMedium?.copyWith(
             fontWeight: FontWeight.w600,
-            color: actions.available ? scheme.onTertiaryContainer : scheme.onSurface,
+            color: done ? scheme.onTertiaryContainer : scheme.onSurface,
           ),
         ),
       ),
     );
 
     return Focus(
-      // A card without a button (a book already followed) still takes a stop, so the remote can reach it.
-      canRequestFocus: !hasButton,
-      skipTraversal: hasButton,
+      // A book already followed has no button, but still takes a stop: the remote can reach it and read its state.
+      canRequestFocus: focusable,
+      skipTraversal: !focusable,
       onFocusChange: (value) => setState(() => _focused = value),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

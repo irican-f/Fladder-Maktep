@@ -7,7 +7,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/book_texts.dart';
 import 'package:fladder/util/localization_helper.dart';
 
-/// Under a book's meta line in the Ajouter grid: "3 tomes sur le serveur · Déjà suivi". Nothing when neither applies.
+/// Under a book's meta line in the Ajouter grid: "3 tomes sur le serveur". Nothing when none is.
 class BookStatusLine extends StatelessWidget {
   final AddBookDto book;
   const BookStatusLine({required this.book, super.key});
@@ -15,11 +15,8 @@ class BookStatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final text = [
-      ?bookOnServerText(context.localized, book),
-      if (book.followed == true) context.localized.bookFollowed,
-    ].join(' · ');
-    return text.isEmpty
+    final text = bookOnServerText(context.localized, book);
+    return text == null
         ? const SizedBox.shrink()
         : Text(text, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.tertiary));
   }

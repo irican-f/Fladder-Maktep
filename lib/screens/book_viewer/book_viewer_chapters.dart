@@ -1,4 +1,5 @@
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -14,11 +15,12 @@ Future<void> showBookViewerChapters(
   BuildContext context,
   StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> provider, {
   Function(BookModel book)? onPressed,
+  bool chaptersOnly = false,
 }) async {
   if (AdaptiveLayout.of(context).isDesktop) {
     return showModalSideSheet(
       context,
-      content: BookViewerChapters(provider: provider, onPressed: onPressed),
+      content: BookViewerChapters(provider: provider, onPressed: onPressed, chaptersOnly: chaptersOnly),
     );
   } else {
     return showModalBottomSheet(
@@ -26,7 +28,7 @@ Future<void> showBookViewerChapters(
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (context) => BookViewerChapters(provider: provider, onPressed: onPressed),
+      builder: (context) => BookViewerChapters(provider: provider, onPressed: onPressed, chaptersOnly: chaptersOnly),
     );
   }
 }
@@ -34,12 +36,14 @@ Future<void> showBookViewerChapters(
 class BookViewerChapters extends ConsumerWidget {
   final StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> provider;
   final Function(BookModel book)? onPressed;
-  const BookViewerChapters({required this.provider, this.onPressed, super.key});
+  final bool chaptersOnly;
+  const BookViewerChapters({required this.provider, this.onPressed, this.chaptersOnly = false, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentBook = ref.watch(bookViewerProvider.select((value) => value.book));
-    final chapters = ref.watch(provider.select((value) => value.chapters));
+    final books = ref.watch(provider.select((value) => value.chapters));
+    final chapters = chaptersOnly ? books.where((e) => e.unit.kind == BookUnitKind.chapter) : books;
 
     return Column(
       mainAxisSize: MainAxisSize.max,

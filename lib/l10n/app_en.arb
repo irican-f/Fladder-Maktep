@@ -1540,7 +1540,6 @@
   "speed": "Speed",
   "unableToPlayMedia": "There was an error finding a compatible media type",
   "errorOpeningMedia": "Something went wrong trying to play this media",
-  "unableToPlayBooksOnWeb": "Books are not supported on web for now",
   "defaultFilterForLibrary": "Set default filter for library",
   "updateFilterForLibrary": "Update filter",
   "removeFilterForLibrary": "Remove {filter}?",
@@ -4212,14 +4211,6 @@
       }
     }
   },
-  "bookReaderUnsupported": "{format} files can't be read in the app",
-  "@bookReaderUnsupported": {
-    "placeholders": {
-      "format": {
-        "type": "String"
-      }
-    }
-  },
   "bookReaderUnreadable": "This {format} file is damaged or protected and can't be opened",
   "@bookReaderUnreadable": {
     "placeholders": {
@@ -4349,6 +4340,8 @@
   "bookStatusNewUnit": "New volume or chapter on its way",
   "bookEpubDownloadError": "This book couldn't be downloaded. Check your connection and try again.",
   "@bookEpubDownloadError": {},
+  "bookEpubForbidden": "Your account isn't allowed to download books. Ask whoever runs the server.",
+  "@bookEpubForbidden": {},
   "bookEpubBroken": "This EPUB file is damaged and can't be read.",
   "@bookEpubBroken": {},
   "bookEpubProtected": "This book is copy-protected (DRM). It can't be read here.",
@@ -4406,5 +4399,15 @@
     "placeholders": {
       "percent": {}
     }
-  }
+  },
+  "bookReaderPositionKept": "No connection to the server: your page is kept on this device and will be sent later",
+  "bookReaderTooLarge": "This {format} file is too large to be opened",
+  "@bookReaderTooLarge": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReaderChooseNext": "The next chapter isn't known"
 }

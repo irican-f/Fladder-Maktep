@@ -153,11 +153,16 @@ class _FlowHeader extends StatelessWidget {
     final item = state.item;
     final thumb = state.previewLink?.thumbnailUrl ?? item.thumbnailUrl;
     final scheme = Theme.of(context).colorScheme;
+    final isBook = state.category == MediaCategory.book || (state.group != null && isBookTitle(state.group!));
     final placeholder = Container(
       width: 48,
       height: 72,
       decoration: BoxDecoration(color: scheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(6)),
-      child: Icon(IconsaxPlusLinear.video_play, size: 20, color: scheme.onSurfaceVariant),
+      child: Icon(
+        isBook ? IconsaxPlusLinear.book_1 : IconsaxPlusLinear.video_play,
+        size: 20,
+        color: scheme.onSurfaceVariant,
+      ),
     );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,

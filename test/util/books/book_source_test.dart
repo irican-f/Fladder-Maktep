@@ -66,6 +66,43 @@ void main() {
     await expectLater(open(whole.sublist(0, whole.length ~/ 2)), _fails(BookFailure.unreadable));
   });
 
+  test('unpacking stops at the limits, whatever the archive says', () async {
+    ArchiveFile zipped(int size) => ZipDecoder()
+        .decodeBytes(ZipEncoder().encodeBytes(Archive()..add(ArchiveFile.bytes('1.jpg', Uint8List(size)))))
+        .files
+        .single;
+    expect(readEntry(zipped(1000), UnpackBudget(page: 1000)).length, 1000);
+    expect(() => readEntry(zipped(200001), UnpackBudget(page: 200000)), _fails(BookFailure.tooLarge));
+
+    final budget = UnpackBudget(book: 1500);
+    readEntry(zipped(1000), budget);
+    expect(budget.book, 500);
+    expect(() => readEntry(zipped(1000), budget), _fails(BookFailure.tooLarge));
+
+    final many = Archive();
+    for (var i = 0; i <= maxBookEntries; i++) {
+      many.add(ArchiveFile.bytes('$i.txt', const [1]));
+    }
+    await expectLater(open(ZipEncoder().encodeBytes(many)), _fails(BookFailure.tooLarge));
+  });
+
+  test('a bomb is refused without being written', () async {
+    final bomb = Archive()..add(ArchiveFile.bytes('1.jpg', Uint8List(maxPageBytes + 1)));
+    await expectLater(open(ZipEncoder().encodeBytes(bomb)), _fails(BookFailure.tooLarge));
+    expect(folder.listSync().map((e) => e.uri.pathSegments.last), ['book']);
+  });
+
+  test('a folder in use is deleted a little later', () async {
+    final source = await open(ZipEncoder().encodeBytes(comic()));
+    final busy = File((source.pages.first as FilePage).path).openSync();
+    final disposing = source.dispose();
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    busy.closeSync();
+    await disposing;
+    expect(folder.existsSync(), isFalse);
+    folder.createSync();
+  });
+
   test('a webtoon strip is cut into pieces the GPU can hold', () async {
     final strip = img.Image(width: 800, height: 15000);
     img.fillRect(strip, x1: 0, y1: 14500, x2: 799, y2: 14999, color: img.ColorRgb8(255, 0, 0));

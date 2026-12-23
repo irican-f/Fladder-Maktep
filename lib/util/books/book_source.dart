@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -15,7 +16,7 @@ class BookSource {
   final Future<void> Function() dispose;
 }
 
-enum BookFailure { download, unsupported, unreadable, empty }
+enum BookFailure { download, unsupported, unreadable, empty, tooLarge }
 
 class BookOpenException implements Exception {
   const BookOpenException(this.failure, [this.format]);
@@ -61,11 +62,74 @@ BookContainer sniffBook(Uint8List head) {
   throw const BookOpenException(BookFailure.unreadable);
 }
 
+/// Same limits as JellyBot: files copied to the server by hand are not checked before they get here.
+const maxBookEntries = 10000;
+const maxBookBytes = 4 * 1024 * 1024 * 1024;
+
+/// Far above any real page, scans in PNG included.
+const maxPageBytes = 100 * 1024 * 1024;
+
+/// What a book may still unpack.
+class UnpackBudget {
+  UnpackBudget({this.book = maxBookBytes, this.page = maxPageBytes});
+
+  int book;
+  final int page;
+}
+
+/// Stops while unpacking: the size written in the archive can lie.
+class _LimitedOutput extends OutputMemoryStream {
+  _LimitedOutput(this.limit);
+
+  final int limit;
+
+  void _check(int added) {
+    if (length + added > limit) {
+      throw const BookOpenException(BookFailure.tooLarge);
+    }
+  }
+
+  @override
+  void reserve(int total) {
+    if (total > limit) {
+      throw const BookOpenException(BookFailure.tooLarge);
+    }
+    super.reserve(total);
+  }
+
+  @override
+  void writeByte(int value) {
+    _check(1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _check(length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    _check(stream.length);
+    super.writeStream(stream);
+  }
+
+  @override
+  void writeBackReference(int distance, int count) {
+    _check(count);
+    super.writeBackReference(distance, count);
+  }
+}
+
 /// The images of an archive in reading order; their content is read by [readEntry].
 List<ArchiveFile> pageEntries(InputStream input, BookContainer container) {
   final archive = container == BookContainer.tar ? TarDecoder().decodeStream(input) : ZipDecoder().decodeStream(input);
   if (archive.files.isEmpty) {
     throw const BookOpenException(BookFailure.unreadable);
+  }
+  if (archive.files.length > maxBookEntries) {
+    throw const BookOpenException(BookFailure.tooLarge);
   }
   if (archive.files.any((file) => file.name == 'META-INF/container.xml')) {
     throw const BookOpenException(BookFailure.unsupported, 'EPUB');
@@ -79,9 +143,10 @@ List<ArchiveFile> pageEntries(InputStream input, BookContainer container) {
 }
 
 /// A copy, so that a page doesn't keep the whole archive in memory.
-Uint8List readEntry(ArchiveFile entry) {
-  final output = OutputMemoryStream();
+Uint8List readEntry(ArchiveFile entry, UnpackBudget budget) {
+  final output = _LimitedOutput(math.min(budget.page, budget.book));
   entry.writeContent(output);
+  budget.book -= output.length;
   return output.getBytes();
 }
 

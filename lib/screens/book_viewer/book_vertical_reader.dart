@@ -106,7 +106,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
 
   void _scrollBy(double distance) {
     final scroll = _scroll;
-    if (scroll == null || !scroll.hasClients) return;
+    if (scroll == null || !scroll.hasClients) {
+      return;
+    }
     final target = ((_target ?? scroll.offset) + distance).clamp(0.0, _maxOffset).toDouble();
     _target = target;
     scroll.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOut).whenComplete(() {
@@ -119,7 +121,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   void _setZoom(double value, Offset focus) {
     final zoom = value.clamp(BookVerticalReader.minZoom, BookVerticalReader.maxZoom).toDouble();
     final scroll = _scroll;
-    if (zoom == _zoom || scroll == null || !scroll.hasClients) return;
+    if (zoom == _zoom || scroll == null || !scroll.hasClients) {
+      return;
+    }
     final ratio = zoom / _zoom;
     setState(() {
       _zoom = zoom;
@@ -141,7 +145,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
 
   void _track() {
     final scroll = _scroll;
-    if (scroll == null || !scroll.hasClients || _width == 0) return;
+    if (scroll == null || !scroll.hasClients || _width == 0) {
+      return;
+    }
     final offset = scroll.offset;
     var page = _layout.pageAt(offset, _width);
     if (offset + _view.height >= _layout.height * _width && offset > 0) {
@@ -151,7 +157,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       page = math.min(_page, 1);
     }
     final endVisible = offset + _view.height / 2 >= _layout.height * _width;
-    if (page == _page && endVisible == _endVisible) return;
+    if (page == _page && endVisible == _endVisible) {
+      return;
+    }
     if (page != _page) {
       _page = page;
       _prepareNext();
@@ -175,7 +183,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
 
   void _measure(Size view, double pixelRatio) {
     _pixelRatio = pixelRatio;
-    if (view == _view || view.isEmpty) return;
+    if (view == _view || view.isEmpty) {
+      return;
+    }
     final oldWidth = _width;
     _view = view;
     final scroll = _scroll;
@@ -194,7 +204,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   }
 
   void _onPointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
+    if (event is! PointerScrollEvent) {
+      return;
+    }
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
       if (HardwareKeyboard.instance.isControlPressed) {
         _setZoom(_zoom * (event.scrollDelta.dy > 0 ? 1 / 1.1 : 1.1), event.localPosition);

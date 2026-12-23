@@ -88,9 +88,9 @@ class BookViewerSettingsScreen extends ConsumerWidget {
                         (value) => ItemActionButton(
                           label: Text(bookModeLabel(l10n, value)),
                           action: () {
-                            final book = ref.read(bookViewerProvider).book;
-                            if (book != null) {
-                              ref.read(bookReadingModesProvider.notifier).choose(book, value);
+                            final series = ref.read(bookViewerProvider).series;
+                            if (series != null) {
+                              ref.read(bookReadingModesProvider.notifier).choose(series, value);
                             }
                           },
                         ),

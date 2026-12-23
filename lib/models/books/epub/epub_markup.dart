@@ -3,7 +3,7 @@ import 'package:html/parser.dart';
 
 const _tagBody = r'''(?:"[^"<]*"|'[^'<]*'|[^'"<>])*''';
 final _selfClosed = RegExp('<([A-Za-z][\\w:.-]*)((?:"[^"<]*"|\'[^\'<]*\'|[^\'"<>])*?)/>');
-final _tag = RegExp('<!--[\\s\\S]*?-->|<(/?)([A-Za-z][\\w:.-]*)($_tagBody)>');
+final _tag = RegExp('<(/?)([A-Za-z][\\w:.-]*)($_tagBody)>');
 final _mobiTag = RegExp(r'</?mbp:[^>]*>', caseSensitive: false);
 final _id = RegExp(r'''\s(?:id|name)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)''', caseSensitive: false);
 
@@ -47,16 +47,43 @@ String? attribute(Element element, String name) {
 final _spaces = RegExp(r'\s+');
 String cleanText(String text) => text.replaceAll(_spaces, ' ').trim();
 
+/// Without its comments, in one pass whatever they look like. One that never ends only loses its mark: what follows is
+/// more likely text than comment.
+String dropComments(String text, String open, String close) {
+  var start = text.indexOf(open);
+  if (start < 0) {
+    return text;
+  }
+  final kept = StringBuffer();
+  var from = 0;
+  while (start >= 0) {
+    final end = text.indexOf(close, start + open.length);
+    if (end < 0) {
+      break;
+    }
+    kept.write(text.substring(from, start));
+    from = end + close.length;
+    start = text.indexOf(open, from);
+  }
+  kept.write(text.substring(from).replaceAll(open, ''));
+  return kept.toString();
+}
+
 final _bodyStart = RegExp('<body($_tagBody)>', caseSensitive: false);
-final _bodyId = RegExp(r'''\sid\s*=\s*["']?([^"'\s>]+)''', caseSensitive: false);
 final _headEnd = RegExp(r'</head\s*>', caseSensitive: false);
 
-/// The inside of the body, and its id: links can point to it.
-({String markup, String? id}) bodyOf(String page) {
+/// The inside of the body, the tag that opens it, and what comes before it.
+({String head, String tag, String markup}) bodyOf(String source) {
+  final page = dropComments(source, '<!--', '-->');
   final body = _bodyStart.firstMatch(page);
-  final start = body?.end ?? _headEnd.firstMatch(page)?.end ?? 0;
+  final headEnd = body?.start ?? _headEnd.firstMatch(page)?.end ?? 0;
+  final start = body?.end ?? headEnd;
   final end = page.lastIndexOf('</body');
-  return (markup: page.substring(start, end > start ? end : page.length), id: _bodyId.firstMatch(body?[1] ?? '')?[1]);
+  return (
+    head: page.substring(0, headEnd),
+    tag: body == null ? '' : '<div${body[1]}></div>',
+    markup: page.substring(start, end > start ? end : page.length),
+  );
 }
 
 const _cutBefore = {

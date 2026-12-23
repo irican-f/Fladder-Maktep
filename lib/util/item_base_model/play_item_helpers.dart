@@ -29,18 +29,19 @@ import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/tv_playback_model.dart';
 import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_screen.dart';
-import 'package:fladder/screens/book_viewer/book_viewer_texts.dart';
 import 'package:fladder/screens/epub_reader/epub_reader_screen.dart';
 import 'package:fladder/screens/library_search/widgets/library_play_options_.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/theme.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/books/book_labels.dart';
 import 'package:fladder/util/fladder_image.dart';
 import 'package:fladder/util/list_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -70,19 +71,23 @@ extension BookBaseModelExtension on BookModel? {
     }
 
     // Lists can load a book without its path: the details have it.
-    final book = ref.read(newProvider).allBooks.firstWhereOrNull((e) => e.id == this?.id) ?? this!;
+    final series = ref.read(newProvider).allBooks;
+    var book = series.firstWhereOrNull((e) => e.id == this?.id) ?? this!;
+    if (book.format == BookFormat.epub) {
+      book = await ref.read(currentBookProvider)(book);
+    }
     if (!context.mounted) {
       return;
     }
 
     if (book.format == BookFormat.epub) {
       await openEpubReader(context, book: book, provider: newProvider, fromStart: currentPage == 0);
-    } else if (book.format == BookFormat.unsupported) {
-      FladderSnack.show(context.localized.bookReaderUnsupported(bookFormatLabel(book)), context: context);
+    } else if (book.unsupportedLabel(context.localized) case final unsupported?) {
+      FladderSnack.show(unsupported, context: context);
       return;
     } else {
-      ref.read(bookViewerProvider.notifier).fetchBook(book);
-      await openBookViewer(context, newProvider, initialPage: currentPage ?? book.currentPage);
+      ref.read(bookViewerProvider.notifier).fetchBook(book, startPage: currentPage, series: series);
+      await openBookViewer(context, newProvider);
     }
     parentContext?.refreshData();
     if (context.mounted) {

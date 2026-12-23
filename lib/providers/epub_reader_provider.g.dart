@@ -81,21 +81,15 @@ final class EpubFileFamily extends $Family with $FunctionalFamilyOverride<Future
 }
 
 /// Reports the reading position of one book. [isReread] is its state when it was opened. Nothing is sent in incognito mode.
-///
-/// Not the "playback stopped" report: Jellyfin may answer it by marking a book read, at position 0, and never dates it.
 
 @ProviderFor(epubProgress)
 final epubProgressProvider = EpubProgressFamily._();
 
 /// Reports the reading position of one book. [isReread] is its state when it was opened. Nothing is sent in incognito mode.
-///
-/// Not the "playback stopped" report: Jellyfin may answer it by marking a book read, at position 0, and never dates it.
 
 final class EpubProgressProvider extends $FunctionalProvider<EpubProgress, EpubProgress, EpubProgress>
     with $Provider<EpubProgress> {
   /// Reports the reading position of one book. [isReread] is its state when it was opened. Nothing is sent in incognito mode.
-  ///
-  /// Not the "playback stopped" report: Jellyfin may answer it by marking a book read, at position 0, and never dates it.
   EpubProgressProvider._({required EpubProgressFamily super.from, required (String, bool) super.argument})
     : super(
         retry: null,
@@ -141,11 +135,9 @@ final class EpubProgressProvider extends $FunctionalProvider<EpubProgress, EpubP
   }
 }
 
-String _$epubProgressHash() => r'17ac6c638e50d6625171d374b435c65c935ea270';
+String _$epubProgressHash() => r'92529cff5b4e59db30f6b70de093bf4044d62ebd';
 
 /// Reports the reading position of one book. [isReread] is its state when it was opened. Nothing is sent in incognito mode.
-///
-/// Not the "playback stopped" report: Jellyfin may answer it by marking a book read, at position 0, and never dates it.
 
 final class EpubProgressFamily extends $Family with $FunctionalFamilyOverride<EpubProgress, (String, bool)> {
   EpubProgressFamily._()
@@ -158,8 +150,6 @@ final class EpubProgressFamily extends $Family with $FunctionalFamilyOverride<Ep
       );
 
   /// Reports the reading position of one book. [isReread] is its state when it was opened. Nothing is sent in incognito mode.
-  ///
-  /// Not the "playback stopped" report: Jellyfin may answer it by marking a book read, at position 0, and never dates it.
 
   EpubProgressProvider call(String itemId, bool isReread) =>
       EpubProgressProvider._(argument: (itemId, isReread), from: this);

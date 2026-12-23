@@ -99,4 +99,54 @@ void main() {
     // With a keyboard the controls stay as they are.
     expect(controller.controlsVisible, isTrue);
   });
+
+  testWidgets('remote: the button of the error screen gets the focus and OK', (tester) async {
+    final errorFocus = FocusNode();
+    addTearDown(errorFocus.dispose);
+    final behind = FocusNode();
+    addTearDown(behind.dispose);
+    final view = BookViewController();
+    addTearDown(view.dispose);
+    final pressed = <String>[];
+    Widget page({required bool error}) => MaterialApp(
+      home: AdaptiveLayout(
+        data: const AdaptiveLayoutModel(
+          viewSize: ViewSize.television,
+          layoutMode: LayoutMode.single,
+          inputDevice: InputDevice.dPad,
+          platform: TargetPlatform.android,
+          isDesktop: false,
+          posterDefaults: PosterDefaults(size: 300, ratio: 0.55),
+          controller: {},
+          sideBarWidth: 0,
+          topBarHeight: 0,
+          statusBarHeight: 0,
+        ),
+        child: Column(
+          children: [
+            Focus(focusNode: behind, child: const SizedBox(width: 10, height: 10)),
+            BookViewerKeys(
+              viewController: view,
+              mode: BookReadingMode.leftToRight,
+              errorFocus: error ? errorFocus : null,
+              child: error
+                  ? TextButton(focusNode: errorFocus, onPressed: () => pressed.add('back'), child: const Text('back'))
+                  : const Text('loading'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(page(error: false));
+    await tester.pumpWidget(page(error: true));
+    await tester.pumpAndSettle();
+    expect(errorFocus.hasFocus, isTrue);
+    await press(tester, LogicalKeyboardKey.select);
+    expect(pressed, ['back']);
+
+    // The page behind takes the focus: the reader takes it back, once.
+    behind.requestFocus();
+    await tester.pumpAndSettle();
+    expect(errorFocus.hasFocus, isTrue);
+  });
 }

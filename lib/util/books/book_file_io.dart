@@ -20,7 +20,8 @@ import 'package:fladder/util/books/pdf_pages.dart';
 const _folderPrefix = 'fladder_book_';
 
 /// Downloads a book to a temporary folder and opens it. Unzipping runs in an isolate.
-Future<BookSource> openBookFile(Stream<List<int>> download) async {
+/// [isCancelled] is only needed where there is none.
+Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Function() isCancelled}) async {
   final temporary = await getTemporaryDirectory();
   await _deleteLeftovers(temporary);
   final folder = await temporary.createTemp(_folderPrefix);
@@ -59,11 +60,12 @@ Future<BookSource> openBookFolder(Directory folder, File file) async {
 /// Pages are written under their rank: archive names come from outside and could leave the folder.
 List<(String, PixelSize)> _extract(String file, String folder, BookContainer container) {
   final input = InputFileStream(file);
+  final budget = UnpackBudget();
   try {
     return [
       for (final (index, entry) in pageEntries(input, container).indexed)
         () {
-          final bytes = readEntry(entry);
+          final bytes = readEntry(entry, budget);
           final path = '$folder/$index';
           File(path).writeAsBytesSync(bytes);
           return (path, readImageSize(bytes) ?? unknownPageSize);
@@ -74,12 +76,20 @@ List<(String, PixelSize)> _extract(String file, String folder, BookContainer con
   }
 }
 
+/// Windows refuses while a page is being decoded or an antivirus reads the file: tries again a little later.
 Future<void> _delete(Directory folder) async {
-  try {
-    await folder.delete(recursive: true);
-  } on FileSystemException {
-    // Windows keeps a file being decoded locked: the next opening removes the folder.
+  for (var attempt = 1; attempt <= 5; attempt++) {
+    try {
+      await folder.delete(recursive: true);
+      return;
+    } on FileSystemException {
+      if (!folder.existsSync()) {
+        return;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 100 * attempt));
+    }
   }
+  // Left to [_deleteLeftovers].
 }
 
 /// Folders of a reader that was killed. Another window can be reading, so only old ones.

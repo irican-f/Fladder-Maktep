@@ -7,12 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
+import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/books/book_file_io.dart'
@@ -27,9 +28,19 @@ class BookViewerModel {
   /// 0 is the start page, then the pages from 1, then the end page.
   final int currentPage;
 
+  /// Key of the reading mode: the series folder, or the book when it is alone.
+  final String? series;
+
   /// Why [book] can't be shown.
   final BookOpenException? error;
-  BookViewerModel({this.book, this.loading = false, this.pages = const [], this.currentPage = 0, this.error});
+  BookViewerModel({
+    this.book,
+    this.loading = false,
+    this.pages = const [],
+    this.currentPage = 0,
+    this.error,
+    this.series,
+  });
 
   /// What Jellyfin stores.
   int get clampedCurrentPage => currentPage.clamp(0, pages.length);
@@ -44,6 +55,7 @@ class BookViewerModel {
     List<BookPage>? pages,
     int? currentPage,
     ValueGetter<BookOpenException?>? error,
+    String? series,
   }) {
     return BookViewerModel(
       book: book != null ? book.call() : this.book,
@@ -51,6 +63,7 @@ class BookViewerModel {
       pages: pages ?? this.pages,
       currentPage: currentPage ?? this.currentPage,
       error: error != null ? error.call() : this.error,
+      series: series ?? this.series,
     );
   }
 }
@@ -66,65 +79,105 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   late final JellyService api = ref.read(jellyApiProvider);
 
+  BookPositions get _positions => ref.read(bookPositionsProvider);
+
   static const _scrollReportInterval = Duration(seconds: 5);
   static const _downloadStall = Duration(seconds: 30);
+
+  /// Longest wait for the server before going on without it.
+  static const _saveWait = Duration(seconds: 5);
 
   BookSource? _source;
 
   /// Changes when another book is opened or the reader closes: a slower opening then drops its result.
   int _opening = 0;
   int? _closed;
+  Completer<void>? _abortDownload;
 
   /// The book whose position is reported; null when nothing must be sent (reading a finished book again).
   BookModel? _reported;
   int _reportedPage = 0;
   Timer? _reportTimer;
-  Future<void>? _sending;
 
-  /// Books finished since the reader opened: the lists still say they are unread.
-  final Set<String> _finished = {};
+  /// Page the book was opened at. Nothing is sent before the user leaves it.
+  int _startPage = 0;
+  bool _moved = false;
 
-  Future<void> fetchBook(BookModel? book) async {
-    final opening = ++_opening;
+  int _nextOpening() {
+    _abortDownload?.complete();
+    _abortDownload = null;
+    return ++_opening;
+  }
+
+  /// Opens [book] at [startPage], or where the user stopped. [series] holds the known books of its series.
+  Future<void> fetchBook(BookModel? book, {int? startPage, Iterable<BookModel> series = const []}) async {
+    final opening = _nextOpening();
     final saving = _saveProgress(leaving: true);
     final oldSource = _source;
     _source = null;
     state = BookViewerModel(book: book, loading: book != null);
+    final abort = _abortDownload = Completer<void>();
 
-    await saving;
+    await saving.timeout(_saveWait, onTimeout: () {});
     await oldSource?.dispose();
-    if (book == null || opening != _opening) return;
+    if (book == null || opening != _opening) {
+      return;
+    }
 
     try {
-      if (book.format case BookFormat.unsupported || BookFormat.epub) {
+      final (current, folder) = await (ref.read(currentBookProvider)(book), _seriesFolder(book)).wait;
+      if (opening != _opening) {
+        return;
+      }
+      final modeKey = folder ?? book.id;
+      state = state.copyWith(book: () => current, series: modeKey);
+      if (current.format case BookFormat.unsupported || BookFormat.epub) {
         throw const BookOpenException(BookFailure.unsupported);
       }
-      final source = await openBookFile(_download(book));
+      final source = await openBookFile(_download(current, abort.future), isCancelled: () => opening != _opening);
       if (opening != _opening) {
         await source.dispose();
         return;
       }
       _source = source;
-      _reported = book.isReread || _finished.contains(book.id) ? null : book;
-      _reportedPage = 0;
-      ref.read(bookReadingModesProvider.notifier).guess(book, source.pages);
-      state = state.copyWith(pages: source.pages, loading: false);
+      _reported = current.isReread ? null : current;
+      // A shorter file can have replaced the one the position was saved in.
+      _startPage = (startPage ?? current.currentPage).clamp(0, source.pages.length);
+      _reportedPage = _startPage;
+      _moved = false;
+      ref.read(bookReadingModesProvider.notifier)
+        ..adopt(modeKey, [book.id, ...series.map((e) => e.id)])
+        ..guess(modeKey, source.pages);
+      state = state.copyWith(pages: source.pages, currentPage: _startPage, loading: false);
     } catch (e) {
-      log('Unable to open book: $e');
-      if (opening == _opening) {
-        state = state.copyWith(
-          loading: false,
-          error: () => e is BookOpenException ? e : const BookOpenException(BookFailure.unreadable),
-        );
+      if (opening != _opening) {
+        return;
       }
+      log('Unable to open book: $e');
+      state = state.copyWith(
+        loading: false,
+        error: () => e is BookOpenException ? e : const BookOpenException(BookFailure.unreadable),
+      );
     }
   }
 
-  Stream<List<int>> _download(BookModel book) async* {
+  Future<String?> _seriesFolder(BookModel book) async {
+    try {
+      return (await bookFolder(api, book.id, null).timeout(_saveWait))?.id;
+    } catch (e) {
+      log('Unable to find the series folder: $e');
+      return null;
+    }
+  }
+
+  Stream<List<int>> _download(BookModel book, Future<void> abort) async* {
     final client = http.Client();
     try {
-      final request = http.Request('GET', Uri.parse(buildServerUrl(ref, pathSegments: ['Items', book.id, 'Download'])))
-        ..headers.addAll(ref.read(userProvider)?.credentials.header(ref) ?? const {});
+      final request = http.AbortableRequest(
+        'GET',
+        Uri.parse(buildServerUrl(ref, pathSegments: ['Items', book.id, 'Download'])),
+        abortTrigger: abort,
+      )..headers.addAll(ref.read(userProvider)?.credentials.header(ref) ?? const {});
       final response = await client.send(request).timeout(_downloadStall);
       if (response.statusCode != 200) {
         throw http.ClientException('HTTP ${response.statusCode}');
@@ -137,11 +190,16 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   /// The page on screen. [scrolling] sends it at most once per interval: a strip goes through pages quickly.
   void updatePlayback(int page, {bool scrolling = false}) {
-    if (state.pages.isEmpty) return;
+    if (state.pages.isEmpty) {
+      return;
+    }
+    _moved = _moved || page != _startPage;
     if (page != state.currentPage) {
       state = state.copyWith(currentPage: page);
     }
-    if (_reported == null || state.clampedCurrentPage == _reportedPage) return;
+    if (_reported == null || state.clampedCurrentPage == _reportedPage) {
+      return;
+    }
     if (scrolling) {
       _reportTimer ??= Timer(_scrollReportInterval, _report);
     } else {
@@ -152,33 +210,10 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   void _report() {
     _reportTimer?.cancel();
     _reportTimer = null;
-    _sending ??= _sendLatest().whenComplete(() => _sending = null);
-  }
-
-  /// One request at a time, so that an older page never lands after a newer one.
-  Future<void> _sendLatest() async {
     final book = _reported;
-    while (book != null && identical(_reported, book) && _reportedPage != state.clampedCurrentPage) {
+    if (book != null) {
       _reportedPage = state.clampedCurrentPage;
-      await _send(book, _reportedPage);
-    }
-  }
-
-  /// Not the "playback stopped" report: Jellyfin answers it by marking a book read, at position 0, as long as it has
-  /// not counted its pages, and it never dates it.
-  Future<void> _send(BookModel book, int page) async {
-    try {
-      await api.api.userItemsItemIdUserDataPost(
-        userId: ref.read(userProvider)?.id,
-        itemId: book.id,
-        body: UpdateUserItemDataDto(
-          playbackPositionTicks: page * 10000,
-          played: false,
-          lastPlayedDate: DateTime.now().toUtc(),
-        ),
-      );
-    } catch (e) {
-      log('Unable to save the page: $e');
+      unawaited(_positions.save(book.id, _reportedPage * 10000));
     }
   }
 
@@ -186,26 +221,22 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     _reportTimer?.cancel();
     _reportTimer = null;
     final book = _reported;
-    if (book == null || state.pages.isEmpty) return;
-
-    final page = state.clampedCurrentPage;
-    final finished = state.isFinished(vertical: ref.read(currentBookReadingModeProvider) == BookReadingMode.vertical);
-    if (finished) {
-      _finished.add(book.id);
+    if (book == null || state.pages.isEmpty) {
+      return;
     }
+    final page = state.clampedCurrentPage;
+    // Not currentBookReadingModeProvider, which depends on this one. Vertical is always a stored choice.
+    final vertical = ref.read(bookReadingModesProvider)[state.series] == BookReadingMode.vertical;
+    final finished = _moved && state.isFinished(vertical: vertical);
     if (leaving || finished) {
       _reported = null;
     }
-    _reportedPage = page;
-
-    await _sending;
-    await _send(book, page);
-    if (finished) {
-      try {
-        await ref.read(userProvider.notifier).markAsPlayed(true, book.id);
-      } catch (e) {
-        log('Unable to mark the book as read: $e');
-      }
+    if (finished || page != _reportedPage) {
+      _reportedPage = page;
+      await _positions.save(book.id, page * 10000, finished: finished);
+    } else {
+      // Waits for the positions already on their way.
+      await _positions.flush();
     }
   }
 
@@ -214,14 +245,15 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   /// The reader closes. Its pages stay until [release], since they are still on screen.
   Future<void> stopPlayback() async {
-    _closed = ++_opening;
-    await _saveProgress(leaving: true);
-    _finished.clear();
+    _closed = _nextOpening();
+    await _saveProgress(leaving: true).timeout(_saveWait, onTimeout: () {});
   }
 
   /// The reader is gone. A book opened meanwhile is left alone.
   Future<void> release() async {
-    if (_closed != _opening) return;
+    if (_closed != _opening) {
+      return;
+    }
     final source = _source;
     _source = null;
     state = BookViewerModel();

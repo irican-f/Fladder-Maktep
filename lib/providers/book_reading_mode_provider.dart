@@ -4,7 +4,6 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
@@ -25,12 +24,10 @@ enum BookReadingMode {
   };
 }
 
-/// Reading mode of each series, kept on the device. A series without one follows the global direction.
+/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one follows the global direction.
 @Riverpod(keepAlive: true)
 class BookReadingModes extends _$BookReadingModes {
   static const _storageKey = 'bookReadingModes';
-
-  static String keyOf(BookModel book) => book.parentId?.isNotEmpty == true ? book.parentId! : book.id;
 
   @override
   Map<String, BookReadingMode> build() {
@@ -46,22 +43,33 @@ class BookReadingModes extends _$BookReadingModes {
   }
 
   /// A page by page choice also becomes the default of the series never opened.
-  void choose(BookModel book, BookReadingMode mode) {
-    _store(book, mode);
+  void choose(String series, BookReadingMode mode) {
+    _store(series, mode);
     if (mode != BookReadingMode.vertical) {
       ref.read(bookViewerSettingsProvider.notifier).update((state) => state.copyWith(readDirection: mode.direction));
     }
   }
 
-  /// First opening of a series: webtoons are read vertically.
-  void guess(BookModel book, List<BookPage> pages) {
-    if (!state.containsKey(keyOf(book)) && looksVertical(pages)) {
-      _store(book, BookReadingMode.vertical);
+  /// A lone book is its own series until a second file gives it a folder: its mode moves to the folder.
+  void adopt(String series, Iterable<String> bookIds) {
+    if (state.containsKey(series)) {
+      return;
+    }
+    final mode = bookIds.map((id) => state[id]).nonNulls.firstOrNull;
+    if (mode != null) {
+      _store(series, mode);
     }
   }
 
-  void _store(BookModel book, BookReadingMode mode) {
-    state = {...state, keyOf(book): mode};
+  /// First opening of a series: webtoons are read vertically.
+  void guess(String series, List<BookPage> pages) {
+    if (!state.containsKey(series) && looksVertical(pages)) {
+      _store(series, BookReadingMode.vertical);
+    }
+  }
+
+  void _store(String series, BookReadingMode mode) {
+    state = {...state, series: mode};
     ref
         .read(sharedPreferencesProvider)
         .setString(_storageKey, jsonEncode(state.map((key, value) => MapEntry(key, value.name))));
@@ -71,7 +79,7 @@ class BookReadingModes extends _$BookReadingModes {
 /// Mode of the book being read.
 @riverpod
 BookReadingMode currentBookReadingMode(Ref ref) {
-  final book = ref.watch(bookViewerProvider.select((value) => value.book));
-  final chosen = book == null ? null : ref.watch(bookReadingModesProvider)[BookReadingModes.keyOf(book)];
+  final series = ref.watch(bookViewerProvider.select((value) => value.series));
+  final chosen = series == null ? null : ref.watch(bookReadingModesProvider)[series];
   return chosen ?? BookReadingMode.of(ref.watch(bookViewerSettingsProvider.select((value) => value.readDirection)));
 }

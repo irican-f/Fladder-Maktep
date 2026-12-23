@@ -233,16 +233,17 @@ class OverviewHeader extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   ?poster,
-                  ExcludeFocus(
-                    child: Center(
-                      child: MediaHeader(
-                        name: name,
-                        logo: image?.logo,
-                        onTap: onTitleClicked,
-                        alignment: logoAlignment,
+                  if (!disableheader)
+                    ExcludeFocus(
+                      child: Center(
+                        child: MediaHeader(
+                          name: name,
+                          logo: image?.logo,
+                          onTap: onTitleClicked,
+                          alignment: logoAlignment,
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             Column(

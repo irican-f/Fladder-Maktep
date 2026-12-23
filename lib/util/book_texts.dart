@@ -1,6 +1,7 @@
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/util/books/book_labels.dart';
 
 /// "12 tomes et 3 chapitres"; null when there is nothing to count: a book without a number is not "0 tome".
 String? bookCountsText(AppLocalizations l10n, {int? tomes, int? chapters}) {
@@ -43,8 +44,11 @@ String bookUnitsLine(Iterable<String> labels, AppLocalizations l10n, {int? count
   if (units.isEmpty || units.length < total) {
     return total > 1 ? l10n.bookNewCount(total) : l10n.bookStatusReady;
   }
-  final tomes = units.where((unit) => unit.kind == BookUnitKind.tome).map((unit) => unit.numberLabel).toList();
-  final chapters = units.where((unit) => unit.kind == BookUnitKind.chapter).map((unit) => unit.numberLabel).toList();
+  final tomes = units.where((unit) => unit.kind == BookUnitKind.tome).map((unit) => unit.numberText(l10n)).toList();
+  final chapters = units
+      .where((unit) => unit.kind == BookUnitKind.chapter)
+      .map((unit) => unit.numberText(l10n))
+      .toList();
   final what = units.length > _namedUnits
       ? bookCountsText(l10n, tomes: tomes.length, chapters: chapters.length)!
       : _joinAnd([

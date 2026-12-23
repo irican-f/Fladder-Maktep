@@ -12,8 +12,11 @@ class EpubArchive {
 
   EpubArchive._(this._files) : _lowerCase = {for (final name in _files.keys) name.toLowerCase(): name};
 
-  /// More than any real page or picture; stops a small file that unpacks to gigabytes.
-  static const _maxFileSize = 100 * 1024 * 1024;
+  /// More than any real picture, page, or whole book of text: a small file can unpack to gigabytes.
+  static const _maxFileSize = 60 * 1024 * 1024;
+  static const _maxTextSize = 20 * 1024 * 1024;
+  static const _maxTotalText = 80 * 1024 * 1024;
+  int _textRead = 0;
 
   factory EpubArchive.open(Uint8List bytes) {
     try {
@@ -36,9 +39,9 @@ class EpubArchive {
   String? find(String path) => _files.containsKey(path) ? path : _lowerCase[path.toLowerCase()];
 
   /// Null when the file is missing or damaged.
-  Uint8List? bytes(String path) {
+  Uint8List? bytes(String path, {int maxSize = _maxFileSize}) {
     final file = _files[find(path)];
-    if (file == null || file.size > _maxFileSize) {
+    if (file == null || file.size > maxSize) {
       return null;
     }
     try {
@@ -52,8 +55,12 @@ class EpubArchive {
   }
 
   String? text(String path) {
-    final data = bytes(path);
-    return data == null ? null : decodeEpubText(data);
+    final data = bytes(path, maxSize: _maxTextSize);
+    if (data == null || _textRead + data.length > _maxTotalText) {
+      return null;
+    }
+    _textRead += data.length;
+    return decodeEpubText(data);
   }
 
   /// Real name of the file that [href], found in the file [from], points to. Null when it isn't in the book.

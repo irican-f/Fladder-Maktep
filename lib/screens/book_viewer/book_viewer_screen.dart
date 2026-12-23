@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'package:extended_image/extended_image.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_unit.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
+import 'package:fladder/screens/book_viewer/book_viewer_chapters.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_keys.dart';
@@ -23,33 +25,39 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
-/// Returns when the reader is closed and the position saved.
+/// Returns when the reader is closed and the position saved. The book is opened by [BookViewerNotifier.fetchBook].
 Future<void> openBookViewer(
   BuildContext context,
-  StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> provider, {
-  int? initialPage,
-}) async {
-  final notifier = ProviderScope.containerOf(context, listen: false).read(bookViewerProvider.notifier);
-  // The reader closes with a book when the next one needs the EPUB reader.
-  final next = await showDialog<BookModel>(
-    context: context,
-    useRootNavigator: true,
-    useSafeArea: false,
-    builder: (context) => Dialog.fullscreen(
-      child: BookViewerScreen(initialPage: initialPage ?? 0, provider: provider),
-    ),
-  );
-  final saved = notifier.stopPlayback();
-  if (next != null && context.mounted) {
-    await openEpubReader(context, book: next, provider: provider, fromStart: true);
+  StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> provider,
+) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final notifier = container.read(bookViewerProvider.notifier);
+  // The series outlives this screen when the EPUB reader takes over.
+  final series = container.listen(provider, (_, _) {});
+  try {
+    // The reader closes with a book when the next one needs the EPUB reader.
+    final next = await showDialog<BookModel>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: false,
+      builder: (context) => Dialog.fullscreen(child: BookViewerScreen(provider: provider)),
+    );
+    final saved = notifier.stopPlayback();
+    if (next != null) {
+      final current = await container.read(currentBookProvider)(next);
+      if (context.mounted) {
+        await openEpubReader(context, book: current, provider: provider);
+      }
+    }
+    await saved;
+  } finally {
+    series.close();
   }
-  await saved;
 }
 
 class BookViewerScreen extends ConsumerStatefulWidget {
-  final int initialPage;
   final StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> provider;
-  const BookViewerScreen({required this.provider, this.initialPage = 0, super.key});
+  const BookViewerScreen({required this.provider, super.key});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() => _BookViewerScreenState();
@@ -60,9 +68,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   late final BookViewerNotifier notifier = ref.read(bookViewerProvider.notifier);
   late final AppLifecycleListener lifecycle;
   final FocusNode nextFocus = FocusNode();
-
-  /// Where the book being loaded opens.
-  late int startPage = widget.initialPage;
+  final FocusNode errorFocus = FocusNode();
 
   /// Kept from one book to the next.
   late double stripZoom = ref.read(bookViewerSettingsProvider).stripWidth;
@@ -85,6 +91,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   void dispose() {
     lifecycle.dispose();
     nextFocus.dispose();
+    errorFocus.dispose();
     // Providers can't change while the tree is being torn down.
     Future.microtask(notifier.release);
     viewController.dispose();
@@ -107,12 +114,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     final bookViewSettings = ref.watch(bookViewerSettingsProvider).copyWith(readDirection: mode.direction);
     final details = ref.watch(widget.provider);
     final nextBook = book == null ? null : details.nextChapter(book);
-    ref.listen(bookViewerProvider.select((value) => value.loading), (previous, next) {
-      if (previous == true && next == false) {
-        final last = ref.read(bookViewerProvider).pages.length + 1;
-        notifier.updatePlayback(startPage.clamp(0, last));
-      }
-    });
+    final onChoose = book != null && nextBook == null && details.chooseNext(book) ? chooseChapter : null;
     final remote = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
     return Theme(
       data: ThemesData.of(context).dark,
@@ -129,6 +131,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
           body: BookViewerKeys(
             viewController: viewController,
             mode: mode,
+            errorFocus: bookViewerDetails.error == null ? null : errorFocus,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -152,6 +155,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                         atEnd: true,
                         book: book,
                         neighbour: nextBook,
+                        onChoose: onChoose,
                         onOpen: openBook,
                         focusNode: nextFocus,
                       ),
@@ -164,6 +168,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       viewController: viewController,
                       previousBook: book == null ? null : details.previousChapter(book),
                       nextBook: nextBook,
+                      onChoose: onChoose,
                       nextFocus: nextFocus,
                       lastScale: () => lastScale,
                       newScale: (value) => lastScale = value,
@@ -175,7 +180,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                     ),
                 BookViewerControls(provider: widget.provider, viewController: viewController, onOpenBook: openBook),
                 if (bookViewerDetails.error case final error?)
-                  _BookViewerError(text: bookErrorText(context.localized, error, book)),
+                  _BookViewerError(text: bookErrorText(context.localized, error, book), focusNode: errorFocus),
               ],
             ),
           ),
@@ -186,10 +191,14 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
 
   /// The controls show on the start and end pages, and a remote lands on the next book.
   void onEdge(bool atEdge, {bool atEnd = true}) {
-    if (viewController.atEdge == atEdge) return;
+    if (viewController.atEdge == atEdge) {
+      return;
+    }
     viewController.atEdge = atEdge;
     viewController.toggleControls(value: atEdge);
-    if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) return;
+    if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) {
+      return;
+    }
     if (atEdge && atEnd) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && nextFocus.context != null) {
@@ -206,16 +215,26 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
       Navigator.of(context).pop(book);
       return;
     }
-    startPage = 0;
     viewController.atEdge = false;
-    unawaited(notifier.fetchBook(book));
+    unawaited(notifier.fetchBook(book, series: ref.read(widget.provider).chapters));
   }
+
+  void chooseChapter() => showBookViewerChapters(
+    context,
+    widget.provider,
+    chaptersOnly: true,
+    onPressed: (book) {
+      Navigator.of(context).pop();
+      openBook(book);
+    },
+  );
 }
 
 class _BookViewerError extends StatelessWidget {
-  const _BookViewerError({required this.text});
+  const _BookViewerError({required this.text, required this.focusNode});
 
   final String text;
+  final FocusNode focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -230,7 +249,7 @@ class _BookViewerError extends StatelessWidget {
             Icon(Icons.menu_book_rounded, size: 48, color: colors.error),
             Text(text, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
             FilledButton(
-              autofocus: true,
+              focusNode: focusNode,
               style: ButtonStyle(side: focusedBorder(colors.onSurface)),
               onPressed: () => Navigator.of(context).pop(),
               child: Text(context.localized.goBack),
@@ -249,6 +268,7 @@ class _PagedReader extends StatefulWidget {
     required this.viewController,
     required this.previousBook,
     required this.nextBook,
+    required this.onChoose,
     required this.nextFocus,
     required this.lastScale,
     required this.newScale,
@@ -262,6 +282,7 @@ class _PagedReader extends StatefulWidget {
   final BookViewController viewController;
   final BookModel? previousBook;
   final BookModel? nextBook;
+  final VoidCallback? onChoose;
   final FocusNode nextFocus;
   final double Function() lastScale;
   final void Function(double value) newScale;
@@ -320,6 +341,7 @@ class _PagedReaderState extends State<_PagedReader> {
             atEnd: atEnd,
             book: widget.details.book,
             neighbour: atEnd ? widget.nextBook : widget.previousBook,
+            onChoose: atEnd ? widget.onChoose : null,
             onOpen: widget.onOpen,
             focusNode: atEnd ? widget.nextFocus : null,
           );

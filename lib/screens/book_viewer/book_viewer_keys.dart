@@ -12,11 +12,20 @@ import 'package:fladder/widgets/shared/back_intent_dpad.dart';
 /// Keyboard and remote. While nothing inside is focused the keys read the book; once the controls are focused, the
 /// arrows move between them.
 class BookViewerKeys extends StatefulWidget {
-  const BookViewerKeys({required this.viewController, required this.mode, required this.child, super.key});
+  const BookViewerKeys({
+    required this.viewController,
+    required this.mode,
+    required this.child,
+    this.errorFocus,
+    super.key,
+  });
 
   final BookViewController viewController;
   final BookReadingMode mode;
   final Widget child;
+
+  /// Button of the error screen, when there is no book to read: it takes the focus and the keys.
+  final FocusNode? errorFocus;
 
   @override
   State<BookViewerKeys> createState() => _BookViewerKeysState();
@@ -31,6 +40,35 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
   void initState() {
     super.initState();
     _view.visibilityChanged.addListener(_onVisibility);
+  }
+
+  @override
+  void didUpdateWidget(BookViewerKeys oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.errorFocus != oldWidget.errorFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _home.requestFocus();
+        }
+      });
+    }
+  }
+
+  FocusNode get _home => widget.errorFocus ?? _node;
+
+  /// The page behind takes the focus when the first arrow key turns the mouse mode into the remote mode, and some of its
+  /// rows ask for it again at the end of the next frame. Answering at once would go on forever: answer after them.
+  void _takeFocusBack() {
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback((_) {
+      binding.addPostFrameCallback((_) {
+        if (mounted && !_node.hasFocus && (ModalRoute.of(context)?.isCurrent ?? true)) {
+          _home.requestFocus();
+        }
+      });
+      binding.scheduleFrame();
+    });
+    binding.scheduleFrame();
   }
 
   @override
@@ -69,7 +107,7 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
       }
       return KeyEventResult.handled;
     }
-    if (remote && _view.controlsFocus.hasFocus) {
+    if (widget.errorFocus != null || remote && _view.controlsFocus.hasFocus) {
       return KeyEventResult.ignored;
     }
     if (acceptKeys.contains(key)) {
@@ -131,8 +169,8 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
     skipTraversal: true,
     onKeyEvent: _onKey,
     onFocusChange: (focused) {
-      if (!focused && (ModalRoute.of(context)?.isCurrent ?? true)) {
-        _node.requestFocus();
+      if (!focused) {
+        _takeFocusBack();
       }
     },
     child: widget.child,

@@ -250,7 +250,7 @@ void main() {
         await _section('<p style="font-size:9px">a</p><p style="font-size: 1.5em; font-style:italic">b</p>'),
       );
       expect(html, isNot(contains('9px')));
-      expect(html, contains('font-size:1.5em;font-style:italic'));
+      expect(html, contains('font-style:italic;font-size:1.5em'));
     });
 
     test('normal size font tags don\'t shrink the text', () async {
@@ -269,6 +269,157 @@ void main() {
     final archive = EpubArchive.open(zipEpub({'i.jpg': List.filled(5000, 7)}));
     expect(archive.bytes('i.jpg'), hasLength(5000));
     expect(archive.bytes('i.jpg'), hasLength(5000));
+  });
+
+  group('real books', () {
+    test('printed page numbers are not text, but stay link targets', () async {
+      final section = await _section(
+        '<p>nos fables<span class="pagenum2" id="Page_VII">VII</span> et <span epub:type="pagebreak" id="p8">8</span>nous'
+        '<a role="doc-pagebreak" id="p9">[9]</a>.</p><p class="pagenumbers">Une phrase normale, plus longue.</p>',
+      );
+      expect(_html(section), contains('<p>nos fables et nous.</p>'));
+      expect(_html(section), contains('Une phrase normale'));
+      expect(section.anchors.keys, containsAll(['Page_VII', 'p8', 'p9']));
+    });
+
+    test('pictures listed directly in the spine', () async {
+      final book = await parseEpub(
+        zipEpub({
+          'OEBPS/content.opf': opf({'a': 'img/page%201.jpg', 'b': 'img/2.svg'}),
+          'OEBPS/img/page 1.jpg': [1],
+          'OEBPS/img/2.svg':
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 30"><rect width="5" height="5"/></svg>',
+        }),
+      );
+      expect(book.sections, hasLength(2));
+      expect(_html(book.sections[0]), contains('src="epub:${Uri.encodeComponent('OEBPS/img/page 1.jpg')}"'));
+      expect(_html(book.sections[1]), allOf(contains('data:image/svg+xml'), contains('width="20" height="30"')));
+    });
+
+    test('styles set by classes', () async {
+      final book = await parseEpub(
+        zipEpub({
+          'OEBPS/content.opf': opf({'a': 'text/a.xhtml'}),
+          'OEBPS/css/main.css':
+              '@import "more.css"; /* .t1{font-weight:bold} */ @media amzn-mobi { .t1 { display: none } }\n'
+              '.t1, .other { font-style: italic; color: red; font-size: 9px } p.c { text-align: center }\n'
+              'p { text-align: justify } .w { font-weight: 700 !important } b.n { font-weight: normal }\n'
+              '.hide { display: none } div .deep { font-style: italic } .sc { font-variant: small-caps }',
+          'OEBPS/css/more.css': '.right { text-align: right; background: url(http://x/a.png) }',
+          'OEBPS/text/a.xhtml': page(
+            '<p class="c">centre</p><p>le <span class="t1">penche</span> <span class="w">gras</span> <b class="n">maigre</b></p>'
+            '<p class="hide" id="h">cache</p><p class="right">droite</p><p><i class="deep">x</i><span class="sc">Le Roi</span></p>',
+            head: '<link rel="stylesheet" type="text/css" href="../css/main.css"/><style>.t1 { color: blue }</style>',
+          ),
+        }),
+      );
+      final html = _html(book.sections.single);
+      expect(html, contains('<p style="text-align:center">centre</p>'));
+      expect(html, contains('<span style="font-style:italic">penche</span>'));
+      expect(html, contains('<span style="font-weight:bold">gras</span>'));
+      expect(html, contains('<b style="font-weight:normal">maigre</b>'));
+      expect(html, contains('<p style="text-align:right">droite</p>'));
+      expect(html, isNot(contains('cache')));
+      expect(book.sections.single.anchors, contains('h'));
+      expect(html, contains('L<span style="font-size:0.8em">E</span> R<span style="font-size:0.8em">OI</span>'));
+      expect(html, isNot(anyOf(contains('color'), contains('9px'), contains('//x/'))));
+    });
+
+    test('a page style centres the page, and a paragraph can undo it', () async {
+      final book = await parseEpub(
+        zipEpub({
+          'OEBPS/content.opf': opf({'a': 'a.xhtml'}),
+          'OEBPS/a.xhtml':
+              '<html><head><style>.cover{text-align:center} .l{text-align:left}</style></head>'
+              '<body class="cover"><p>titre</p><p class="l">texte</p></body></html>',
+        }),
+      );
+      expect(book.sections.single.blocks.first.html, '<div style="text-align:center"><p>titre</p></div>');
+      expect(book.sections.single.blocks.last.html, contains('<p style="text-align:start">texte</p>'));
+    });
+
+    test('notes hidden for pop-ups stay readable', () async {
+      final section = await _section(
+        '<style>.f{}</style><aside epub:type="footnote" style="display:none" id="n">note</aside>',
+      );
+      expect(_html(section), contains('note'));
+    });
+
+    test('note marks are told from other links', () async {
+      final html = _html(
+        await _section(
+          '<p>Une phrase<a href="#n1">{2}</a> et<sup><a href="#n1">3</a></sup> puis<a epub:type="noteref" href="#n1">a</a>.</p>'
+          '<p><a href="#n1">Chapitre 1</a></p><p><a href="#n1">XII</a></p><p id="n1">note</p>',
+        ),
+      );
+      expect('#note"'.allMatches(html), hasLength(3));
+    });
+
+    test('the text ends before the notes and the licence', () async {
+      Future<int> lastRead(Map<String, String> pages) async => (await parseEpub(
+        zipEpub({
+          'OEBPS/content.opf': opf({for (final id in pages.keys) id: '$id.xhtml'}),
+          for (final MapEntry(:key, :value) in pages.entries) 'OEBPS/$key.xhtml': page(value),
+        }),
+      )).bodyEnd;
+      const chapter = '<h1 id="top">Chapitre</h1><p>texte<a href="z.xhtml#a1">{1}</a></p>';
+      expect(await lastRead({'a': chapter, 'b': chapter}), 1);
+      expect(await lastRead({'a': chapter, 'b': chapter, 'z': '<p><a id="a1" href="b.xhtml#top">{1}</a>note</p>'}), 1);
+      expect(
+        await lastRead({
+          'a': chapter,
+          'b': '<h2>À propos de cette édition électronique</h2><p>x</p>',
+          'c': '<h1>Notes</h1><p>x</p>',
+        }),
+        0,
+      );
+      expect(await lastRead({'a': chapter, 'b': '<section id="pg-footer"><p>licence</p></section>'}), 0);
+      expect(await lastRead({'a': '<h1>Notes</h1><p>x</p>', 'b': chapter}), 1);
+      expect(await lastRead({'a': '<h1>Notes</h1><p>x</p>'}), 0);
+    });
+
+    test('formulas read in order', () async {
+      final html = _html(
+        await _section(
+          '<p><math alttext="Alternative text not available"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mo>=</mo>'
+          '<mfrac><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>3</mn></mfrac></mrow><annotation>TeX</annotation></semantics></math></p>'
+          '<div><math><mfenced open="["><mtable><mtr><mtd><mrow><mo>-</mo><mn>1</mn></mrow></mtd><mtd><mn>2</mn></mtd></mtr></mtable></mfenced></math></div>',
+        ),
+      );
+      expect(html, contains('<i>x</i><sup>2</sup> = (<i>a</i> + <i>b</i>)/3'));
+      expect(html, isNot(contains('TeX')));
+      expect(html, matches(r'<table style="border[^"]*"><tr><td[^>]*>-1</td><td[^>]*>2</td></tr></table>'));
+    });
+
+    test('drawings with positioned letters and their own classes', () async {
+      final html = _html(
+        await _section(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 20"><style><![CDATA[.a{fill:none;stroke:#111} .b{fill:url(http://x/y)}]]></style>'
+          '<rect class="a" width="3"/><text><tspan style="font-family:Garamond" x="0,9.05,23.6" y="1 2">Sous\u00a0le</tspan></text></svg>',
+        ),
+      );
+      final source = RegExp('base64,([^"]+)"').firstMatch(html)![1]!;
+      final svg = utf8.decode(base64.decode(source));
+      expect(svg, allOf(contains('fill:none'), contains('x="0"'), contains('y="1"')));
+      expect(svg, isNot(anyOf(contains('<style'), contains('//x/'), contains('&nbsp;'))));
+      expect('xmlns='.allMatches(svg), hasLength(1));
+      expect(svg, allOf(contains('font-family="Rubik"'), isNot(contains('Garamond'))));
+      expect(html, contains('width="10" height="20"'));
+      expect(html, contains('alt="Sous'));
+    });
+
+    test('hostile files stay quick', () async {
+      final watch = Stopwatch()..start();
+      final section = await _section('<p>avant</p>${'<!-- ' * 200000}<p>suite</p>');
+      expect(_html(section), contains('avant'));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      final huge = zipEpub({
+        'OEBPS/content.opf': opf({'a': 'a.xhtml', 'b': 'b.xhtml'}),
+        'OEBPS/a.xhtml': page('<p>ok</p>'),
+        'OEBPS/b.xhtml': Uint8List(60 * 1024 * 1024),
+      });
+      expect((await parseEpub(huge)).sections.single.path, 'OEBPS/a.xhtml');
+    });
   });
 
   group('one huge page, as converted from MOBI', () {

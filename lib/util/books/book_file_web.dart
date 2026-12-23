@@ -16,7 +16,7 @@ import 'package:fladder/util/books/loaded_image.dart';
 import 'package:fladder/util/books/pdf_pages.dart';
 
 /// Downloads a book to memory and opens it. Pages are unzipped here once, so turning a page costs nothing.
-Future<BookSource> openBookFile(Stream<List<int>> download) async {
+Future<BookSource> openBookFile(Stream<List<int>> download, {required bool Function() isCancelled}) async {
   final builder = BytesBuilder(copy: false);
   try {
     await download.forEach(builder.add);
@@ -31,8 +31,12 @@ Future<BookSource> openBookFile(Stream<List<int>> download) async {
   }
 
   final pages = <MemoryPage>[];
+  final budget = UnpackBudget();
   for (final entry in pageEntries(InputMemoryStream(bytes), container)) {
-    final page = readEntry(entry);
+    if (isCancelled()) {
+      break;
+    }
+    final page = readEntry(entry, budget);
     pages.add(MemoryPage(page, readImageSize(page) ?? unknownPageSize));
     // No isolate on web: let the loading animation run.
     await Future<void>.delayed(Duration.zero);

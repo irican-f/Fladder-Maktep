@@ -6,6 +6,7 @@ import 'package:fladder/models/books/epub/epub_archive.dart';
 import 'package:fladder/models/books/epub/epub_book.dart';
 import 'package:fladder/models/books/epub/epub_content.dart';
 import 'package:fladder/models/books/epub/epub_markup.dart';
+import 'package:fladder/models/books/epub/epub_styles.dart';
 
 /// Reads an EPUB. Tolerant: whatever can be read is kept, and [EpubException] is thrown only when nothing can.
 ///
@@ -18,19 +19,24 @@ Future<EpubBook> parseEpub(Uint8List bytes) async {
 
   final package = _Package.read(archive);
   final pages = <EpubContentBuilder>[];
+  final sheets = _Stylesheets(archive);
   final watch = Stopwatch()..start();
   for (final path in package.spine) {
-    final page = EpubContentBuilder(path: path, resolve: (href) => archive.resolve(path, href));
+    final isImage = _isImage(path);
+    final source = isImage ? null : bodyOf(archive.text(path) ?? '');
+    final page = EpubContentBuilder(
+      path: path,
+      resolve: (href) => archive.resolve(path, href),
+      read: archive.text,
+      styles: source == null ? EpubStyles(const []) : sheets.of(path, source.head),
+      body: source == null ? null : parseLenient(source.tag).children.firstOrNull,
+    );
     pages.add(page);
-    if (_isImage(path)) {
-      page.add(parseLenient('<img src="${epubUrl(path)}">'));
+    if (source == null) {
+      page.add(parseLenient('<img src="/${Uri.encodeComponent(path)}">'));
       continue;
     }
-    final body = bodyOf(archive.text(path) ?? '');
-    if (body.id != null) {
-      page.anchor(body.id!);
-    }
-    for (final piece in splitMarkup(body.markup)) {
+    for (final piece in splitMarkup(source.markup)) {
       page.add(parseLenient(flattenIfTooDeep(piece)));
       if (watch.elapsedMilliseconds > 12) {
         await Future<void>.delayed(Duration.zero);
@@ -39,6 +45,59 @@ Future<EpubBook> parseEpub(Uint8List bytes) async {
     }
   }
   return _assemble(package, pages);
+}
+
+/// The stylesheets of each page; most books share the same ones everywhere.
+class _Stylesheets {
+  final EpubArchive _archive;
+  final _texts = <String, String>{};
+  final _sets = <String, EpubStyles>{};
+  _Stylesheets(this._archive);
+
+  static const _maxSize = 500000;
+
+  EpubStyles of(String page, String head) {
+    final parts = <String>[];
+    final names = StringBuffer();
+    void readHead(Node parent) {
+      for (final element in parent.children) {
+        final name = localName(element);
+        if (name == 'style') {
+          parts.add(element.text);
+          names.write('|${element.text}');
+        } else if (name == 'link') {
+          final rel = (attribute(element, 'rel') ?? '').toLowerCase();
+          final file = _archive.resolve(page, attribute(element, 'href') ?? '');
+          if (file != null && rel.contains('stylesheet') && !rel.contains('alternate')) {
+            _load(file, parts, {});
+            names.write('|$file');
+          }
+        } else {
+          readHead(element);
+        }
+      }
+    }
+
+    readHead(parseLenient(head));
+    return _sets.putIfAbsent('$names', () => EpubStyles(parts));
+  }
+
+  void _load(String file, List<String> parts, Set<String> seen) {
+    if (!seen.add(file)) {
+      return;
+    }
+    final css = _texts.putIfAbsent(file, () {
+      final text = _archive.text(file) ?? '';
+      return text.length > _maxSize ? '' : text;
+    });
+    for (final name in cssImports(css)) {
+      final imported = _archive.resolve(file, name);
+      if (imported != null) {
+        _load(imported, parts, seen);
+      }
+    }
+    parts.add(css);
+  }
 }
 
 final _imageName = RegExp(r'\.(?:jpe?g|png|gif|webp|bmp|svg)$', caseSensitive: false);
@@ -180,6 +239,15 @@ List<_RawTocEntry> _readNcx(EpubArchive archive, String path) {
 /// Pages longer than this are cut at the entries of the table of contents: about ten printed pages.
 const _splitLength = 20000;
 
+/// Titles of what follows the text of a book.
+final _backMatterTitle = RegExp(
+  r"^(?:(?:foot|end)?notes?(?: (?:de fin|de bas de page|de l.auteur|du traducteur|et références))?|"
+  r"à propos de (?:cette édition|ce livre|l.auteur).*|licen[cs]e.*|the full project gutenberg.*|colophon|(?:un)?copyright|"
+  r"mentions légales|achevé d.imprimer|du même auteur|dans la même collection|table des matières|table|index|"
+  r"bibliograph(?:ie|y)|glossa(?:ire|ry)|remerciements|acknowledge?ments|crédits?|about (?:this|the) .*|also by .*)$",
+  caseSensitive: false,
+);
+
 EpubBook _assemble(_Package package, List<EpubContentBuilder> pages) {
   final sections = <EpubSection>[];
   final files = <String, EpubLocation>{};
@@ -188,7 +256,7 @@ EpubBook _assemble(_Package package, List<EpubContentBuilder> pages) {
     if (page.blocks.isEmpty) {
       continue;
     }
-    final whole = EpubSection(page.path, page.blocks, page.anchors);
+    final whole = EpubSection(page.path, page.blocks, anchors: page.anchors);
     final cuts = {0};
     if (whole.length > _splitLength) {
       for (final entry in package.toc.where((e) => e.path == page.path)) {
@@ -203,11 +271,39 @@ EpubBook _assemble(_Package package, List<EpubContentBuilder> pages) {
       final last = i == starts.length - 1;
       final from = whole.startOf(starts[i]);
       final to = last ? whole.length : whole.startOf(starts[i + 1]);
+      final titles = {
+        ...page.headings.where((e) => e.offset == from).map((e) => e.text),
+        for (final entry in package.toc)
+          if (entry.path == page.path &&
+              (page.anchors[entry.anchor] ?? 0) >= from &&
+              (page.anchors[entry.anchor] ?? 0) < to)
+            entry.title,
+      };
+      // Marks in an earlier part of the book lead here: these are its notes. Those leading back come from the notes.
+      final hasNotes = pages
+          .take(pages.indexOf(page) + 1)
+          .any(
+            (source) => source.notes.any((note) {
+              final target = note.path == page.path ? page.anchors[note.anchor] : null;
+              return target != null &&
+                  target >= from &&
+                  (target < to || last) &&
+                  (source != page || note.offset < from);
+            }),
+          );
       sections.add(
-        EpubSection(page.path, page.blocks.sublist(starts[i], last ? null : starts[i + 1]), {
-          for (final MapEntry(:key, :value) in page.anchors.entries)
-            if (value >= from && (value < to || last)) key: value - from,
-        }),
+        EpubSection(
+          page.path,
+          page.blocks.sublist(starts[i], last ? null : starts[i + 1]),
+          anchors: {
+            for (final MapEntry(:key, :value) in page.anchors.entries)
+              if (value >= from && (value < to || last)) key: value - from,
+          },
+          isBackMatter:
+              (page.isBackMatter && starts.length == 1) ||
+              hasNotes ||
+              (titles.isNotEmpty && titles.every(_backMatterTitle.hasMatch)),
+        ),
       );
     }
   }

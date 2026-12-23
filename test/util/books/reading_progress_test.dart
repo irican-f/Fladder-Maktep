@@ -115,7 +115,7 @@ void main() {
   group('rule 1, unfinished book', () {
     test('the one opened most recently', () {
       expectResume(
-        [book('T01', read: true, day: 9), book('T02', position: 12, day: 3), book('Ch 0045', position: 2, day: 5)],
+        [book('T01', read: true, day: 1), book('T02', position: 12, day: 3), book('Ch 0045', position: 2, day: 5)],
         ResumeKind.unfinished,
         'Ch 0045',
       );
@@ -123,6 +123,64 @@ void main() {
 
     test('a finished book with a position left does not count', () {
       expectResume([book('T01', read: true, position: 5, day: 9), book('T02')], ResumeKind.next, 'T02');
+    });
+  });
+
+  group('rule 1, a book left aside', () {
+    test('another one finished since: from the furthest point read', () {
+      expectResume(
+        [
+          book('T01', position: 3, day: 1),
+          book('T02', read: true, day: 2),
+          book('T03', read: true, day: 3),
+          book('T04'),
+        ],
+        ResumeKind.next,
+        'T04',
+      );
+      expectResume(
+        [
+          book('T01', chapters: '1-8', position: 3, day: 1),
+          book('T02', chapters: '9-17', read: true, day: 2),
+          book('Ch 0018'),
+        ],
+        ResumeKind.next,
+        'Ch 0018',
+      );
+    });
+
+    test('opened again after that: it is what the user reads', () {
+      expectResume([book('T01', position: 3, day: 5), book('T02', read: true, day: 2)], ResumeKind.unfinished, 'T01');
+    });
+
+    test('the next book was started too: at its position', () {
+      expectResume(
+        [
+          book('T01', position: 3, day: 1),
+          book('T02', read: true, day: 4),
+          book('T03', position: 5, day: 2),
+          book('T04'),
+        ],
+        ResumeKind.unfinished,
+        'T03',
+      );
+    });
+
+    test('nothing else to read', () {
+      expectResume([book('T01', position: 3, day: 1), book('T02', read: true, day: 2)], ResumeKind.unfinished, 'T01');
+    });
+
+    test('without dates, the unfinished one', () {
+      expectResume(
+        [book('T01', position: 3), book('T02', read: true, day: 2), book('T03')],
+        ResumeKind.unfinished,
+        'T01',
+      );
+      expectResume(
+        [book('T01', position: 3, day: 1), book('T02', read: true), book('T03')],
+        ResumeKind.unfinished,
+        'T01',
+      );
     });
   });
 
@@ -297,6 +355,19 @@ void main() {
       final books = [book('Prologue'), book('T01'), book('T02')];
       expectAround(books, 'Prologue', next: 'T01');
       expectAround(books, 'T01', previous: 'Prologue', next: 'T02');
+    });
+
+    test('after the last tome without a range, the user chooses among the chapters left', () {
+      bool choose(List<BookModel> books, String name) =>
+          ReadingProgress(books).chooseNext(books.firstWhere((e) => e.name == name));
+      final books = [book('T01', chapters: '1-8'), book('T02'), book('Ch 0020'), book('Ch 0021')];
+      expectAround(books, 'T02', previous: 'T01');
+      expect(choose(books, 'T02'), isTrue);
+      expect(choose(books, 'T01'), isFalse);
+      expect(choose(books, 'Ch 0021'), isFalse);
+      expect(choose([book('T02'), book('T03'), book('Ch 0020')], 'T02'), isFalse);
+      expect(choose([book('T02'), book('Ch 0020', read: true)], 'T02'), isFalse);
+      expect(ReadingProgress(books).chooseNext(book('T09')), isFalse);
     });
 
     test('a book from elsewhere has no neighbour', () {

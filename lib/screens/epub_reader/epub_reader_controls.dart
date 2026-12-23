@@ -196,7 +196,8 @@ class _Toc extends StatefulWidget {
 }
 
 class _TocState extends State<_Toc> {
-  static const _rowHeight = 56.0;
+  /// Two lines of text, whatever the system text size.
+  late final double _rowHeight = 8 + MediaQuery.textScalerOf(context).scale(48);
   late final _scroll = ScrollController(
     initialScrollOffset: widget.current > 2 ? (widget.current - 2) * _rowHeight : 0,
   );

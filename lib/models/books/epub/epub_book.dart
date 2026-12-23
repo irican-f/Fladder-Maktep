@@ -4,6 +4,9 @@ enum EpubProblem {
 
   /// DRM.
   protected,
+
+  /// The server doesn't let this user download files.
+  forbidden,
 }
 
 class EpubException implements Exception {
@@ -55,16 +58,24 @@ class EpubSection {
   final List<int> _starts;
   final int length;
 
-  EpubSection._(this.path, this.blocks, this.anchors, this._starts, this.length);
+  /// Notes, licence, credits: not the text itself.
+  final bool isBackMatter;
 
-  factory EpubSection(String path, List<EpubBlock> blocks, [Map<String, int> anchors = const {}]) {
+  EpubSection._(this.path, this.blocks, this.anchors, this._starts, this.length, this.isBackMatter);
+
+  factory EpubSection(
+    String path,
+    List<EpubBlock> blocks, {
+    Map<String, int> anchors = const {},
+    bool isBackMatter = false,
+  }) {
     final starts = <int>[];
     var length = 0;
     for (final block in blocks) {
       starts.add(length);
       length += block.length;
     }
-    return EpubSection._(path, blocks, anchors, starts, length);
+    return EpubSection._(path, blocks, anchors, starts, length, isBackMatter);
   }
 
   int startOf(int block) => block < _starts.length ? _starts[block] : length;
@@ -119,6 +130,12 @@ class EpubBook {
     }
     return EpubBook._(title, sections, toc, files, starts, length);
   }
+
+  /// Last section of the text: whoever finishes it has read the book, whatever notes or licence follow.
+  late final int bodyEnd = switch (sections.lastIndexWhere((e) => !e.isBackMatter)) {
+    -1 => sections.length - 1,
+    final index => index,
+  };
 
   EpubLocation get end => EpubLocation(sections.length - 1, sections.last.length);
 

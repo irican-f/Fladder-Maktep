@@ -156,6 +156,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                         padding: const EdgeInsets.symmetric(vertical: 8.0),
                         child: PosterRow(
                           tvMode: useTVExpandedLayout,
+                          inBooksLibrary:
+                              libraryScreenState.selectedViewModel?.collectionType == jelly.CollectionType.books,
                           contentPadding: padding,
                           posters: element.posters,
                           collectionAspectRatio: element.name is Continue ? 1.2 : null,
@@ -176,6 +178,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                       padding: const EdgeInsets.symmetric(vertical: 8.0),
                       child: PosterRow(
                         tvMode: useTVExpandedLayout,
+                        inBooksLibrary:
+                            libraryScreenState.selectedViewModel?.collectionType == jelly.CollectionType.books,
                         contentPadding: padding,
                         onLabelClick: () => context.pushRoute(
                           LibrarySearchRoute(
@@ -196,6 +200,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> with SingleTicker
                             padding: const EdgeInsets.symmetric(vertical: 8.0),
                             child: PosterRow(
                               tvMode: useTVExpandedLayout,
+                              inBooksLibrary:
+                                  libraryScreenState.selectedViewModel?.collectionType == jelly.CollectionType.books,
                               contentPadding: padding,
                               posters: element.posters,
                               onLabelClick: () => context.pushRoute(

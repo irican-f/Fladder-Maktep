@@ -55,8 +55,12 @@ AddCardActions addCardActionsOf(AddTitleDto title) {
   final available = title.onServer == true || (title.onServerSeasons ?? const <int>[]).isNotEmpty;
   final canWatch = available && (title.jellyfinItemId ?? '').isNotEmpty;
   if (isBookTitle(title)) {
-    // What is on the server says nothing about what is left to add; only a series followed everywhere is done.
-    return AddCardActions(canAdd: bookOf(title)?.followed != true, canWatch: canWatch, available: available);
+    // Only a series followed everywhere is done. A few tomes on the server don't make it available.
+    return AddCardActions(
+      canAdd: bookOf(title)?.followed != true,
+      canWatch: canWatch,
+      available: available && bookIsComplete(bookOf(title)),
+    );
   }
   if (!available) {
     return AddCardActions(canAdd: true, canWatch: canWatch, available: false);

@@ -13,6 +13,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_my_adds_view.dart';
+import 'package:fladder/screens/jellybot/widgets/scroll_hint_row.dart';
 import 'package:fladder/screens/shared/nested_scaffold.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -119,15 +120,12 @@ class JellybotTabsHeader extends ConsumerWidget {
           children: [
             if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) ?context.router.backButton(),
             Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  spacing: 16,
-                  children: [
-                    if (canAdd) tab(JellybotTab.add, l10n.jellybotTabAdd),
-                    tab(JellybotTab.myAdds, l10n.jellybotTabMyAdds, count: myAddsCount),
-                  ],
-                ),
+              child: ScrollHintRow(
+                spacing: compact ? 0 : 16,
+                children: [
+                  if (canAdd) tab(JellybotTab.add, l10n.jellybotTabAdd),
+                  tab(JellybotTab.myAdds, l10n.jellybotTabMyAdds, count: myAddsCount),
+                ],
               ),
             ),
             IconButton(

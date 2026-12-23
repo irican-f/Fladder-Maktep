@@ -3,7 +3,6 @@ import 'package:flutter/painting.dart';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/books/epub/epub_archive.dart';
 import 'package:fladder/models/books/epub/epub_book.dart';
 import 'package:fladder/models/books/epub/epub_content.dart';
@@ -12,9 +11,8 @@ import 'package:fladder/models/books/epub/epub_progress.dart';
 import 'package:fladder/models/books/epub/epub_reader_settings.dart';
 import 'package:fladder/models/books/epub_position.dart';
 import 'package:fladder/providers/api_provider.dart';
-import 'package:fladder/providers/incognito_mode_provider.dart';
+import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
-import 'package:fladder/providers/user_provider.dart';
 
 part 'epub_reader_provider.g.dart';
 
@@ -44,6 +42,21 @@ class EpubFile {
     return _images[path] = bytes;
   }
 
+  /// Formats and variants that can leave the page visible behind the picture.
+  bool mayBeTransparent(String url) {
+    final bytes = imageBytes(url);
+    if (bytes == null || bytes.length < 32) {
+      return false;
+    }
+    String text(int from, int to) => String.fromCharCodes(bytes, from, to);
+    return switch (text(1, 4)) {
+      'PNG' => bytes[25] >= 4 || text(0, bytes.length < 4096 ? bytes.length : 4096).contains('tRNS'),
+      'IF8' => true,
+      'IFF' => text(12, 16) == 'VP8L' || (text(12, 16) == 'VP8X' && bytes[20] & 0x10 != 0),
+      _ => false,
+    };
+  }
+
   ImageProvider? image(String url) {
     final bytes = imageBytes(url);
     // Scans can be far larger than any screen.
@@ -57,6 +70,9 @@ class EpubFile {
 @riverpod
 Future<EpubFile> epubFile(Ref ref, String itemId) async {
   final response = await ref.read(jellyApiProvider).itemsItemIdDownloadGet(itemId: itemId);
+  if (response.statusCode == 403) {
+    throw const EpubException(EpubProblem.forbidden);
+  }
   if (!response.isSuccessful) {
     throw Exception('Download failed: ${response.statusCode}');
   }
@@ -66,30 +82,13 @@ Future<EpubFile> epubFile(Ref ref, String itemId) async {
 }
 
 /// Reports the reading position of one book. [isReread] is its state when it was opened. Nothing is sent in incognito mode.
-///
-/// Not the "playback stopped" report: Jellyfin may answer it by marking a book read, at position 0, and never dates it.
 @riverpod
 EpubProgress epubProgress(Ref ref, String itemId, bool isReread) {
-  final api = ref.read(jellyApiProvider);
-  final userId = ref.read(userProvider)?.id;
-  final user = ref.read(userProvider.notifier);
+  final positions = ref.read(bookPositionsProvider);
   return EpubProgress(
-    isReread: isReread || ref.read(incognitoProvider),
-    savePosition: (fraction) async {
-      final response = await api.api.userItemsItemIdUserDataPost(
-        userId: userId,
-        itemId: itemId,
-        body: UpdateUserItemDataDto(
-          playbackPositionTicks: EpubPosition.toTicks(fraction),
-          played: false,
-          lastPlayedDate: DateTime.now().toUtc(),
-        ),
-      );
-      if (!response.isSuccessful) {
-        throw Exception('Position refused: ${response.statusCode}');
-      }
-    },
-    markRead: () => user.markAsPlayed(true, itemId),
+    isReread: isReread,
+    savePosition: (fraction) => positions.save(itemId, EpubPosition.toTicks(fraction)),
+    markRead: () => positions.save(itemId, 0, finished: true),
   );
 }
 

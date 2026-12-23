@@ -12,6 +12,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.enums.swagger.dart';
 import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/boxset_model.dart';
 import 'package:fladder/models/item_base_model.dart';
@@ -24,6 +25,7 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/media/poster_list_item.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/books/book_tiles.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/item_base_model/item_base_model_extensions.dart';
 import 'package:fladder/util/localization_helper.dart';
@@ -60,6 +62,10 @@ class LibraryViews extends ConsumerWidget {
   final GroupBy groupByType;
   final Function(ItemBaseModel)? onPressed;
   final Set<ItemActions> excludeActions = const {ItemActions.openParent};
+
+  /// Lines under a poster of the grid.
+  static const _posterLines = 2;
+
   const LibraryViews({required this.items, required this.groupByType, this.onPressed, super.key});
 
   @override
@@ -119,6 +125,16 @@ class LibraryViews extends ConsumerWidget {
       ];
     }
 
+    final inBooksLibrary = ref.watch(
+      librarySearchProvider(key!).select((value) {
+        final views = value.views.included;
+        return value.folderOverwrite.isEmpty &&
+            views.isNotEmpty &&
+            views.every((e) => e.collectionType == CollectionType.books);
+      }),
+    );
+    final books = isBookList(items, inBooksLibrary: inBooksLibrary);
+
     switch (ref.watch(libraryViewTypeProvider)) {
       case LibraryViewTypes.grid:
         Widget createGrid(List<ItemBaseModel> items) {
@@ -128,18 +144,24 @@ class LibraryViews extends ConsumerWidget {
           return GridFocusTraveler(
             itemCount: items.length,
             crossAxisCount: crossAxisCount,
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: items.getMostCommonType.aspectRatio,
-            ),
+            gridDelegate: books
+                ? BookGridDelegate(
+                    crossAxisCount: crossAxisCount,
+                    spacing: 8,
+                    textHeight: posterTextHeight(context, _posterLines),
+                  )
+                : SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    childAspectRatio: items.getMostCommonType.aspectRatio,
+                  ),
             itemBuilder: (other, selectedIndex, index) {
               final item = items[index];
               return PosterWidget(
                 key: Key(item.id),
                 poster: item,
-                maxLines: 2,
+                maxLines: _posterLines,
                 subTitle: item.subTitle(sortingOptions),
                 excludeActions: excludeActions,
                 otherActions: otherActions(item),
@@ -233,7 +255,7 @@ class LibraryViews extends ConsumerWidget {
                       return PosterWidget(
                         key: Key(item.id),
                         poster: item,
-                        aspectRatio: item.primaryRatio,
+                        aspectRatio: item.primaryRatio ?? (books ? bookCoverRatio : null),
                         selected: selected.contains(item),
                         inlineTitle: true,
                         subTitle: item.subTitle(sortingOptions),
@@ -261,7 +283,7 @@ class LibraryViews extends ConsumerWidget {
               return PosterWidget(
                 poster: item,
                 key: Key(item.id),
-                aspectRatio: item.primaryRatio,
+                aspectRatio: item.primaryRatio ?? (books ? bookCoverRatio : null),
                 selected: selected.contains(item),
                 inlineTitle: true,
                 excludeActions: excludeActions,

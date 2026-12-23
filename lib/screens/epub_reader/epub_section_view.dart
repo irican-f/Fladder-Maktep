@@ -10,7 +10,33 @@ import 'package:fladder/providers/epub_reader_provider.dart';
 class _EpubWidgetFactory extends WidgetFactory {
   final EpubFile file;
   final Color linkColor;
-  _EpubWidgetFactory(this.file, this.linkColor);
+
+  /// Behind drawings without a background, made to be seen on paper; null when the page is already light.
+  final Color? paper;
+  _EpubWidgetFactory(this.file, this.linkColor, this.paper);
+
+  @override
+  Widget? buildImageWidget(BuildTree tree, ImageSource src) {
+    Widget onPaper(Widget image) => paper == null ? image : ColoredBox(color: paper!, child: image);
+    if (src.url.startsWith('data:image/svg+xml')) {
+      final bytes = bytesFromDataUri(src.url);
+      final text = src.image?.alt ?? '';
+      if (bytes == null) {
+        return null;
+      }
+      return onPaper(
+        SvgPicture.memory(
+          bytes,
+          semanticsLabel: text.isEmpty ? null : text,
+          placeholderBuilder: (_) => const SizedBox.shrink(),
+          // Not every drawing can be shown: give its words at least, rather than wait forever.
+          errorBuilder: (_, _, _) => Text(text, overflow: TextOverflow.fade),
+        ),
+      );
+    }
+    final image = super.buildImageWidget(tree, src);
+    return image != null && file.mayBeTransparent(src.url) ? onPaper(image) : image;
+  }
 
   @override
   void parse(BuildTree tree) {
@@ -30,11 +56,9 @@ class _EpubWidgetFactory extends WidgetFactory {
   @override
   ImageProvider? imageProviderFromAsset(String url) => null;
 
+  /// Drawings are written into the page when the book is read.
   @override
-  BytesLoader? imageSvgFromNetwork(String url) {
-    final bytes = file.imageBytes(url);
-    return bytes == null ? null : SvgBytesLoader(bytes);
-  }
+  BytesLoader? imageSvgFromNetwork(String url) => null;
 
   @override
   BytesLoader? imageSvgFromFileUri(String url) => null;
@@ -263,9 +287,13 @@ class _BlockText extends StatelessWidget {
     return HtmlWidget(
       html,
       // The factory is only read once.
-      key: ValueKey(colors.primary),
+      key: ValueKey((colors.primary, colors.brightness)),
       buildAsync: false,
-      factoryBuilder: () => _EpubWidgetFactory(file, colors.primary),
+      factoryBuilder: () => _EpubWidgetFactory(
+        file,
+        colors.primary,
+        colors.brightness == Brightness.dark ? const Color(0xFFE6E6E6) : null,
+      ),
       textStyle: TextStyle(
         fontSize: fontSize,
         height: 1.55,

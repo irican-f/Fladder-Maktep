@@ -63,7 +63,9 @@ class BookViewController {
 
   /// When the mode changes, the new reader is attached before the old one goes.
   void detach(Object reader) {
-    if (_reader != reader) return;
+    if (_reader != reader) {
+      return;
+    }
     _reader = null;
     jumpToPage = null;
     turn = null;
@@ -319,7 +321,7 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                                       child: IconButton(
                                         tooltip: l10n.bookReaderFirstPage,
                                         onPressed: () => viewController.jumpToPage?.call(1),
-                                        icon: const Icon(IconsaxPlusLinear.backward),
+                                        icon: const Icon(Icons.first_page_rounded),
                                       ),
                                     ),
                                     if (mode == BookReadingMode.vertical) ...[

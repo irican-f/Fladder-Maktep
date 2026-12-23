@@ -13,7 +13,6 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/details_screens/components/book_series_list.dart';
 import 'package:fladder/screens/details_screens/components/overview_header.dart';
 import 'package:fladder/screens/shared/detail_scaffold.dart';
-import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/media/components/media_play_button.dart';
 import 'package:fladder/screens/shared/media/expanding_text.dart';
 import 'package:fladder/screens/shared/media/external_urls.dart';
@@ -42,34 +41,10 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
   StateNotifierProvider<BookDetailsProviderNotifier, BookProviderModel> get provider =>
       bookDetailsProvider(widget.item.id);
 
-  final chaptersKey = GlobalKey();
-  final chapterFocusNode = FocusNode();
-
-  @override
-  void dispose() {
-    chapterFocusNode.dispose();
-    super.dispose();
-  }
+  final listKey = GlobalKey<BookSeriesListState>();
 
   Future<void> openBook(BuildContext context, BookModel book, {bool restart = false}) async {
-    final unsupported = book.unsupportedLabel(context.localized);
-    if (unsupported != null) {
-      FladderSnack.show(unsupported, context: context);
-      return;
-    }
     await book.play(context, ref, provider: provider, currentPage: restart ? 0 : null);
-  }
-
-  void goToChapters() {
-    if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad) {
-      // The focused row scrolls into view.
-      chapterFocusNode.requestFocus();
-      return;
-    }
-    final target = chaptersKey.currentContext;
-    if (target != null) {
-      Scrollable.ensureVisible(target, alignment: 0.15, duration: const Duration(milliseconds: 300));
-    }
   }
 
   @override
@@ -82,9 +57,18 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     final shown = details.nextUp;
     final opened = details.chapters.firstWhereOrNull((e) => e.id == widget.item.id) ?? details.book;
     final title = isSeries
-        ? details.parentModel?.name ?? widget.item.name
+        ? details.parentModel?.name ?? opened?.seriesName ?? widget.item.name
         : (details.book ?? widget.item).displayTitle(context.localized);
+    final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
+    final cover = details.cover?.primary ?? details.book?.getPosters?.primary;
     final hasMainButton = !isSeries || resume.kind != ResumeKind.upToDate;
+    // Without a backdrop there is nothing to leave the screen's top half to: the first tomes show at once.
+    final compact = isSeries && !(details.cover?.backDrop?.isNotEmpty ?? false);
+    final topSpace =
+        MediaQuery.paddingOf(context).top +
+        AdaptiveLayout.of(context).topBarHeight +
+        // Under the page's own buttons, which a TV doesn't have.
+        (AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? 24 : 64);
     return DetailScaffold(
       label: title,
       windowTitle: title,
@@ -101,7 +85,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       ),
       backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
       onRefresh: () async => await ref.read(provider.notifier).fetchDetails(widget.item),
-      backDrops: details.cover,
+      backDrops: details.backdrop,
       content: (context, padding) => details.book != null
           ? [
               Row(
@@ -116,9 +100,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                 ? null
                                 : shown.rangeLabel(context.localized) ?? shown.unsupportedLabel(context.localized),
                             name: title,
-                            logoAlignment: AdaptiveLayout.viewSizeOf(context) == ViewSize.phone
-                                ? Alignment.bottomCenter
-                                : Alignment.bottomLeft,
+                            logoAlignment: Alignment.bottomLeft,
                             summary: isSeries ? _ReadingHeadline(progress: progress) : null,
                             mainButton: hasMainButton
                                 ? Builder(
@@ -129,14 +111,73 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                                         label: _mainLabel(context, progress, shown, isSeries),
                                         showRestartOption: resume.kind == ResumeKind.unfinished,
                                         onPressed: (restart) => resume.kind == ResumeKind.chooseChapter
-                                            ? goToChapters()
+                                            ? listKey.currentState?.showChapters()
                                             : openBook(context, shown, restart: restart),
                                       );
                                     },
                                   )
                                 : null,
+                            centerButtons: Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (details.parentModel != null)
+                                  SelectableIconButton(
+                                    autofocus:
+                                        !hasMainButton && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                                    onPressed: () async => await ref
+                                        .read(userProvider.notifier)
+                                        .setAsFavorite(
+                                          !details.parentModel!.userData.isFavourite,
+                                          details.parentModel!.id,
+                                        ),
+                                    selected: details.parentModel!.userData.isFavourite,
+                                    selectedIcon: IconsaxPlusBold.heart,
+                                    icon: IconsaxPlusLinear.heart,
+                                  )
+                                else
+                                  SelectableIconButton(
+                                    autofocus:
+                                        !hasMainButton && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
+                                    onPressed: () async => await ref
+                                        .read(userProvider.notifier)
+                                        .setAsFavorite(!details.book!.userData.isFavourite, details.book!.id),
+                                    selected: details.book!.userData.isFavourite,
+                                    selectedIcon: IconsaxPlusBold.heart,
+                                    icon: IconsaxPlusLinear.heart,
+                                  ),
+
+                                //This one toggles all books in a collection
+                                Builder(
+                                  builder: (context) {
+                                    return Tooltip(
+                                      message: details.collectionPlayed
+                                          ? context.localized.bookMarkAllUnread
+                                          : context.localized.bookMarkAllRead,
+                                      child: SelectableIconButton(
+                                        onPressed: () async => await Future.forEach(
+                                          details.allBooks,
+                                          (element) async => await ref
+                                              .read(userProvider.notifier)
+                                              .markAsPlayed(!details.collectionPlayed, element.id),
+                                        ),
+                                        selected: details.collectionPlayed,
+                                        selectedIcon: Icons.check_circle_rounded,
+                                        icon: Icons.check_circle_outline_rounded,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                            minHeight: compact ? 0 : null,
+                            padding: compact ? EdgeInsets.only(top: topSpace) : null,
                             // Beside the title, not as a logo: a logo replaces the name.
-                            poster: _Cover(image: details.book?.getPosters?.primary),
+                            poster: isPhone
+                                ? _PhoneTitle(image: cover, title: title)
+                                : _Cover(image: cover, maxHeight: 240),
+                            disableheader: isPhone,
                             productionYear: shown.overview.productionYear?.toString(),
                             runTime: shown.overview.runTime,
                             genres: shown.overview.genreItems,
@@ -144,56 +185,6 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                             officialRating: shown.overview.parentalRating,
                             communityRating: shown.overview.communityRating,
                           ),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (details.parentModel != null)
-                              SelectableIconButton(
-                                autofocus: !hasMainButton && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-                                onPressed: () async => await ref
-                                    .read(userProvider.notifier)
-                                    .setAsFavorite(!details.parentModel!.userData.isFavourite, details.parentModel!.id),
-                                selected: details.parentModel!.userData.isFavourite,
-                                selectedIcon: IconsaxPlusBold.heart,
-                                icon: IconsaxPlusLinear.heart,
-                              )
-                            else
-                              SelectableIconButton(
-                                autofocus: !hasMainButton && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad,
-                                onPressed: () async => await ref
-                                    .read(userProvider.notifier)
-                                    .setAsFavorite(!details.book!.userData.isFavourite, details.book!.id),
-                                selected: details.book!.userData.isFavourite,
-                                selectedIcon: IconsaxPlusBold.heart,
-                                icon: IconsaxPlusLinear.heart,
-                              ),
-
-                            //This one toggles all books in a collection
-                            Builder(
-                              builder: (context) {
-                                return Tooltip(
-                                  message: details.collectionPlayed
-                                      ? context.localized.bookMarkAllUnread
-                                      : context.localized.bookMarkAllRead,
-                                  child: SelectableIconButton(
-                                    onPressed: () async => await Future.forEach(
-                                      details.allBooks,
-                                      (element) async => await ref
-                                          .read(userProvider.notifier)
-                                          .markAsPlayed(!details.collectionPlayed, element.id),
-                                    ),
-                                    selected: details.collectionPlayed,
-                                    selectedIcon: Icons.check_circle_rounded,
-                                    icon: Icons.check_circle_outline_rounded,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
                       ],
                     ),
                   ),
@@ -201,13 +192,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
               ).padding(padding),
               if (shown?.overview.summary.isNotEmpty == true)
                 ExpandingText(text: shown!.overview.summary).padding(padding),
-              if (isSeries)
-                BookSeriesList(
-                  progress: progress,
-                  onOpen: openBook,
-                  chaptersKey: chaptersKey,
-                  chapterFocusNode: chapterFocusNode,
-                ).padding(padding),
+              if (isSeries) BookSeriesList(key: listKey, progress: progress, onOpen: openBook).padding(padding),
               if (shown?.overview.externalUrls?.isNotEmpty == true)
                 Padding(
                   padding: padding,
@@ -235,7 +220,8 @@ String? _mainLabel(BuildContext context, ReadingProgress progress, BookModel boo
 
 class _Cover extends StatelessWidget {
   final ImageData? image;
-  const _Cover({required this.image});
+  final double maxHeight;
+  const _Cover({required this.image, required this.maxHeight});
 
   @override
   Widget build(BuildContext context) {
@@ -243,13 +229,36 @@ class _Cover extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 240, maxWidth: 180),
+      constraints: BoxConstraints(maxHeight: maxHeight, maxWidth: maxHeight * 0.75),
       child: ClipRRect(
         borderRadius: FladderTheme.smallShape.borderRadius,
         child: FladderImage(image: image, fit: BoxFit.contain, disableBlur: true),
       ),
     );
   }
+}
+
+/// The title right under the cover: the header's own title box is 200 px tall, which would push the tomes off a phone.
+class _PhoneTitle extends StatelessWidget {
+  final ImageData? image;
+  final String title;
+  const _PhoneTitle({required this.image, required this.title});
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 12,
+    children: [
+      _Cover(image: image, maxHeight: 180),
+      Text(
+        title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+      ),
+    ],
+  );
 }
 
 /// Where the user stopped, above the button.

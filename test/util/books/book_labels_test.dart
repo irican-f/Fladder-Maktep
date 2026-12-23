@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/books/epub_position.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
@@ -32,10 +33,21 @@ void main() {
 
   test('titles outside the series screen', () {
     expect(book('/data/books/Goze Hotaru/Goze Hotaru T05.cbz').displayTitle(fr), 'Goze Hotaru · Tome 5');
-    expect(book('/data/books/One Piece/One Piece Ch 0043.5.cbz').displayTitle(fr), 'One Piece · Chapitre 43.5');
+    expect(book('/data/books/One Piece/One Piece Ch 0043.5.cbz').displayTitle(fr), 'One Piece · Chapitre 43,5');
     expect(book(r'D:\Books\Tower Dungeon - Tome 04.cbz').displayTitle(fr), 'Tower Dungeon · Tome 4');
     expect(book('/data/books/À tes côtés.epub', name: 'À tes côtés').displayTitle(fr), 'À tes côtés');
     expect(book(null, name: 'Goze Hotaru T05').displayTitle(fr), 'Goze Hotaru T05');
+  });
+
+  test('decimal chapters follow the language, thousands are not grouped', () {
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(const BookUnit.chapter(43, 5).numberText(fr), '43,5');
+    expect(const BookUnit.chapter(43, 5).numberText(en), '43.5');
+    expect(const BookUnit.chapter(1096).numberText(fr), '1096');
+    expect(const BookUnit.tome(5).numberText(fr), '5');
+    for (final locale in AppLocalizations.supportedLocales) {
+      expect(const BookUnit.chapter(7).numberText(lookupAppLocalizations(locale)), isNotEmpty);
+    }
   });
 
   test('chapters of a tome', () {

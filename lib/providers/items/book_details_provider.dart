@@ -14,6 +14,7 @@ import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/util/books/reading_progress.dart';
+import 'package:fladder/util/books/series_folder.dart';
 
 class BookProviderModel {
   final List<BookModel> chapters;
@@ -22,7 +23,32 @@ class BookProviderModel {
 
   BookModel? get book => chapters.firstOrNull;
 
-  ImagesData? get cover => parentModel?.getPosters ?? book?.getPosters;
+  /// The folder's pictures when it has some, else those of the first book.
+  ImagesData? get cover {
+    final folder = parentModel?.getPosters;
+    return folder?.primary != null || (folder?.backDrop?.isNotEmpty ?? false) ? folder : book?.getPosters;
+  }
+
+  /// Behind the page: a real backdrop, else the cover blurred by the server. Sharp, its title would show through.
+  late final ImagesData? backdrop = _backdropOf(cover);
+
+  static ImagesData? _backdropOf(ImagesData? cover) {
+    final primary = cover?.primary;
+    final uri = Uri.tryParse(primary?.path ?? '');
+    if (primary == null ||
+        (cover?.backDrop?.isNotEmpty ?? false) ||
+        uri == null ||
+        !uri.isScheme('http') && !uri.isScheme('https')) {
+      return cover;
+    }
+    return ImagesData(
+      primary: ImageData(
+        path: uri.replace(queryParameters: {...uri.queryParameters, 'blur': '40'}).toString(),
+        key: '${primary.key}_blur',
+        hash: primary.hash,
+      ),
+    );
+  }
 
   List<BookModel> get allBooks {
     if (chapters.isEmpty) return [book].nonNulls.toList();
@@ -46,6 +72,9 @@ class BookProviderModel {
   BookModel? nextChapter(BookModel? currentBook) => currentBook == null ? null : progress.next(currentBook);
 
   BookModel? previousChapter(BookModel? currentBook) => currentBook == null ? null : progress.previous(currentBook);
+
+  /// Unread chapters are left after [book], but which one follows is unknown: the user picks it.
+  bool chooseNext(BookModel book) => progress.chooseNext(book);
 
   BookProviderModel copyWith({List<BookModel>? chapters, ValueGetter<ItemBaseModel?>? parentModel}) {
     return BookProviderModel(
@@ -80,49 +109,57 @@ class BookDetailsProviderNotifier extends StateNotifier<BookProviderModel> {
 
   late final JellyService api = ref.read(jellyApiProvider);
 
+  /// The folder of the book and its path, once known to be one series.
+  ItemBaseModel? _folder;
+  String? _folderPath;
+
   Future<Response?> fetchDetails(BookModel book) async {
-    final loadedFolder = state.chapters.isEmpty ? null : state.parentModel;
     if (state.chapters.isEmpty) {
       state = state.copyWith(parentModel: () => book);
     }
 
     // Once loaded, the folder is asked for directly: the opened book may have been deleted from the list.
-    final loaded = loadedFolder == null ? null : await api.usersUserIdItemsItemIdGet(itemId: loadedFolder.id);
-    final parentModel = loaded?.body ?? await bookFolder(api, book.id, ref);
-
-    Response<ServerQueryResult>? siblingsResponse;
-    if (parentModel != null) {
-      siblingsResponse = await api.itemsGet(
-        parentId: parentModel.id,
-        recursive: true,
-        sortBy: SortingOptions.sortName.toSortBy,
-        fields: [
-          ItemFields.genres,
-          ItemFields.parentid,
-          ItemFields.tags,
-          ItemFields.datecreated,
-          ItemFields.datelastmediaadded,
-          ItemFields.parentid,
-          ItemFields.overview,
-          ItemFields.originaltitle,
-          ItemFields.primaryimageaspectratio,
-          ItemFields.path,
-        ],
-        includeItemTypes: [BaseItemKind.book],
-      );
-    } else {
-      siblingsResponse = null;
+    final loaded = _folder == null ? null : await api.usersUserIdItemsItemIdGet(itemId: _folder!.id);
+    final folder = loaded?.body ?? await bookFolder(api, book.id, ref);
+    if (folder == null) {
+      state = state.copyWith(parentModel: () => null, chapters: [await _fetchBook(book.id)]);
+      return null;
     }
 
-    final books = siblingsResponse != null
-        ? siblingsResponse.bodyOrThrow.items
-        : [(await api.usersUserIdItemsItemIdGet(itemId: book.id)).bodyOrThrow];
+    final response = await api.itemsGet(
+      parentId: folder.id,
+      recursive: true,
+      sortBy: SortingOptions.sortName.toSortBy,
+      fields: [
+        ItemFields.genres,
+        ItemFields.parentid,
+        ItemFields.tags,
+        ItemFields.datecreated,
+        ItemFields.datelastmediaadded,
+        ItemFields.parentid,
+        ItemFields.overview,
+        ItemFields.originaltitle,
+        ItemFields.primaryimageaspectratio,
+        ItemFields.path,
+      ],
+      includeItemTypes: [BaseItemKind.book],
+    );
+    final all = response.bodyOrThrow.items.whereType<BookModel>().toList();
+    final opened = all.firstWhereOrNull((e) => e.id == book.id);
+    final openedPath = opened?.path;
+    final folderPath = _folderPath ?? (openedPath == null ? null : folderOfPath(openedPath));
+    final series = folderPath == null ? null : seriesOfFolder(folderPath, all);
+    _folder = series == null ? null : folder;
+    _folderPath = series == null ? null : folderPath;
 
     state = state.copyWith(
-      parentModel: () => parentModel,
-      chapters: ReadingProgress(books.whereType<BookModel>().toList()).books,
+      // A shelf of several series is not the parent of this one: neither its name nor its favourite apply.
+      parentModel: () => _folder,
+      chapters: ReadingProgress(series ?? seriesOnShelf(opened ?? await _fetchBook(book.id), all)).books,
     );
-
-    return siblingsResponse;
+    return response;
   }
+
+  Future<BookModel> _fetchBook(String id) async =>
+      (await api.usersUserIdItemsItemIdGet(itemId: id)).bodyOrThrow as BookModel;
 }

@@ -12,6 +12,13 @@ AddBookDto? bookOf(AddTitleDto title) => switch (title.book) {
   _ => null,
 };
 
+/// Everything the sites list is on the server. Without a count to compare (a one-shot), being there is enough.
+bool bookIsComplete(AddBookDto? book) =>
+    book == null ||
+    book.atLeast != true &&
+        (book.tomesOnServer ?? 0) >= (book.tomes ?? 0) &&
+        (book.chaptersOnServer ?? 0) >= (book.chapters ?? 0);
+
 /// Every release to send, so that one confirmation follows the series on each site.
 List<String> bookReleaseRefsOf(AddTitleDto title) {
   final refs = bookOf(title)?.releaseRefs ?? const <String>[];

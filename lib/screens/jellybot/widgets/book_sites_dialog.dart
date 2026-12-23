@@ -14,14 +14,19 @@ import 'package:fladder/screens/jellybot/widgets/add_flow_sheet.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/localization_helper.dart';
 
-/// Admins: the sites that list a book, to follow or stop one by one. True when something changed.
-Future<bool> showBookSitesDialog(BuildContext context, AddTitleDto group) async {
+/// Admins: the sites that list a book, to follow or stop one by one. [onChanged] is called once the dialog is closed
+/// when something changed, and again for an answer that comes after that: an add can take 30 seconds.
+Future<void> showBookSitesDialog(BuildContext context, AddTitleDto group, VoidCallback onChanged) async {
+  var open = true;
   var changed = false;
   await showDialog<void>(
     context: context,
-    builder: (_) => BookSitesDialog(group: group, onChanged: () => changed = true),
+    builder: (_) => BookSitesDialog(group: group, onChanged: () => open ? changed = true : onChanged()),
   );
-  return changed;
+  open = false;
+  if (changed) {
+    onChanged();
+  }
 }
 
 class BookSitesDialog extends ConsumerStatefulWidget {
@@ -52,8 +57,9 @@ class _BookSitesDialogState extends ConsumerState<BookSitesDialog> {
     final message = await action();
     if (mounted) {
       setState(() => _busy.remove(ref));
-      FladderSnack.show(message, context: context);
     }
+    // Without a context, the app's own: the dialog may be closed by now.
+    FladderSnack.show(message, context: mounted ? context : null);
   }
 
   Future<String> _add(String releaseRef) async {
