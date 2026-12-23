@@ -1012,7 +1012,7 @@
   "@settingsPlayerCustomSubtitlesDesc": {},
   "settingsPlayerCustomSubtitlesTitle": "Customize subtitles",
   "@settingsPlayerCustomSubtitlesTitle": {},
-  "settingsPlayerDesc": "Subtitles and languages, quality, credits",
+  "settingsPlayerDesc": "Subtitles and languages, quality, credits, books",
   "@settingsPlayerDesc": {},
   "settingsPlayerMobileWarning": "Turning on hardware acceleration and native libass subtitles on Android might cause some subtitles to not render.",
   "@settingsPlayerMobileWarning": {},
@@ -4474,5 +4474,33 @@
   "bookFromPacks": "Comes as a pack: the download can take a while.",
   "@bookFromPacks": {},
   "bookNewSeries": "New series",
-  "@bookNewSeries": {}
+  "@bookNewSeries": {},
+  "bookReadingSettings": "Reading books",
+  "bookTypePlural": "{type, select, manga{Manga} webtoon{Webtoons} manhwa{Manhwa} manhua{Manhua} bd{Franco-Belgian comics} comics{Comics} lightNovel{Light novels} novel{Novels} other{Books without a type}}",
+  "@bookTypePlural": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadingUseForType": "{type, select, manga{Use for all manga} webtoon{Use for all webtoons} manhwa{Use for all manhwa} manhua{Use for all manhua} bd{Use for all Franco-Belgian comics} comics{Use for all comics} lightNovel{Use for all light novels} novel{Use for all novels} other{Use for all books without a type}}",
+  "@bookReadingUseForType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadingFollowType": "{type, select, manga{Go back to the setting for manga} webtoon{Go back to the setting for webtoons} manhwa{Go back to the setting for manhwa} manhua{Go back to the setting for manhua} bd{Go back to the setting for Franco-Belgian comics} comics{Go back to the setting for comics} lightNovel{Go back to the setting for light novels} novel{Go back to the setting for novels} other{Go back to the default setting}}",
+  "@bookReadingFollowType": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReadingSeriesKeep": "Series with their own setting keep it",
+  "bookReadingReset": "Reset",
+  "bookReaderModeByPages": "Based on the pages"
 }

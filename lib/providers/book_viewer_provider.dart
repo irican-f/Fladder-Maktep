@@ -17,6 +17,7 @@ import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
+import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/books/book_file_io.dart'
     if (dart.library.js_interop) 'package:fladder/util/books/book_file_web.dart';
@@ -36,8 +37,8 @@ class BookViewerModel {
   /// Key of the reading mode: the series folder, or the book when it is alone.
   final String? series;
 
-  /// Reading mode of the type of the series, for a series whose mode was never chosen.
-  final BookReadingMode? typeMode;
+  /// Type of the series, when it is known.
+  final BookType? type;
 
   /// Why [book] can't be shown.
   final BookOpenException? error;
@@ -48,7 +49,7 @@ class BookViewerModel {
     this.currentPage = 0,
     this.error,
     this.series,
-    this.typeMode,
+    this.type,
   });
 
   /// What Jellyfin stores.
@@ -65,7 +66,7 @@ class BookViewerModel {
     int? currentPage,
     ValueGetter<BookOpenException?>? error,
     String? series,
-    BookReadingMode? typeMode,
+    BookType? type,
   }) {
     return BookViewerModel(
       book: book != null ? book.call() : this.book,
@@ -74,7 +75,7 @@ class BookViewerModel {
       currentPage: currentPage ?? this.currentPage,
       error: error != null ? error.call() : this.error,
       series: series ?? this.series,
-      typeMode: typeMode ?? this.typeMode,
+      type: type ?? this.type,
     );
   }
 }
@@ -154,7 +155,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       mayDownload = current.canDownload != false;
       final modeKey = folder?.id ?? book.id;
       final type = BookType.fromTags(current.overview.tags) ?? BookType.fromTags(folder?.overview.tags ?? const []);
-      state = state.copyWith(book: () => current, series: modeKey, typeMode: BookReadingMode.ofType(type));
+      state = state.copyWith(book: () => current, series: modeKey, type: type);
       if (current.format case BookFormat.unsupported || BookFormat.epub) {
         throw const BookOpenException(BookFailure.unsupported);
       }
@@ -280,8 +281,10 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     if (book == null || state.pages.isEmpty) {
       return;
     }
-    // Not currentBookReadingModeProvider, which depends on this one. Vertical never comes from the global direction.
-    final mode = ref.read(bookReadingModesProvider)[state.series] ?? state.typeMode;
+    // Not currentBookReadingModeProvider, which depends on this one.
+    final mode = ref
+        .read(bookReadingModesProvider)
+        .resolve(state.series, state.type, fallback: ref.read(bookViewerSettingsProvider).readDirection);
     final finished = _moved && state.isFinished(vertical: mode == BookReadingMode.vertical);
     if (leaving || finished) {
       _reported = null;

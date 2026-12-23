@@ -24,7 +24,9 @@ String bookErrorText(AppLocalizations l10n, BookOpenException error, BookModel? 
   return text.replaceAll('  ', ' ').trim();
 }
 
-String bookModeLabel(AppLocalizations l10n, BookReadingMode mode) => switch (mode) {
+/// Null: the page shapes decide.
+String bookModeLabel(AppLocalizations l10n, BookReadingMode? mode) => switch (mode) {
+  null => l10n.bookReaderModeByPages,
   BookReadingMode.leftToRight => l10n.bookReaderModeLeftToRight,
   BookReadingMode.rightToLeft => l10n.bookReaderModeRightToLeft,
   BookReadingMode.vertical => l10n.bookReaderModeVertical,

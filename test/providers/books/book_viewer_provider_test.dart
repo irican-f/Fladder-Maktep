@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/providers/api_provider.dart';
@@ -181,6 +182,22 @@ void main() {
     expect(mode(), BookReadingMode.rightToLeft);
   });
 
+  test('a type changed while reading applies to the open book, unless its series has a choice', () async {
+    BookReadingMode mode() => container.read(currentBookReadingModeProvider);
+    final modes = container.read(bookReadingModesProvider.notifier);
+    await reader().fetchBook(_book('M', tags: ['Manga']));
+    modes.chooseForType(BookType.manga, BookReadingMode.vertical);
+    expect(mode(), BookReadingMode.vertical);
+    modes.choose('M', BookReadingMode.leftToRight);
+    modes.chooseForType(BookType.manga, BookReadingMode.rightToLeft);
+    expect(mode(), BookReadingMode.leftToRight);
+    modes.follow('M');
+    expect(mode(), BookReadingMode.rightToLeft);
+    modes.chooseForType(BookType.manga, BookReadingMode.vertical);
+    await reader().fetchBook(_book('Another', tags: ['Manga']));
+    expect(mode(), BookReadingMode.vertical);
+  });
+
   test('no download right is told apart from a failed download', () async {
     answer = (request) => request.response
       ..statusCode = 403
@@ -276,10 +293,12 @@ void main() {
     expect(container.read(currentBookReadingModeProvider), BookReadingMode.leftToRight);
 
     final modes = container.read(bookReadingModesProvider.notifier)..adopt('folder', ['Webby 2', 'Webby']);
-    expect(container.read(bookReadingModesProvider)['folder'], BookReadingMode.vertical);
+    expect(container.read(bookReadingModesProvider).strips, {'Webby', 'folder'});
     modes
       ..choose('folder', BookReadingMode.rightToLeft)
       ..adopt('folder', ['Webby']);
-    expect(container.read(bookReadingModesProvider)['folder'], BookReadingMode.rightToLeft);
+    expect(container.read(bookReadingModesProvider).series, {'folder': BookReadingMode.rightToLeft});
+    modes.adopt('folder 2', ['folder']);
+    expect(container.read(bookReadingModesProvider).series['folder 2'], BookReadingMode.rightToLeft);
   });
 }

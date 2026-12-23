@@ -8,17 +8,14 @@ part of 'book_reading_mode_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
-/// follows its type, else the global direction.
+/// Reading modes chosen by series and by type, kept on the device like the other reader settings.
 
 @ProviderFor(BookReadingModes)
 final bookReadingModesProvider = BookReadingModesProvider._();
 
-/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
-/// follows its type, else the global direction.
-final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes, Map<String, BookReadingMode>> {
-  /// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
-  /// follows its type, else the global direction.
+/// Reading modes chosen by series and by type, kept on the device like the other reader settings.
+final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes, BookReadingChoices> {
+  /// Reading modes chosen by series and by type, kept on the device like the other reader settings.
   BookReadingModesProvider._()
     : super(
         from: null,
@@ -38,27 +35,26 @@ final class BookReadingModesProvider extends $NotifierProvider<BookReadingModes,
   BookReadingModes create() => BookReadingModes();
 
   /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Map<String, BookReadingMode> value) {
-    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<Map<String, BookReadingMode>>(value));
+  Override overrideWithValue(BookReadingChoices value) {
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<BookReadingChoices>(value));
   }
 }
 
-String _$bookReadingModesHash() => r'94cc1e8861550c2ed2183f3f2db09955a1abbfb8';
+String _$bookReadingModesHash() => r'4d54b5c2c2c00bf2bf010fa1fc417f4b89a3f352';
 
-/// Reading mode of each series, kept on the device by folder id, or book id for a book alone. A series without one
-/// follows its type, else the global direction.
+/// Reading modes chosen by series and by type, kept on the device like the other reader settings.
 
-abstract class _$BookReadingModes extends $Notifier<Map<String, BookReadingMode>> {
-  Map<String, BookReadingMode> build();
+abstract class _$BookReadingModes extends $Notifier<BookReadingChoices> {
+  BookReadingChoices build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<Map<String, BookReadingMode>, Map<String, BookReadingMode>>;
+    final ref = this.ref as $Ref<BookReadingChoices, BookReadingChoices>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<Map<String, BookReadingMode>, Map<String, BookReadingMode>>,
-              Map<String, BookReadingMode>,
+              AnyNotifier<BookReadingChoices, BookReadingChoices>,
+              BookReadingChoices,
               Object?,
               Object?
             >;
@@ -106,4 +102,4 @@ final class CurrentBookReadingModeProvider
   }
 }
 
-String _$currentBookReadingModeHash() => r'4da3409e48697ce9fb82fda4b9210f4b238604de';
+String _$currentBookReadingModeHash() => r'840d98d0bd5c8fe383a3ee123e533807af49ee21';

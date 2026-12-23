@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
@@ -16,6 +17,7 @@ import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_chapters.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_settings.dart';
+import 'package:fladder/screens/settings/widgets/book_reading_settings.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
@@ -38,7 +40,7 @@ BookModel _book(int number) => BookModel(
 
 class _Viewer extends BookViewerNotifier {
   _Viewer(super.ref) {
-    state = BookViewerModel(book: _book(30), series: 'S');
+    state = BookViewerModel(book: _book(30), series: 'S', type: BookType.manga);
   }
 }
 
@@ -112,16 +114,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// By position: in some rows the control lies over its text instead of around it.
   bool focusIsOn(String text) {
-    final focused = FocusManager.instance.primaryFocus!.context! as Element;
-    var found = false;
-    void visit(Element element) {
-      found = found || element.widget is Text && (element.widget as Text).data == text;
-      element.visitChildren(visit);
+    final focused = FocusManager.instance.primaryFocus!;
+    if (focused is FocusScopeNode) {
+      return false;
     }
-
-    visit(focused);
-    return found;
+    final texts = find.text(text).evaluate().map((e) => e.renderObject! as RenderBox);
+    return texts.any((box) => focused.rect.contains(box.localToGlobal(box.size.center(Offset.zero))));
   }
 
   testWidgets('list of books: opens on the current one, shows what is read, arrows and OK work', (tester) async {
@@ -145,32 +145,37 @@ void main() {
 
   testWidgets('settings: every control is reached with the arrows', (tester) async {
     await open(tester, showBookViewerSettings);
-    expect(focusIsOn('De gauche à droite'), isTrue);
-    await press(tester, LogicalKeyboardKey.arrowRight);
     expect(focusIsOn('De droite à gauche'), isTrue);
+    // The mode it has already is not a choice.
     await press(tester, LogicalKeyboardKey.enter);
-    expect(container.read(bookReadingModesProvider), {'S': BookReadingMode.rightToLeft});
+    expect(container.read(bookReadingModesProvider).series, isEmpty);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    expect(focusIsOn('De gauche à droite'), isTrue);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(container.read(bookReadingModesProvider).series, {'S': BookReadingMode.leftToRight});
     expect(container.read(bookViewerSettingsProvider).readDirection, ReadDirection.leftToRight);
-    expect(focusIsOn('De droite à gauche'), isTrue);
+    expect(focusIsOn('De gauche à droite'), isTrue);
 
     final reached = <String>{};
     const labels = [
+      'Utiliser pour tous les mangas',
+      'Revenir au réglage des mangas',
       'Page entière',
       "Remplir l'écran",
       'Ne pas changer de page pendant un zoom',
       'Retenir le zoom de chaque page',
       'Garder le zoom à la page suivante',
     ];
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 8; i++) {
       await press(tester, LogicalKeyboardKey.arrowDown);
       reached.addAll(labels.where(focusIsOn));
-      if (labels.take(2).any(focusIsOn)) {
+      if (labels.skip(2).take(2).any(focusIsOn)) {
         await press(tester, LogicalKeyboardKey.arrowLeft);
         reached.addAll(labels.where(focusIsOn));
         await press(tester, LogicalKeyboardKey.arrowRight);
         reached.addAll(labels.where(focusIsOn));
       }
-      if (focusIsOn(labels[2])) {
+      if (focusIsOn(labels[4])) {
         await press(tester, LogicalKeyboardKey.enter);
       }
     }
@@ -179,5 +184,68 @@ void main() {
     await press(tester, LogicalKeyboardKey.escape);
     expect(focusIsOn('button'), isTrue);
     await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('settings: back to the type, then one mode for all its series', (tester) async {
+    await open(tester, showBookViewerSettings);
+    expect(find.text('Revenir au réglage des mangas'), findsNothing);
+    await press(tester, LogicalKeyboardKey.arrowLeft);
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusIsOn('Revenir au réglage des mangas'), isTrue);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(container.read(bookReadingModesProvider).series, isEmpty);
+    expect(container.read(currentBookReadingModeProvider), BookReadingMode.rightToLeft);
+    // The row is gone: the focus is on the modes.
+    expect(focusIsOn('De gauche à droite'), isTrue);
+
+    await press(tester, LogicalKeyboardKey.enter);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    expect(focusIsOn('Utiliser pour tous les mangas'), isTrue);
+    await press(tester, LogicalKeyboardKey.enter);
+    final choices = container.read(bookReadingModesProvider);
+    expect(choices.types, {BookType.manga: BookReadingMode.leftToRight});
+    expect(choices.series, isEmpty);
+    expect(container.read(currentBookReadingModeProvider), BookReadingMode.leftToRight);
+    expect(focusIsOn('Utiliser pour tous les mangas'), isTrue);
+  });
+
+  testWidgets('app settings: a direction for each type, with the remote', (tester) async {
+    await open(
+      tester,
+      (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => Scaffold(
+            body: Consumer(builder: (context, ref, _) => ListView(children: buildBookReadingSettings(context, ref))),
+          ),
+        ),
+      ),
+    );
+    for (final name in ['Mangas', 'Webtoons', 'Manhwas', 'Manhuas', 'BD', 'Comics', 'Light novels', 'Romans']) {
+      expect(find.text(name), findsOneWidget);
+    }
+    expect(find.text('Selon les pages'), findsOneWidget);
+
+    Future<void> moveTo(String text) async {
+      for (var i = 0; i < 14 && !focusIsOn(text); i++) {
+        await press(tester, LogicalKeyboardKey.arrowDown);
+      }
+      expect(focusIsOn(text), isTrue, reason: text);
+    }
+
+    await moveTo('BD');
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(focusIsOn('De gauche à droite'), isTrue);
+    await press(tester, LogicalKeyboardKey.arrowDown);
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(container.read(bookReadingModesProvider).types, {BookType.bd: BookReadingMode.rightToLeft});
+    expect(focusIsOn('BD'), isTrue);
+
+    await moveTo('Livres sans type');
+    await moveTo('Réinitialiser');
+    await press(tester, LogicalKeyboardKey.enter);
+    expect(container.read(bookReadingModesProvider).types, isEmpty);
+    expect(focusIsOn('Réinitialiser'), isTrue);
   });
 }

@@ -524,7 +524,7 @@
     "settingsNextUpCutoffDays": "Jours limite pour le suivant",
     "settingsPlayerCustomSubtitlesDesc": "Personnaliser la taille, couleur, position, contour",
     "settingsPlayerCustomSubtitlesTitle": "Personnaliser les sous-titres",
-    "settingsPlayerDesc": "Sous-titres et langues, qualité, génériques",
+    "settingsPlayerDesc": "Sous-titres et langues, qualité, génériques, livres",
     "settingsPlayerMobileWarning": "Activer l'accélération matérielle et les sous-titres libass natifs sur Android peut entraîner un rendu incorrect de certains sous-titres.",
     "settingsPlayerNativeLibassAccelDesc": "Utiliser le moteur de sous-titres libass du lecteur vidéo",
     "settingsPlayerNativeLibassAccelTitle": "Sous-titres libass natifs",
@@ -3118,5 +3118,12 @@
   "jellybotStatusArrived": "Arrivé, bientôt visible",
   "bookUnknownContent": "Contenu connu après le téléchargement.",
   "bookFromPacks": "Fourni en lot : le téléchargement peut être long.",
-  "bookNewSeries": "Nouvelle série"
+  "bookNewSeries": "Nouvelle série",
+  "bookReadingSettings": "Lecture des livres",
+  "bookTypePlural": "{type, select, manga{Mangas} webtoon{Webtoons} manhwa{Manhwas} manhua{Manhuas} bd{BD} comics{Comics} lightNovel{Light novels} novel{Romans} other{Livres sans type}}",
+  "bookReadingUseForType": "{type, select, manga{Utiliser pour tous les mangas} webtoon{Utiliser pour tous les webtoons} manhwa{Utiliser pour tous les manhwas} manhua{Utiliser pour tous les manhuas} bd{Utiliser pour toutes les BD} comics{Utiliser pour tous les comics} lightNovel{Utiliser pour tous les light novels} novel{Utiliser pour tous les romans} other{Utiliser pour tous les livres sans type}}",
+  "bookReadingFollowType": "{type, select, manga{Revenir au réglage des mangas} webtoon{Revenir au réglage des webtoons} manhwa{Revenir au réglage des manhwas} manhua{Revenir au réglage des manhuas} bd{Revenir au réglage des BD} comics{Revenir au réglage des comics} lightNovel{Revenir au réglage des light novels} novel{Revenir au réglage des romans} other{Revenir au réglage par défaut}}",
+  "bookReadingSeriesKeep": "Les séries qui ont leur propre réglage le gardent",
+  "bookReadingReset": "Réinitialiser",
+  "bookReaderModeByPages": "Selon les pages"
 }

@@ -44,13 +44,15 @@ enum GestureCache {
 
 class BookViewerSettingsModel {
   final double? screenBrightness;
+
+  /// Only for a book without a type, a choice, or strips; no longer changed in the app.
   final ReadDirection readDirection;
   final InitZoomState initZoomState;
   final bool cachePageZoom;
   final bool keepPageZoom;
   final bool disableScrollOnZoom;
 
-  /// Width of the vertical strip as a share of the screen, for large screens.
+  /// Width of the vertical strip against the comfortable one for the screen (see BookVerticalReader).
   final double stripWidth;
 
   BookViewerSettingsModel({
