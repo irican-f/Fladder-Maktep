@@ -49,6 +49,7 @@ class FocusButton extends StatefulWidget {
   final bool autoFocus;
   final FocusNode? focusNode;
   final List<Widget> focusedOverlays;
+  final List<Widget> Function(BuildContext context)? focusedOverlaysBuilder;
   final List<Widget> overlays;
   final Function(bool value)? onHover;
   final Function()? onTap;
@@ -66,6 +67,7 @@ class FocusButton extends StatefulWidget {
     this.autoFocus = false,
     this.focusNode,
     this.focusedOverlays = const [],
+    this.focusedOverlaysBuilder,
     this.overlays = const [],
     this.onHover,
     this.onTap,
@@ -87,6 +89,7 @@ class FocusButton extends StatefulWidget {
 class FocusButtonState extends State<FocusButton> {
   late FocusNode focusNode = widget.focusNode ?? FocusNode();
   ValueNotifier<bool> onHover = ValueNotifier(false);
+  bool _overlaysMounted = false;
   Timer? _longPressTimer;
   bool _longPressTriggered = false;
   bool _keyDownActive = false;
@@ -145,6 +148,7 @@ class FocusButtonState extends State<FocusButton> {
   @override
   void dispose() {
     _resetKeyState();
+    onHover.dispose();
     if (lastMainFocus == focusNode) {
       lastMainFocus = null;
     }
@@ -207,15 +211,22 @@ class FocusButtonState extends State<FocusButton> {
                   overlays: widget.overlays,
                   child: widget.child,
                 ),
-                if (widget.visualizeFocus || widget.focusedOverlays.isNotEmpty)
+                if (widget.visualizeFocus ||
+                    widget.focusedOverlays.isNotEmpty ||
+                    widget.focusedOverlaysBuilder != null)
                   Positioned.fill(
                     child: ValueListenableBuilder<bool>(
                       valueListenable: onHover,
-                      child: widget.focusedOverlays.isEmpty
-                          ? null
-                          : Stack(fit: StackFit.expand, children: widget.focusedOverlays),
-                      builder: (context, value, overlaysChild) {
+                      builder: (context, value, _) {
                         final hasFocus = widget.forceFocusOutline || value;
+                        final hasOverlays =
+                            widget.focusedOverlays.isNotEmpty || widget.focusedOverlaysBuilder != null;
+                        if (hasFocus && hasOverlays) {
+                          _overlaysMounted = true;
+                        }
+                        if (!hasFocus && !_overlaysMounted) {
+                          return const SizedBox.shrink();
+                        }
                         final borderRadius = widget.borderRadius ?? FladderTheme.smallShape.borderRadius;
                         final colorScheme = Theme.of(context).colorScheme;
                         final borderOverlay = hasFocus && widget.visualizeFocus
@@ -231,7 +242,13 @@ class FocusButtonState extends State<FocusButton> {
                                 ),
                               )
                             : null;
-                        if (overlaysChild == null) {
+                        if (!hasOverlays || !_overlaysMounted) {
+                          return borderOverlay ?? const SizedBox.shrink();
+                        }
+                        final overlays = widget.focusedOverlaysBuilder != null
+                            ? widget.focusedOverlaysBuilder!(context)
+                            : widget.focusedOverlays;
+                        if (overlays.isEmpty) {
                           return borderOverlay ?? const SizedBox.shrink();
                         }
                         return Stack(
@@ -240,7 +257,7 @@ class FocusButtonState extends State<FocusButton> {
                             ?borderOverlay,
                             Offstage(
                               offstage: !hasFocus,
-                              child: overlaysChild,
+                              child: Stack(fit: StackFit.expand, children: overlays),
                             ),
                           ],
                         );

@@ -49,6 +49,46 @@ class ServerQueryResult {
     );
   }
 
+  /// Maps large [BaseItemDtoQueryResult] payloads in short time slices so the UI thread never
+  /// stalls past a frame budget even on 500-item library pages.
+  static Future<ServerQueryResult> fromBaseQueryAsync(
+    BaseItemDtoQueryResult baseQuery,
+    Ref ref, {
+    Duration budget = const Duration(milliseconds: 2),
+  }) async {
+    final dtos = baseQuery.items;
+    if (dtos == null || dtos.isEmpty) {
+      return ServerQueryResult(
+        items: const [],
+        totalRecordCount: baseQuery.totalRecordCount,
+        startIndex: baseQuery.startIndex,
+      );
+    }
+    if (dtos.length <= 24) {
+      return ServerQueryResult(
+        items: [for (var i = 0; i < dtos.length; i++) ItemBaseModel.fromBaseDto(dtos[i], ref)],
+        totalRecordCount: baseQuery.totalRecordCount,
+        startIndex: baseQuery.startIndex,
+      );
+    }
+    final items = <ItemBaseModel>[];
+    final budgetUs = budget.inMicroseconds;
+    final sw = Stopwatch()..start();
+    const checkStride = 8;
+    for (var i = 0; i < dtos.length; i++) {
+      items.add(ItemBaseModel.fromBaseDto(dtos[i], ref));
+      if ((i + 1) % checkStride == 0 && sw.elapsedMicroseconds >= budgetUs && i + 1 < dtos.length) {
+        await Future<void>.delayed(Duration.zero);
+        sw.reset();
+      }
+    }
+    return ServerQueryResult(
+      items: items,
+      totalRecordCount: baseQuery.totalRecordCount,
+      startIndex: baseQuery.startIndex,
+    );
+  }
+
   ServerQueryResult copyWith({
     List<BaseItemDto>? original,
     List<ItemBaseModel>? items,
@@ -402,7 +442,7 @@ class JellyService {
     );
 
     return response.copyWith(
-      body: ServerQueryResult.fromBaseQuery(response.bodyOrThrow.copyWith(items: response.bodyOrThrow.items), ref),
+      body: await ServerQueryResult.fromBaseQueryAsync(response.bodyOrThrow, ref),
     );
   }
 

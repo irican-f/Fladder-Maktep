@@ -196,6 +196,12 @@ List<EpisodeModel> watchKeptEpisodes(WidgetRef ref, List<EpisodeModel> episodes)
 /// One episode request per masked series in the list, none otherwise — resolved concurrently while preserving order.
 Future<List<ItemBaseModel>> skipHiddenNextUp(Ref ref, List<ItemBaseModel> nextUp) async {
   if (nextUp.isEmpty) return const [];
+  if (!ref.read(offlineStateProvider)) {
+    final masked = await ref
+        .read(hiddenFillerSeriesProvider.future)
+        .timeout(const Duration(seconds: 3), onTimeout: () => null);
+    if (masked == null || masked.isEmpty) return nextUp;
+  }
   final resolved = await Future.wait(
     nextUp.map((item) async {
       final seriesId = item is EpisodeModel ? item.parentId : null;

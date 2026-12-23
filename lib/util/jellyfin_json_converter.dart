@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:chopper/chopper.dart' as chopper;
 import 'package:flutter/foundation.dart';

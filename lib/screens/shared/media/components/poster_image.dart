@@ -8,6 +8,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
+import 'package:fladder/models/items/photos_model.dart';
 import 'package:fladder/providers/pending_items_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_helpers.dart';
@@ -88,9 +89,14 @@ class PosterImage extends ConsumerWidget {
     final isPending = ref.watch(pendingItemsProvider.select((items) => items.contains(poster.id)));
 
     final derivePosterColor = ref.watch(clientSettingsProvider.select((value) => value.dynamicPosterColors));
+    final colorScheme = Theme.of(context).colorScheme;
     final backgroundColor = derivePosterColor
-        ? poster.title.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
-        : Theme.of(context).colorScheme.surface;
+        ? poster.title.toColor.harmonizeWith(colorScheme.surface)
+        : colorScheme.surface;
+    final showBottomOverlays =
+        poster.userData.isFavourite || (poster.progress > 0 && poster.progress < 100 && poster.type != FladderItemType.book);
+    final showVideoDuration =
+        poster.overview.runTime != null && poster is PhotoModel && (poster as PhotoModel).internalType == FladderItemType.video;
 
     return Hero(
       tag: myKey,
@@ -144,48 +150,45 @@ class PosterImage extends ConsumerWidget {
             IgnorePointer(
               child: SelectedPosterOverlay(poster: poster, radius: radius as BorderRadius),
             ),
-          BottomOverlaysContainer(
-            showFavourite: poster.userData.isFavourite,
-            showProgress: true,
-            progress: poster.progress,
-            itemType: poster.type,
-            progressPadding: padding,
-          ),
+          if (showBottomOverlays)
+            BottomOverlaysContainer(
+              showFavourite: poster.userData.isFavourite,
+              showProgress: true,
+              progress: poster.progress,
+              itemType: poster.type,
+              progressPadding: padding,
+            ),
           if (inlineTitle) InlineTitleOverlay(title: poster.title.maxLength(limitTo: 25)),
           UnplayedWatchedOverlay(poster: poster),
-          VideoDurationOverlay(poster: poster, padding: padding),
-          IgnorePointer(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: isPending
-                  ? DecoratedBox(
-                      key: const ValueKey('pending'),
-                      decoration: BoxDecoration(borderRadius: radius, color: Colors.black54),
-                      child: Center(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: SizedBox.square(
-                              dimension: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 4,
-                                strokeCap: StrokeCap.round,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                            ),
-                          ),
+          if (showVideoDuration) VideoDurationOverlay(poster: poster, padding: padding),
+          if (isPending)
+            IgnorePointer(
+              child: DecoratedBox(
+                key: const ValueKey('pending'),
+                decoration: BoxDecoration(borderRadius: radius, color: Colors.black54),
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.9),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: SizedBox.square(
+                        dimension: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 4,
+                          strokeCap: StrokeCap.round,
+                          color: colorScheme.primary,
                         ),
                       ),
-                    )
-                  : const SizedBox.shrink(key: ValueKey('idle')),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
         ],
-        focusedOverlays: [
+        focusedOverlaysBuilder: (context) => [
           if (AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer) ...[
             // Play button in the centre; only the button plays, a click elsewhere on the poster opens details.
             if (poster.playAble)

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,7 @@ import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/guarded_loading.dart';
@@ -141,18 +143,30 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     if (!wasInitialized) {
       wasInitialized = true;
       final baseFilter = userSorted(firstView?.collectionType.defaultFilters ?? filters ?? const LibraryFilterModel());
+      var initialFilters = state.filters.loadModel(activeFilter);
+      if (activeFilter.types.isEmpty && firstView != null && state.views.isNotEmpty) {
+        final enabledCollections = state.views.included.expand((e) => e.collectionType.itemKinds);
+        initialFilters = initialFilters.copyWith(
+          types: initialFilters.types.setAll(false).setKeys(enabledCollections, true),
+        );
+      }
       state = state.copyWith(
-        filters: state.filters.loadModel(activeFilter),
+        filters: initialFilters,
         baseFilters: state.filters.loadModel(baseFilter),
       );
     }
 
     _loadingFilters = state.filters;
-    // Fetch initial posters and filter metadata concurrently instead of blocking first paint on filter pickers.
-    await Future.wait([
-      if (firstView != null && state.views.isNotEmpty) loadFilters(activeFilter),
-      loadMore(init: true),
-    ]);
+    // Start filter metadata non-blocking in parallel so first posters paint in 1 RTT without
+    // waiting on all 4 filter endpoints (filters2, studios, genres, years).
+    if (firstView != null && state.views.isNotEmpty) {
+      unawaited(
+        loadFilters(activeFilter).catchError((Object e, StackTrace st) {
+          log('Error loading library filters: $e', stackTrace: st);
+        }),
+      );
+    }
+    await loadMore(init: true);
   }
 
   Future<void> loadMore({bool? init}) async {
@@ -298,18 +312,28 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
   Future<Map<ViewModel, bool>> loadViews(List<String>? viewModelId) async {
     try {
-      final response = await api.usersUserIdViewsGet(includeHidden: false);
-      final createdViews = response.body?.items?.map((e) => ViewModel.fromBodyDto(e, ref));
+      var cachedViews = ref.read(viewsProvider).views;
+      if (cachedViews.isEmpty && ref.read(viewsProvider).loading) {
+        await ref.read(viewsProvider.notifier).fetchViews();
+        cachedViews = ref.read(viewsProvider).views;
+      }
+      final Iterable<ViewModel>? createdViews;
+      if (cachedViews.isNotEmpty) {
+        createdViews = cachedViews;
+      } else {
+        final response = await api.usersUserIdViewsGet(includeHidden: false);
+        createdViews = response.body?.items?.map((e) => ViewModel.fromBodyDto(e, ref));
+      }
 
-      Map<ViewModel, bool> mappedModels = createdViews?.isNotEmpty ?? false
-          ? {for (var element in createdViews!) element: false}
+      final Map<ViewModel, bool> mappedModels = createdViews?.isNotEmpty ?? false
+          ? {for (final element in createdViews!) element: false}
           : {};
 
-      final selectedModels = mappedModels.keys.where((element) => viewModelId?.contains(element.id) ?? false).toList();
+      if (viewModelId == null || viewModelId.isEmpty) return mappedModels;
+      final selectedIds = viewModelId.toSet();
+      final selectedModels = mappedModels.keys.where((element) => selectedIds.contains(element.id)).toList();
 
-      final views = mappedModels.setKeys(selectedModels, true);
-
-      return views;
+      return mappedModels.setKeys(selectedModels, true);
     } catch (e) {
       log("Error loading views: $e");
       return {};
@@ -352,6 +376,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
     final studiosRaw = await studiosFuture;
     final genresRaw = await genresFuture;
     final yearsRaw = await yearsFuture;
+    if (!mounted) return;
 
     final studios = studiosRaw.expand((element) => element).toSet().toList();
     final genres = genresRaw.expand((element) => element).toSet().toList();
@@ -366,7 +391,7 @@ class LibrarySearchNotifier extends StateNotifier<LibrarySearchModel> {
 
     tempState = tempState.copyWith(
       filters: tempFilters.copyWith(
-        searchQuery: filters.searchQuery,
+        searchQuery: tempFilters.searchQuery.isNotEmpty ? tempFilters.searchQuery : filters.searchQuery,
         types: filters.types.isEmpty
             ? tempFilters.types.setAll(false).setKeys(enabledCollections, true)
             : tempFilters.types.replaceMap(filters.types),

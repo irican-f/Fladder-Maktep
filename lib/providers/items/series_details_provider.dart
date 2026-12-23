@@ -39,7 +39,8 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
         state = state ?? seriesModel;
       }
 
-      // Launch all 5 independent Jellyfin series calls concurrently (5 RTTs -> 1 RTT).
+      // Launch all 5 independent Jellyfin series calls — plus Seerr when tmdbId is already known —
+      // concurrently at T=0 (1 RTT total instead of 2).
       final itemFuture = api.usersUserIdItemsItemIdGet(itemId: seriesModel.id);
       final seasonsFuture = api.showsSeriesIdSeasonsGet(
         seriesId: seriesModel.id,
@@ -69,6 +70,23 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
       );
       final relatedFuture = ref.read(relatedUtilityProvider).relatedContent(seriesModel.id);
 
+      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
+      final seerrConfigured = seerrCreds?.isConfigured == true;
+      final earlyTmdbId = seerrConfigured ? seriesModel.tmdbId : null;
+      final seerrApi = seerrConfigured ? ref.read(seerrApiProvider) : null;
+
+      Future<List<SeerrDashboardPosterModel>>? earlySeerrRelated;
+      Future<List<SeerrDashboardPosterModel>>? earlySeerrRecommended;
+      Future<SeerrDashboardPosterModel?>? earlySeerrPoster;
+      if (seerrApi != null && earlyTmdbId != null) {
+        earlySeerrRelated = seerrApi.discoverRelatedSeries(tmdbId: earlyTmdbId);
+        earlySeerrRecommended = seerrApi.discoverRecommendedSeries(tmdbId: earlyTmdbId);
+        earlySeerrPoster = seerrApi.fetchDashboardPosterFromIds(
+          tmdbId: earlyTmdbId,
+          mediaType: SeerrMediaType.tvshow,
+        );
+      }
+
       final response = await itemFuture;
       if (!mounted || response.body == null) return null;
       var newState = (response.bodyOrThrow as SeriesModel).copyWith(
@@ -82,25 +100,29 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
 
       state = newState;
 
-      // Launch all 3 Seerr calls in parallel while awaiting the remaining Jellyfin futures.
-      final seerrCreds = ref.read(userProvider)?.seerrCredentials;
-      final tmdbId = seerrCreds?.isConfigured == true ? newState.tmdbId : null;
-      final seerr = tmdbId != null ? ref.read(seerrApiProvider) : null;
+      final tmdbId = seerrConfigured ? newState.tmdbId : null;
+      final reuseEarlySeerr = tmdbId != null && tmdbId == earlyTmdbId && earlySeerrRelated != null;
 
       final (seasons, episodes, specialFeatures, related, seerrRelated, seerrRecommended, seerrPoster) = await (
         seasonsFuture,
         episodesFuture,
         specialFeaturesFuture,
         relatedFuture,
-        seerr != null
-            ? seerr.discoverRelatedSeries(tmdbId: tmdbId!)
-            : Future<List<SeerrDashboardPosterModel>>.value(const []),
-        seerr != null
-            ? seerr.discoverRecommendedSeries(tmdbId: tmdbId!)
-            : Future<List<SeerrDashboardPosterModel>>.value(const []),
-        seerr != null
-            ? seerr.fetchDashboardPosterFromIds(tmdbId: tmdbId!, mediaType: SeerrMediaType.tvshow)
-            : Future<SeerrDashboardPosterModel?>.value(null),
+        reuseEarlySeerr
+            ? earlySeerrRelated
+            : (seerrApi != null && tmdbId != null
+                  ? seerrApi.discoverRelatedSeries(tmdbId: tmdbId)
+                  : Future<List<SeerrDashboardPosterModel>>.value(const [])),
+        reuseEarlySeerr
+            ? earlySeerrRecommended!
+            : (seerrApi != null && tmdbId != null
+                  ? seerrApi.discoverRecommendedSeries(tmdbId: tmdbId)
+                  : Future<List<SeerrDashboardPosterModel>>.value(const [])),
+        reuseEarlySeerr
+            ? earlySeerrPoster!
+            : (seerrApi != null && tmdbId != null
+                  ? seerrApi.fetchDashboardPosterFromIds(tmdbId: tmdbId, mediaType: SeerrMediaType.tvshow)
+                  : Future<SeerrDashboardPosterModel?>.value(null)),
       ).wait;
 
       if (!mounted) return response;

@@ -74,6 +74,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
   final contentPadding = 8.0;
   double? _firstItemWidth;
   bool hasFocus = false;
+  late final HorizontalRailFocus _railFocusPolicy;
 
   static DateTime? _lastVerticalEntry;
   static _HorizontalListState? _lastRevealed;
@@ -81,6 +82,19 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
   @override
   void initState() {
     super.initState();
+    _railFocusPolicy = HorizontalRailFocus(
+      parentNode: parentNode,
+      focusPreviousOffscreen: _focusPreviousOffscreen,
+      onFocused: (node, {int? intervalMillis}) {
+        lastFocused = node;
+        final correctIndex = _getCorrectIndexForNode(node);
+        if (correctIndex != -1) {
+          if (correctIndex < widget.items.length) widget.onFocused?.call(correctIndex);
+          final duration = _durationForInterval(intervalMillis);
+          _scrollToPosition(correctIndex, node: node, duration: duration);
+        }
+      },
+    );
     _measureFirstItem();
   }
 
@@ -274,8 +288,9 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
 
   @override
   Widget build(BuildContext context) {
-    final isDpad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
-    final hasPointer = AdaptiveLayout.inputDeviceOf(context) == InputDevice.pointer;
+    final inputDevice = AdaptiveLayout.inputDeviceOf(context);
+    final isDpad = inputDevice == InputDevice.dPad;
+    final hasPointer = inputDevice == InputDevice.pointer;
     final titleBarWidget = Padding(
       padding: widget.contentPadding,
       child: Row(
@@ -297,9 +312,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                           child: ExcludeFocus(
                             child: StickyHeaderText(
                               label: widget.label ?? "",
-                              onClick: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
-                                  ? null
-                                  : widget.onLabelClick,
+                              onClick: isDpad ? null : widget.onLabelClick,
                             ),
                           ),
                         ),
@@ -340,7 +353,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                         child: IconButton(
                           onPressed: () {
                             _scrollController.animateTo(
-                              _scrollController.offset + -(MediaQuery.of(context).size.width / 1.75),
+                              _scrollController.offset + -(MediaQuery.sizeOf(context).width / 1.75),
                               duration: const Duration(milliseconds: 250),
                               curve: Curves.easeInOut,
                             );
@@ -360,7 +373,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                         child: IconButton(
                           onPressed: () {
                             _scrollController.animateTo(
-                              _scrollController.offset + (MediaQuery.of(context).size.width / 1.75),
+                              _scrollController.offset + (MediaQuery.sizeOf(context).width / 1.75),
                               duration: const Duration(milliseconds: 250),
                               curve: Curves.easeInOut,
                             );
@@ -385,19 +398,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
         children: [
           if (hasLabel && widget.titleActionsPosition == VerticalDirection.up) titleBarWidget,
           FocusTraversalGroup(
-            policy: HorizontalRailFocus(
-              parentNode: parentNode,
-              focusPreviousOffscreen: _focusPreviousOffscreen,
-              onFocused: (node, {int? intervalMillis}) {
-                lastFocused = node;
-                final correctIndex = _getCorrectIndexForNode(node);
-                if (correctIndex != -1) {
-                  if (correctIndex < widget.items.length) widget.onFocused?.call(correctIndex);
-                  final duration = _durationForInterval(intervalMillis);
-                  _scrollToPosition(correctIndex, node: node, duration: duration);
-                }
-              },
-            ),
+            policy: _railFocusPolicy,
             child: Focus(
               focusNode: parentNode,
               descendantsAreTraversable: !isDpad,
@@ -427,7 +428,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                         : widget.itemBuilder(context, index),
                   ),
                   separatorBuilder: (context, index) => SizedBox(width: contentPadding),
-                  itemCount: widget.onLabelClick != null && AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
+                  itemCount: widget.onLabelClick != null && isDpad
                       ? widget.items.length + 1
                       : widget.items.length,
                 ),

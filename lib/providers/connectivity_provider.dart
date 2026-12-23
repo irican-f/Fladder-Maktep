@@ -137,33 +137,55 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
       final localUrl = user.credentials.localUrl;
       final remoteUrl = user.credentials.url;
+      final serverId = user.credentials.serverId;
 
-      // Probe local and remote in parallel so an unreachable LAN URL never adds a 2s timeout
-      // in front of reaching the remote URL.
-      final Future<PublicSystemInfo?> localFuture = (localUrl != null && localUrl.isNotEmpty)
+      final hasLocal = localUrl != null && localUrl.isNotEmpty;
+      final hasRemote = remoteUrl.isNotEmpty;
+
+      if (!hasLocal && !hasRemote) {
+        if (_probeId == id) {
+          _updateState(ConnectionState.offline, isLocal: false);
+        }
+        return;
+      }
+
+      // Probe local and remote in parallel and unblock waiters as soon as EITHER succeeds:
+      // - If local responds first with matching serverId -> switch to local & unblock immediately.
+      // - If remote responds first (e.g. away from home while LAN blackholes for 2s) ->
+      //   switch to remote & unblock immediately, while still letting local upgrade if it replies later.
+      final localFuture = hasLocal
           ? checkLocalNetworkPermission().then((permission) {
               if (permission != LocalNetworkPermissionStatus.granted) return null;
               return fetchSystemInfoDynamic(normalizeUrl(localUrl));
             })
-          : Future.value(null);
+          : Future<PublicSystemInfo?>.value(null);
 
-      final Future<PublicSystemInfo?> remoteFuture =
-          remoteUrl.isNotEmpty ? fetchSystemInfoDynamic(normalizeUrl(remoteUrl)) : Future.value(null);
+      final remoteFuture = hasRemote
+          ? fetchSystemInfoDynamic(normalizeUrl(remoteUrl))
+          : Future<PublicSystemInfo?>.value(null);
 
-      final (localConnection, remoteConnection) = await (localFuture, remoteFuture).wait;
-      if (_probeId != id) return;
+      var resolvedOnline = false;
 
-      if (localConnection?.id == user.credentials.serverId) {
-        _updateState(candidateState, isLocal: true);
-        return;
-      }
+      final localDone = localFuture.then((localConnection) {
+        if (_probeId != id) return;
+        if (localConnection?.id == serverId) {
+          resolvedOnline = true;
+          _updateState(candidateState, isLocal: true);
+          _resolveProbe();
+        }
+      });
 
-      if (remoteConnection != null) {
-        _updateState(candidateState, isLocal: false);
-        return;
-      }
+      final remoteDone = remoteFuture.then((remoteConnection) {
+        if (_probeId != id) return;
+        if (remoteConnection != null && !resolvedOnline) {
+          resolvedOnline = true;
+          _updateState(candidateState, isLocal: false);
+          _resolveProbe();
+        }
+      });
 
-      if (_probeId == id) {
+      await Future.wait([localDone, remoteDone]);
+      if (_probeId == id && !resolvedOnline) {
         _updateState(ConnectionState.offline, isLocal: false);
       }
     } finally {

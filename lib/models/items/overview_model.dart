@@ -58,24 +58,38 @@ class OverviewModel with OverviewModelMappable {
 
   factory OverviewModel.fromBaseItemDto(BaseItemDto item, Ref? ref) {
     final trickPlayItem = item.trickplay;
+    final dtoChapters = item.chapters;
+    final dtoStudios = item.studios;
+    final dtoGenreItems = item.genreItems;
+    final dtoExternalUrls = item.externalUrls;
+    final dtoPeople = item.people;
     return OverviewModel(
       runTime: item.runTimeDuration,
       yearAired: item.productionYear,
       parentalRating: item.officialRating,
       summary: item.overview ?? "",
-      genres: item.genres ?? [],
+      genres: item.genres ?? const [],
       criticRating: item.criticRating,
       communityRating: item.communityRating,
-      tags: item.tags ?? [],
+      tags: item.tags ?? const [],
       dateAdded: item.dateCreated,
       trickPlayInfo:
           trickPlayItem != null && trickPlayItem.isNotEmpty ? TrickPlayModel.toTrickPlayMap(trickPlayItem) : null,
-      chapters:
-          (ref != null && item.id != null) ? Chapter.chaptersFromInfo(item.id ?? "", item.chapters ?? [], ref) : null,
-      studios: item.studios?.map((e) => Studio(id: e.id ?? "", name: e.name ?? "")).toList() ?? [],
-      genreItems: item.genreItems?.map((e) => GenreItems(id: e.id ?? "", name: e.name ?? "")).toList() ?? [],
-      externalUrls: ExternalUrls.fromDto(item.externalUrls ?? []),
-      people: ref != null ? Person.peopleFromDto(item.people ?? [], ref) : <Person>[],
+      chapters: (ref != null && item.id != null)
+          ? (dtoChapters != null && dtoChapters.isNotEmpty ? Chapter.chaptersFromInfo(item.id!, dtoChapters, ref) : const [])
+          : null,
+      studios: dtoStudios != null && dtoStudios.isNotEmpty
+          ? [for (final e in dtoStudios) Studio(id: e.id ?? "", name: e.name ?? "")]
+          : const [],
+      genreItems: dtoGenreItems != null && dtoGenreItems.isNotEmpty
+          ? [for (final e in dtoGenreItems) GenreItems(id: e.id ?? "", name: e.name ?? "")]
+          : const [],
+      externalUrls: dtoExternalUrls != null && dtoExternalUrls.isNotEmpty
+          ? ExternalUrls.fromDto(dtoExternalUrls)
+          : const [],
+      people: ref != null && dtoPeople != null && dtoPeople.isNotEmpty
+          ? Person.peopleFromDto(dtoPeople, ref)
+          : const <Person>[],
     );
   }
 }
