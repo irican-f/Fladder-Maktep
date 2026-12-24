@@ -16,4 +16,4 @@ RUN mkdir -p /usr/share/nginx/html/assets/config && \
     chown -R nginx:nginx /etc/nginx/conf.d
 
 CMD ["/bin/sh", "-c", \
-  "echo \"{\\\"baseUrl\\\": \\\"${BASE_URL:-https://cine.maktep.fr}\\\"${JELLYBOT_URL:+, \\\"jellybotBaseUrl\\\": \\\"$JELLYBOT_URL\\\"}}\" > /usr/share/nginx/html/assets/config/config.json && exec nginx -g 'daemon off;'"]
+  "echo \"{\\\"baseUrl\\\": \\\"$BASE_URL\\\"${JELLYBOT_URL:+, \\\"jellybotBaseUrl\\\": \\\"$JELLYBOT_URL\\\"}}\" > /usr/share/nginx/html/assets/config/config.json && exec nginx -g 'daemon off;'"]

@@ -68,7 +68,7 @@ Two other repositories work with the app: JellyBot (`plex-bot`, .NET, finds and 
 - Loading, lists, posters, buttons, the player, JSON models, sync database: use the `optimization` skill (`.claude/skills/optimization/`) before you change them. The page budgets in `test/regressions/` must stay green.
 
 **Servers**
-- `config/config.json` points to the live server. Test against a local one, never against `cine.maktep.fr`: put its addresses in the git-ignored `config/config.local.json` and run with `--dart-define-from-file=config/config.local.json`. Release builds ignore it **and talk to the live server**: test with debug or profile builds, on an emulator or browser that can't resolve names, and read the address before you sign in.
+- No package holds an address of ours, so that the app can go to the stores: `baseUrl` stays null in `config/config.json`, users type it or open a sign-in link, and the web container sets its own (`BASE_URL`). Test against a local server, never against `jellyfin.maktep.fr`: put its addresses in the git-ignored `config/config.local.json` and run with `--dart-define-from-file=config/config.local.json`. Release builds ignore it. Read the address before you sign in.
 - Nothing about JellyBot (address, access tokens) goes into the app: the JellyMaktep plugin gives it to signed-in users, and `hasJellybotProvider` says whether there is one. Everything about JellyBot asks it first. `tools/package_secrets.dart` refuses a package that holds any of it.
 
 ## Before you say it is done

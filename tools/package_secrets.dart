@@ -1,4 +1,4 @@
-// Looks into what a build produced and fails when something about JellyBot is in there: the JellyMaktep plugin gives it
+// Looks into what a build produced and fails when it names our server, which users type, or JellyBot: the plugin gives it
 // to signed-in users, no package may. Run by release_manager.dart and build_tv.dart after each build, and by hand:
 //
 //   fvm dart run tools/package_secrets.dart <folder, apk, ipa, wgt, ipk...>...
@@ -10,7 +10,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as p;
 
-const _keys = {'jellybotAccessToken', 'jellybotAccessTokenId', 'jellybotBaseUrl'};
+const _addresses = {'baseUrl', 'jellybotBaseUrl'};
+const _keys = {'jellybotAccessToken', 'jellybotAccessTokenId', ..._addresses};
 const _localConfig = 'config.local.json';
 
 void main(List<String> args) {
@@ -42,7 +43,7 @@ bool checkPackages(Iterable<String> packages) {
       stderr.writeln('NOT TO BE PUBLISHED: $problem');
     }
     if (problems.isEmpty) {
-      stdout.writeln('$package holds nothing about JellyBot');
+      stdout.writeln('$package names neither our server nor JellyBot');
     }
     clean = clean && problems.isEmpty;
   }
@@ -55,7 +56,7 @@ Map<String, String> localSecrets(File local) {
   final json = jsonDecode(local.readAsStringSync()) as Map<String, dynamic>;
   return {
     for (final key in _keys)
-      if (key != 'jellybotBaseUrl')
+      if (!_addresses.contains(key))
         if (json[key] case final String value when value.isNotEmpty) key: value,
   };
 }

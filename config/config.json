@@ -1,7 +1,7 @@
 {
 	"seerrBaseUrl": null,
 	"seerrHeader": null,
-	"baseUrl": "https://cine.maktep.fr",
+	"baseUrl": null,
 	"addSearchPatienceSeconds": 30,
 	"addSearchFailuresAllowed": 7,
 	"addSearchPauseMilliseconds": 1000,

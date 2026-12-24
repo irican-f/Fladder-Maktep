@@ -23,13 +23,13 @@ void main() {
   test('a clean package passes, with the keys there and empty', () {
     write(
       'assets/config/config.json',
-      utf8.encode('{"baseUrl":"https://x","jellybotAccessToken":null,"jellybotAccessTokenId":""}'),
+      utf8.encode('{"baseUrl":null,"jellybotAccessToken":null,"jellybotAccessTokenId":""}'),
     );
     write('main.dart.js', utf8.encode('jellybotAccessToken'));
     expect(found({'jellybotAccessToken': _made}), isEmpty);
   });
 
-  for (final key in ['jellybotAccessToken', 'jellybotAccessTokenId', 'jellybotBaseUrl']) {
+  for (final key in ['jellybotAccessToken', 'jellybotAccessTokenId', 'jellybotBaseUrl', 'baseUrl']) {
     test('$key with a value, in any json, is found and its value not repeated', () {
       write('assets/other.json', utf8.encode('{"a":[{"$key":"$_made"}]}'));
       expect(found().single, allOf(contains(key), contains('other.json'), isNot(contains(_made))));
@@ -72,7 +72,7 @@ void main() {
 
   test('the secrets of this machine are read from the local file, tokens only', () {
     final local = File(p.join(folder.path, 'config.local.json'))
-      ..writeAsStringSync('{"baseUrl":"https://x","jellybotAccessTokenId":"","jellybotAccessToken":"$_made"}');
+      ..writeAsStringSync('{"baseUrl":null,"jellybotAccessTokenId":"","jellybotAccessToken":"$_made"}');
     expect(localSecrets(local), {'jellybotAccessToken': _made});
     expect(localSecrets(File(p.join(folder.path, 'none.json'))), isEmpty);
   });
