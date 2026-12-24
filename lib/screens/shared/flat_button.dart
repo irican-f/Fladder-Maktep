@@ -70,7 +70,7 @@ class _FlatButtonState extends State<FlatButton> {
   @override
   Widget build(BuildContext context) {
     if (!_hasInteraction) {
-      return widget.child ?? const SizedBox.shrink();
+      return widget.child ?? Container();
     }
     final colors = Theme.of(context).colorScheme;
     final inkRadius = widget.borderRadiusGeometry ?? BorderRadius.circular(10);
@@ -80,7 +80,8 @@ class _FlatButtonState extends State<FlatButton> {
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        widget.child ?? const SizedBox.shrink(),
+        // Not a SizedBox.shrink: an empty Container takes the room there is, and the button with it.
+        widget.child ?? Container(),
         Positioned.fill(
           child: Material(
             type: MaterialType.transparency,
