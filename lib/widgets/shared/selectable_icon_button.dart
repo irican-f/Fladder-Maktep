@@ -45,14 +45,12 @@ class _SelectableIconButtonState extends ConsumerState<SelectableIconButton> {
     const duration = Duration(milliseconds: 250);
     const iconSize = 24.0;
     final theme = Theme.of(context).colorScheme;
-    final buttonState = WidgetStateProperty.resolveWith(
-      (states) {
-        return BorderSide(
-          width: 2,
-          color: theme.onPrimaryContainer.withValues(alpha: states.contains(WidgetState.focused) ? 0.9 : 0.0),
-        );
-      },
-    );
+    final buttonState = WidgetStateProperty.resolveWith((states) {
+      return BorderSide(
+        width: 2,
+        color: theme.onPrimaryContainer.withValues(alpha: states.contains(WidgetState.focused) ? 0.9 : 0.0),
+      );
+    });
     return Tooltip(
       message: widget.label ?? "",
       child: ElevatedButton(
@@ -61,10 +59,12 @@ class _SelectableIconButtonState extends ConsumerState<SelectableIconButton> {
           side: buttonState,
           elevation: const WidgetStatePropertyAll(0),
           backgroundColor: WidgetStatePropertyAll(
-              widget.backgroundColor ?? (widget.selected ? theme.primaryContainer : theme.surfaceContainerLow)),
+            widget.backgroundColor ?? (widget.selected ? theme.primaryContainer : theme.surfaceContainerLow),
+          ),
           iconColor: WidgetStatePropertyAll(widget.iconColor ?? (widget.selected ? theme.onPrimaryContainer : null)),
-          foregroundColor:
-              WidgetStatePropertyAll(widget.iconColor ?? (widget.selected ? theme.onPrimaryContainer : null)),
+          foregroundColor: WidgetStatePropertyAll(
+            widget.iconColor ?? (widget.selected ? theme.onPrimaryContainer : null),
+          ),
           padding: const WidgetStatePropertyAll(EdgeInsets.zero),
         ),
         onFocusChange: (value) {
@@ -72,9 +72,7 @@ class _SelectableIconButtonState extends ConsumerState<SelectableIconButton> {
             focused = value;
           });
           if (value) {
-            context.ensureVisible(
-              alignment: 1.0,
-            );
+            context.ensureVisible(alignment: 1.0);
           }
         },
         onPressed: loading || widget.onPressed == null
@@ -115,25 +113,14 @@ class _SelectableIconButtonState extends ConsumerState<SelectableIconButton> {
                         ),
                       )
                     : !widget.selected || widget.selectedIcon == null
-                        ? Opacity(
-                            opacity: widget.selected || widget.selectedIcon == null ? 1.0 : 0.65,
-                            child: Icon(
-                              key: const Key("selected-off"),
-                              widget.icon,
-                              size: iconSize,
-                            ),
-                          )
-                        : Icon(
-                            key: const Key("selected-on"),
-                            widget.selectedIcon,
-                            size: iconSize,
-                          ),
+                    // In the icon's colour: on the web an Opacity costs a layer as large as the screen.
+                    ? IconTheme.merge(
+                        data: IconThemeData(opacity: widget.selected || widget.selectedIcon == null ? 1.0 : 0.65),
+                        child: Icon(key: const Key("selected-off"), widget.icon, size: iconSize),
+                      )
+                    : Icon(key: const Key("selected-on"), widget.selectedIcon, size: iconSize),
               ),
-              if (widget.label != null) ...{
-                Text(
-                  widget.label.toString(),
-                ),
-              },
+              if (widget.label != null) ...{Text(widget.label.toString())},
             ],
           ),
         ),

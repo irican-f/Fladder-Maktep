@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
@@ -63,9 +64,7 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
             itemCount: widget.itemCount,
             itemBuilder: (context, index) {
               return FocusProvider(
-                child: Builder(
-                  builder: (context) => widget.itemBuilder(context, selectedIndex, index),
-                ),
+                child: Builder(builder: (context) => widget.itemBuilder(context, selectedIndex, index)),
               );
             },
           );
@@ -76,11 +75,10 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
 }
 
 List<FocusNode> _childNodes(FocusNode node) {
-  return node.descendants.where((n) => n.canRequestFocus && n.context != null).toList()
-    ..sort((a, b) {
-      final dy = a.rect.top.compareTo(b.rect.top);
-      return dy != 0 ? dy : a.rect.left.compareTo(b.rect.left);
-    });
+  return sortedByRect(node.descendants.where((n) => n.canRequestFocus && n.context != null), (a, b) {
+    final dy = a.top.compareTo(b.top);
+    return dy != 0 ? dy : a.left.compareTo(b.left);
+  });
 }
 
 class GridFocusTravelerPolicy extends WidgetOrderTraversalPolicy {
@@ -88,11 +86,8 @@ class GridFocusTravelerPolicy extends WidgetOrderTraversalPolicy {
   final Function(int value) onChanged;
   final FocusNode navBarNode;
 
-  GridFocusTravelerPolicy({
-    required this.crossAxisCount,
-    required this.onChanged,
-    required this.navBarNode,
-  }) : super(requestFocusCallback: railAwareRequestFocus);
+  GridFocusTravelerPolicy({required this.crossAxisCount, required this.onChanged, required this.navBarNode})
+    : super(requestFocusCallback: railAwareRequestFocus);
 
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {

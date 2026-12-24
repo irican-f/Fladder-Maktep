@@ -79,8 +79,9 @@ void main() {
         await container.read(userProvider.notifier).updateInformation();
         await container.read(dashboardProvider.notifier).refreshDashboard();
       });
-      expect(result.first, lessThan(5.6));
-      expect(result.all, lessThan(6.6));
+      // One for the account, asked in four requests at once, then the rows.
+      expect(result.first, lessThan(2.6));
+      expect(result.all, lessThan(3.6));
       expect(result.requests, lessThanOrEqualTo(26));
     });
 

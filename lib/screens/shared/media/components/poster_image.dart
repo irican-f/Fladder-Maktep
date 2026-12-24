@@ -103,11 +103,13 @@ class PosterImage extends ConsumerWidget {
         ? poster.title.toColor.harmonizeWith(colorScheme.surface)
         : colorScheme.surface;
     final showBottomOverlays =
-        poster.userData.isFavourite || (poster.progress > 0 && poster.progress < 100 && poster.type != FladderItemType.book);
+        poster.userData.isFavourite ||
+        (poster.progress > 0 && poster.progress < 100 && poster.type != FladderItemType.book);
     final showVideoDuration =
-        poster.overview.runTime != null && poster is PhotoModel && (poster as PhotoModel).internalType == FladderItemType.video;
-    final showWatchedOverlay =
-        poster.userData.played || (poster is! MovieModel && poster is! EpisodeModel);
+        poster.overview.runTime != null &&
+        poster is PhotoModel &&
+        (poster as PhotoModel).internalType == FladderItemType.video;
+    final showWatchedOverlay = poster.userData.played || (poster is! MovieModel && poster is! EpisodeModel);
 
     return Hero(
       tag: myKey,
@@ -182,6 +184,9 @@ class PosterImage extends ConsumerWidget {
           IgnorePointer(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 200),
+              // The empty child stays out of the fade, which would give every poster layers of its own.
+              transitionBuilder: (child, animation) =>
+                  child is DecoratedBox ? FadeTransition(opacity: animation, child: child) : child,
               child: isPending
                   ? DecoratedBox(
                       key: const ValueKey('pending'),

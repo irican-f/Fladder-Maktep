@@ -24,13 +24,9 @@ bool _isSimplePathSegment(String value) {
 
 class ImageNotifier {
   final Ref ref;
-  ImageNotifier({
-    required this.ref,
-  }) {
-    _updatePrefix(ref.read(serverUrlProvider));
-    ref.listen<String?>(serverUrlProvider, (_, next) => _updatePrefix(next));
-  }
+  ImageNotifier({required this.ref});
 
+  String? _prefixUrl;
   String? _cachedBasePrefix;
   bool _hasQueryOrFragment = false;
   String? _lastSimpleSegment;
@@ -63,9 +59,16 @@ class ImageNotifier {
     _cachedBasePrefix = '${parsed.scheme}://$userInfo$authority$pathPrefix';
   }
 
-  /// Returns the normalized base URL without trailing slash (e.g. `https://host:8096/jellyfin`),
-  /// kept in sync reactively via `ref.listen(serverUrlProvider, ...)` (zero `ref.read` per URL).
-  String? _fastBasePrefix() => _hasQueryOrFragment ? null : _cachedBasePrefix;
+  /// Returns the normalized base URL without trailing slash (e.g. `https://host:8096/jellyfin`).
+  /// Read, not listened to: the URL depends on the user, whose provider asks this one for the avatar.
+  String? _fastBasePrefix() {
+    final url = ref.read(serverUrlProvider);
+    if (url != _prefixUrl) {
+      _prefixUrl = url;
+      _updatePrefix(url);
+    }
+    return _hasQueryOrFragment ? null : _cachedBasePrefix;
+  }
 
   bool _isSimpleCached(String value) {
     if (identical(value, _lastSimpleSegment)) return true;
@@ -80,9 +83,7 @@ class ImageNotifier {
     final typeValue = ImageType.primary.value ?? 'Primary';
     final prefix = _fastBasePrefix();
     if (prefix != null && _isSimpleCached(id) && (tag == null || _isSimplePathSegment(tag))) {
-      return tag != null
-          ? '$prefix/Users/$id/Images/$typeValue?tag=$tag'
-          : '$prefix/Users/$id/Images/$typeValue';
+      return tag != null ? '$prefix/Users/$id/Images/$typeValue?tag=$tag' : '$prefix/Users/$id/Images/$typeValue';
     }
     return buildServerUrl(ref, pathSegments: ['Users', id, 'Images', typeValue], queryParameters: {'tag': tag});
   }
@@ -129,11 +130,7 @@ class ImageNotifier {
     }
   }
 
-  String getBackdropOrigImage(
-    String itemId,
-    int index,
-    String hash,
-  ) {
+  String getBackdropOrigImage(String itemId, int index, String hash) {
     final prefix = _fastBasePrefix();
     if (prefix != null && _isSimpleCached(itemId) && _isSimplePathSegment(hash)) {
       return '$prefix/Items/$itemId/Images/Backdrop/$index?tag=$hash';
@@ -142,9 +139,7 @@ class ImageNotifier {
       return buildServerUrl(
         ref,
         pathSegments: ['Items', itemId, 'Images', 'Backdrop', index.toString()],
-        queryParameters: {
-          'tag': hash,
-        },
+        queryParameters: {'tag': hash},
       );
     } catch (e) {
       return "";

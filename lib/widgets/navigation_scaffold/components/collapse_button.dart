@@ -39,9 +39,14 @@ class _CollapseButtonState extends State<CollapseButton> {
             hovering = value;
           });
         },
-        child: AnimatedOpacity(
+        // In the icon's colour: on the web an Opacity costs a layer as large as the screen, on every frame.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: hovering ? 1 : 0.5),
           duration: const Duration(milliseconds: 200),
-          opacity: hovering ? 1 : 0.5,
+          builder: (context, opacity, child) => IconTheme.merge(
+            data: IconThemeData(opacity: opacity),
+            child: child!,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
