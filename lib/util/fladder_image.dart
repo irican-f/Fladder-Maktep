@@ -76,6 +76,9 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
       _cachedProvider = null;
       _isOpaqueLoaded = false;
       _fade?.value = 0;
+    } else if (oldWidget.image?.path != widget.image?.path) {
+      _cachedProviderKey = null;
+      _cachedProvider = null;
     }
   }
 
@@ -161,11 +164,17 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
         children: [
           if (showBlur)
             Image(
-              image: BlurHashImage(newImage.hash, decodingHeight: 16, decodingWidth: 16),
+              image: BlurHashImage(
+                newImage.hash,
+                decodingHeight: 16,
+                decodingWidth: 16,
+              ),
               fit: widget.blurFit ?? widget.fit,
               height: 16,
             ),
           Image(
+            // Providers are told apart by their cache key: one that failed at another address needs a new start.
+            key: ValueKey(newImage.path),
             image: _imageProvider(newImage, constraints),
             fit: widget.fit,
             alignment: widget.alignment ?? Alignment.center,

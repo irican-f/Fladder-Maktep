@@ -94,6 +94,15 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     });
   }
 
+  /// The lock, or another account, came while something was waited for: [target] is kept for after, unless another
+  /// link came since.
+  bool _mustWait(DeepLinkTarget target, AccountModel user) {
+    final current = ref.read(userProvider);
+    if (_canOpen(target) && current != null && _isSameAccount(current, user)) return false;
+    state ??= target;
+    return true;
+  }
+
   Future<void> _open(DeepLinkTarget target) async {
     final router = _router;
     if (router == null) {
@@ -129,7 +138,8 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
 
     final itemId = target.itemId;
     if (itemId == null || ref.read(offlineStateProvider) || await _currentUserCanOpen(itemId)) {
-      await _leaveReaderOrPlayer(router);
+      await _leaveReaderOrPlayer(router, target);
+      if (_mustWait(target, currentUser)) return;
       // Not awaited: a push only ends when its page is closed, and the next link would wait until then.
       unawaited(router.push(target.route));
       return;
@@ -143,6 +153,7 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
       for (final (index, account) in candidates.indexed)
         if (access[index]) account,
     ];
+    if (_mustWait(target, currentUser)) return;
 
     if (accountsWithAccess.isEmpty) {
       final context = router.navigatorKey.currentContext;
@@ -166,7 +177,8 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     final router = _router;
     if (router == null) return;
     // Before the account changes: the place is saved for the one who was reading.
-    await _leaveReaderOrPlayer(router);
+    await _leaveReaderOrPlayer(router, target);
+    if (_mustWait(target, currentUser)) return;
     final context = router.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
 
@@ -186,12 +198,16 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
 
   /// The readers, the player and their sheets lie over every page, and would hide the one a link opens. Each closes
   /// the way Back closes it, so it saves its place.
-  Future<void> _leaveReaderOrPlayer(StackRouter router) async {
-    if (ref.read(isVideoPlayerRouteOpenProvider) && ref.read(videoPlayerProvider).isNativePlayerActive) {
+  Future<void> _leaveReaderOrPlayer(StackRouter router, DeepLinkTarget target) async {
+    // Nothing is closed while the app is locked: the dialog that asks for the code is one of them.
+    if (_canOpen(target) &&
+        ref.read(isVideoPlayerRouteOpenProvider) &&
+        ref.read(videoPlayerProvider).isNativePlayerActive) {
       await ref.read(videoPlayerProvider.notifier).userStop();
       await ref.read(videoPlayerProvider).closeNativePlayer();
     }
-    while (true) {
+    Route<dynamic>? stayedOpen;
+    while (_canOpen(target)) {
       final navigator = router.navigatorKey.currentState;
       Route<dynamic>? top;
       navigator?.popUntil((route) {
@@ -203,20 +219,20 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
         return;
       }
       unawaited(navigator.maybePop());
-      // The player stops before it closes. One that stays open keeps its place, and the link opens below.
+      // The player stops before it closes. With a remote, the first Back only hides the bar of a reader. One that
+      // stays open after the second keeps its place, and the link opens below.
       final closed = await closing.popped.then((_) => true).timeout(_closingTimeout, onTimeout: () => false);
-      if (!closed) {
+      if (!closed && closing == stayedOpen) {
         return;
       }
+      stayedOpen = closed ? null : closing;
     }
   }
 
   Future<bool> _currentUserCanOpen(String itemId) async {
     try {
-      final response = await ref
-          .read(jellyApiProvider)
-          .usersUserIdItemsItemIdGet(itemId: itemId)
-          .timeout(_accessTimeout);
+      final response =
+          await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: itemId).timeout(_accessTimeout);
       return response.isSuccessful && response.body != null;
     } catch (e) {
       log('Unable to check deep link access for current user: $e');

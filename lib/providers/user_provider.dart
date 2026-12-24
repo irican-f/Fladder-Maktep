@@ -61,9 +61,9 @@ class User extends _$User {
       // Another user signed in meanwhile.
       if (state?.id != userId) return null;
 
-      var imageUrl = ref
-          .read(imageUtilityProvider)
-          .getUserImageUrl(response.body?.id ?? "", tag: response.body?.primaryImageTag);
+      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
+          response.body?.id ?? "",
+          tag: response.body?.primaryImageTag);
 
       final user = response.body;
       if (user == null) return null;

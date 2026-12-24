@@ -165,12 +165,16 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
           ),
         ),
         if (FladderConfig.baseUrl != null && !kIsWeb)
-          TextButton(
-            onPressed: () {
-              serverTextController.clear();
-              hasBaseUrl ? provider.chooseServer() : provider.useBundledServer();
-            },
-            child: Text(hasBaseUrl ? context.localized.changeServer : context.localized.useUsualServer),
+          // As wide as the fields: the arrows of a remote would pass by a smaller one.
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () {
+                serverTextController.clear();
+                hasBaseUrl ? provider.chooseServer() : provider.useBundledServer();
+              },
+              child: Text(hasBaseUrl ? context.localized.changeServer : context.localized.useUsualServer),
+            ),
           ),
         if (serverCredentials == null)
           Column(

@@ -92,6 +92,10 @@ abstract class ClientSettingsModel with _$ClientSettingsModel {
     @Default(Duration(seconds: 30)) Duration? timeOut,
     Duration? nextUpDateCutoff,
     @Default(Duration(hours: 1)) Duration updateNotificationsInterval,
+    // How long the server is waited for when what to play is on the device too.
+    @Default(Duration(seconds: 3)) Duration serverPatience,
+    // Without an answer by then, the server is taken for gone.
+    @Default(Duration(seconds: 6)) Duration serverAnswerTimeout,
     @Default(ThemeMode.system) ThemeMode themeMode,
     ColorThemes? themeColor,
     @Default(true) bool deriveColorsFromItem,

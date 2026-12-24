@@ -178,12 +178,7 @@ class PosterWidget extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                             )
-                          : Text(
-                              subText ?? "",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: mutedSubStyle,
-                            )
+                          : Text(subText ?? "", maxLines: 1, overflow: TextOverflow.ellipsis, style: mutedSubStyle)
                     else
                       subtitleClick != null
                           ? ClickableText(
@@ -210,9 +205,7 @@ class PosterWidget extends ConsumerWidget {
                               style: mutedSubStyle,
                             ),
                           )
-                        : SizedBox(
-                            height: (mutedSubStyle?.fontSize ?? 14.0) * (mutedSubStyle?.height ?? 1.43),
-                          ),
+                        : SizedBox(height: (mutedSubStyle?.fontSize ?? 14.0) * (mutedSubStyle?.height ?? 1.43)),
                 ],
               ),
             ),

@@ -25,19 +25,13 @@ class StickyHeaderText extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
           ),
           if (onClick != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8).copyWith(bottom: 4),
-              child: Icon(
-                IconsaxPlusLinear.arrow_right_3,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              child: Icon(IconsaxPlusLinear.arrow_right_3, size: 18, color: theme.colorScheme.onSurfaceVariant),
             ),
         ],
       ),

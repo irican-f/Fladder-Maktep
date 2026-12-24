@@ -48,9 +48,7 @@ class SeerrService {
 
     if (!servers.isSuccessful || servers.body?.isNotEmpty != true) return const [];
 
-    final details = await Future.wait(
-      servers.body!.map((server) => _api.getSonarrServer(server.id ?? 0)),
-    );
+    final details = await Future.wait(servers.body!.map((server) => _api.getSonarrServer(server.id ?? 0)));
 
     final sonarrServers = <SeerrSonarrServer>[];
     for (final serverSettings in details) {
@@ -77,9 +75,7 @@ class SeerrService {
 
     if (!servers.isSuccessful || servers.body?.isNotEmpty != true) return const [];
 
-    final details = await Future.wait(
-      servers.body!.map((server) => _api.getRadarrServer(server.id ?? 0)),
-    );
+    final details = await Future.wait(servers.body!.map((server) => _api.getRadarrServer(server.id ?? 0)));
 
     final radarrServers = <SeerrRadarrServer>[];
     for (final serverSettings in details) {

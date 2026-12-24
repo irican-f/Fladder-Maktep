@@ -559,7 +559,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     }
     final helper = ref.read(playbackModelHelper);
     do {
-      await Future<void>.delayed(serverPatience);
+      await Future<void>.delayed(helper.serverPatience);
       if (!isWaiting()) {
         return;
       }

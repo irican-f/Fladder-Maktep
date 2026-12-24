@@ -62,6 +62,10 @@ class _FadedBackdropState extends State<FadedBackdrop> with SingleTickerProvider
       _info = null;
       _fadeIn.value = 0;
     }
+    // Providers are told apart by their cache key: one that failed at another address needs a new start.
+    if (oldWidget.image.path != widget.image.path) {
+      _provider = null;
+    }
   }
 
   @override

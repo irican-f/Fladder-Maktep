@@ -10,6 +10,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/services/local_network_permission.dart';
 
@@ -23,12 +24,12 @@ enum ConnectionState {
   vpn;
 
   bool get homeInternet => switch (this) {
-    ConnectionState.offline => false,
-    ConnectionState.mobile => false,
-    ConnectionState.wifi => true,
-    ConnectionState.ethernet => true,
-    ConnectionState.vpn => true,
-  };
+        ConnectionState.offline => false,
+        ConnectionState.mobile => false,
+        ConnectionState.wifi => true,
+        ConnectionState.ethernet => true,
+        ConnectionState.vpn => true,
+      };
 }
 
 final offlineStateProvider = Provider<bool>((ref) {
@@ -167,7 +168,10 @@ class ConnectivityStatus extends _$ConnectivityStatus {
           : Future<PublicSystemInfo?>.value(null);
 
       final remoteFuture = hasRemote
-          ? fetchSystemInfoDynamic(normalizeUrl(remoteUrl))
+          ? fetchSystemInfoDynamic(
+              normalizeUrl(remoteUrl),
+              timeout: ref.read(clientSettingsProvider).serverAnswerTimeout,
+            )
           : Future<PublicSystemInfo?>.value(null);
 
       var resolvedOnline = false;

@@ -64,7 +64,9 @@ class _GridFocusTravelerState extends ConsumerState<GridFocusTraveler> {
             itemCount: widget.itemCount,
             itemBuilder: (context, index) {
               return FocusProvider(
-                child: Builder(builder: (context) => widget.itemBuilder(context, selectedIndex, index)),
+                child: Builder(
+                  builder: (context) => widget.itemBuilder(context, selectedIndex, index),
+                ),
               );
             },
           );
@@ -86,8 +88,11 @@ class GridFocusTravelerPolicy extends WidgetOrderTraversalPolicy {
   final Function(int value) onChanged;
   final FocusNode navBarNode;
 
-  GridFocusTravelerPolicy({required this.crossAxisCount, required this.onChanged, required this.navBarNode})
-    : super(requestFocusCallback: railAwareRequestFocus);
+  GridFocusTravelerPolicy({
+    required this.crossAxisCount,
+    required this.onChanged,
+    required this.navBarNode,
+  }) : super(requestFocusCallback: railAwareRequestFocus);
 
   @override
   bool inDirection(FocusNode currentNode, TraversalDirection direction) {

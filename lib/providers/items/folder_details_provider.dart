@@ -25,10 +25,7 @@ class FolderDetailsNotifier extends StateNotifier<FolderModel?> {
         parentId: id,
         sortBy: [ItemSortBy.sortname, ItemSortBy.name],
         sortOrder: [SortOrder.ascending],
-        fields: [
-          ItemFields.primaryimageaspectratio,
-          ItemFields.childcount,
-        ],
+        fields: [ItemFields.primaryimageaspectratio, ItemFields.childcount],
       ),
     ).wait;
 

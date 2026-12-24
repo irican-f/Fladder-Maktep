@@ -101,8 +101,7 @@ class AdaptiveColorState extends ConsumerState<AdaptiveColor> with WidgetsBindin
           ? baseLightTheme
           : FladderTheme.applyChineseFontToTheme(lightTheme: baseLightTheme, darkTheme: baseDarkTheme);
 
-      _cachedDarkTheme =
-          isLinux ? baseDarkTheme : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme);
+      _cachedDarkTheme = isLinux ? baseDarkTheme : FladderTheme.applyChineseFontToDarkTheme(darkTheme: baseDarkTheme);
       _cachedThemeKey = themeKey;
     }
 

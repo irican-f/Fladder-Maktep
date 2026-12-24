@@ -155,7 +155,9 @@ class BookViewerSettingsNotifier extends StateNotifier<BookViewerSettingsModel> 
   }
 
   void setScreenBrightness(double? value) async {
-    state = state.copyWith(screenBrightness: () => value);
+    state = state.copyWith(
+      screenBrightness: () => value,
+    );
     if (state.screenBrightness != null) {
       ScreenBrightness().setApplicationScreenBrightness(state.screenBrightness!);
     } else {

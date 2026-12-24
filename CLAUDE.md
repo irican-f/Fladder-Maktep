@@ -3,7 +3,7 @@
 A Jellyfin client in Flutter for one private server and a small group of users, mostly on Android TV, Windows and web, mostly in French. The product direction is in `PRODUCT.md`: from launch to playback without help, everything reachable with a remote.
 
 - `origin` is our fork, `upstream` is DonutWare/Fladder. `maktep` is our main branch: start work from it. `develop` follows upstream and is only for upstream pull requests.
-- **Keep the diff with upstream small.** In a file that comes from Fladder, make the smallest edit that works and never reformat it. Put our code in our own files.
+- **Keep the diff with upstream small.** In a file that comes from Fladder, make the smallest edit that works and never run the formatter on it: the lines you did not change stay as they are. Put our code in our own files; `dart format` is for those.
 
 ## Commands
 
@@ -14,7 +14,7 @@ fvm flutter pub get
 fvm flutter run --flavor development            # Android needs a flavor: development (.dev, installs beside) or production
 fvm flutter build apk --debug --flavor development
 fvm flutter analyze                             # CI fails on any info
-fvm dart format -l 120 <the files you changed>  # never the whole tree
+fvm dart format -l 120 <our own files you changed>  # never a file that comes from Fladder, never the whole tree
 fvm flutter test test/path/to/foo_test.dart
 fvm flutter test                                # test/widget_test.dart is the starter template and always fails
 
@@ -72,4 +72,4 @@ Two other repositories work with the app: JellyBot (`plex-bot`, .NET, finds and 
 
 ## Before you say it is done
 
-Analyze is clean, the tests pass, the changed files are formatted, and the screen was seen running, with the remote if TV can show it. Say what you did not check.
+Analyze is clean, the tests pass, our own changed files are formatted (not those from Fladder), and the screen was seen running, with the remote if TV can show it. Say what you did not check.

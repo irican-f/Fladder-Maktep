@@ -78,12 +78,8 @@ class PosterListItem extends ConsumerWidget {
               },
               onSecondaryTapDown: (details) async {
                 Offset localPosition = details.globalPosition;
-                RelativeRect position = RelativeRect.fromLTRB(
-                  localPosition.dx,
-                  localPosition.dy,
-                  localPosition.dx,
-                  localPosition.dy,
-                );
+                RelativeRect position =
+                    RelativeRect.fromLTRB(localPosition.dx, localPosition.dy, localPosition.dx, localPosition.dy);
                 await showMenu(
                   context: context,
                   position: position,
@@ -162,9 +158,8 @@ class PosterListItem extends ConsumerWidget {
                                     text: subText,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+                                    style:
+                                        Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
                                   ),
                               ],
                             ),
@@ -180,19 +175,24 @@ class PosterListItem extends ConsumerWidget {
                               child: Text(
                                 (poster as BookModel).positionLabel(context.localized),
                                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.onPrimary,
-                                ),
+                                    fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.onPrimary),
                               ),
                             ),
                           ),
-                      if (poster.userData.isFavourite) const Icon(IconsaxPlusBold.heart, color: Colors.red),
+                      if (poster.userData.isFavourite)
+                        const Icon(
+                          IconsaxPlusBold.heart,
+                          color: Colors.red,
+                        ),
                       if (AdaptiveLayout.of(context).isDesktop)
                         Tooltip(
                           message: context.localized.options,
                           child: PopupMenuButton(
                             tooltip: context.localized.options,
-                            icon: const Icon(Icons.more_vert, color: Colors.white),
+                            icon: const Icon(
+                              Icons.more_vert,
+                              color: Colors.white,
+                            ),
                             itemBuilder: (context) => poster
                                 .generateActions(
                                   context,
@@ -205,10 +205,10 @@ class PosterListItem extends ConsumerWidget {
                                 )
                                 .popupMenuItems(useIcons: true),
                           ),
-                        ),
+                        )
                     ],
                   ),
-                ),
+                )
               ],
             ),
           ),

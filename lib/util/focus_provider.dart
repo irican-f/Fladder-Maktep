@@ -213,13 +213,13 @@ class FocusButtonState extends State<FocusButton> with TickerProviderStateMixin 
   Widget _buildHighlight(BuildContext context, bool hasFocusedOverlays, BorderRadiusGeometry borderRadius) {
     final colorScheme = Theme.of(context).colorScheme;
     BoxDecoration outline({required bool focused}) => BoxDecoration(
-          borderRadius: borderRadius,
-          color: widget.darkOverlay ? colorScheme.primaryFixedDim.withValues(alpha: focused ? 0.10 : 0.0) : null,
-          border: Border.all(
-            width: focused ? 3.5 : 2,
-            color: colorScheme.primary.withValues(alpha: focused ? 1 : 0.0),
-          ),
-        );
+      borderRadius: borderRadius,
+      color: widget.darkOverlay ? colorScheme.primaryFixedDim.withValues(alpha: focused ? 0.10 : 0.0) : null,
+      border: Border.all(
+        width: focused ? 3.5 : 2,
+        color: colorScheme.primary.withValues(alpha: focused ? 1 : 0.0),
+      ),
+    );
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -230,12 +230,7 @@ class FocusButtonState extends State<FocusButton> with TickerProviderStateMixin 
                 IgnorePointer(ignoring: !hovered && !widget.forceFocusOutline, child: child),
             child: FadeTransition(
               opacity: _overlaysFade,
-              child: Stack(
-                children: [
-                  ...widget.focusedOverlays,
-                  ...?widget.focusedOverlaysBuilder?.call(context),
-                ],
-              ),
+              child: Stack(children: [...widget.focusedOverlays, ...?widget.focusedOverlaysBuilder?.call(context)]),
             ),
           ),
         if (widget.visualizeFocus)

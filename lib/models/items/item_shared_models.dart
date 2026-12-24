@@ -278,12 +278,7 @@ class Person {
         name: person.name ?? "",
         image: (tag != null && hashes != null)
             ? ImageData(
-                path: imageProvider.getItemsImageUrl(
-                  personId,
-                  type: ImageType.primary,
-                  maxHeight: 500,
-                  maxWidth: 500,
-                ),
+                path: imageProvider.getItemsImageUrl(personId, type: ImageType.primary, maxHeight: 500, maxWidth: 500),
                 key: "${personId}_primary_$tag",
                 hash: hashes.primary?[tag] ?? '',
               )

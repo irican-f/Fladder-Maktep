@@ -1,17 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:background_downloader/background_downloader.dart' show FileDownloader;
+import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/models/login_screen_model.dart';
+import 'package:fladder/models/syncing/download_stream.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/server_address_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync/background_download_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -24,8 +27,8 @@ import '../regressions/support/harness.dart';
 class _Server {
   _Server._(this._server, this.id, this.userId);
 
-  static Future<_Server> start({String id = 'home', String userId = 'nina'}) async {
-    final server = _Server._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0), id, userId);
+  static Future<_Server> start({String id = 'home', String userId = 'nina', int port = 0}) async {
+    final server = _Server._(await HttpServer.bind(InternetAddress.loopbackIPv4, port), id, userId);
     server._server.listen(server._answer);
     addTearDown(() => server._server.close(force: true));
     return server;
@@ -36,12 +39,23 @@ class _Server {
   final String userId;
   final withToken = <String>[];
 
+  /// Sends everyone there, as port 80 does to https, or an old domain to the new one.
+  String? movedTo;
+  Duration delay = Duration.zero;
+
   String get url => 'http://127.0.0.1:${_server.port}';
 
   Future<void> stop() => _server.close(force: true);
 
-  void _answer(HttpRequest request) {
+  Future<void> _answer(HttpRequest request) async {
     if (request.headers.value('authorization')?.contains('secret') == true) withToken.add(request.uri.path);
+    await Future<void>.delayed(delay);
+    if (movedTo case final target?) {
+      request.response
+        ..statusCode = HttpStatus.movedPermanently
+        ..headers.set('location', '$target${request.uri.path}');
+      return request.response.close().ignore();
+    }
     final body = switch (request.uri.path) {
       '/System/Info/Public' => {'Id': id, 'ServerName': 'Name of $id', 'Version': '12.1.0'},
       '/Users/Me' => {'Id': userId, 'Name': userId},
@@ -52,7 +66,7 @@ class _Server {
     request.response.headers.contentType = ContentType.json;
     request.response
       ..write(jsonEncode(body))
-      ..close();
+      ..close().ignore();
   }
 }
 
@@ -67,6 +81,43 @@ AccountModel _account(String id, String url, {String serverId = 'home'}) => Acco
 class _NoDownloads extends BackgroundDownloader {
   @override
   FileDownloader? build() => null;
+}
+
+class _Downloads extends BackgroundDownloader {
+  _Downloads(this.downloader);
+  final FileDownloader downloader;
+
+  @override
+  FileDownloader? build() => downloader;
+}
+
+/// The downloader, its records and what it keeps for the next start, with one paused download.
+class _PausedDownload implements FileDownloader, PersistentStorage {
+  _PausedDownload(this.task);
+  DownloadTask task;
+  bool resumed = false;
+
+  @override
+  late final Database database = _Records(this);
+  @override
+  Future<List<Task>> allTasks({String? group, bool includeTasksWaitingToRetry = true, bool allGroups = false}) async =>
+      [task];
+  @override
+  Future<bool> resume(DownloadTask task) async => resumed = true;
+  @override
+  Future<void> storePausedTask(Task moved) async => task = moved as DownloadTask;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Records implements Database {
+  _Records(this.download);
+  final _PausedDownload download;
+
+  @override
+  Future<TaskRecord?> recordForId(String taskId) async => TaskRecord(download.task, TaskStatus.paused, 0.4, 100);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -127,6 +178,81 @@ void main() {
     expect(await change(account, other.url, confirmed: true), ServerAddressResult.otherServer);
     expect(saved().single.credentials.url, gone);
     expect(other.withToken, isEmpty);
+  });
+
+  test('an address that sends elsewhere: the one it leads to is kept', () async {
+    final server = await _Server.start();
+    final old = await _Server.start()
+      ..movedTo = server.url;
+    final account = _account('nina', gone);
+    await save([account]);
+    expect(await change(account, old.url), ServerAddressResult.saved);
+    expect(saved().single.credentials.url, server.url);
+    expect(old.withToken, isEmpty);
+  });
+
+  test('an account behind a code is not moved by another one', () async {
+    final server = await _Server.start();
+    final locked = _account('nina', gone).copyWith(authMethod: Authentication.passcode, localPin: '1234');
+    final open = _account('paul', gone);
+    await save([locked, open]);
+    await change(open, server.url);
+    expect(saved().map((account) => account.credentials.url), [gone, server.url]);
+    await change(locked, server.url);
+    expect(saved().map((account) => account.credentials.url), [server.url, server.url]);
+  });
+
+  test('a server that is back is no longer listed as lost', () async {
+    final server = await _Server.start();
+    final url = server.url;
+    await server.stop();
+    await save([_account('nina', url)]);
+    container.read(authProvider.notifier).getSavedAccounts();
+    container
+        .read(clientSettingsProvider.notifier)
+        .update((settings) => settings.copyWith(serverAnswerTimeout: const Duration(seconds: 1)));
+    container.listen(unreachableAccountsProvider, (_, _) {});
+    expect(await container.read(unreachableAccountsProvider.future), hasLength(1));
+    await _Server.start(port: Uri.parse(url).port);
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(await container.read(unreachableAccountsProvider.future), isEmpty);
+  });
+
+  test('a paused download moves too, and stays paused', () async {
+    final server = await _Server.start();
+    final downloader = _PausedDownload(DownloadTask(taskId: 'film', url: '$gone/film'));
+    container = ProviderContainer(
+      parent: container,
+      overrides: [
+        backgroundDownloaderProvider.overrideWith(() => _Downloads(downloader)),
+        pausedDownloadsProvider.overrideWithValue(downloader),
+        serverAddressProvider,
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(downloadTasksProvider('film').notifier).state = DownloadStream(
+      id: 'film',
+      task: downloader.task,
+      progress: 0.4,
+      status: TaskStatus.paused,
+    );
+    final account = _account('nina', gone);
+    await save([account]);
+    await change(account, server.url);
+    expect(downloader.resumed, isFalse);
+    expect(downloader.task.url, '${server.url}/film');
+    final shown = container.read(downloadTasksProvider('film'));
+    expect((shown.status, shown.progress, shown.task?.url), (TaskStatus.paused, 0.4, '${server.url}/film'));
+  });
+
+  test('a redirect to another place, or to a less safe one', () {
+    String? leads(String from, String to) => redirectedServer(Uri.parse(from), Uri.parse(to));
+    const info = '/System/Info/Public';
+    expect(leads('http://a$info', 'https://a$info'), 'https://a');
+    expect(leads('http://a$info', 'https://b:8920/jellyfin/system/info/public/'), 'https://b:8920/jellyfin');
+    expect(leads('http://a$info', 'https://b/'), 'https://b');
+    expect(leads('https://a$info', 'http://a$info'), isNull);
+    expect(leads('http://a$info', 'ftp://a$info'), isNull);
   });
 
   test('no answer, or no address at all: nothing changes', () async {
@@ -228,6 +354,62 @@ void main() {
       await auth.typeServer(bundled.url);
       expect(container.read(authProvider).hasBaseUrl, isTrue);
       expect(container.read(sharedUtilityProvider).typedServerUrl, isNull);
+    });
+
+    test('one that sends elsewhere gives way to where it leads', () async {
+      final typed = await _Server.start(id: 'other');
+      final old = await _Server.start()
+        ..movedTo = typed.url;
+      final auth = container.read(authProvider.notifier);
+      await auth.initModel();
+      auth.chooseServer();
+      await auth.typeServer(old.url);
+      expect((shown(), container.read(sharedUtilityProvider).typedServerUrl), (typed.url, typed.url));
+    });
+
+    test('the usual one, slow to answer, does not take the place of the one just typed', () async {
+      final typed = await _Server.start(id: 'other');
+      bundled.delay = const Duration(milliseconds: 400);
+      final auth = container.read(authProvider.notifier);
+      final start = auth.initModel();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      auth.chooseServer();
+      await auth.typeServer(typed.url);
+      await start;
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final credentials = container.read(authProvider).serverLoginModel?.tempCredentials;
+      expect((credentials?.url, credentials?.serverId), (typed.url, 'other'));
+      expect(container.read(authProvider).hasBaseUrl, isFalse);
+      expect(container.read(sharedUtilityProvider).typedServerUrl, typed.url);
+    });
+
+    test('the usual one, slow to answer, closes neither the form nor the choice of the user', () async {
+      await save([_account('nina', bundled.url)]);
+      bundled.delay = const Duration(milliseconds: 200);
+      final auth = container.read(authProvider.notifier);
+      final start = auth.initModel();
+      expect(container.read(authProvider).screen, LoginScreenType.users);
+      expect(container.read(authProvider).accounts, hasLength(1));
+      auth.addNewUser();
+      await start;
+      expect(container.read(authProvider).screen, LoginScreenType.login);
+
+      auth.chooseServer();
+      auth.goUserSelect();
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect((shown(), container.read(authProvider).screen), (bundled.url, LoginScreenType.users));
+    });
+
+    test('an update with a new address in config.json takes the place of the typed one', () async {
+      final typed = await _Server.start(id: 'other');
+      final auth = container.read(authProvider.notifier);
+      await auth.initModel();
+      auth.chooseServer();
+      await auth.typeServer(typed.url);
+      final moved = await _Server.start();
+      FladderConfig.fromJson({'baseUrl': moved.url});
+      await auth.initModel();
+      expect((shown(), container.read(authProvider).hasBaseUrl), (moved.url, true));
     });
 
     test('one that does not answer is not kept', () async {

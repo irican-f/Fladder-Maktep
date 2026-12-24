@@ -57,22 +57,20 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          await m.createAll();
-          await _ensurePerfIndexes();
-        },
-        beforeOpen: (details) async {
-          await _ensurePerfIndexes();
-        },
-      );
+    onCreate: (m) async {
+      await m.createAll();
+      await _ensurePerfIndexes();
+    },
+    beforeOpen: (details) async {
+      await _ensurePerfIndexes();
+    },
+  );
 
   Future<void> _ensurePerfIndexes() async {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_user_parent_sort ON database_items (user_id, parent_id, sort_name)',
     );
-    await customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_user_unsynced ON database_items (user_id, un_synced_data)',
-    );
+    await customStatement('CREATE INDEX IF NOT EXISTS idx_user_unsynced ON database_items (user_id, un_synced_data)');
   }
 
   Future<void> clearDatabase() async {
@@ -101,18 +99,12 @@ class AppDatabase extends _$AppDatabase {
       )
       SELECT * FROM tree
       ''',
-      variables: [
-        Variable.withString(rootId),
-        Variable.withString(currentUserId),
-      ],
+      variables: [Variable.withString(rootId), Variable.withString(currentUserId)],
       readsFrom: {databaseItems},
     ).get();
 
     if (rows.isEmpty) return const [];
-    return List<SyncedItem>.generate(
-      rows.length,
-      (i) => databaseConverter(databaseItems.map(rows[i].data)),
-    );
+    return List<SyncedItem>.generate(rows.length, (i) => databaseConverter(databaseItems.map(rows[i].data)));
   }
 
   Selectable<SyncedItem> getItem(String id) =>
@@ -127,18 +119,17 @@ class AppDatabase extends _$AppDatabase {
     return getItems(idList).get();
   }
 
-  Selectable<SyncedItem> get getUnsyncedItems => (select(databaseItems)
-        ..where((tbl) => tbl.userId.equals(userId) & tbl.unSyncedData.equals(true) & tbl.userData.isNotNull()))
-      .map(databaseConverter);
+  Selectable<SyncedItem> get getUnsyncedItems =>
+      (select(databaseItems)
+            ..where((tbl) => tbl.userId.equals(userId) & tbl.unSyncedData.equals(true) & tbl.userData.isNotNull()))
+          .map(databaseConverter);
 
   Future<List<({String id, String? path})>> getAllItemPaths() async {
     final query = selectOnly(databaseItems)
       ..addColumns([databaseItems.id, databaseItems.path])
       ..where(databaseItems.userId.equals(userId));
     final rows = await query.get();
-    return [
-      for (final row in rows) (id: row.read(databaseItems.id)!, path: row.read(databaseItems.path)),
-    ];
+    return [for (final row in rows) (id: row.read(databaseItems.id)!, path: row.read(databaseItems.path))];
   }
 
   Future<void> deleteByIds(List<String> ids) async {
@@ -160,10 +151,9 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
           .map(databaseConverter);
 
-  Selectable<SyncedItem> get getAllItems =>
-      ((select(databaseItems)..where((tbl) => tbl.userId.equals(userId)))
-            ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
-          .map(databaseConverter);
+  Selectable<SyncedItem> get getAllItems => ((select(databaseItems)..where((tbl) => tbl.userId.equals(userId)))
+        ..orderBy([(t) => OrderingTerm(expression: t.sortName)]))
+      .map(databaseConverter);
 
   Selectable<SyncedItem> getChildren(String parentId) =>
       ((select(databaseItems)..where((tbl) => (tbl.parentId.equals(parentId) & tbl.userId.equals(userId))))
@@ -176,7 +166,11 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> insertMultipleEntries(List<SyncedItem> items) async {
     await batch((batch) {
-      batch.insertAll(databaseItems, items.map(toDataBaseItem), mode: InsertMode.insertOrReplace);
+      batch.insertAll(
+        databaseItems,
+        items.map(toDataBaseItem),
+        mode: InsertMode.insertOrReplace,
+      );
     });
   }
 
@@ -240,12 +234,10 @@ class AppDatabase extends _$AppDatabase {
       path: dataItem.path,
       fileSize: dataItem.fileSize,
       videoFileName: dataItem.videoFileName,
-      fTrickPlayModel: dataItem.trickPlayModel != null
-          ? TrickPlayModel.fromJson(jsonDecode(dataItem.trickPlayModel!))
-          : null,
-      mediaSegments: dataItem.mediaSegments != null
-          ? MediaSegmentsModel.fromJson(jsonDecode(dataItem.mediaSegments!))
-          : null,
+      fTrickPlayModel:
+          dataItem.trickPlayModel != null ? TrickPlayModel.fromJson(jsonDecode(dataItem.trickPlayModel!)) : null,
+      mediaSegments:
+          dataItem.mediaSegments != null ? MediaSegmentsModel.fromJson(jsonDecode(dataItem.mediaSegments!)) : null,
       fImages: dataItem.images != null ? ImagesData.fromJson(jsonDecode(dataItem.images!)) : null,
       fChapters: parsedChapters,
       subtitles: parsedSubtitles,
@@ -253,14 +245,21 @@ class AppDatabase extends _$AppDatabase {
       unSyncedData: dataItem.unSyncedData,
     );
 
-    return syncedItem.copyWith(itemModel: syncedItem.createItemModel(ref));
+    return syncedItem.copyWith(
+      itemModel: syncedItem.createItemModel(ref),
+    );
   }
 
   static QueryExecutor _openConnection() {
     return driftDatabase(
       name: _databseName,
-      native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
-      web: DriftWebOptions(sqlite3Wasm: Uri.parse('sqlite3.wasm'), driftWorker: Uri.parse('drift_worker.dart.js')),
+      native: const DriftNativeOptions(
+        databaseDirectory: getApplicationSupportDirectory,
+      ),
+      web: DriftWebOptions(
+        sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+        driftWorker: Uri.parse('drift_worker.dart.js'),
+      ),
     );
   }
 }

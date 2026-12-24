@@ -14,7 +14,9 @@ import 'package:fladder/widgets/shared/fladder_slider.dart';
 import 'package:fladder/widgets/shared/modal_side_sheet.dart';
 import 'package:fladder/widgets/shared/tv_focus_card.dart';
 
-Future<void> showBookViewerSettings(BuildContext context) async {
+Future<void> showBookViewerSettings(
+  BuildContext context,
+) async {
   if (AdaptiveLayout.of(context).isDesktop) {
     return showModalSideSheet(context, content: const BookViewerSettingsScreen());
   } else {

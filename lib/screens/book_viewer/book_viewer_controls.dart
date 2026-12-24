@@ -451,7 +451,10 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                 ),
         ),
       ),
-      Text(details.pages.length.toString().padLeft(1).padRight(1), style: Theme.of(context).textTheme.titleMedium),
+      Text(
+        details.pages.length.toString().padLeft(1).padRight(1),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
     ];
   }
 }

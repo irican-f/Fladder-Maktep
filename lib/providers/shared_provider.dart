@@ -24,6 +24,7 @@ import 'package:fladder/providers/settings/subtitle_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/tv_platform.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -41,7 +42,10 @@ final sharedUtilityProvider = Provider<SharedUtility>((ref) {
 SharedHelper get sharedHelper => SharedHelper(sharedPreferences: SharedPreferences.getInstance() as SharedPreferences);
 
 class SharedUtility extends SharedHelper {
-  SharedUtility({required Ref ref, required super.sharedPreferences}) : _ref = ref;
+  SharedUtility({
+    required Ref ref,
+    required super.sharedPreferences,
+  }) : _ref = ref;
 
   final Ref _ref;
 
@@ -94,6 +98,7 @@ class SharedKeys {
   static const String clientSettingsKey = 'clientSettings';
   static const String _tvLightEffectsKey = 'tvLightEffects';
   static const String _typedServerUrlKey = 'typedServerUrl';
+  static const String _replacedServerUrlKey = 'replacedServerUrl';
   static const String _homeSettingsKey = 'homeSettings';
   static const String _videoPlayerSettingsKey = 'videoPlayerSettings';
   static const String _subtitleSettingsKey = 'subtitleSettings';
@@ -113,13 +118,18 @@ class SharedHelper {
   const SharedHelper({this.ref, required this.sharedPreferences});
 
   Future<bool?> addAccount(AccountModel account) async {
-    final newAccount = account.copyWith(lastUsed: DateTime.now());
+    final newAccount = account.copyWith(
+      lastUsed: DateTime.now(),
+    );
 
     List<AccountModel> accounts = getAccounts().toList();
     if (accounts.any((element) => element.sameIdentity(newAccount))) {
       accounts = accounts.map((e) => e.sameIdentity(newAccount) ? newAccount : e).toList();
     } else {
-      accounts = [...accounts, newAccount];
+      accounts = [
+        ...accounts,
+        newAccount,
+      ];
     }
 
     return await saveAccounts(accounts);
@@ -158,12 +168,22 @@ class SharedHelper {
       }).toList();
 
   /// The server typed on the sign-in page in place of the one of config.json. Never on the web: the page comes with
-  /// its server.
-  String? get typedServerUrl => kIsWeb ? null : sharedPreferences.getString(SharedKeys._typedServerUrlKey);
+  /// its server. An app update that brings another one in config.json has the last word.
+  String? get typedServerUrl =>
+      kIsWeb || sharedPreferences.getString(SharedKeys._replacedServerUrlKey) != FladderConfig.baseUrl
+      ? null
+      : sharedPreferences.getString(SharedKeys._typedServerUrlKey);
 
-  set typedServerUrl(String? url) => url == null
-      ? sharedPreferences.remove(SharedKeys._typedServerUrlKey)
-      : sharedPreferences.setString(SharedKeys._typedServerUrlKey, url);
+  set typedServerUrl(String? url) {
+    final replaced = FladderConfig.baseUrl;
+    if (url == null || replaced == null) {
+      sharedPreferences.remove(SharedKeys._typedServerUrlKey);
+      sharedPreferences.remove(SharedKeys._replacedServerUrlKey);
+    } else {
+      sharedPreferences.setString(SharedKeys._typedServerUrlKey, url);
+      sharedPreferences.setString(SharedKeys._replacedServerUrlKey, replaced);
+    }
+  }
 
   AccountModel? getActiveAccount() {
     try {
@@ -223,23 +243,22 @@ class SharedHelper {
   Future<void> updateAccountInfo(AccountModel account) async {
     final accounts = getAccounts();
     await Future.microtask(() async {
-      await saveAccounts(
-        accounts.map((e) {
-          if (e.sameIdentity(account)) {
-            return account.copyWith(lastUsed: DateTime.now());
-          } else {
-            return e;
-          }
-        }).toList(),
-      );
+      await saveAccounts(accounts.map((e) {
+        if (e.sameIdentity(account)) {
+          return account.copyWith(
+            lastUsed: DateTime.now(),
+          );
+        } else {
+          return e;
+        }
+      }).toList());
     });
   }
 
   LastSeenNotificationsModel get lastSeenNotifications {
     try {
       return LastSeenNotificationsModel.fromJson(
-        jsonDecode(sharedPreferences.getString(SharedKeys.lastSeenNotificationsKey) ?? ""),
-      );
+          jsonDecode(sharedPreferences.getString(SharedKeys.lastSeenNotificationsKey) ?? ""));
     } catch (e) {
       log(e.toString());
       return const LastSeenNotificationsModel();
@@ -267,8 +286,7 @@ class SharedHelper {
   VideoPlayerSettingsModel get videoPlayerSettings {
     try {
       return VideoPlayerSettingsModel.fromJson(
-        jsonDecode(sharedPreferences.getString(SharedKeys._videoPlayerSettingsKey) ?? ""),
-      );
+          jsonDecode(sharedPreferences.getString(SharedKeys._videoPlayerSettingsKey) ?? ""));
     } catch (e) {
       log(e.toString());
       return VideoPlayerSettingsModel();

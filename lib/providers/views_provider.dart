@@ -61,8 +61,7 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
       final showAllCollections = ref.read(clientSettingsProvider.select((value) => value.showAllCollectionTypes));
       final response = await api.usersUserIdViewsGet();
       final previousViews = {for (final view in state.views) view.id: view};
-      final newList =
-          response.body?.items
+      final newList = response.body?.items
               ?.map((e) => ViewModel.fromBodyDto(e, ref))
               .where((element) => showAllCollections ? true : enableCollectionTypes.contains(element.collectionType))
               .map((e) => e.copyWith(recentlyAdded: previousViews[e.id]?.recentlyAdded))

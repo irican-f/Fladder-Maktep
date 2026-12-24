@@ -63,8 +63,8 @@ String _rewriteJellyfinSizeParams(String path, ImageRequestSize size, bool fillB
       final eq = query.indexOf('=', start);
       final keyEnd = (eq >= 0 && eq < end) ? eq : end;
       final keyLen = keyEnd - start;
-      final isSizeParam = (keyLen == 9 &&
-              (query.startsWith('fillWidth', start) || query.startsWith('maxHeight', start))) ||
+      final isSizeParam =
+          (keyLen == 9 && (query.startsWith('fillWidth', start) || query.startsWith('maxHeight', start))) ||
           (keyLen == 10 && query.startsWith('fillHeight', start)) ||
           (keyLen == 8 && query.startsWith('maxWidth', start));
       if (!isSizeParam) {
@@ -146,7 +146,10 @@ class ImagesData {
       primary: primaryTag != null
           ? ImageData(
               path: getOriginalSize
-                  ? imageProvider.getItemsOrigImageUrl(itemid, type: enums.ImageType.primary)
+                  ? imageProvider.getItemsOrigImageUrl(
+                      itemid,
+                      type: enums.ImageType.primary,
+                    )
                   : imageProvider.getItemsImageUrl(
                       itemid,
                       type: enums.ImageType.primary,
@@ -160,7 +163,10 @@ class ImagesData {
       thumb: thumbTag != null
           ? ImageData(
               path: getOriginalSize
-                  ? imageProvider.getItemsOrigImageUrl(itemid, type: enums.ImageType.thumb)
+                  ? imageProvider.getItemsOrigImageUrl(
+                      itemid,
+                      type: enums.ImageType.thumb,
+                    )
                   : imageProvider.getItemsImageUrl(
                       itemid,
                       type: enums.ImageType.thumb,
@@ -191,7 +197,11 @@ class ImagesData {
               final backdrop = backdropTags[index];
               return ImageData(
                 path: getOriginalSize
-                    ? imageProvider.getBackdropOrigImage(itemid, index, backdrop)
+                    ? imageProvider.getBackdropOrigImage(
+                        itemid,
+                        index,
+                        backdrop,
+                      )
                     : imageProvider.getBackdropImage(
                         itemid,
                         index,

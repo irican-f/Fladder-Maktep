@@ -26,7 +26,13 @@ class LoginEditUser extends ConsumerWidget {
         children: [
           const Divider(),
           if (user.credentials.serverName.isNotEmpty)
-            Row(children: [const Icon(Icons.dns_rounded), const SizedBox(width: 8), Text(user.credentials.serverName)]),
+            Row(
+              children: [
+                const Icon(Icons.dns_rounded),
+                const SizedBox(width: 8),
+                Text(user.credentials.serverName),
+              ],
+            ),
           if (user.credentials.url.isNotEmpty)
             Row(
               children: [
@@ -49,12 +55,20 @@ class LoginEditUser extends ConsumerWidget {
                     onPressed: () {
                       onTapServer?.call(user.credentials.url);
                     },
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                },
+                    icon: const Icon(
+                      Icons.send_rounded,
+                    ),
+                  )
+                }
               ],
             ),
-          Row(children: [Icon(user.authMethod.icon), const SizedBox(width: 8), Text(user.authMethod.name(context))]),
+          Row(
+            children: [
+              Icon(user.authMethod.icon),
+              const SizedBox(width: 8),
+              Text(user.authMethod.name(context)),
+            ],
+          ),
           Row(
             children: [
               const Icon(IconsaxPlusBold.clock),

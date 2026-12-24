@@ -19,7 +19,9 @@ import 'package:fladder/providers/library_screen_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
 import 'package:fladder/providers/seerr_dashboard_provider.dart';
+import 'package:fladder/providers/server_address_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
@@ -47,7 +49,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     ref.read(userProvider.notifier).clear();
     final currentAccounts = getSavedAccounts();
     ref.read(lockScreenActiveProvider.notifier).update((state) => true);
-    await _startServer();
+    // Before the server is waited for: by then the user may be elsewhere.
     state = state.copyWith(
       accounts: currentAccounts,
       screen: currentAccounts.isEmpty ? LoginScreenType.login : LoginScreenType.users,
@@ -56,7 +58,11 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     if (message != null && ref.read(sharedUtilityProvider).hasUnreadableAccounts) {
       FladderSnack.show(message, duration: const Duration(seconds: 8));
     }
+    await _startServer();
   }
+
+  /// Counts the servers asked for: an answer that comes after another was asked for is dropped.
+  int _asked = 0;
 
   /// The address of config.json, or the one typed in its place the last time.
   Future<void> _startServer() async {
@@ -68,12 +74,19 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   /// Shows the address field in place of the server of config.json.
-  void chooseServer() =>
-      state = state.copyWith(hasBaseUrl: false, serverLoginModel: null, errorMessage: null, loading: false);
+  void chooseServer() {
+    _asked++;
+    state = state.copyWith(hasBaseUrl: false, serverLoginModel: null, errorMessage: null, loading: false);
+  }
 
   /// [server] was chosen by the user: once it answered, it stands in for config.json until [useBundledServer].
   Future<void> typeServer(String server) async {
+    if (state.screen == LoginScreenType.users) {
+      addNewUser();
+    }
+    final asked = _asked + 1;
     await setServer(server);
+    if (asked != _asked) return;
     final credentials = state.serverLoginModel?.tempCredentials;
     if (FladderConfig.baseUrl == null || state.hasBaseUrl || credentials?.serverId.isNotEmpty != true) return;
     final isBundled = credentials?.url == normalizeUrl(FladderConfig.baseUrl!);
@@ -86,19 +99,29 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     await _startServer();
   }
 
-  Future<void> _fetchServerInfo(String url) async {
+  Future<void> _fetchServerInfo(String url, int asked) async {
     try {
       final newCredentials = CredentialsModel.createNewCredentials().copyWith(url: url);
       final newLoginModel = ServerLoginModel(tempCredentials: newCredentials);
-      state = state.copyWith(serverLoginModel: newLoginModel, loading: true);
+      state = state.copyWith(
+        serverLoginModel: newLoginModel,
+        loading: true,
+      );
       final publicUsers = (await getPublicUsers())?.body ?? [];
+      if (asked != _asked) return;
       final quickConnectStatus = (await api.quickConnectEnabled()).body ?? false;
+      if (asked != _asked) return;
       final branding = await api.getBranding();
+      if (asked != _asked) return;
       final serverResponse = await api.systemInfoPublicGet();
+      if (asked != _asked) return;
       final serverId = serverResponse.body?.id ?? "";
       state = state.copyWith(
         errorMessage: null,
-        screen: quickConnectStatus ? LoginScreenType.code : LoginScreenType.login,
+        screen: switch (state.screen) {
+          LoginScreenType.users => LoginScreenType.users,
+          _ => quickConnectStatus ? LoginScreenType.code : LoginScreenType.login,
+        },
         serverLoginModel: newLoginModel.copyWith(
           tempCredentials: newCredentials.copyWith(
             serverName: serverResponse.body?.serverName ?? "",
@@ -114,12 +137,18 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       final seerrUrl = _findSeerrUrlForServer(serverId);
       setTempSeerrUrl(seerrUrl);
     } catch (e) {
-      state = state.copyWith(errorMessage: localContext?.localized.invalidUrl, loading: false);
-      FladderSnack.show(localContext?.localized.unableToConnectHost ?? "");
+      if (asked != _asked) return;
+      _showNoServer();
     }
   }
 
+  void _showNoServer() {
+    state = state.copyWith(errorMessage: localContext?.localized.invalidUrl, loading: false);
+    FladderSnack.show(localContext?.localized.unableToConnectHost ?? "");
+  }
+
   Future<Response<List<AccountModel>>?> getPublicUsers() async {
+    final asked = _asked;
     try {
       state = state.copyWith(loading: true);
       final credentials = state.serverLoginModel?.tempCredentials;
@@ -129,12 +158,15 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         var models = response.body ?? [];
         return response.copyWith(body: models.toList());
       }
+      if (asked != _asked) return null;
       state = state.copyWith(serverLoginModel: state.serverLoginModel?.copyWith(accounts: response.body ?? []));
       return response.copyWith(body: []);
     } catch (e) {
       return null;
     } finally {
-      state = state.copyWith(loading: false);
+      if (asked == _asked) {
+        state = state.copyWith(loading: false);
+      }
     }
   }
 
@@ -160,9 +192,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         serverId: response.body?.serverId ?? "",
         serverName: serverResponse.body?.serverName ?? "",
       );
-      var imageUrl = ref
-          .read(imageUtilityProvider)
-          .getUserImageUrl(response.body?.user?.id ?? "", tag: response.body?.user?.primaryImageTag);
+      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
+          response.body?.user?.id ?? "",
+          tag: response.body?.user?.primaryImageTag);
       final loggedIn = AccountModel(
         name: response.body?.user?.name ?? "",
         id: response.body?.user?.id ?? "",
@@ -171,8 +203,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         lastUsed: DateTime.now(),
       );
       final existing = ref.read(sharedUtilityProvider).getAccounts().where(loggedIn.sameIdentity).firstOrNull;
-      final newUser =
-          existing?.copyWith(
+      final newUser = existing?.copyWith(
             name: loggedIn.name,
             avatar: loggedIn.avatar,
             credentials: credentials.copyWith(localUrl: credentials.localUrl ?? existing.credentials.localUrl),
@@ -185,7 +216,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       ref.read(userProvider.notifier).userState = newUser;
       final currentAccounts = getSavedAccounts();
 
-      state = state.copyWith(accounts: currentAccounts);
+      state = state.copyWith(
+        accounts: currentAccounts,
+      );
 
       return Response(response.base, newUser);
     }
@@ -220,16 +253,25 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   Future<void> setServer(String server) async {
+    final asked = ++_asked;
     if (state.hasBaseUrl) {
-      if (!await _hasLocalNetworkPermission(FladderConfig.baseUrl!)) return;
-      await _fetchServerInfo(FladderConfig.baseUrl!);
+      if (!await _hasLocalNetworkPermission(FladderConfig.baseUrl!) || asked != _asked) return;
+      await _fetchServerInfo(FladderConfig.baseUrl!, asked);
       return;
     }
     final trimmed = server.trim();
     if (trimmed.isEmpty) return;
-    if (!await _hasLocalNetworkPermission(trimmed)) return;
+    if (!await _hasLocalNetworkPermission(trimmed) || asked != _asked) return;
+    state = state.copyWith(loading: true);
     final result = await probeAndNormalizeUrl(trimmed, probeJellyfinUrl);
-    await _fetchServerInfo(result.url);
+    // Where it leads, not where it was typed: the password goes there.
+    final found = await findServer(result.url, timeout: ref.read(clientSettingsProvider).serverAnswerTimeout);
+    if (asked != _asked) return;
+    if (found == null) {
+      _showNoServer();
+      return;
+    }
+    await _fetchServerInfo(found.url, asked);
   }
 
   Future<bool> _hasLocalNetworkPermission(String url) async {
@@ -249,7 +291,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   void addNewUser() {
-    state = state.copyWith(screen: LoginScreenType.login);
+    state = state.copyWith(
+      screen: LoginScreenType.login,
+    );
   }
 
   void goUserSelect() {
