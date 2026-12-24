@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:developer';
 
+import 'package:chopper/chopper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/models/account_model.dart';
@@ -39,6 +41,41 @@ class JellybotConnection {
 
 /// Tokens and the address they came with.
 typedef JellybotTokens = ({String? url, String? id, String? token});
+
+/// A clear answer of a server: what its JellyMaktep plugin gives (without a `url`: "not set"), or null for no plugin.
+typedef JellybotAnswer = ({JellybotTokens? given});
+
+/// Asks the server of [client], signed in, where its JellyBot is. Null when nothing clear came back.
+Future<JellybotAnswer?> askForJellybot(ChopperClient client) async {
+  try {
+    final response = await client.get<String, String>(Uri.parse('/JellyMaktep/JellyBot'));
+    if (response.isSuccessful) return (given: _readAnswer(response.bodyString));
+    // A proxy in front of a Jellyfin that is down says 404 too.
+    if (response.statusCode == 404) {
+      final info = await client.get<String, String>(Uri.parse('/System/Info/Public'));
+      if (info.isSuccessful && (jsonDecode(info.bodyString) as Map)['Id'] is String) return (given: null);
+    }
+    log('JellyMaktep did not say where JellyBot is: ${response.statusCode}');
+  } catch (e) {
+    log('JellyMaktep did not say where JellyBot is: ${e.runtimeType}');
+  }
+  return null;
+}
+
+JellybotTokens _readAnswer(String body) {
+  final json = jsonDecode(body) as Map<String, dynamic>;
+  String? text(String key) => switch (json[key]) {
+    final String value when value.trim().isNotEmpty => value.trim(),
+    _ => null,
+  };
+  final url = text('Url');
+  if (json['Configured'] is! bool || url != null && !sameOrigin(url, url)) {
+    throw const FormatException('Not the answer of JellyMaktep');
+  }
+  return json['Configured'] == true
+      ? (url: url, id: text('AccessTokenId'), token: text('AccessToken'))
+      : (url: null, id: null, token: null);
+}
 
 /// What the JellyMaktep plugin of each server said, kept beside the accounts: for the start without a network and the
 /// background check. Known by server, so an account of another one never gets them.
@@ -102,9 +139,22 @@ class TypedJellybot {
   static const _tokensFor = 'jellybotAccessTokenFor';
 
   String? get url => _text(_url);
-  Future<void> setUrl(String? url) => _set(_url, url);
+  Future<void> setUrl(String? url) async {
+    if (_text(_tokensFor) == null && (_text(_id) ?? _text(_token)) != null) {
+      final before = tokens.url;
+      before == null ? await clearTokens() : await _set(_tokensFor, before);
+    }
+    await _set(_url, url);
+  }
 
-  /// Typed before the address was kept with them, they were for the address of then.
+  /// The server gives [given] itself: typed too, it is no choice, and would outlive it once JellyBot moves.
+  Future<void> dropSameUrl(String? given) async {
+    if (url case final typed? when given != null && _bare(typed) == _bare(given)) {
+      await setUrl(null);
+    }
+  }
+
+  /// Typed before the address was kept with them, they were for the address of then: [setUrl] writes it down.
   JellybotTokens get tokens =>
       (url: _text(_tokensFor) ?? url ?? FladderConfig.jellybotBaseUrl, id: _text(_id), token: _text(_token));
 

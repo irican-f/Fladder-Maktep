@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../../tools/package_secrets.dart';
+import '../../tools/release_manager.dart' show skipBuildRefusal;
 
 const _made = 'made-up-token-7f3a';
 
@@ -56,7 +57,9 @@ void main() {
     final config = utf8.encode('{"jellybotAccessToken":"$_made"}');
     write('app.apk', zip('assets/flutter_assets/config/config.json', config));
     write('bundle.ipa', zip('inner.zip', zip('config.local.json', utf8.encode('{}'))));
-    final tar = const GZipEncoder().encode(TarEncoder().encode(Archive()..add(ArchiveFile.bytes('usr/config.json', config))));
+    final tar = const GZipEncoder().encode(
+      TarEncoder().encode(Archive()..add(ArchiveFile.bytes('usr/config.json', config))),
+    );
     final header = '${'data.tar.gz/'.padRight(48)}${'${tar.length}'.padRight(10)}`\n';
     write('tv.ipk', [...ascii.encode('!<arch>\n'), ...ascii.encode(header), ...tar]);
     expect(found(), hasLength(3));
@@ -72,5 +75,16 @@ void main() {
       ..writeAsStringSync('{"baseUrl":"https://x","jellybotAccessTokenId":"","jellybotAccessToken":"$_made"}');
     expect(localSecrets(local), {'jellybotAccessToken': _made});
     expect(localSecrets(File(p.join(folder.path, 'none.json'))), isEmpty);
+  });
+
+  test('a package that is not there is not a clean one', () {
+    expect(checkPackages(['${folder.path}/missing']), isFalse);
+    expect(checkPackages([folder.path]), isFalse, reason: 'an empty folder');
+  });
+
+  test('an installer or an image of an earlier build is not published', () {
+    expect(skipBuildRefusal({'android', 'tv'}), isNull);
+    expect(skipBuildRefusal({'android', 'web'}), contains('web'));
+    expect(skipBuildRefusal({'windows'}), contains('windows'));
   });
 }

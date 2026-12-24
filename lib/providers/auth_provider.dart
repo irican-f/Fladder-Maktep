@@ -94,6 +94,15 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     state = state.copyWith(hasBaseUrl: isBundled);
   }
 
+  /// The server a sign-in link names, as if typed. False when it did not answer: the link's name and password are for no
+  /// other.
+  Future<bool> useServerOfLink(String server) async {
+    chooseServer();
+    final asked = _asked + 1;
+    await typeServer(server);
+    return asked == _asked && state.serverLoginModel?.tempCredentials.serverId.isNotEmpty == true;
+  }
+
   Future<void> useBundledServer() async {
     ref.read(sharedUtilityProvider).typedServerUrl = null;
     await _startServer();

@@ -68,8 +68,12 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
     passwordController.text = pendingLink.password ?? "";
     try {
       // Waited for: signing in needs the server's address.
-      await ref.read(authProvider.notifier).setServer(pendingLink.serverUrl);
+      final isThere = await ref.read(authProvider.notifier).useServerOfLink(pendingLink.serverUrl);
       if (!mounted) {
+        return;
+      }
+      if (!isThere) {
+        passwordController.clear();
         return;
       }
       if (passwordController.text.isNotEmpty) {

@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'dart:developer';
 import 'dart:ui' show IsolateNameServer, Locale, PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/item_base_model.dart';
 import 'package:fladder/models/last_seen_notifications_model.dart';
 import 'package:fladder/models/notification_model.dart';
@@ -262,6 +265,23 @@ Future<List<NotificationModel>> _fetchAndNotifyLatestItemsForAccount(
   }
 }
 
+/// [page] as [account] may see it. JellyBot's rows are left out only when its server says that there is none, now or the
+/// last time; null when it never did. What [ask] says is not kept: the app may be writing the same at this moment.
+@visibleForTesting
+Future<FeedPage?> feedToAnnounce(
+  FeedPage page,
+  SharedPreferences prefs,
+  CredentialsModel account,
+  Future<JellybotAnswer?> Function() ask,
+) async {
+  final without = page.withoutJellybot();
+  if (without.items.length == page.items.length || jellybotConnectionFor(prefs, account) != null) return page;
+  final answer = await ask();
+  final given = answer == null ? JellybotOfServers(prefs).of(account) : answer.given;
+  if (answer == null && given == null) return null;
+  return given?.url == null ? without : page;
+}
+
 /// Shows the JellyMaktep feed rows past this device's cursor for [account] and moves the cursor; null when the
 /// plugin is missing (the old sources run instead). The first contact also carries this device's "new items" switch
 /// over to the server's preference (only ever turning it on), and announces only what came after [lastCheck].
@@ -285,8 +305,10 @@ Future<List<NotificationModel>?> _fetchAndNotifyFeedForAccount(
     if (storedCursor == null && account.updateNotificationsEnabled) {
       await client.setNewMedia(true);
     }
-    final hasJellybot = jellybotConnectionFor(prefs, account.credentials) != null;
-    final result = newFeedItems(storedCursor, hasJellybot ? page : page.withoutJellybot(), since: lastCheck);
+    final shown = await feedToAnnounce(page, prefs, account.credentials, () => askForJellybot(api.client));
+    // Nothing is announced or skipped before it is known: the next check sees the same rows.
+    if (shown == null) return const [];
+    final result = newFeedItems(storedCursor, shown, since: lastCheck);
     final notifications = [for (final item in result.items) _feedNotification(item, l10n, account)];
     if (notifications.isNotEmpty) {
       final serverName = account.credentials.serverName.isNotEmpty

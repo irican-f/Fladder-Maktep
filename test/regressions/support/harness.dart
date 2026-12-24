@@ -15,6 +15,9 @@ import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 
 /// Real sockets instead of the test binding's stub, and a wifi connection for connectivity_plus.
+/// The folder of this test file: several run at once, and would take each other's cache away in a shared one.
+Directory? _folder;
+
 void setUpBench() {
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -31,8 +34,15 @@ void setUpBench() {
   );
   messenger.setMockMethodCallHandler(
     const MethodChannel('plugins.flutter.io/path_provider'),
-    (call) async => Directory.systemTemp.path,
+    (call) async => (_folder ??= Directory.systemTemp.createTempSync('fladder_test_')).path,
   );
+  tearDownAll(() {
+    try {
+      _folder?.deleteSync(recursive: true);
+    } on FileSystemException {
+      // A cache still writes: left to the system.
+    }
+  });
 }
 
 Future<ProviderContainer> benchContainer() async {
