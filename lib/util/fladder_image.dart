@@ -134,20 +134,18 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
 
     final useBluredPlaceHolder = ref.watch(clientSettingsProvider.select((value) => value.blurPlaceHolders));
 
-    final showBlur = newImage.hash.isNotEmpty &&
+    final showBlur =
+        newImage.hash.isNotEmpty &&
         (widget.blurOnly || (!widget.disableBlur && useBluredPlaceHolder && !_isOpaqueLoaded));
 
     if (widget.blurOnly) {
       return showBlur
-          ? Image(
+          ? SizedBox.expand(
               key: Key(newImage.key),
-              image: BlurHashImage(
-                newImage.hash,
-                decodingHeight: 16,
-                decodingWidth: 16,
+              child: Image(
+                image: BlurHashImage(newImage.hash, decodingHeight: 16, decodingWidth: 16),
+                fit: widget.blurFit ?? widget.fit,
               ),
-              fit: widget.blurFit ?? widget.fit,
-              height: 16,
             )
           : const SizedBox.shrink();
     }
@@ -163,11 +161,7 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
         children: [
           if (showBlur)
             Image(
-              image: BlurHashImage(
-                newImage.hash,
-                decodingHeight: 16,
-                decodingWidth: 16,
-              ),
+              image: BlurHashImage(newImage.hash, decodingHeight: 16, decodingWidth: 16),
               fit: widget.blurFit ?? widget.fit,
               height: 16,
             ),
