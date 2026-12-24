@@ -24,6 +24,7 @@ import 'package:fladder/providers/settings/subtitle_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/tv_platform.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -94,6 +95,7 @@ class SharedKeys {
   static const String clientSettingsKey = 'clientSettings';
   static const String _tvLightEffectsKey = 'tvLightEffects';
   static const String _typedServerUrlKey = 'typedServerUrl';
+  static const String _replacedServerUrlKey = 'replacedServerUrl';
   static const String _homeSettingsKey = 'homeSettings';
   static const String _videoPlayerSettingsKey = 'videoPlayerSettings';
   static const String _subtitleSettingsKey = 'subtitleSettings';
@@ -158,12 +160,22 @@ class SharedHelper {
       }).toList();
 
   /// The server typed on the sign-in page in place of the one of config.json. Never on the web: the page comes with
-  /// its server.
-  String? get typedServerUrl => kIsWeb ? null : sharedPreferences.getString(SharedKeys._typedServerUrlKey);
+  /// its server. An app update that brings another one in config.json has the last word.
+  String? get typedServerUrl =>
+      kIsWeb || sharedPreferences.getString(SharedKeys._replacedServerUrlKey) != FladderConfig.baseUrl
+      ? null
+      : sharedPreferences.getString(SharedKeys._typedServerUrlKey);
 
-  set typedServerUrl(String? url) => url == null
-      ? sharedPreferences.remove(SharedKeys._typedServerUrlKey)
-      : sharedPreferences.setString(SharedKeys._typedServerUrlKey, url);
+  set typedServerUrl(String? url) {
+    final replaced = FladderConfig.baseUrl;
+    if (url == null || replaced == null) {
+      sharedPreferences.remove(SharedKeys._typedServerUrlKey);
+      sharedPreferences.remove(SharedKeys._replacedServerUrlKey);
+    } else {
+      sharedPreferences.setString(SharedKeys._typedServerUrlKey, url);
+      sharedPreferences.setString(SharedKeys._replacedServerUrlKey, replaced);
+    }
+  }
 
   AccountModel? getActiveAccount() {
     try {
