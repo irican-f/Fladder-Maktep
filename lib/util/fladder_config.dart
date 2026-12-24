@@ -29,6 +29,15 @@ class FladderConfig {
   static set seerrBaseUrl(String? value) => _instance._seerrBaseUrl = value;
   String? _seerrBaseUrl;
 
+  /// Ajouter, while the sites answer: how long one answer of JellyBot is waited for (it holds it 10 s by default), how many in a
+  /// row may fail before the search is given up, and the pause after a failure.
+  static Duration get addSearchPatience => Duration(seconds: _instance._addSearchPatienceSeconds);
+  static int get addSearchFailuresAllowed => _instance._addSearchFailuresAllowed;
+  static Duration get addSearchPause => Duration(milliseconds: _instance._addSearchPauseMilliseconds);
+  int _addSearchPatienceSeconds = 30;
+  int _addSearchFailuresAllowed = 3;
+  int _addSearchPauseMilliseconds = 1000;
+
   static void fromJson(Map<String, dynamic> json) => _instance = FladderConfig._fromJson(json);
 
   static bool _bundledConfigLoaded = false;
@@ -104,6 +113,10 @@ class FladderConfig {
     config._jellybotAccessTokenId = jellybotAccessTokenId?.isEmpty == true ? null : jellybotAccessTokenId;
     final jellybotAccessToken = json['jellybotAccessToken'] as String?;
     config._jellybotAccessToken = jellybotAccessToken?.isEmpty == true ? null : jellybotAccessToken;
+    config._addSearchPatienceSeconds = json['addSearchPatienceSeconds'] as int? ?? config._addSearchPatienceSeconds;
+    config._addSearchFailuresAllowed = json['addSearchFailuresAllowed'] as int? ?? config._addSearchFailuresAllowed;
+    config._addSearchPauseMilliseconds =
+        json['addSearchPauseMilliseconds'] as int? ?? config._addSearchPauseMilliseconds;
     return config;
   }
 }

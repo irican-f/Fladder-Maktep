@@ -573,7 +573,7 @@ class _GroupConfirmStep extends ConsumerWidget {
       spacing: 12,
       children: [
         Text(
-          l10n.jellybotAddConfirmTitle(group.title ?? ''),
+          l10n.jellybotAddConfirmTitle(state.mediaTitle ?? group.title ?? ''),
           style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         Text(
@@ -623,7 +623,10 @@ class _GroupConfirmStep extends ConsumerWidget {
 
     final poster = SizedBox(
       width: narrow ? 110 : 190,
-      child: AddTitlePoster(title: group.title ?? '', posterUrl: group.posterUrl),
+      child: AddTitlePoster(
+        title: state.mediaTitle ?? group.title ?? '',
+        posterUrl: state.posterUrl ?? group.posterUrl,
+      ),
     );
 
     return Row(

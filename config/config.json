@@ -4,5 +4,8 @@
 	"baseUrl": "https://cine.maktep.fr",
 	"jellybotBaseUrl": "https://jellybot.maktep.fr",
 	"jellybotAccessTokenId": null,
-	"jellybotAccessToken": null
+	"jellybotAccessToken": null,
+	"addSearchPatienceSeconds": 30,
+	"addSearchFailuresAllowed": 3,
+	"addSearchPauseMilliseconds": 1000
 }
