@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:fladder/models/account_model.dart';
 import 'package:fladder/providers/connectivity_provider.dart' as connectivity;
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/dashboard/dashboard_screen.dart';
 import 'package:fladder/screens/shared/outlined_text_field.dart';
+import 'package:fladder/screens/shared/passcode_input.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/widgets/shared/server_address.dart';
 
@@ -74,6 +76,37 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(OutlinedTextField), findsNothing);
     expect(onButton(), isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 35));
+  });
+
+  testWidgets('from the choice of the user, an account behind a code asks for it before its address', (tester) async {
+    await tester.pumpWidget(
+      dashboardApp(
+        await SharedPreferences.getInstance(),
+        overrides: [connectivity.connectivityStatusProvider.overrideWith(_Offline.new)],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final context = tester.element(find.byType(DashboardScreen));
+    final account = benchAccount('http://gone.invalid').copyWith(authMethod: Authentication.passcode, localPin: '1234');
+
+    editServerAddress(context, account).ignore();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(LocalCodeDialog), findsOneWidget);
+    expect(find.byType(OutlinedTextField), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(OutlinedTextField), findsNothing);
+
+    // The one signed in gave it already.
+    ProviderScope.containerOf(context).read(userProvider.notifier).loginUser(account);
+    editServerAddress(context, account).ignore();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(LocalCodeDialog), findsNothing);
+    expect(find.byType(OutlinedTextField), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 35));

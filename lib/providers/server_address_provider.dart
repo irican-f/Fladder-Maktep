@@ -2,17 +2,21 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:background_downloader/background_downloader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' show PublicSystemInfo;
 import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/credentials_model.dart';
 import 'package:fladder/models/syncing/download_stream.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync/background_download_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -22,6 +26,9 @@ part 'server_address_provider.g.dart';
 
 enum ServerAddressResult {
   saved,
+
+  /// Saved, but another account of that server is behind a code and keeps the old address until it is unlocked.
+  savedExceptLocked,
 
   /// No Jellyfin server there: nothing changed.
   noAnswer,
@@ -63,6 +70,68 @@ String moveUrl(String url, {required String from, required String to}) {
   return rest.isEmpty || rest.startsWith('/') || rest.startsWith('?') ? '$to$rest' : url;
 }
 
+const _infoPath = '/System/Info/Public';
+const _maxRedirects = 5;
+
+/// The address [target] of a redirect stands for: [target] without the page that was asked for, or its origin.
+/// Null when it leaves https for http: a token would go in clear.
+String? redirectedServer(Uri from, Uri target) {
+  if (!target.isScheme('http') && !target.isScheme('https') || from.isScheme('https') && target.isScheme('http')) {
+    return null;
+  }
+  final path = target.path.replaceFirst(RegExp(r'/+$'), '');
+  final base = path.toLowerCase().endsWith(_infoPath.toLowerCase())
+      ? path.substring(0, path.length - _infoPath.length)
+      : '';
+  return '${target.origin}$base';
+}
+
+/// The Jellyfin server at [url] and the address it really answers at, or null. A redirect is not followed blindly: a
+/// token sent to an address that redirects would travel in clear, then be dropped on the way.
+Future<({String url, String id})?> findServer(String url, {required Duration timeout}) async {
+  final client = http.Client();
+  Future<({String url, String id})?> ask() async {
+    var base = url.replaceFirst(RegExp(r'/+$'), '');
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      final asked = Uri.parse('$base$_infoPath');
+      // A browser never shows a redirect, only where it ended.
+      final response = await client.send(http.Request('GET', asked)..followRedirects = kIsWeb);
+      final target = switch (response) {
+        http.BaseResponseWithUrl(url: final ended) when kIsWeb => ended,
+        _ when response.isRedirect => asked.resolve(response.headers['location'] ?? ''),
+        _ => asked,
+      };
+      if (target != asked) {
+        final next = redirectedServer(asked, target);
+        if (next == null) return null;
+        base = next;
+        if (!kIsWeb) {
+          await response.stream.drain<void>();
+          continue;
+        }
+      }
+      if (response.statusCode != 200) return null;
+      final info = PublicSystemInfo.fromJson(jsonDecode(await response.stream.bytesToString()) as Map<String, dynamic>);
+      final id = info.id ?? '';
+      return id.isEmpty ? null : (url: base, id: id);
+    }
+    return null;
+  }
+
+  try {
+    return await ask().timeout(timeout);
+  } catch (e) {
+    log('No Jellyfin server at $url: $e');
+    return null;
+  } finally {
+    client.close();
+  }
+}
+
+/// Where the downloader keeps the paused downloads, for the next start.
+@Riverpod(keepAlive: true)
+PersistentStorage pausedDownloads(Ref ref) => LocalStorePersistentStorage();
+
 @Riverpod(keepAlive: true)
 ServerAddress serverAddress(Ref ref) => ServerAddress(ref);
 
@@ -72,22 +141,27 @@ class ServerAddress {
 
   final Ref ref;
 
-  static const _answerTimeout = Duration(seconds: 10);
+  Duration get _answerTimeout => ref.read(clientSettingsProvider).serverAnswerTimeout;
 
-  /// Every account of this device on that server follows. The token goes to the new address only once it is known to
-  /// be the same server, or, when that can't be known, after the user [confirmed] it.
+  /// Every account of this device on that server follows, except those behind a code: a server id is public, so whoever
+  /// holds the device could name a server of their own and be sent their tokens. Each asks for its own code first.
+  /// The token goes to the new address only once it is known to be the same server, or, when that can't be known,
+  /// after the user [confirmed] it.
   Future<ServerAddressResult> change(AccountModel account, String typed, {bool confirmed = false}) async {
     final address = cleanServerAddress(typed);
     if (address == null) return ServerAddressResult.noAnswer;
-    final url = (await probeAndNormalizeUrl(address, probeJellyfinUrl)).url;
-    final newId = (await fetchSystemInfoDynamic(url, timeout: _answerTimeout))?.id ?? '';
-    if (newId.isEmpty) return ServerAddressResult.noAnswer;
+    final found = await findServer(
+      (await probeAndNormalizeUrl(address, probeJellyfinUrl)).url,
+      timeout: _answerTimeout,
+    );
+    if (found == null) return ServerAddressResult.noAnswer;
+    final (:url, id: newId) = found;
 
     final oldUrl = account.credentials.url;
     var serverId = account.credentials.serverId;
     final isUnnamed = serverId.isEmpty;
     if (isUnnamed) {
-      serverId = (await fetchSystemInfoDynamic(normalizeUrl(oldUrl)))?.id ?? '';
+      serverId = (await findServer(normalizeUrl(oldUrl), timeout: _answerTimeout))?.id ?? '';
     }
     final oldAnswered = isUnnamed && serverId.isNotEmpty;
     if (serverId.isEmpty) {
@@ -97,10 +171,10 @@ class ServerAddress {
     }
     if (!sameServerId(serverId, newId)) return ServerAddressResult.otherServer;
 
-    bool follows(AccountModel other) =>
-        other.sameIdentity(account) ||
+    bool isThere(AccountModel other) =>
         sameServerId(other.credentials.serverId, serverId) ||
         oldAnswered && other.credentials.serverId.isEmpty && other.credentials.url == oldUrl;
+    bool follows(AccountModel other) => other.sameIdentity(account) || isThere(other) && !other.authMethod.shouldLock;
     AccountModel move(AccountModel other) => !follows(other)
         ? other
         : other.copyWith(
@@ -121,7 +195,9 @@ class ServerAddress {
     }
     ref.read(authProvider.notifier).getSavedAccounts();
     await _moveDownloads(oldUrls, url);
-    return ServerAddressResult.saved;
+    return accounts.any((other) => isThere(other) && !follows(other) && other.credentials.url != url)
+        ? ServerAddressResult.savedExceptLocked
+        : ServerAddressResult.saved;
   }
 
   /// Whether the server at [url] knows the token of [account], as this very user.
@@ -143,7 +219,8 @@ class ServerAddress {
     }
   }
 
-  /// A download under way keeps the address it started with: it goes on at the new one, from where it was.
+  /// A download under way keeps the address it started with: it goes on at the new one, from where it was. A paused
+  /// one stays paused, and will.
   Future<void> _moveDownloads(Set<String> oldUrls, String newUrl) async {
     try {
       final downloader = ref.read(backgroundDownloaderProvider);
@@ -152,6 +229,11 @@ class ServerAddress {
         final url = oldUrls.fold(task.url, (url, old) => moveUrl(url, from: old, to: newUrl));
         if (url == task.url) continue;
         final moved = task.copyWith(url: url);
+        if ((await downloader.database.recordForId(task.taskId))?.status == TaskStatus.paused) {
+          await ref.read(pausedDownloadsProvider).storePausedTask(moved);
+          _showMoved(moved);
+          continue;
+        }
         if (!(await _isPaused(downloader, task) && await downloader.resume(moved))) {
           await downloader.cancelTaskWithId(task.taskId);
           await downloader.enqueue(moved);
@@ -170,6 +252,16 @@ class ServerAddress {
     }
   }
 
+  /// The buttons of the page act on the task they are given.
+  void _showMoved(DownloadTask moved) {
+    ref
+        .read(activeDownloadTasksProvider.notifier)
+        .update((state) => [for (final other in state) other.taskId == moved.taskId ? moved : other]);
+    ref
+        .read(downloadTasksProvider(moved.taskId).notifier)
+        .update((state) => state.task == null ? state : state.copyWith(task: moved));
+  }
+
   Future<bool> _isPaused(FileDownloader downloader, DownloadTask task) async {
     Future<TaskStatus?> status() async => (await downloader.database.recordForId(task.taskId))?.status;
     if (await status() == TaskStatus.paused) return true;
@@ -182,25 +274,45 @@ class ServerAddress {
   }
 }
 
-/// One account for each server of this device that does not answer, while the device does have a network.
+/// One account for each server of this device that does not answer, while the device does have a network. Asked again
+/// until they all do.
 @riverpod
 Future<List<AccountModel>> unreachableAccounts(Ref ref) async {
   final accounts = ref.watch(authProvider.select((value) => value.accounts));
+  // One that needs no code stands for the others, if there is one.
   final byServer = <String, AccountModel>{
-    for (final account in accounts) '${account.credentials.serverId}|${account.credentials.url}': account,
+    for (final locked in [true, false])
+      for (final account in accounts.where((account) => account.authMethod.shouldLock == locked))
+        '${account.credentials.serverId}|${account.credentials.url}': account,
   };
   if (byServer.isEmpty) return const [];
+  final timeout = ref.watch(clientSettingsProvider.select((value) => value.serverAnswerTimeout));
+  Timer? again;
+  ref.onDispose(() => again?.cancel());
+  void askAgain() {
+    if (ref.mounted) {
+      again = Timer(timeout, ref.invalidateSelf);
+    }
+  }
+
   final network = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
-  if (!network.any((result) => result != ConnectivityResult.none)) return const [];
+  if (!network.any((result) => result != ConnectivityResult.none)) {
+    askAgain();
+    return const [];
+  }
   final answers = await Future.wait(
     byServer.values.map((account) async {
-      final infos = await Future.wait([
-        fetchSystemInfoDynamic(normalizeUrl(account.credentials.url), timeout: ServerAddress._answerTimeout),
-        fetchSystemInfoDynamic(normalizeUrl(account.credentials.localUrl ?? '')),
+      final CredentialsModel(:url, :localUrl) = account.credentials;
+      final found = await Future.wait([
+        findServer(normalizeUrl(url), timeout: timeout),
+        if (localUrl?.isNotEmpty == true) findServer(normalizeUrl(localUrl!), timeout: timeout),
       ]);
-      return infos.any((info) => info != null);
+      return found.any((server) => server != null);
     }),
   );
+  if (answers.contains(false)) {
+    askAgain();
+  }
   return [
     for (final (index, account) in byServer.values.indexed)
       if (!answers[index]) account,
