@@ -10,7 +10,6 @@ import 'package:fladder/providers/books_page_provider.dart';
 import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/friends_provider.dart';
-import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/notification_feed_provider.dart';
@@ -25,12 +24,13 @@ import 'package:fladder/routes/jellybot_guard.dart';
 import 'package:fladder/screens/notifications/notification_inbox_page.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/global_hotkeys.dart';
-import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/keyboard/slide_in_keyboard.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/books_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/page_cover.dart';
 import 'package:fladder/widgets/navigation_scaffold/navigation_scaffold.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/syncplay/syncplay_utils.dart';
@@ -90,7 +90,10 @@ enum HomeTabs {
     context.router
         .innerRouterOf<StackRouter>(HomeRoute.name)
         ?.popUntil(
-          (page) => page.isFirst || page.settings.name == DashboardRoute.name || page.settings.name == route.routeName,
+          (page) =>
+              page.isFirst && page.settings.name == BooksHomeRoute.name ||
+              page.settings.name == DashboardRoute.name ||
+              page.settings.name == route.routeName,
         );
     return context.router.navigate(route);
   }
@@ -218,24 +221,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   selectedIcon: Icon(e.selectedIcon),
                   route: e.route,
                   action: () => e.navigate(context),
-                  // On a phone the search is at the top of the page.
-                  floatingActionButton:
-                      AdaptiveLayout.viewSizeOf(context) == ViewSize.phone &&
-                          (ref.watch(jellybotKnowsBooksProvider).value ?? false)
-                      ? AdaptiveFab(
-                          context: context,
-                          title: context.localized.booksAdd,
-                          key: const Key('AddBook'),
-                          onPressed: () => context.router.navigate(JellybotAddRoute(books: true)),
-                          child: const Icon(IconsaxPlusLinear.add),
-                        )
-                      : AdaptiveFab(
-                          context: context,
-                          title: context.localized.search,
-                          key: const Key('Search'),
-                          onPressed: () => context.router.navigate(LibrarySearchRoute()),
-                          child: const Icon(IconsaxPlusLinear.search_normal_1),
-                        ),
+                  floatingActionButton: BooksFab(
+                    context: context,
+                    title: context.localized.search,
+                    key: const Key('Search'),
+                    onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                    add: AdaptiveFab(
+                      context: context,
+                      title: context.localized.booksAdd,
+                      key: const Key('AddBook'),
+                      onPressed: () => context.router.navigate(JellybotAddRoute(books: true)),
+                      child: const Icon(IconsaxPlusLinear.add),
+                    ),
+                    child: const Icon(IconsaxPlusLinear.search_normal_1),
+                  ),
                 );
               }
             case HomeTabs.favorites:
@@ -359,7 +358,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           context.router.stack.any((page) => page.name == FriendsRoute.name)
                       ? FriendsRoute.name
                       : context.router.current.name,
-                  nestedChild: child,
+                  nestedChild: PageCover(child: child),
                 ),
               );
             },

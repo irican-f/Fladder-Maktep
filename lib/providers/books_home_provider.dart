@@ -80,6 +80,18 @@ class BooksHome extends _$BooksHome {
 
   /// On screen: only then does it follow what changes on the server. It is refreshed each time it comes back.
   bool isShown = false;
+  bool _isCovered = false;
+  bool _missed = false;
+
+  /// A reader or a dialog is over the page: what changes meanwhile is asked for once, when it closes.
+  set isCovered(bool value) {
+    _isCovered = value;
+    if (!value && _missed) {
+      _missed = false;
+      refreshSoon();
+    }
+  }
+
   Timer? _changed;
   Future<void>? _refreshing;
   Object _account = Object();
@@ -113,9 +125,14 @@ class BooksHome extends _$BooksHome {
 
   /// One refresh for several changes in a row.
   void refreshSoon() {
-    if (isShown && state.isLoaded) {
-      _changed?.cancel();
-      _changed = Timer(const Duration(seconds: 1), refresh);
+    if (!isShown || !state.isLoaded) {
+      return;
+    }
+    _changed?.cancel();
+    if (_isCovered) {
+      _missed = true;
+    } else {
+      _changed = Timer(const Duration(seconds: 1), () => _isCovered ? _missed = true : refresh());
     }
   }
 

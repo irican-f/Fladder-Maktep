@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:background_downloader/background_downloader.dart' show FileDownloader;
 import 'package:auto_route/auto_route.dart' show StackRouter;
 import 'package:flutter/services.dart';
@@ -10,6 +12,8 @@ import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/books_page_provider.dart';
+import 'package:fladder/providers/jellybot_books_provider.dart';
+import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
@@ -67,6 +71,10 @@ class _App {
   final FakeJellyfinServer server;
   late AutoRouter router;
   late ProviderContainer container;
+  final events = StreamController<JellyfinWebSocketEvent>.broadcast();
+
+  /// Times JellyBot was asked whether it knows books.
+  int askedJellybot = 0;
 
   static Future<void> run(
     WidgetTester tester,
@@ -76,6 +84,7 @@ class _App {
     bool lastPageIsBooks = false,
     bool books = true,
     bool isLost = false,
+    bool phone = false,
   }) async {
     tester.view.physicalSize = const Size(1600, 2000);
     tester.view.devicePixelRatio = 1;
@@ -89,7 +98,7 @@ class _App {
     final app = _App(tester, server);
     try {
       await tester.runAsync(() async => app._answer(books: books, isLost: isLost));
-      await app._open(inputDevice, settings ?? HomeSettingsModel(booksPage: true), lastPageIsBooks);
+      await app._open(inputDevice, settings ?? HomeSettingsModel(booksPage: true), lastPageIsBooks, phone);
       await body(app);
       await tester.pumpWidget(const SizedBox());
       // What is read again half a second after a setting is written.
@@ -129,7 +138,7 @@ class _App {
     }
   }
 
-  Future<void> _open(InputDevice inputDevice, HomeSettingsModel settings, bool lastPageIsBooks) async {
+  Future<void> _open(InputDevice inputDevice, HomeSettingsModel settings, bool lastPageIsBooks, bool phone) async {
     final preferences = await SharedPreferences.getInstance();
     container = ProviderContainer(
       retry: (_, _) => null,
@@ -137,6 +146,11 @@ class _App {
         sharedPreferencesProvider.overrideWithValue(preferences),
         syncProvider.overrideWith((ref) => _NothingSynced()),
         backgroundDownloaderProvider.overrideWith(_NoDownloads.new),
+        jellyfinWebSocketProvider.overrideWith((ref) => events.stream),
+        jellybotKnowsBooksProvider.overrideWith((ref) {
+          askedJellybot++;
+          return true;
+        }),
       ],
     );
     final account = benchAccount(server.url);
@@ -156,8 +170,8 @@ class _App {
             config ??= (router = AutoRouter(ref: ref)).config();
             return AdaptiveLayout(
               data: AdaptiveLayoutModel(
-                viewSize: ViewSize.desktop,
-                layoutMode: LayoutMode.dual,
+                viewSize: phone ? ViewSize.phone : ViewSize.desktop,
+                layoutMode: phone ? LayoutMode.single : LayoutMode.dual,
                 inputDevice: inputDevice,
                 platform: TargetPlatform.windows,
                 isDesktop: true,
@@ -254,7 +268,7 @@ void main() {
       expect(app.rows, ['Reprendre la lecture', 'À lire ensuite', 'Ajoutés récemment']);
       expect(find.text('Manga'), findsOneWidget);
       expect(find.text('Toute la collection'), findsOneWidget);
-      expect(find.text('Ajouter un livre'), findsNothing);
+      expect(find.text('Ajouter un livre'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await app.settle();
       expect(app.page, DashboardRoute.name);
@@ -351,6 +365,75 @@ void main() {
       expect(app.menu, isNot(contains('Livres')));
       await app.choose('Accueil');
       expect(app.stack, [DashboardRoute.name]);
+    }),
+  );
+
+  testWidgets(
+    'a reader over the page: nothing is loaded behind it, then once when it closes',
+    (tester) => _App.run(tester, (app) async {
+      await app.choose('Livres');
+      Future<int> loads() async => (await tester.runAsync(
+        app.server.takeRequests,
+      ))!.where((request) => request.startsWith('/UserItems/Resume') && request.contains('mediaTypes=Book')).length;
+      final context = tester.element(find.byType(PosterRow).first);
+      showDialog<void>(
+        context: context,
+        useRootNavigator: true,
+        builder: (_) => const Dialog.fullscreen(child: Text('page 3')),
+      ).ignore();
+      await app.settle();
+      await loads();
+      // The place is saved at each page, and the app goes to the background and back.
+      for (var page = 0; page < 3; page++) {
+        app.events.add(JellyfinUserDataChanged(userId: 'user', items: const []));
+        await app.settle();
+      }
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await app.settle();
+      expect(await loads(), 0);
+
+      Navigator.of(context, rootNavigator: true).pop();
+      await tester.pump();
+      // The last place, saved as the reader closes.
+      app.events.add(JellyfinUserDataChanged(userId: 'user', items: const []));
+      await app.settle();
+      expect(await loads(), 1);
+
+      app.events.add(JellyfinUserDataChanged(userId: 'user', items: const []));
+      await app.settle();
+      expect(await loads(), 1);
+    }),
+  );
+
+  testWidgets(
+    'on a phone JellyBot is asked about books on Livres only',
+    (tester) => _App.run(tester, phone: true, (app) async {
+      expect(app.page, DashboardRoute.name);
+      await app.choose('Favoris');
+      expect(app.askedJellybot, 0);
+      await app.choose('Livres');
+      expect(app.askedJellybot, 1);
+      expect(find.byKey(const Key('AddBook')), findsOneWidget);
+    }),
+  );
+
+  testWidgets(
+    'a page opened by a link does not stay under the tab chosen next',
+    (tester) => _App.run(tester, (app) async {
+      app.router.innerRouterOf<StackRouter>(HomeRoute.name)!.replaceAll([DetailsRoute(id: 'Series1')]).ignore();
+      await app.settle();
+      expect(app.stack, [DetailsRoute.name]);
+      await app.choose('Favoris');
+      expect(app.stack, [FavouritesRoute.name]);
     }),
   );
 

@@ -31,6 +31,8 @@ import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
+import 'package:fladder/providers/books_home_provider.dart';
+import 'package:fladder/providers/books_page_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
@@ -97,6 +99,9 @@ extension BookBaseModelExtension on BookModel? {
             readChapters: ref.read(newProvider).readRepairedOf(book),
           );
       await openBookViewer(context, newProvider);
+    }
+    if (context.mounted && ref.read(showsBooksPageProvider)) {
+      ref.read(booksHomeProvider.notifier).refreshSoon();
     }
     parentContext?.refreshData();
     if (context.mounted) {

@@ -29,6 +29,7 @@ import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/sliver_list_padding.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/background_image.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/page_cover.dart';
 import 'package:fladder/widgets/shared/keep_alive.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/util/sticky_header_text.dart';
@@ -58,7 +59,7 @@ class _BooksHomeScreenState extends ConsumerState<BooksHomeScreen> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         if (_isVisible) {
-          _books.refresh();
+          ref.read(booksHomeProvider).isLoaded ? _books.refreshSoon() : _books.refresh();
         }
       },
     );
@@ -78,7 +79,9 @@ class _BooksHomeScreenState extends ConsumerState<BooksHomeScreen> {
     final isVisible = context.watchRouter.topRoute.name == BooksHomeRoute.name;
     final entered = isVisible && !_isVisible;
     _isVisible = isVisible;
-    _books.isShown = isVisible;
+    _books
+      ..isShown = isVisible
+      ..isCovered = PageCover.isCovered(context);
     if (entered) {
       Future.microtask(_books.refresh);
       _leaveIfGone();
