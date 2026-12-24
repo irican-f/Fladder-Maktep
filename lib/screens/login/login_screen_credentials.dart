@@ -50,6 +50,7 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
   final FocusNode focusNode = FocusNode();
 
   bool loggingIn = false;
+  AuthLinkData? lastLink;
 
   @override
   void initState() {
@@ -62,14 +63,15 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
   }
 
   Future<void> loginUsingAuthLink(AuthLinkData link) async {
-    final pendingLink = link;
+    final pendingLink = lastLink = link;
     serverTextController.text = pendingLink.serverUrl;
     usernameController.text = pendingLink.userName;
     passwordController.text = pendingLink.password ?? "";
     try {
       // Waited for: signing in needs the server's address.
       final isThere = await ref.read(authProvider.notifier).useServerOfLink(pendingLink.serverUrl);
-      if (!mounted) {
+      // Another link meanwhile: the fields are its own now.
+      if (!mounted || lastLink != link) {
         return;
       }
       if (!isThere) {
@@ -86,6 +88,7 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
       }
     } catch (e) {
       log("Error during auto-login with auth link: $e");
+      if (!mounted) return;
       FladderSnack.show(context.localized.error);
     } finally {
       if (mounted) {
@@ -358,6 +361,8 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
     final response = await ref
         .read(authProvider.notifier)
         .authenticateByName(usernameController.text, passwordController.text);
+    // A link opened meanwhile has its own page.
+    if (!mounted) return;
 
     if (response?.isSuccessful == false) {
       FladderSnack.show(

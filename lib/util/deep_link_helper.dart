@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show UniqueKey;
+
 import 'package:auto_route/auto_route.dart' show DeepLink, PageRouteInfo, PlatformDeepLink;
 
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -56,7 +58,8 @@ class DeepLinkTarget {
 
     switch (segments[start]) {
       case 'login':
-        return DeepLinkTarget(route: LoginRoute(authLink: optional('authLink')));
+        // A page of its own each time: one that is there already would not read the link, nor the same one twice.
+        return DeepLinkTarget(route: LoginRoute(key: UniqueKey(), authLink: optional('authLink')));
       case 'details':
         final id = optional('id');
         if (id == null) return null;

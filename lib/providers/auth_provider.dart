@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:chopper/chopper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
 import 'package:fladder/models/account_model.dart';
@@ -80,7 +81,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   /// [server] was chosen by the user: once it answered, it stands in for config.json until [useBundledServer].
-  Future<void> typeServer(String server) async {
+  Future<void> typeServer(String server, {bool isKept = true}) async {
     if (state.screen == LoginScreenType.users) {
       addNewUser();
     }
@@ -90,16 +91,18 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     final credentials = state.serverLoginModel?.tempCredentials;
     if (FladderConfig.baseUrl == null || state.hasBaseUrl || credentials?.serverId.isNotEmpty != true) return;
     final isBundled = credentials?.url == normalizeUrl(FladderConfig.baseUrl!);
-    ref.read(sharedUtilityProvider).typedServerUrl = isBundled ? null : credentials?.url;
+    if (isKept) {
+      ref.read(sharedUtilityProvider).typedServerUrl = isBundled ? null : credentials?.url;
+    }
     state = state.copyWith(hasBaseUrl: isBundled);
   }
 
-  /// The server a sign-in link names, as if typed. False when it did not answer: the link's name and password are for no
-  /// other.
+  /// The server a sign-in link names, as if typed, but only kept once somebody signs in there. False when it did not
+  /// answer: the link's name and password are for no other.
   Future<bool> useServerOfLink(String server) async {
     chooseServer();
     final asked = _asked + 1;
-    await typeServer(server);
+    await typeServer(server, isKept: false);
     return asked == _asked && state.serverLoginModel?.tempCredentials.serverId.isNotEmpty == true;
   }
 
@@ -180,20 +183,37 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   Future<ApiResult<AccountModel>> authenticateUsingSecret(String secret) async {
-    clearAllProviders();
-    var response = await api.quickConnectAuthenticate(secret);
-    return _createAccountModel(response).apiResult;
+    return _signIn((api) => api.usersAuthenticateWithQuickConnectPost(body: QuickConnectDto(secret: secret))).apiResult;
   }
 
   Future<Response<AccountModel>?> authenticateByName(String userName, String password) async {
-    clearAllProviders();
-    var response = await api.usersAuthenticateByNamePost(userName: userName, password: password);
-    return _createAccountModel(response);
+    return _signIn(
+      (api) => api.usersAuthenticateByNamePost(body: AuthenticateUserByName(username: userName, pw: password)),
+    );
   }
 
-  Future<Response<AccountModel>> _createAccountModel(Response<AuthenticationResult> response) async {
-    CredentialsModel? credentials = state.serverLoginModel?.tempCredentials;
-    if (credentials == null) return Response(response.base, null);
+  /// On the server shown now, with a client of its own: whatever server is asked for meanwhile gets nothing of it, and
+  /// the answer is dropped then.
+  Future<Response<AccountModel>> _signIn(
+    Future<Response<AuthenticationResult>> Function(JellyfinOpenApi api) request,
+  ) async {
+    final (credentials, asked) = (state.serverLoginModel?.tempCredentials, _asked);
+    clearAllProviders();
+    if (credentials == null) return Response(http.Response('', 400), null);
+    final api = createJellyfinApiForAccount(ref, normalizeUrl(credentials.url), credentials.header(ref));
+    try {
+      return await _createAccountModel(api, await request(api), credentials, asked);
+    } finally {
+      api.client.dispose();
+    }
+  }
+
+  Future<Response<AccountModel>> _createAccountModel(
+    JellyfinOpenApi api,
+    Response<AuthenticationResult> response,
+    CredentialsModel credentials,
+    int asked,
+  ) async {
     if (response.isSuccessful && (response.body?.accessToken?.isNotEmpty ?? false)) {
       var serverResponse = await api.systemInfoPublicGet();
       credentials = credentials.copyWith(
@@ -201,6 +221,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         serverId: response.body?.serverId ?? "",
         serverName: serverResponse.body?.serverName ?? "",
       );
+      if (asked != _asked) return Response(response.base, null);
       var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
           response.body?.user?.id ?? "",
           tag: response.body?.user?.primaryImageTag);
@@ -222,6 +243,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
           ) ??
           loggedIn;
       ref.read(sharedUtilityProvider).addAccount(newUser);
+      ref.read(sharedUtilityProvider).typedServerUrl = state.hasBaseUrl ? null : credentials.url;
       ref.read(userProvider.notifier).userState = newUser;
       final currentAccounts = getSavedAccounts();
 
