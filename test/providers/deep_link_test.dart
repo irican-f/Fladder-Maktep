@@ -15,6 +15,7 @@ import 'package:fladder/providers/deep_link_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/screens/login/lock_screen.dart';
 
 AccountModel _account(String name) => AccountModel(
   name: name,
@@ -145,6 +146,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(stops, 1);
     expect(find.text('player'), findsNothing);
+    expect(find.text('page film'), findsOneWidget);
+  });
+
+  testWidgets('a link closes a reader whose first Back only hides its bar', (tester) async {
+    final (router, links) = await _openApp(tester);
+    final bar = ValueNotifier(true);
+    var closed = false;
+    unawaited(
+      _cover(
+        router,
+        ValueListenableBuilder(
+          valueListenable: bar,
+          builder: (_, isShown, _) => PopScope(
+            canPop: !isShown,
+            onPopInvokedWithResult: (didPop, _) => bar.value = false,
+            child: const Text('reader'),
+          ),
+        ),
+      ).then((_) => closed = true),
+    );
+    await tester.pumpAndSettle();
+    links.handleLink('fladder://details?id=film');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+    expect(find.text('page film'), findsOneWidget);
+  });
+
+  testWidgets('the lock comes while a link closes a reader: the code stays, the page waits for it', (tester) async {
+    final (router, links) = await _openApp(tester);
+    final lock = ProviderScope.containerOf(router.navigatorKey.currentContext!).read(lockScreenActiveProvider.notifier);
+    unawaited(
+      _cover(router, const Text('reader')).then((_) {
+        lock.state = true;
+        unawaited(_cover(router, const Text('code')));
+      }),
+    );
+    await tester.pumpAndSettle();
+    links.handleLink('fladder://details?id=film');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('code'), findsOneWidget);
+    expect(find.text('page film'), findsNothing);
+    expect(router.current.name, isNot(DetailsRoute.name));
+
+    Navigator.of(router.navigatorKey.currentContext!).popUntil((route) => route.settings is Page);
+    await tester.pumpAndSettle();
+    lock.state = false;
+    await tester.pumpAndSettle();
     expect(find.text('page film'), findsOneWidget);
   });
 
