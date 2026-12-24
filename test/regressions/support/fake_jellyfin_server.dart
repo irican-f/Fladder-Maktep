@@ -37,6 +37,13 @@ class FakeJellyfinServer {
     return await reply.first as int;
   }
 
+  /// The requests since the last call, path and query.
+  Future<List<String>> takeRequests() async {
+    final reply = ReceivePort();
+    _control.send(('requests', reply.sendPort));
+    return await reply.first as List<String>;
+  }
+
   void stop() => _isolate.kill(priority: Isolate.immediate);
 }
 
@@ -44,6 +51,7 @@ Future<void> _serve((SendPort, bool) args) async {
   final (ready, hangs) = args;
   var latency = Duration.zero;
   var requests = 0;
+  var asked = <String>[];
   var failing = const <String>[];
   var silent = const <String>{};
   final cache = <String, List<int>>{};
@@ -54,7 +62,13 @@ Future<void> _serve((SendPort, bool) args) async {
       if (message is Duration) latency = message;
       if (message is List<String>) failing = message;
       if (message is Set<String>) silent = message;
-      if (message is (String, Object)) answers[message.$1] = message.$2;
+      if (message is (String, SendPort)) {
+        message.$2.send(asked);
+        asked = [];
+        requests = 0;
+      } else if (message is (String, Object)) {
+        answers[message.$1] = message.$2;
+      }
       if (message is SendPort) {
         message.send(requests);
         requests = 0;
@@ -65,13 +79,14 @@ Future<void> _serve((SendPort, bool) args) async {
     // An unreachable home address: the connection opens but nothing ever answers.
     if (hangs) continue;
     requests++;
+    asked.add(request.uri.toString());
     final path = request.uri.path;
     if (silent.any(path.contains)) continue;
-    final asked = int.tryParse(request.uri.queryParameters['limit'] ?? '');
-    final limit = asked ?? 16;
+    final wanted = int.tryParse(request.uri.queryParameters['limit'] ?? '');
+    final limit = wanted ?? 16;
     final set = answers[path];
     final body = set != null
-        ? utf8.encode(jsonEncode(_cut(set, asked)))
+        ? utf8.encode(jsonEncode(_cut(set, wanted)))
         : cache.putIfAbsent('$path?$limit', () => utf8.encode(jsonEncode(_answer(path, limit))));
     final failed = failing.any(path.startsWith);
     Timer(latency, () {

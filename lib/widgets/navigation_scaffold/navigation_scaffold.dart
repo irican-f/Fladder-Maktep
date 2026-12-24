@@ -27,6 +27,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.d
 import 'package:fladder/widgets/navigation_scaffold/components/floating_player_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_drawer.dart';
+import 'package:fladder/widgets/navigation_scaffold/components/phone_bar.dart';
 import 'package:fladder/widgets/shared/animated_visibility.dart';
 import 'package:fladder/widgets/shared/hide_on_scroll.dart';
 import 'package:fladder/widgets/shared/status_banners.dart';
@@ -138,7 +139,7 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
             !showAudioFullScreen && AdaptiveLayout.layoutModeOf(scaffoldContext) == LayoutMode.single && isHomeScreen
             ? widget.destinations.elementAtOrNull(currentIndex)?.fabWidget
             : null,
-        drawer: drawer != null ? DrawerBackGesture(child: drawer) : null,
+        drawer: drawer != null ? DrawerBackGesture(child: CloseMenuOnBack(child: drawer)) : null,
         bottomNavigationBar: AdaptiveLayout.viewSizeOf(scaffoldContext) == ViewSize.television
             ? SizedBox(height: calculatedBottomViewPadding)
             : AnimatedVisibility(
@@ -156,17 +157,11 @@ class _NavigationScaffoldState extends ConsumerState<NavigationScaffold> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        // Route-less items ("Regarder ensemble") live in the drawer on phones.
-                        children: widget.destinations
-                            .where((destination) => destination.route != null)
-                            .map(
-                              (destination) => destination.toNavigationButton(
-                                widget.currentRouteName == destination.route?.routeName,
-                                false,
-                                false,
-                              ),
-                            )
-                            .toList(),
+                        children: phoneBarButtons(
+                          widget.destinations,
+                          widget.currentRouteName,
+                          openMenu: () => _key.currentState?.openDrawer(),
+                        ),
                       ),
                     ),
                   ),

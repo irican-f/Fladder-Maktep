@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/books_start_guard.dart';
 import 'package:fladder/routes/jellybot_guard.dart';
 import 'package:fladder/screens/login/lock_screen.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_body.dart';
@@ -21,7 +22,7 @@ class AutoRouter extends RootStackRouter {
   final WidgetRef ref;
 
   @override
-  List<AutoRouteGuard> get guards => [...super.guards, AuthGuard(ref: ref), JellybotGuard(ref: ref)];
+  List<AutoRouteGuard> get guards => [...super.guards, AuthGuard(ref: ref), JellybotGuard(ref: ref), BooksStartGuard(ref: ref)];
 
   @override
   RouteType get defaultRouteType => const RouteType.adaptive();
@@ -45,6 +46,7 @@ class AutoRouter extends RootStackRouter {
 final AutoRoute _homeRoute = AutoRoute(page: HomeRoute.page, path: '/');
 final List<AutoRoute> homeRoutes = [
   AutoRoute(page: DashboardRoute.page, initial: true, path: 'dashboard'),
+  AutoRoute(page: BooksHomeRoute.page, path: 'books'),
   AutoRoute(page: SeerrRoute.page, path: 'seerr'),
   AutoRoute(page: FavouritesRoute.page, path: 'favourites'),
   AutoRoute(page: SyncedRoute.page, path: 'synced'),

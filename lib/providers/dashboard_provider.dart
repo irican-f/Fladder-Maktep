@@ -25,6 +25,7 @@ import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/util/guarded_loading.dart';
@@ -41,6 +42,8 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });
+    // The books come back, or leave.
+    ref.listen(homeSettingsProvider.select((value) => value.booksPage), (_, _) => refreshLoadedSections());
   }
 
   @override
@@ -336,8 +339,13 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
     }
   }
 
-  List<CollectionType?> get _viewTypes =>
-      ref.read(viewsProvider.select((value) => value.dashboardViews)).map((e) => e.collectionType).toSet().toList();
+  List<CollectionType?> get _viewTypes => ref
+      .read(viewsProvider.select((value) => value.dashboardViews))
+      .map((e) => e.collectionType)
+      // The books have a page of their own.
+      .where((type) => type != CollectionType.books || !ref.read(homeSettingsProvider).booksPage)
+      .toSet()
+      .toList();
 
   static const _limit = 16;
 

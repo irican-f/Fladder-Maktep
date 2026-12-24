@@ -14,6 +14,7 @@ import 'package:fladder/models/library_filters_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/books_page_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart' show serverUnreachableProvider;
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
@@ -162,6 +163,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final dashboardData = ref.watch(dashboardProvider);
     final views = ref.watch(viewsProvider);
     final newBooks = ref.watch(newBooksBySeriesProvider);
+    final booksPage = ref.watch(showsBooksPageProvider);
     final homeBanner = bannerType != HomeBanner.hide;
     final tvChannels = dashboardData.activePrograms;
 
@@ -172,7 +174,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final allResume = byLastPlayed([
       ...dashboardData.resumeVideo,
       ...dashboardData.resumeAudio,
-      ...dashboardData.resumeBooks,
+      if (!booksPage) ...dashboardData.resumeBooks,
     ], (item) => item.userData.lastPlayed);
 
     // The banner holds the "Reprendre" items, or the "À suivre" ones when nothing is in progress; without a banner
@@ -243,6 +245,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           DashboardSorting.recentlyAdded => [
             ...views.dashboardViews
                 .where((view) => view.recentlyAdded.isNotEmpty && view.collectionType != CollectionType.livetv)
+                .where((view) => !booksPage || view.collectionType != CollectionType.books)
                 .map(
                   (view) => row(
                     // On a phone the end of the title is cut: the library's name comes first.

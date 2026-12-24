@@ -20,8 +20,8 @@ class NewBooksBySeries extends _$NewBooksBySeries {
 }
 
 /// The [limit] series and lone books of a library that last received a file, and what is new in each. Jellyfin only
-/// lists the files, and doesn't date a folder from its content.
-Future<({List<ItemBaseModel> items, Map<String, NewBooks> news})> fetchRecentBooks(
+/// lists the files, and doesn't date a folder from its content. [rootId] is the library's own folder.
+Future<({List<ItemBaseModel> items, Map<String, NewBooks> news, String? rootId})> fetchRecentBooks(
   JellyService api,
   String libraryId, {
   int limit = 16,
@@ -89,6 +89,7 @@ Future<({List<ItemBaseModel> items, Map<String, NewBooks> news})> fetchRecentBoo
     }
   }
   return (
+    rootId: rootId,
     items: [
       for (final entry in recent) entry.folderId == null ? entry.newest : folders[entry.folderId] ?? entry.newest,
     ],

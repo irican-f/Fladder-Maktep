@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/books_page_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
@@ -28,6 +29,24 @@ List<Widget> buildClientSettingsDashboard(BuildContext context, WidgetRef ref) {
           )
           .toList(),
     ),
+    if (ref.watch(hasBooksLibraryProvider)) ...[
+      SettingsListTileCheckbox(
+        label: Text(context.localized.booksPageSetting),
+        subLabel: Text(context.localized.booksPageSettingDesc),
+        value: ref.watch(homeSettingsProvider.select((value) => value.booksPage)),
+        onChanged: (value) =>
+            ref.read(homeSettingsProvider.notifier).update((current) => current.copyWith(booksPage: value == true)),
+      ),
+      if (ref.watch(showsBooksPageProvider))
+        SettingsListTileCheckbox(
+          label: Text(context.localized.reopenLastPageSetting),
+          subLabel: Text(context.localized.reopenLastPageSettingDesc),
+          value: ref.watch(homeSettingsProvider.select((value) => value.reopenLastPage)),
+          onChanged: (value) => ref
+              .read(homeSettingsProvider.notifier)
+              .update((current) => current.copyWith(reopenLastPage: value == true)),
+        ),
+    ],
     SettingsListTile(
       label: Text(context.localized.clientSettingsShowAllCollectionsTitle),
       subLabel: Text(context.localized.clientSettingsShowAllCollectionsDesc),

@@ -6,9 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/providers/books_page_provider.dart';
 import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/friends_provider.dart';
+import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/notification_feed_provider.dart';
@@ -16,12 +18,14 @@ import 'package:fladder/providers/reviews_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/routes/jellybot_guard.dart';
 import 'package:fladder/screens/notifications/notification_inbox_page.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/global_hotkeys.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/string_extensions.dart';
 import 'package:fladder/widgets/keyboard/slide_in_keyboard.dart';
@@ -33,6 +37,7 @@ import 'package:fladder/widgets/syncplay/syncplay_utils.dart';
 
 enum HomeTabs {
   dashboard,
+  books,
   favorites,
   sync,
   jellybot,
@@ -45,6 +50,7 @@ enum HomeTabs {
 
   IconData get icon => switch (this) {
     HomeTabs.dashboard => IconsaxPlusLinear.home_1,
+    HomeTabs.books => IconsaxPlusLinear.book_1,
     HomeTabs.favorites => IconsaxPlusLinear.heart,
     HomeTabs.sync => IconsaxPlusLinear.cloud,
     HomeTabs.jellybot => IconsaxPlusLinear.import_3,
@@ -56,6 +62,7 @@ enum HomeTabs {
 
   IconData get selectedIcon => switch (this) {
     HomeTabs.dashboard => IconsaxPlusBold.home_1,
+    HomeTabs.books => IconsaxPlusBold.book_1,
     HomeTabs.favorites => IconsaxPlusBold.heart,
     HomeTabs.sync => IconsaxPlusBold.cloud,
     HomeTabs.jellybot => IconsaxPlusBold.import_3,
@@ -67,6 +74,7 @@ enum HomeTabs {
 
   PageRouteInfo get route => switch (this) {
     HomeTabs.dashboard => const DashboardRoute(),
+    HomeTabs.books => const BooksHomeRoute(),
     HomeTabs.favorites => const FavouritesRoute(),
     HomeTabs.sync => const SyncedRoute(),
     HomeTabs.jellybot => const JellybotRoute(),
@@ -78,14 +86,18 @@ enum HomeTabs {
 
   Future navigate(BuildContext context) {
     final route = this.route;
+    // The first page is Livres when the app opened on it.
     context.router
         .innerRouterOf<StackRouter>(HomeRoute.name)
-        ?.popUntil((page) => page.settings.name == DashboardRoute.name || page.settings.name == route.routeName);
+        ?.popUntil(
+          (page) => page.isFirst || page.settings.name == DashboardRoute.name || page.settings.name == route.routeName,
+        );
     return context.router.navigate(route);
   }
 
   String label(BuildContext context) => switch (this) {
     HomeTabs.dashboard => context.localized.dashboard,
+    HomeTabs.books => context.localized.bookTab,
     HomeTabs.favorites => context.localized.favorites,
     HomeTabs.sync => context.localized.sync,
     HomeTabs.jellybot => context.localized.jellybot,
@@ -150,6 +162,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
+  /// Of the pages the user chose: an account without books is always on the Accueil, which says nothing.
+  void _rememberPage(String page) {
+    final isBooks = page == BooksHomeRoute.name;
+    if ((isBooks || page == DashboardRoute.name) && ref.read(showsBooksPageProvider)) {
+      Future.microtask(() {
+        if (mounted) ref.read(lastPageIsBooksProvider.notifier).remember(isBooks);
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final canDownload = ref.watch(showSyncButtonProviderProvider);
@@ -164,6 +186,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         sayNotOnThisServer(ref);
       }
     });
+    final showsBooks =
+        ref.watch(showsBooksPageProvider) ||
+        // Opened on it, before the libraries are known.
+        ref.watch(opensOnBooksProvider) && ref.watch(viewsProvider.select((value) => value.views.isEmpty));
     final destinations = HomeTabs.values
         .map((e) {
           switch (e) {
@@ -184,6 +210,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: const Icon(IconsaxPlusLinear.search_normal_1),
                 ),
               );
+            case HomeTabs.books:
+              if (showsBooks) {
+                return DestinationModel(
+                  label: e.label(context),
+                  icon: Icon(e.icon),
+                  selectedIcon: Icon(e.selectedIcon),
+                  route: e.route,
+                  action: () => e.navigate(context),
+                  // On a phone the search is at the top of the page.
+                  floatingActionButton:
+                      AdaptiveLayout.viewSizeOf(context) == ViewSize.phone &&
+                          (ref.watch(jellybotKnowsBooksProvider).value ?? false)
+                      ? AdaptiveFab(
+                          context: context,
+                          title: context.localized.booksAdd,
+                          key: const Key('AddBook'),
+                          onPressed: () => context.router.navigate(JellybotAddRoute(books: true)),
+                          child: const Icon(IconsaxPlusLinear.add),
+                        )
+                      : AdaptiveFab(
+                          context: context,
+                          title: context.localized.search,
+                          key: const Key('Search'),
+                          onPressed: () => context.router.navigate(LibrarySearchRoute()),
+                          child: const Icon(IconsaxPlusLinear.search_normal_1),
+                        ),
+                );
+              }
             case HomeTabs.favorites:
               return DestinationModel(
                 label: context.localized.navigationFavorites,
@@ -279,7 +333,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // "Regarder ensemble" sits right under Accueil on every route: a plain rail item (no route), not a FAB.
     final syncPlayGroupName = ref.watch(isSyncPlayActiveProvider) ? ref.watch(syncPlayGroupNameProvider) : null;
     destinations.insert(
-      1,
+      showsBooks ? 2 : 1,
       DestinationModel(
         label: syncPlayGroupName ?? context.localized.watchTogether,
         tooltip: context.localized.watchTogether,
@@ -295,6 +349,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           controller: _heroController,
           child: AutoRouter(
             builder: (context, child) {
+              _rememberPage(context.router.current.name);
               return CustomKeyboardWrapper(
                 child: NavigationScaffold(
                   destinations: destinations,

@@ -22,6 +22,8 @@ import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/playback/playback_queue_source.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/audio_lyrics_provider.dart';
+import 'package:fladder/providers/books_home_provider.dart';
+import 'package:fladder/providers/books_page_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
@@ -61,6 +63,9 @@ Future<T> _trackPending<T>(WidgetRef ref, String id, Future<T> Function() action
       ref.read(dashboardProvider.notifier).refreshItem(id),
       ref.read(musicDashboardProvider.notifier).refreshItem(id),
     ]);
+    if (ref.read(showsBooksPageProvider)) {
+      ref.read(booksHomeProvider.notifier).refreshSoon();
+    }
     return result;
   } finally {
     pendingItems.remove(id);
