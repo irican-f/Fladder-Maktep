@@ -13,6 +13,7 @@ import 'package:fladder/models/account_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/providers/seerr_api_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -392,7 +393,11 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
 
       final tempCookie = ref.read(authProvider.select((value) => value.tempSeerrSessionCookie));
       final cookie =
-          tempCookie ?? await ref.read(seerrApiProvider).authenticateJellyfin(username: username, password: password);
+          tempCookie ??
+          await ref
+              .read(seerrApiProvider)
+              .authenticateJellyfin(username: username, password: password)
+              .timeout(ref.read(clientSettingsProvider).serverAnswerTimeout);
 
       ref.read(userProvider.notifier).setSeerrSessionCookie(cookie);
       ref.read(userProvider.notifier).setSeerrApiKey('');
