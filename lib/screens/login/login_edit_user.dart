@@ -9,6 +9,7 @@ import 'package:fladder/providers/auth_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/localization_helper.dart';
+import 'package:fladder/widgets/shared/server_address.dart';
 
 class LoginEditUser extends ConsumerWidget {
   final AccountModel user;
@@ -25,39 +26,35 @@ class LoginEditUser extends ConsumerWidget {
         children: [
           const Divider(),
           if (user.credentials.serverName.isNotEmpty)
-            Row(
-              children: [
-                const Icon(Icons.dns_rounded),
-                const SizedBox(width: 8),
-                Text(user.credentials.serverName),
-              ],
-            ),
+            Row(children: [const Icon(Icons.dns_rounded), const SizedBox(width: 8), Text(user.credentials.serverName)]),
           if (user.credentials.url.isNotEmpty)
             Row(
               children: [
                 const Icon(Icons.http_rounded),
                 const SizedBox(width: 8),
-                Text(user.credentials.url),
+                Flexible(child: Text(user.credentials.url)),
+                IconButton(
+                  tooltip: context.localized.serverAddressChange,
+                  onPressed: () {
+                    // The page's own context: this dialog closes first.
+                    final page = Navigator.of(context).context;
+                    Navigator.of(context).pop();
+                    editServerAddress(page, user);
+                  },
+                  icon: const Icon(IconsaxPlusLinear.edit_2),
+                ),
                 if (onTapServer != null) ...{
                   const SizedBox(width: 8),
                   IconButton.filledTonal(
                     onPressed: () {
                       onTapServer?.call(user.credentials.url);
                     },
-                    icon: const Icon(
-                      Icons.send_rounded,
-                    ),
-                  )
-                }
+                    icon: const Icon(Icons.send_rounded),
+                  ),
+                },
               ],
             ),
-          Row(
-            children: [
-              Icon(user.authMethod.icon),
-              const SizedBox(width: 8),
-              Text(user.authMethod.name(context)),
-            ],
-          ),
+          Row(children: [Icon(user.authMethod.icon), const SizedBox(width: 8), Text(user.authMethod.name(context))]),
           Row(
             children: [
               const Icon(IconsaxPlusBold.clock),

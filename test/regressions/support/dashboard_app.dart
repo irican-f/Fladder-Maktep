@@ -61,14 +61,18 @@ class _Router extends RootStackRouter {
 }
 
 /// The real Accueil with 13 loaded rows.
-Widget dashboardApp(SharedPreferences preferences, {Key? key, InputDevice inputDevice = InputDevice.pointer}) =>
-    pageApp(
-      DashboardRoute.page,
-      preferences,
-      key: key,
-      inputDevice: inputDevice,
-      overrides: [dashboardProvider.overrideWith(_LoadedDashboard.new)],
-    );
+Widget dashboardApp(
+  SharedPreferences preferences, {
+  Key? key,
+  InputDevice inputDevice = InputDevice.pointer,
+  List<Override> overrides = const [],
+}) => pageApp(
+  DashboardRoute.page,
+  preferences,
+  key: key,
+  inputDevice: inputDevice,
+  overrides: [dashboardProvider.overrideWith(_LoadedDashboard.new), ...overrides],
+);
 
 /// A real page of the app.
 Widget pageApp(

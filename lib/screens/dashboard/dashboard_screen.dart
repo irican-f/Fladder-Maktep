@@ -14,6 +14,7 @@ import 'package:fladder/models/library_filters_model.dart';
 import 'package:fladder/models/library_search/library_search_options.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/connectivity_provider.dart' show serverUnreachableProvider;
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/dashboard_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
@@ -45,6 +46,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/background_image.
 import 'package:fladder/widgets/shared/keep_alive.dart';
 import 'package:fladder/widgets/shared/pinch_poster_zoom.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
+import 'package:fladder/widgets/shared/server_address.dart';
 
 @RoutePage()
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -116,6 +118,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     _refreshing = true;
     try {
       await ref.read(userProvider.notifier).updateInformation();
+      if (!mounted) return;
       await ref.read(dashboardProvider.notifier).refreshDashboard();
     } finally {
       _refreshing = false;
@@ -302,6 +305,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     ];
 
     final hasContent = showsBanner || rows.isNotEmpty;
+    final serverUnreachable = ref.watch(serverUnreachableProvider);
+    final account = serverUnreachable ? ref.watch(userProvider) : null;
     final firstLoad = dashboardData.loadedSections.isEmpty && dashboardData.error == null;
     final dPad = AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad;
 
@@ -340,6 +345,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   ),
                 ),
               ),
+              if (serverUnreachable && account != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: padding.copyWith(top: 0, bottom: 16),
+                    child: ServerUnreachableNotice(account: account),
+                  ),
+                ),
               if (showsBanner)
                 SliverToBoxAdapter(
                   child: Padding(

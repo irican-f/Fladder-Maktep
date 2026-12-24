@@ -36,6 +36,7 @@ import 'package:fladder/services/notification_service.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/simple_duration_picker.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:fladder/widgets/shared/server_address.dart';
 
 @RoutePage()
 class ProfileSettingsPage extends ConsumerStatefulWidget {
@@ -113,7 +114,10 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
       items: [
         if (user != null)
           ...settingsListGroup(context, SettingsLabelDivider(label: l10n.profilePicture), [
-            Padding(padding: const EdgeInsets.all(12), child: UserAvatarEditor(user: user)),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: UserAvatarEditor(user: user),
+            ),
           ]),
         const SizedBox(height: 16),
         const LibraryOrderEditor(),
@@ -322,24 +326,9 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
         const SizedBox(height: 16),
         ...settingsListGroup(context, SettingsLabelDivider(label: context.localized.advanced), [
           SettingsListTile(
-            label: Text(context.localized.server),
+            label: Text(context.localized.serverAddress),
             subLabel: Text(user?.credentials.url.isNotEmpty == true ? user!.credentials.url : context.localized.none),
-            onTap: () {
-              openSimpleTextInput(
-                context,
-                user?.credentials.url,
-                (value) async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  final failedMessage = context.localized.unableToConnectHost;
-                  final success = await ref.read(userProvider.notifier).setServerURL(value);
-                  if (!success) {
-                    messenger.showSnackBar(SnackBar(content: Text(failedMessage)));
-                  }
-                },
-                context.localized.server,
-                context.localized.settingsServerUrlSetDesc,
-              );
-            },
+            onTap: user == null ? null : () => editServerAddress(context, user),
           ),
           SettingsListTile(
             label: Row(

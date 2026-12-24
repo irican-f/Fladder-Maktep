@@ -23,12 +23,12 @@ enum ConnectionState {
   vpn;
 
   bool get homeInternet => switch (this) {
-        ConnectionState.offline => false,
-        ConnectionState.mobile => false,
-        ConnectionState.wifi => true,
-        ConnectionState.ethernet => true,
-        ConnectionState.vpn => true,
-      };
+    ConnectionState.offline => false,
+    ConnectionState.mobile => false,
+    ConnectionState.wifi => true,
+    ConnectionState.ethernet => true,
+    ConnectionState.vpn => true,
+  };
 }
 
 final offlineStateProvider = Provider<bool>((ref) {
@@ -37,6 +37,15 @@ final offlineStateProvider = Provider<bool>((ref) {
 });
 
 final localConnectionAvailableProvider = StateProvider<bool>((ref) => false);
+
+/// The device has a network but the server does not answer: its address may have changed.
+@Riverpod(keepAlive: true)
+class ServerUnreachable extends _$ServerUnreachable {
+  @override
+  bool build() => false;
+
+  void set(bool value) => state = value;
+}
 
 @Riverpod(keepAlive: true)
 class ConnectivityStatus extends _$ConnectivityStatus {
@@ -47,14 +56,11 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
   @override
   ConnectionState build() {
-    ref.listen(
-      userProvider.select((value) => value?.credentials.localUrl),
-      (previous, next) {
-        if (previous != next) {
-          checkConnectivity(immediate: true);
-        }
-      },
-    );
+    ref.listen(userProvider.select((value) => (value?.credentials.localUrl, value?.credentials.url)), (previous, next) {
+      if (previous != next) {
+        checkConnectivity(immediate: true);
+      }
+    });
 
     final subscription = Connectivity().onConnectivityChanged.listen((results) {
       _handleHardwareChange(results);
@@ -74,6 +80,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
   Future<void> checkConnectivity({bool immediate = false}) async {
     final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    if (!ref.mounted) return;
     _handleHardwareChange(results, immediate: immediate);
   }
 
@@ -88,6 +95,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     final onLocal = ref.read(localConnectionAvailableProvider);
     if (state != ConnectionState.offline && (!hasLocalUrl || onLocal)) return;
     final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    if (!ref.mounted) return;
     final hardwareState = _parseHardwareState(results);
     if (hardwareState != ConnectionState.offline) {
       _queueProbe(hardwareState, immediate: true, blocking: false);
@@ -103,7 +111,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
       _debounceTimer?.cancel();
       _probeId++;
       _resolveProbe();
-      _updateState(ConnectionState.offline, isLocal: false);
+      _updateState(ConnectionState.offline, isLocal: false, hasNetwork: false);
       return;
     }
 
@@ -193,7 +201,8 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     }
   }
 
-  void _updateState(ConnectionState newState, {required bool isLocal}) {
+  void _updateState(ConnectionState newState, {required bool isLocal, bool hasNetwork = true}) {
+    ref.read(serverUnreachableProvider.notifier).set(hasNetwork && newState == ConnectionState.offline);
     ref.read(localConnectionAvailableProvider.notifier).state = isLocal;
     state = newState;
   }
@@ -216,13 +225,16 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
 final http.Client _probeHttpClient = http.Client();
 
-Future<PublicSystemInfo?> fetchSystemInfoDynamic(String baseUrl) async {
+Future<PublicSystemInfo?> fetchSystemInfoDynamic(
+  String baseUrl, {
+  Duration timeout = const Duration(seconds: 2),
+}) async {
   if (baseUrl.isEmpty) return null;
   try {
     final uri = buildServerUriFromBase(baseUrl, pathSegments: const ['System', 'Info', 'Public']);
     if (uri == null) return null;
 
-    final response = await _probeHttpClient.get(uri).timeout(const Duration(seconds: 2));
+    final response = await _probeHttpClient.get(uri).timeout(timeout);
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return PublicSystemInfo.fromJson(jsonDecode(response.body));

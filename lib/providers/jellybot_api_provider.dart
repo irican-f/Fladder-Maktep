@@ -56,10 +56,20 @@ class JellybotBaseUrlNotifier extends StateNotifier<String> {
   JellybotBaseUrlNotifier(this._prefs) : super(_loadUrl(_prefs));
 
   static String _loadUrl(SharedPreferences prefs) {
+    // Saved without being typed, by confirming the address shown: it would hide the next one of config.json.
+    if (_isBundled(prefs.getString(_jellybotBaseUrlKey))) {
+      prefs.remove(_jellybotBaseUrlKey);
+    }
     return prefs.getString(_jellybotBaseUrlKey) ?? _defaultJellybotUrl;
   }
 
+  static bool _isBundled(String? url) =>
+      url != null && FladderConfig.jellybotBaseUrl != null && url.trim() == FladderConfig.jellybotBaseUrl;
+
   Future<void> setUrl(String url) async {
+    if (url.trim().isEmpty || _isBundled(url)) {
+      return resetToDefault();
+    }
     await _prefs.setString(_jellybotBaseUrlKey, url);
     state = url;
   }

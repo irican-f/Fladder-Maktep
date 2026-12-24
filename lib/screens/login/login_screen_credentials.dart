@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -138,7 +140,7 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
                 Expanded(
                   child: OutlinedTextField(
                     controller: serverTextController,
-                    onSubmitted: (value) => provider.setServer(value),
+                    onSubmitted: (value) => provider.typeServer(value),
                     autoFillHints: const [AutofillHints.url],
                     keyboardType: TextInputType.url,
                     autocorrect: false,
@@ -153,7 +155,8 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
                   message: context.localized.retrievePublicListOfUsers,
                   waitDuration: const Duration(seconds: 1),
                   child: IconButton.filled(
-                    onPressed: () => provider.setServer(serverTextController.text),
+                    onPressed: () =>
+                        hasBaseUrl ? provider.useBundledServer() : provider.typeServer(serverTextController.text),
                     icon: const Icon(IconsaxPlusLinear.refresh),
                   ),
                 ),
@@ -161,13 +164,21 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
             ],
           ),
         ),
+        if (FladderConfig.baseUrl != null && !kIsWeb)
+          TextButton(
+            onPressed: () {
+              serverTextController.clear();
+              hasBaseUrl ? provider.chooseServer() : provider.useBundledServer();
+            },
+            child: Text(hasBaseUrl ? context.localized.changeServer : context.localized.useUsualServer),
+          ),
         if (serverCredentials == null)
           Column(
             mainAxisSize: MainAxisSize.max,
             children: [
               DiscoverServersWidget(
                 serverCredentials: otherCredentials,
-                onPressed: (info) => provider.setServer(info.address),
+                onPressed: (info) => provider.typeServer(info.address),
               ),
               FilledButton(
                 onPressed: () {
