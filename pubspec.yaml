@@ -237,7 +237,7 @@ flutter:
   assets:
     - icons/
     - assets/fonts/
-    - config/
+    - config/config.json
     - assets/mp-font.ttf
     - assets/
     - assets/ratings/

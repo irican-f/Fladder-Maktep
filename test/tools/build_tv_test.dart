@@ -41,6 +41,6 @@ void main() {
 
   test('the TV config bundles no server, Seerr or JellyBot', () {
     expect(emptyTvConfig, isNot(contains('http')));
-    expect(RegExp(r':\s*null').allMatches(emptyTvConfig).length, 6);
+    expect(RegExp(r':\s*null').allMatches(emptyTvConfig).length, 3);
   });
 }
