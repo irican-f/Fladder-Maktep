@@ -1429,6 +1429,46 @@ already on the server and the release JellyBot would add. Release details and ot
     ),
   });
 
+  ///The titles of a partial search, completed by the sites that answered since. Held until there is something new, a few seconds at
+  ///most. No site is asked again.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  ///@param searchId From the last answer
+  ///@param revision From the last answer
+  Future<chopper.Response<AddSearchResponseDto>> apiAddSearchSearchIdGet({
+    String? xJellyfinToken,
+    required String? searchId,
+    int? revision,
+  }) {
+    generatedMapping.putIfAbsent(AddSearchResponseDto, () => AddSearchResponseDto.fromJsonFactory);
+
+    return _apiAddSearchSearchIdGet(xJellyfinToken: xJellyfinToken?.toString(), searchId: searchId, revision: revision);
+  }
+
+  ///The titles of a partial search, completed by the sites that answered since. Held until there is something new, a few seconds at
+  ///most. No site is asked again.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  ///@param searchId From the last answer
+  ///@param revision From the last answer
+  @GET(path: '/api/add/search/{searchId}')
+  Future<chopper.Response<AddSearchResponseDto>> _apiAddSearchSearchIdGet({
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @Path('searchId') required String? searchId,
+    @Query('revision') int? revision,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          '''The titles of a partial search, completed by the sites that answered since. Held until there is something new, a few seconds at
+most. No site is asked again.''',
+      operationId: 'Add_ContinueSearch',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Add"],
+      deprecated: false,
+    ),
+  });
+
   ///Follows a book series on every site of the given releases: everything available, then each new tome or
   ///chapter. A site already followed is skipped, and one that fails costs nothing to the others.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token.
@@ -6844,7 +6884,15 @@ extension $MyAccessDtoExtension on MyAccessDto {
 
 @JsonSerializable(explicitToJson: true)
 class AddSearchResponseDto {
-  const AddSearchResponseDto({this.groups, this.failedProviders});
+  const AddSearchResponseDto({
+    this.groups,
+    this.failedProviders,
+    this.complete,
+    this.searchId,
+    this.revision,
+    this.sitesAwaited,
+    this.failedSites,
+  });
 
   factory AddSearchResponseDto.fromJson(Map<String, dynamic> json) => _$AddSearchResponseDtoFromJson(json);
 
@@ -6855,6 +6903,16 @@ class AddSearchResponseDto {
   final List<AddTitleDto>? groups;
   @JsonKey(name: 'failedProviders', includeIfNull: false)
   final int? failedProviders;
+  @JsonKey(name: 'complete', includeIfNull: false)
+  final bool? complete;
+  @JsonKey(name: 'searchId', includeIfNull: false)
+  final String? searchId;
+  @JsonKey(name: 'revision', includeIfNull: false)
+  final int? revision;
+  @JsonKey(name: 'sitesAwaited', includeIfNull: false)
+  final int? sitesAwaited;
+  @JsonKey(name: 'failedSites', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? failedSites;
   static const fromJsonFactory = _$AddSearchResponseDtoFromJson;
 
   @override
@@ -6863,7 +6921,14 @@ class AddSearchResponseDto {
         (other is AddSearchResponseDto &&
             (identical(other.groups, groups) || const DeepCollectionEquality().equals(other.groups, groups)) &&
             (identical(other.failedProviders, failedProviders) ||
-                const DeepCollectionEquality().equals(other.failedProviders, failedProviders)));
+                const DeepCollectionEquality().equals(other.failedProviders, failedProviders)) &&
+            (identical(other.complete, complete) || const DeepCollectionEquality().equals(other.complete, complete)) &&
+            (identical(other.searchId, searchId) || const DeepCollectionEquality().equals(other.searchId, searchId)) &&
+            (identical(other.revision, revision) || const DeepCollectionEquality().equals(other.revision, revision)) &&
+            (identical(other.sitesAwaited, sitesAwaited) ||
+                const DeepCollectionEquality().equals(other.sitesAwaited, sitesAwaited)) &&
+            (identical(other.failedSites, failedSites) ||
+                const DeepCollectionEquality().equals(other.failedSites, failedSites)));
   }
 
   @override
@@ -6873,21 +6938,52 @@ class AddSearchResponseDto {
   int get hashCode =>
       const DeepCollectionEquality().hash(groups) ^
       const DeepCollectionEquality().hash(failedProviders) ^
+      const DeepCollectionEquality().hash(complete) ^
+      const DeepCollectionEquality().hash(searchId) ^
+      const DeepCollectionEquality().hash(revision) ^
+      const DeepCollectionEquality().hash(sitesAwaited) ^
+      const DeepCollectionEquality().hash(failedSites) ^
       runtimeType.hashCode;
 }
 
 extension $AddSearchResponseDtoExtension on AddSearchResponseDto {
-  AddSearchResponseDto copyWith({List<AddTitleDto>? groups, int? failedProviders}) {
+  AddSearchResponseDto copyWith({
+    List<AddTitleDto>? groups,
+    int? failedProviders,
+    bool? complete,
+    String? searchId,
+    int? revision,
+    int? sitesAwaited,
+    List<String>? failedSites,
+  }) {
     return AddSearchResponseDto(
       groups: groups ?? this.groups,
       failedProviders: failedProviders ?? this.failedProviders,
+      complete: complete ?? this.complete,
+      searchId: searchId ?? this.searchId,
+      revision: revision ?? this.revision,
+      sitesAwaited: sitesAwaited ?? this.sitesAwaited,
+      failedSites: failedSites ?? this.failedSites,
     );
   }
 
-  AddSearchResponseDto copyWithWrapped({Wrapped<List<AddTitleDto>?>? groups, Wrapped<int?>? failedProviders}) {
+  AddSearchResponseDto copyWithWrapped({
+    Wrapped<List<AddTitleDto>?>? groups,
+    Wrapped<int?>? failedProviders,
+    Wrapped<bool?>? complete,
+    Wrapped<String?>? searchId,
+    Wrapped<int?>? revision,
+    Wrapped<int?>? sitesAwaited,
+    Wrapped<List<String>?>? failedSites,
+  }) {
     return AddSearchResponseDto(
       groups: (groups != null ? groups.value : this.groups),
       failedProviders: (failedProviders != null ? failedProviders.value : this.failedProviders),
+      complete: (complete != null ? complete.value : this.complete),
+      searchId: (searchId != null ? searchId.value : this.searchId),
+      revision: (revision != null ? revision.value : this.revision),
+      sitesAwaited: (sitesAwaited != null ? sitesAwaited.value : this.sitesAwaited),
+      failedSites: (failedSites != null ? failedSites.value : this.failedSites),
     );
   }
 }
@@ -6896,6 +6992,7 @@ extension $AddSearchResponseDtoExtension on AddSearchResponseDto {
 class AddTitleDto {
   const AddTitleDto({
     this.key,
+    this.formerKeys,
     this.title,
     this.year,
     this.type,
@@ -6918,6 +7015,8 @@ class AddTitleDto {
 
   @JsonKey(name: 'key', includeIfNull: false)
   final String? key;
+  @JsonKey(name: 'formerKeys', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? formerKeys;
   @JsonKey(name: 'title', includeIfNull: false)
   final String? title;
   @JsonKey(name: 'year', includeIfNull: false)
@@ -6956,6 +7055,8 @@ class AddTitleDto {
     return identical(this, other) ||
         (other is AddTitleDto &&
             (identical(other.key, key) || const DeepCollectionEquality().equals(other.key, key)) &&
+            (identical(other.formerKeys, formerKeys) ||
+                const DeepCollectionEquality().equals(other.formerKeys, formerKeys)) &&
             (identical(other.title, title) || const DeepCollectionEquality().equals(other.title, title)) &&
             (identical(other.year, year) || const DeepCollectionEquality().equals(other.year, year)) &&
             (identical(other.type, type) || const DeepCollectionEquality().equals(other.type, type)) &&
@@ -6981,6 +7082,7 @@ class AddTitleDto {
   @override
   int get hashCode =>
       const DeepCollectionEquality().hash(key) ^
+      const DeepCollectionEquality().hash(formerKeys) ^
       const DeepCollectionEquality().hash(title) ^
       const DeepCollectionEquality().hash(year) ^
       const DeepCollectionEquality().hash(type) ^
@@ -7000,6 +7102,7 @@ class AddTitleDto {
 extension $AddTitleDtoExtension on AddTitleDto {
   AddTitleDto copyWith({
     String? key,
+    List<String>? formerKeys,
     String? title,
     int? year,
     enums.AddTitleType? type,
@@ -7016,6 +7119,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
   }) {
     return AddTitleDto(
       key: key ?? this.key,
+      formerKeys: formerKeys ?? this.formerKeys,
       title: title ?? this.title,
       year: year ?? this.year,
       type: type ?? this.type,
@@ -7034,6 +7138,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
 
   AddTitleDto copyWithWrapped({
     Wrapped<String?>? key,
+    Wrapped<List<String>?>? formerKeys,
     Wrapped<String?>? title,
     Wrapped<int?>? year,
     Wrapped<enums.AddTitleType?>? type,
@@ -7050,6 +7155,7 @@ extension $AddTitleDtoExtension on AddTitleDto {
   }) {
     return AddTitleDto(
       key: (key != null ? key.value : this.key),
+      formerKeys: (formerKeys != null ? formerKeys.value : this.formerKeys),
       title: (title != null ? title.value : this.title),
       year: (year != null ? year.value : this.year),
       type: (type != null ? type.value : this.type),
@@ -7692,7 +7798,7 @@ extension $AddSeasonDtoExtension on AddSeasonDto {
 
 @JsonSerializable(explicitToJson: true)
 class AddSearchRequest {
-  const AddSearchRequest({this.query, this.category, this.includeBooks, this.bookLanguages});
+  const AddSearchRequest({this.query, this.category, this.includeBooks, this.bookLanguages, this.partial});
 
   factory AddSearchRequest.fromJson(Map<String, dynamic> json) => _$AddSearchRequestFromJson(json);
 
@@ -7707,6 +7813,8 @@ class AddSearchRequest {
   final bool? includeBooks;
   @JsonKey(name: 'bookLanguages', includeIfNull: false, defaultValue: <String>[])
   final List<String>? bookLanguages;
+  @JsonKey(name: 'partial', includeIfNull: false)
+  final bool? partial;
   static const fromJsonFactory = _$AddSearchRequestFromJson;
 
   @override
@@ -7718,7 +7826,8 @@ class AddSearchRequest {
             (identical(other.includeBooks, includeBooks) ||
                 const DeepCollectionEquality().equals(other.includeBooks, includeBooks)) &&
             (identical(other.bookLanguages, bookLanguages) ||
-                const DeepCollectionEquality().equals(other.bookLanguages, bookLanguages)));
+                const DeepCollectionEquality().equals(other.bookLanguages, bookLanguages)) &&
+            (identical(other.partial, partial) || const DeepCollectionEquality().equals(other.partial, partial)));
   }
 
   @override
@@ -7730,16 +7839,24 @@ class AddSearchRequest {
       const DeepCollectionEquality().hash(category) ^
       const DeepCollectionEquality().hash(includeBooks) ^
       const DeepCollectionEquality().hash(bookLanguages) ^
+      const DeepCollectionEquality().hash(partial) ^
       runtimeType.hashCode;
 }
 
 extension $AddSearchRequestExtension on AddSearchRequest {
-  AddSearchRequest copyWith({String? query, dynamic category, bool? includeBooks, List<String>? bookLanguages}) {
+  AddSearchRequest copyWith({
+    String? query,
+    dynamic category,
+    bool? includeBooks,
+    List<String>? bookLanguages,
+    bool? partial,
+  }) {
     return AddSearchRequest(
       query: query ?? this.query,
       category: category ?? this.category,
       includeBooks: includeBooks ?? this.includeBooks,
       bookLanguages: bookLanguages ?? this.bookLanguages,
+      partial: partial ?? this.partial,
     );
   }
 
@@ -7748,12 +7865,14 @@ extension $AddSearchRequestExtension on AddSearchRequest {
     Wrapped<dynamic>? category,
     Wrapped<bool?>? includeBooks,
     Wrapped<List<String>?>? bookLanguages,
+    Wrapped<bool?>? partial,
   }) {
     return AddSearchRequest(
       query: (query != null ? query.value : this.query),
       category: (category != null ? category.value : this.category),
       includeBooks: (includeBooks != null ? includeBooks.value : this.includeBooks),
       bookLanguages: (bookLanguages != null ? bookLanguages.value : this.bookLanguages),
+      partial: (partial != null ? partial.value : this.partial),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/jellybot/jellybot_add_results.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
@@ -123,11 +124,90 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     }
   }
 
-  /// Books added since the search: their tile says so without searching again.
+  /// Books added since the search, by card: their tile says so without searching again.
   final _followed = <String>{};
 
-  AddTitleDto _withFollowed(AddTitleDto group) =>
-      _followed.contains(group.key) ? group.copyWith(book: bookOf(group)?.copyWith(followed: true)) : group;
+  AddTitleDto _withFollowed(AddResultCard card) => _followed.contains(card.id)
+      ? card.title.copyWith(book: bookOf(card.title)?.copyWith(followed: true))
+      : card.title;
+
+  /// What the grid shows, completed as the sites answer; of one search and one user.
+  List<AddResultCard> _cards = const [];
+  Object? _cardsOf;
+  AddSearchResponseDto? _merged;
+
+  /// The card whose summary is open.
+  String? _adding;
+  final _gridKey = GlobalKey();
+  final _cardKeys = <String, GlobalKey>{};
+
+  void _merge(AddSearchResponseDto? response, Object search) {
+    if (identical(response, _merged) && search == _cardsOf) {
+      return;
+    }
+    if (search != _cardsOf) {
+      _cards = const [];
+      _cardKeys.clear();
+      _followed.clear();
+    }
+    final (:notToMove, :looked, :top) = _whereTheUserIs();
+    _cards = mergeAddResults(_cards, response?.groups ?? const [], frozen: notToMove);
+    _cardsOf = search;
+    _merged = response;
+    if (_cards.where((card) => card.id == _adding).firstOrNull case final card?) {
+      final addFlow = ref.read(jellybotAddFlowProvider.notifier);
+      WidgetsBinding.instance.addPostFrameCallback((_) => addFlow.completeGroup(card.title));
+    }
+    if (looked != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _bringBack(looked, top));
+    }
+  }
+
+  /// A card above got taller: the one the user looks at goes back where it was.
+  void _bringBack(String card, double top) {
+    final cardContext = _cardKeys[card]?.currentContext;
+    if (!mounted || cardContext == null) {
+      return;
+    }
+    final scrollable = Scrollable.of(cardContext);
+    final moved = _topOf(cardContext.findRenderObject()! as RenderBox, scrollable) - top;
+    if (moved.abs() > 0.5 && !scrollable.position.isScrollingNotifier.value) {
+      scrollable.position.jumpTo(scrollable.position.pixels + moved);
+    }
+  }
+
+  double _topOf(RenderBox card, ScrollableState scrollable) =>
+      card.localToGlobal(Offset.zero, ancestor: scrollable.context.findRenderObject()).dy;
+
+  /// How many cards must not move: down to the last one on screen or holding the focus, as a title that comes above would push
+  /// them. And the card looked at, the focused one or else the first on screen, with its place.
+  ({int notToMove, String? looked, double top}) _whereTheUserIs() {
+    const ({int notToMove, String? looked, double top}) nowhere = (notToMove: 0, looked: null, top: 0);
+    final gridContext = _gridKey.currentContext;
+    final scrollable = gridContext == null ? null : Scrollable.maybeOf(gridContext);
+    final viewport = scrollable?.context.findRenderObject();
+    if (scrollable == null || viewport is! RenderBox || !viewport.hasSize) {
+      return nowhere;
+    }
+    final focused = FocusManager.instance.primaryFocus?.context;
+    var where = nowhere;
+    for (final (index, card) in _cards.indexed) {
+      final cardContext = _cardKeys[card.id]?.currentContext;
+      final box = cardContext?.findRenderObject();
+      if (box is! RenderBox || !box.hasSize) {
+        continue;
+      }
+      var holdsFocus = false;
+      focused?.visitAncestorElements((element) => !(holdsFocus = element == cardContext));
+      final top = _topOf(box, scrollable);
+      final onScreen = top < viewport.size.height && top + box.size.height > 0;
+      if (holdsFocus || top < viewport.size.height) {
+        final isLooked = holdsFocus || (where.looked == null && onScreen);
+        where = (notToMove: index + 1, looked: isLooked ? card.id : where.looked, top: isLooked ? top : where.top);
+      }
+    }
+    return where;
+  }
 
   /// Shown on screen right now: the page stays alive behind the other tabs.
   bool _shown = false;
@@ -146,20 +226,22 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     _shown = shown;
   }
 
-  Future<void> _add(AddTitleDto group) async {
-    final key = group.key;
+  Future<void> _add(AddResultCard card) async {
+    final group = card.title;
+    _adding = card.id;
     final exit = await showAddTitleFlow(
       context,
       ref,
       group,
-      onAdded: key == null || !isBookTitle(group)
+      onAdded: !isBookTitle(group)
           ? null
           : () {
               if (mounted) {
-                setState(() => _followed.add(key));
+                setState(() => _followed.add(card.id));
               }
             },
     );
+    _adding = null;
     if (exit == AddFlowExit.viewMyAdds) {
       widget.onViewMyAdds();
     }
@@ -341,8 +423,10 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     final l10n = context.localized;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final groups = (response?.groups ?? const <AddTitleDto>[]).map(_withFollowed).toList();
-    final failed = response?.failedProviders ?? 0;
+    _merge(response, (_query, _tab, ref.watch(userProvider.select((user) => user?.id))));
+    final cards = _cards;
+    final progress = addSearchProgressOf(response);
+    final status = _statusOf(context, response);
     return [
       SliverToBoxAdapter(
         child: Padding(
@@ -351,22 +435,30 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
             children: [
-              if (groups.isEmpty)
-                Text(l10n.jellybotAddNoResults(_query), style: theme.textTheme.bodyLarge)
-              else
+              if (cards.isNotEmpty)
                 Text(
                   _tab == AddSearchTab.books
-                      ? l10n.bookAddResultsLine(groups.length)
-                      : l10n.jellybotAddResultsLine(groups.length),
+                      ? l10n.bookAddResultsLine(cards.length)
+                      : l10n.jellybotAddResultsLine(cards.length),
                   style: muted,
-                ),
-              // Partial failure: never a bare "no results".
-              if (failed > 0) Text(l10n.jellybotAddSourcesFailed(failed), style: muted),
+                )
+              else if (progress != AddSearchProgress.running)
+                Text(l10n.jellybotAddNoResults(_query), style: theme.textTheme.bodyLarge),
+              // Partial failure: never a bare "no results". The line stays, empty, when it has nothing more to say: the grid
+              // below does not move.
+              if (status.isNotEmpty || response?.complete != null) _SearchStatusLine(text: status, style: muted),
             ],
           ),
         ),
       ),
-      if (groups.isNotEmpty)
+      if (cards.isEmpty && progress == AddSearchProgress.running)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ),
+      if (cards.isNotEmpty)
         SliverLayoutBuilder(
           builder: (context, constraints) {
             const gap = 24.0;
@@ -375,28 +467,71 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
             final cardWidth = (width - gap * (columns - 1)) / columns;
             return SliverToBoxAdapter(
               child: Wrap(
+                key: _gridKey,
                 spacing: gap,
                 runSpacing: 32,
-                children: groups
-                    .map(
-                      (group) => SizedBox(
-                        width: cardWidth,
-                        child: AddTitleCard(
-                          title: group,
-                          isAdmin: isAdmin,
-                          onAdd: () => _add(group),
-                          onWatch: () => _watch(group),
-                          onOtherVersions: () => _otherVersions(group),
-                        ),
-                      ),
-                    )
-                    .toList(),
+                children: cards.map((card) {
+                  final group = _withFollowed(card);
+                  return SizedBox(
+                    key: _cardKeys.putIfAbsent(card.id, GlobalKey.new),
+                    width: cardWidth,
+                    child: AddTitleCard(
+                      title: group,
+                      isAdmin: isAdmin,
+                      onAdd: () => _add(card),
+                      onWatch: () => _watch(group),
+                      onOtherVersions: () => _otherVersions(group),
+                    ),
+                  );
+                }).toList(),
               ),
             );
           },
         ),
+      if (progress == AddSearchProgress.interrupted)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: FilledButton.tonalIcon(
+                onPressed: () => ref.invalidate(jellybotAddSearchProvider(_query, _tab)),
+                icon: const Icon(IconsaxPlusLinear.refresh),
+                label: Text(l10n.retry),
+              ),
+            ),
+          ),
+        ),
     ];
   }
+
+  String _statusOf(BuildContext context, AddSearchResponseDto? response) {
+    final l10n = context.localized;
+    return switch (addSearchProgressOf(response)) {
+      AddSearchProgress.running => l10n.jellybotAddSitesAwaited(response?.sitesAwaited ?? 0),
+      AddSearchProgress.interrupted => l10n.jellybotAddInterrupted,
+      AddSearchProgress.complete => switch (response?.failedSites) {
+        // Admins are told which.
+        [final site] => l10n.jellybotAddSiteSilent(site),
+        [final first, final second] => l10n.jellybotAddTwoSitesSilent(first, second),
+        _ when (response?.failedProviders ?? 0) > 0 => l10n.jellybotAddSourcesFailed(response!.failedProviders!),
+        _ => '',
+      },
+    };
+  }
+}
+
+/// What the search is doing, or which site did not answer.
+class _SearchStatusLine extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  const _SearchStatusLine({required this.text, this.style});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    // An empty text still takes its line.
+    child: Text(text, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+  );
 }
 
 /// Tout · Films · Séries · Animes · Livres, left-aligned underline tabs as in the global search control strip.
@@ -496,6 +631,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
     final book = bookOf(title);
     final focusable = book != null && !actions.canAdd && !actions.canWatch && !otherVersions;
     final titleStyle = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
+    final metaStyle = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
     const buttonSize = Size.fromHeight(48);
 
     final followed = book?.followed == true;
@@ -548,9 +684,16 @@ class _AddTitleCardState extends State<AddTitleCard> {
                 height: _twoLinesHeight(context, titleStyle),
                 child: Text(title.title ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle),
               ),
-              Text(
-                addTitleMeta(context, title),
-                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              // Two lines as well for a book: its tomes add up while the sites answer, and must not push the button. The summary
+              // says it in full.
+              SizedBox(
+                height: book == null ? null : _twoLinesHeight(context, metaStyle),
+                child: Text(
+                  addTitleMeta(context, title),
+                  maxLines: book == null ? null : 2,
+                  overflow: book == null ? null : TextOverflow.ellipsis,
+                  style: metaStyle,
+                ),
               ),
               if (book != null) BookStatusLine(book: book),
             ],

@@ -216,15 +216,17 @@ void main() {
     expect(requests.map((r) => r.body), [
       {
         'query': 'one piece',
+        'partial': true,
         'includeBooks': true,
         'bookLanguages': ['fr', 'en'],
       },
       {
         'query': 'one piece',
+        'partial': true,
         'category': 'book',
         'bookLanguages': ['fr', 'en'],
       },
-      {'query': 'one piece', 'category': 'movie'},
+      {'query': 'one piece', 'category': 'movie', 'partial': true},
     ]);
   });
 

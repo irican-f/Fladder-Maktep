@@ -1076,15 +1076,26 @@ AddSearchResponseDto _$AddSearchResponseDtoFromJson(Map<String, dynamic> json) =
   groups:
       (json['groups'] as List<dynamic>?)?.map((e) => AddTitleDto.fromJson(e as Map<String, dynamic>)).toList() ?? [],
   failedProviders: (json['failedProviders'] as num?)?.toInt(),
+  complete: json['complete'] as bool?,
+  searchId: json['searchId'] as String?,
+  revision: (json['revision'] as num?)?.toInt(),
+  sitesAwaited: (json['sitesAwaited'] as num?)?.toInt(),
+  failedSites: (json['failedSites'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
 );
 
 Map<String, dynamic> _$AddSearchResponseDtoToJson(AddSearchResponseDto instance) => <String, dynamic>{
   'groups': ?instance.groups?.map((e) => e.toJson()).toList(),
   'failedProviders': ?instance.failedProviders,
+  'complete': ?instance.complete,
+  'searchId': ?instance.searchId,
+  'revision': ?instance.revision,
+  'sitesAwaited': ?instance.sitesAwaited,
+  'failedSites': ?instance.failedSites,
 };
 
 AddTitleDto _$AddTitleDtoFromJson(Map<String, dynamic> json) => AddTitleDto(
   key: json['key'] as String?,
+  formerKeys: (json['formerKeys'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
   title: json['title'] as String?,
   year: (json['year'] as num?)?.toInt(),
   type: addTitleTypeNullableFromJson(json['type']),
@@ -1105,6 +1116,7 @@ AddTitleDto _$AddTitleDtoFromJson(Map<String, dynamic> json) => AddTitleDto(
 
 Map<String, dynamic> _$AddTitleDtoToJson(AddTitleDto instance) => <String, dynamic>{
   'key': ?instance.key,
+  'formerKeys': ?instance.formerKeys,
   'title': ?instance.title,
   'year': ?instance.year,
   'type': ?addTitleTypeNullableToJson(instance.type),
@@ -1250,6 +1262,7 @@ AddSearchRequest _$AddSearchRequestFromJson(Map<String, dynamic> json) => AddSea
   category: json['category'],
   includeBooks: json['includeBooks'] as bool?,
   bookLanguages: (json['bookLanguages'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+  partial: json['partial'] as bool?,
 );
 
 Map<String, dynamic> _$AddSearchRequestToJson(AddSearchRequest instance) => <String, dynamic>{
@@ -1257,6 +1270,7 @@ Map<String, dynamic> _$AddSearchRequestToJson(AddSearchRequest instance) => <Str
   'category': ?instance.category,
   'includeBooks': ?instance.includeBooks,
   'bookLanguages': ?instance.bookLanguages,
+  'partial': ?instance.partial,
 };
 
 ProviderContent _$ProviderContentFromJson(Map<String, dynamic> json) => ProviderContent(

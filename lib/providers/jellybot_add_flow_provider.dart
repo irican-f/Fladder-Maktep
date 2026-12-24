@@ -9,6 +9,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
+import 'package:fladder/models/jellybot/jellybot_add_results.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/models/jellybot/jellybot_problem_details.dart';
@@ -19,6 +20,7 @@ import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/services/notification_service.dart';
+import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/html_entities.dart';
 
 part 'jellybot_add_flow_provider.g.dart';
@@ -57,6 +59,21 @@ class JellybotAddFlow extends _$JellybotAddFlow {
       posterUrl: group.posterUrl,
       mediaTitle: group.title,
       selectedSeason: missing.firstOrNull,
+    );
+  }
+
+  /// The sites that answered since found more of the title of the summary: its new seasons can be picked, and it is added
+  /// with the best release of them all, under its best name: the folder of a book takes it. The name and the poster shown,
+  /// [JellybotAddFlowState.mediaTitle] and [JellybotAddFlowState.posterUrl], stay, and so does the season picked.
+  void completeGroup(AddTitleDto title) {
+    final s = state;
+    if (s == null || s.group == null || s.step != AddFlowStep.confirming) {
+      return;
+    }
+    state = s.copyWith(
+      group: title,
+      posterUrl: s.posterUrl ?? title.posterUrl,
+      selectedSeason: s.selectedSeason ?? missingSeasonsOf(title).firstOrNull,
     );
   }
 
@@ -441,21 +458,71 @@ class JellybotAddFlow extends _$JellybotAddFlow {
   }
 }
 
-/// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
-/// when no JellyBot is configured, so a retry that can never succeed is not offered.
+/// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+/// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
 @riverpod
-Future<AddSearchResponseDto?> jellybotAddSearch(Ref ref, String query, AddSearchTab tab) async {
-  final trimmed = query.trim();
-  if (trimmed.length < 2 || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
-    return null;
+class JellybotAddSearch extends _$JellybotAddSearch {
+  /// The search whose answers count: another query, user or screen drops it, and JellyBot stops it when nobody asks.
+  Object? _search;
+
+  @override
+  Future<AddSearchResponseDto?> build(String query, AddSearchTab tab) async {
+    final search = _search = Object();
+    ref.onDispose(() => _search = null);
+    final trimmed = query.trim();
+    if (trimmed.length < 2 || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+      return null;
+    }
+    final api = ref.watch(jellybotApiProvider);
+    final token = ref.watch(userProvider.select((u) => u?.credentials.token));
+    final first = await _askFirst(api, token, trimmed, tab);
+    if (addSearchProgressOf(first) == AddSearchProgress.running) {
+      // Once this answer is the state.
+      unawaited(Future(() => _follow(search, api, token, first)));
+    }
+    return first;
   }
-  final api = ref.watch(jellybotApiProvider);
-  final token = ref.watch(userProvider.select((u) => u?.credentials.token));
+
+  Future<void> _follow(Object search, Jellybot api, String? token, AddSearchResponseDto first) async {
+    var last = first;
+    var failures = 0;
+    while (identical(_search, search) && addSearchProgressOf(last) == AddSearchProgress.running) {
+      Response<AddSearchResponseDto>? response;
+      try {
+        response = await api
+            .apiAddSearchSearchIdGet(xJellyfinToken: token, searchId: last.searchId, revision: last.revision)
+            .timeout(FladderConfig.addSearchPatience);
+      } catch (e) {
+        log('The rest of the search failed', error: e);
+      }
+      if (!identical(_search, search)) {
+        return;
+      }
+      if (response != null && response.isSuccessful && response.body != null) {
+        failures = 0;
+        final isNew = response.body!.revision != last.revision || response.body!.complete == true;
+        last = response.body!;
+        if (isNew) {
+          state = AsyncData(last);
+        }
+      } else if (response?.statusCode == 404 || ++failures >= FladderConfig.addSearchFailuresAllowed) {
+        // What was found stays, without an identifier: interrupted.
+        last = last.copyWithWrapped(searchId: const Wrapped.value(null));
+        state = AsyncData(last);
+      } else {
+        await Future<void>.delayed(FladderConfig.addSearchPause);
+      }
+    }
+  }
+}
+
+Future<AddSearchResponseDto> _askFirst(Jellybot api, String? token, String query, AddSearchTab tab) async {
   final response = await api.apiAddSearchPost(
     xJellyfinToken: token,
-    // An older JellyBot ignores includeBooks, and bookLanguages: it only knows French books.
+    // An older JellyBot ignores includeBooks, bookLanguages (it only knows French books) and partial (it answers once).
     body: AddSearchRequest(
-      query: trimmed,
+      query: query,
+      partial: true,
       category: tab.apiValue,
       includeBooks: tab == AddSearchTab.all ? true : null,
       bookLanguages: const {AddSearchTab.all, AddSearchTab.books}.contains(tab)

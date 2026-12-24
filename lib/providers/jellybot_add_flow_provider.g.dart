@@ -34,8 +34,7 @@ final jellybotAddFlowProvider = JellybotAddFlowProvider._();
 /// keepAlive because the flow is started via `ref.read` before the sheet mounts — with autoDispose the provider
 /// would be disposed in that listener gap. Lifecycle is managed manually: `showAddFlowSheet` calls `cancel()` when
 /// the sheet closes.
-final class JellybotAddFlowProvider
-    extends $NotifierProvider<JellybotAddFlow, JellybotAddFlowState?> {
+final class JellybotAddFlowProvider extends $NotifierProvider<JellybotAddFlow, JellybotAddFlowState?> {
   /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
   ///
   /// The entries:
@@ -67,14 +66,11 @@ final class JellybotAddFlowProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(JellybotAddFlowState? value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<JellybotAddFlowState?>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<JellybotAddFlowState?>(value));
   }
 }
 
-String _$jellybotAddFlowHash() => r'99a82310a908b4be2a0be2bf643532ec55cd3419';
+String _$jellybotAddFlowHash() => r'a11fb327d59bc28e261105bb1da05cc0319ffee1';
 
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
@@ -106,27 +102,17 @@ abstract class _$JellybotAddFlow extends $Notifier<JellybotAddFlowState?> {
   }
 }
 
-/// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
-/// when no JellyBot is configured, so a retry that can never succeed is not offered.
+/// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+/// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
 
-@ProviderFor(jellybotAddSearch)
+@ProviderFor(JellybotAddSearch)
 final jellybotAddSearchProvider = JellybotAddSearchFamily._();
 
-/// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
-/// when no JellyBot is configured, so a retry that can never succeed is not offered.
-
-final class JellybotAddSearchProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<AddSearchResponseDto?>,
-          AddSearchResponseDto?,
-          FutureOr<AddSearchResponseDto?>
-        >
-    with
-        $FutureModifier<AddSearchResponseDto?>,
-        $FutureProvider<AddSearchResponseDto?> {
-  /// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
-  /// when no JellyBot is configured, so a retry that can never succeed is not offered.
+/// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+/// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
+final class JellybotAddSearchProvider extends $AsyncNotifierProvider<JellybotAddSearch, AddSearchResponseDto?> {
+  /// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+  /// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
   JellybotAddSearchProvider._({
     required JellybotAddSearchFamily super.from,
     required (String, AddSearchTab) super.argument,
@@ -150,15 +136,7 @@ final class JellybotAddSearchProvider
 
   @$internal
   @override
-  $FutureProviderElement<AddSearchResponseDto?> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<AddSearchResponseDto?> create(Ref ref) {
-    final argument = this.argument as (String, AddSearchTab);
-    return jellybotAddSearch(ref, argument.$1, argument.$2);
-  }
+  JellybotAddSearch create() => JellybotAddSearch();
 
   @override
   bool operator ==(Object other) {
@@ -171,14 +149,17 @@ final class JellybotAddSearchProvider
   }
 }
 
-String _$jellybotAddSearchHash() => r'e4eb587c34d1d38172d48a626eda8e4aeea39d6d';
+String _$jellybotAddSearchHash() => r'87e6f3ff6dc351fe3d00179724fa993c215e53f7';
 
-/// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
-/// when no JellyBot is configured, so a retry that can never succeed is not offered.
+/// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+/// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
 
 final class JellybotAddSearchFamily extends $Family
     with
-        $FunctionalFamilyOverride<
+        $ClassFamilyOverride<
+          JellybotAddSearch,
+          AsyncValue<AddSearchResponseDto?>,
+          AddSearchResponseDto?,
           FutureOr<AddSearchResponseDto?>,
           (String, AddSearchTab)
         > {
@@ -191,12 +172,37 @@ final class JellybotAddSearchFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Grouped search for the Ajouter tab: `POST /api/add/search`. Null (the empty state) for an empty query or
-  /// when no JellyBot is configured, so a retry that can never succeed is not offered.
+  /// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+  /// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
 
   JellybotAddSearchProvider call(String query, AddSearchTab tab) =>
       JellybotAddSearchProvider._(argument: (query, tab), from: this);
 
   @override
   String toString() => r'jellybotAddSearchProvider';
+}
+
+/// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
+/// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.
+
+abstract class _$JellybotAddSearch extends $AsyncNotifier<AddSearchResponseDto?> {
+  late final _$args = ref.$arg as (String, AddSearchTab);
+  String get query => _$args.$1;
+  AddSearchTab get tab => _$args.$2;
+
+  FutureOr<AddSearchResponseDto?> build(String query, AddSearchTab tab);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<AddSearchResponseDto?>, AddSearchResponseDto?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<AddSearchResponseDto?>, AddSearchResponseDto?>,
+              AsyncValue<AddSearchResponseDto?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args.$1, _$args.$2));
+  }
 }

@@ -2207,6 +2207,79 @@
         }
       }
     },
+    "/api/add/search/{searchId}": {
+      "get": {
+        "tags": [
+          "Add"
+        ],
+        "summary": "The titles of a partial search, completed by the sites that answered since. Held until there is something new, a few seconds at\nmost. No site is asked again.",
+        "operationId": "Add_ContinueSearch",
+        "parameters": [
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "searchId",
+            "in": "path",
+            "required": true,
+            "description": "From the last answer",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "description": "From the last answer",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": ""
+          },
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddSearchResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/add/book": {
       "post": {
         "tags": [
@@ -4442,6 +4515,28 @@
           "failedProviders": {
             "type": "integer",
             "format": "int32"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "searchId": {
+            "type": "string",
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "sitesAwaited": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedSites": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -4451,6 +4546,13 @@
         "properties": {
           "key": {
             "type": "string"
+          },
+          "formerKeys": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            }
           },
           "title": {
             "type": "string"
@@ -4770,6 +4872,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "partial": {
+            "type": "boolean"
           }
         }
       },

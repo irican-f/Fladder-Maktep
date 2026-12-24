@@ -1408,6 +1408,42 @@ already on the server and the release JellyBot would add. Release details and ot
   }
 
   @override
+  Future<Response<AddSearchResponseDto>> _apiAddSearchSearchIdGet({
+    String? xJellyfinToken,
+    required String? searchId,
+    int? revision,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          '''The titles of a partial search, completed by the sites that answered since. Held until there is something new, a few seconds at
+most. No site is asked again.''',
+      operationId: 'Add_ContinueSearch',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["Add"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/add/search/${searchId}');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'revision': revision,
+    };
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<AddSearchResponseDto, AddSearchResponseDto>($request);
+  }
+
+  @override
   Future<Response<AddBookResultDto>> _apiAddBookPost({
     String? xJellyfinToken,
     required AddBookRequest? body,
