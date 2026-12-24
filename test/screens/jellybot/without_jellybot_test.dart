@@ -132,10 +132,16 @@ class _App {
     return app;
   }
 
+  /// Until the page asks for nothing more, however busy the machine is.
   Future<void> settle() async {
-    for (var step = 0; step < 25; step++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 12)));
+    for (var (step, quiet) = (0, 0); quiet < 5; step++) {
+      expect(step, lessThan(200), reason: 'the page never stops asking');
+      final requests = await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 12));
+        return server.takeRequestCount();
+      });
       await tester.pump(const Duration(milliseconds: 100));
+      quiet = requests == 0 ? quiet + 1 : 0;
     }
   }
 
