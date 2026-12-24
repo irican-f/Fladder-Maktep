@@ -20,11 +20,24 @@ void main() {
       expect(bar.hasMore, hasMore);
     }
 
-    test('3 and 5: all of them, in their usual order', () {
-      const three = [HomeTabs.dashboard, HomeTabs.favorites, HomeTabs.sync];
-      check(three, three, hasMore: false);
-      const five = [...three, HomeTabs.jellybot, HomeTabs.friends];
-      check(five, five, hasMore: false);
+    test('3 and 5: all of them, in the order of the others', () {
+      check(
+        const [HomeTabs.dashboard, HomeTabs.favorites, HomeTabs.sync],
+        const [HomeTabs.dashboard, HomeTabs.favorites, HomeTabs.sync],
+        hasMore: false,
+      );
+      check(
+        const [HomeTabs.dashboard, HomeTabs.favorites, HomeTabs.sync, HomeTabs.jellybot, HomeTabs.friends],
+        const [HomeTabs.dashboard, HomeTabs.jellybot, HomeTabs.favorites, HomeTabs.sync, HomeTabs.friends],
+        hasMore: false,
+      );
+    });
+
+    test('one that comes after the start moves none of the others', () {
+      const start = [HomeTabs.dashboard, HomeTabs.books, HomeTabs.favorites, HomeTabs.sync, HomeTabs.jellybot];
+      final before = phoneBarTabs(start).shown;
+      final after = phoneBarTabs([...start, HomeTabs.friends]).shown;
+      expect(before.take(4), after);
     });
 
     test('6 and 9: four and Plus', () {
@@ -47,8 +60,13 @@ void main() {
         HomeTabs.notifications,
         HomeTabs.favorites,
       ], hasMore: true);
-      const noPlugin = [HomeTabs.dashboard, HomeTabs.books, HomeTabs.favorites, HomeTabs.sync, HomeTabs.jellybot];
-      check(noPlugin, noPlugin, hasMore: false);
+      check(_without({HomeTabs.notifications, HomeTabs.myReviews, HomeTabs.friends, HomeTabs.jellybotLiveTv}), const [
+        HomeTabs.dashboard,
+        HomeTabs.books,
+        HomeTabs.jellybot,
+        HomeTabs.favorites,
+        HomeTabs.sync,
+      ], hasMore: false);
     });
   });
 

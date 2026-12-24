@@ -9,8 +9,9 @@ import 'package:fladder/widgets/navigation_scaffold/components/destination_model
 /// More buttons than this, and the last one is "Plus", which opens the side menu.
 const phoneBarSize = 5;
 
-/// Who keeps a button when there are too many. Notifications, whose count must be seen, is among the first four.
-const _priority = [
+/// The order of the buttons, which is also who keeps one when there are too many. Notifications, whose count must be
+/// seen, is among the first four.
+const _order = [
   HomeTabs.dashboard,
   HomeTabs.books,
   HomeTabs.jellybot,
@@ -23,9 +24,13 @@ const _priority = [
 ];
 
 /// The buttons of a phone's bottom bar, among the [tabs] of the menu. The others are behind "Plus".
-({List<HomeTabs> shown, bool hasMore}) phoneBarTabs(List<HomeTabs> tabs) => tabs.length <= phoneBarSize
-    ? (shown: tabs, hasMore: false)
-    : (shown: _priority.where(tabs.contains).take(phoneBarSize - 1).toList(), hasMore: true);
+({List<HomeTabs> shown, bool hasMore}) phoneBarTabs(List<HomeTabs> tabs) {
+  final hasMore = tabs.length > phoneBarSize;
+  return (
+    shown: _order.where(tabs.contains).take(hasMore ? phoneBarSize - 1 : phoneBarSize).toList(),
+    hasMore: hasMore,
+  );
+}
 
 /// Those buttons. "Regarder ensemble", which has no page, is only in the menu.
 List<Widget> phoneBarButtons(
