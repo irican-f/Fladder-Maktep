@@ -2641,6 +2641,7 @@
     "recentlyAddedIn": "Ajoutés récemment · {name}",
     "@recentlyAddedIn": {"placeholders": {"name": {"type": "String"}}},
     "serverUnreachable": "Impossible de joindre le serveur",
+    "notOnDeviceOffline": "Pas téléchargé sur cet appareil, et le serveur est injoignable",
     "trackCount": "{count, plural, one{{count} piste} other{{count} pistes}}",
     "@trackCount": {"placeholders": {"count": {"type": "int"}}},
     "trackColumnTitle": "Titre",

@@ -3521,6 +3521,7 @@
     "recentlyAddedIn": "Recently added · {name}",
     "@recentlyAddedIn": {"placeholders": {"name": {"type": "String"}}},
     "serverUnreachable": "Can't reach the server",
+    "notOnDeviceOffline": "Not on this device, and the server can't be reached",
     "trackCount": "{count, plural, one{{count} track} other{{count} tracks}}",
     "@trackCount": {"placeholders": {"count": {"type": "int"}}},
     "trackColumnTitle": "Title",

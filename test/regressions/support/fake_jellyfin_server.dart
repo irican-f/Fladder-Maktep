@@ -24,6 +24,9 @@ class FakeJellyfinServer {
   /// Paths starting with one of [paths] answer 500 from now on.
   void setFailing(List<String> paths) => _control.send(paths);
 
+  /// Paths containing one of [parts] get no answer at all from now on.
+  void setSilent(Set<String> parts) => _control.send(parts);
+
   /// [path] answers [body] from now on; its Items are cut to the limit the request asks for, as the real server does.
   void setAnswer(String path, Object body) => _control.send((path, body));
 
@@ -42,6 +45,7 @@ Future<void> _serve((SendPort, bool) args) async {
   var latency = Duration.zero;
   var requests = 0;
   var failing = const <String>[];
+  var silent = const <String>{};
   final cache = <String, List<int>>{};
   final answers = <String, Object>{};
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -49,6 +53,7 @@ Future<void> _serve((SendPort, bool) args) async {
     ..listen((message) {
       if (message is Duration) latency = message;
       if (message is List<String>) failing = message;
+      if (message is Set<String>) silent = message;
       if (message is (String, Object)) answers[message.$1] = message.$2;
       if (message is SendPort) {
         message.send(requests);
@@ -61,6 +66,7 @@ Future<void> _serve((SendPort, bool) args) async {
     if (hangs) continue;
     requests++;
     final path = request.uri.path;
+    if (silent.any(path.contains)) continue;
     final asked = int.tryParse(request.uri.queryParameters['limit'] ?? '');
     final limit = asked ?? 16;
     final set = answers[path];

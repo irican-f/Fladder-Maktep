@@ -15,8 +15,10 @@ import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
 import 'package:fladder/models/playback/playback_error.dart';
 import 'package:fladder/models/playback/live_tv_playback_model.dart';
+import 'package:fladder/models/playback/offline_playback_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/playback_queue_state.dart';
+import 'package:fladder/models/playback/tv_playback_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/models/syncplay/syncplay_models.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
@@ -25,7 +27,9 @@ import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/syncplay/buffering_report_debouncer.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/track_preferences_provider.dart';
+import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/src/video_player_helper.g.dart' show PlaybackChangeSource, SyncPlayCommandType;
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/wrappers/media_control_wrapper.dart';
 
 final mediaPlaybackProvider = StateProvider<MediaPlaybackModel>((ref) => MediaPlaybackModel());
@@ -83,6 +87,9 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
   /// Bumped by everything that pauses or stops the player so a running [_playUntilPlaying] loop gives up.
   int _playGeneration = 0;
+
+  /// Bumped by each load, so that [_watchStart] gives up on the one before.
+  int _loads = 0;
 
   bool get _isSyncPlayActive => ref.read(isSyncPlayActiveProvider);
 
@@ -410,6 +417,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     Duration startPosition, {
     bool waitForSyncPlayCommand = true,
   }) async {
+    _loads++;
     // A play loop started for the previous item must not start the new one ahead of the group's Unpause.
     _playGeneration++;
     _errorPosition = null;
@@ -507,6 +515,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
       if (!reportingForSyncPlay) {
         await state.play();
+        unawaited(_watchStart(newPlaybackModel, effectiveStartPosition));
       } else {
         // Report the requested position with isPlaying=false: the server only corrects a paused client whose
         // position is off by more than 500 ms, which keeps keyframe-bound media inside the window.
@@ -527,6 +536,49 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       return false;
     } finally {
       _isLoadingForSyncPlay = false;
+    }
+  }
+
+  /// A server that stopped answering would leave the player waiting for a minute. The copy on the device takes over;
+  /// without one the error card shows. A stream that is only slow is left alone. Not in a SyncPlay group, whose
+  /// members load together.
+  Future<void> _watchStart(PlaybackModel model, Duration startPosition) async {
+    final load = _loads;
+    bool isWaiting() =>
+        mounted &&
+        load == _loads &&
+        ref.read(playBackModel) != null &&
+        !playbackState.errorPlaying &&
+        // Android's own player never gives a duration, and waits a hair past the start.
+        (state.lastState?.duration ?? Duration.zero) == Duration.zero &&
+        (state.lastState?.buffer ?? Duration.zero) < startPosition + const Duration(seconds: 1) &&
+        _livePosition < startPosition + const Duration(seconds: 1);
+
+    if (model is OfflinePlaybackModel || model is TvPlaybackModel || model.isLiveStream || _isSyncPlayActive) {
+      return;
+    }
+    final helper = ref.read(playbackModelHelper);
+    do {
+      await Future<void>.delayed(serverPatience);
+      if (!isWaiting()) {
+        return;
+      }
+    } while (await helper.serverAnswers());
+    final copy = await helper.copyOnDevice(model);
+    if (!isWaiting()) {
+      return;
+    }
+    if (copy != null) {
+      await loadPlaybackItem(copy, startPosition);
+    } else if (state.isNativePlayerActive) {
+      // Android's own player screen, on TV, would hide the card.
+      await stopAndClosePlayer();
+      await state.closeNativePlayer();
+      if (ref.read(localizationContextProvider)?.localized.notOnDeviceOffline case final message?) {
+        FladderSnack.show(message, duration: const Duration(seconds: 5));
+      }
+    } else {
+      _raiseError(PlaybackErrorReason.network, position: _livePosition);
     }
   }
 
