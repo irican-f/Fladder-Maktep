@@ -12,8 +12,7 @@ part of 'jellybot_api_provider.dart';
 @ProviderFor(JellybotApi)
 final jellybotApiProvider = JellybotApiProvider._();
 
-final class JellybotApiProvider
-    extends $NotifierProvider<JellybotApi, Jellybot> {
+final class JellybotApiProvider extends $NotifierProvider<JellybotApi, Jellybot> {
   JellybotApiProvider._()
     : super(
         from: null,
@@ -34,14 +33,11 @@ final class JellybotApiProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(Jellybot value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Jellybot>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<Jellybot>(value));
   }
 }
 
-String _$jellybotApiHash() => r'f50bf08019ad13dbecde7cfa3b37b56231627100';
+String _$jellybotApiHash() => r'0c34dfe770d12a42c2b3bfd6f1005eba7ddc28a7';
 
 abstract class _$JellybotApi extends $Notifier<Jellybot> {
   Jellybot build();
@@ -49,14 +45,7 @@ abstract class _$JellybotApi extends $Notifier<Jellybot> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<Jellybot, Jellybot>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<Jellybot, Jellybot>,
-              Jellybot,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<Jellybot, Jellybot>, Jellybot, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }

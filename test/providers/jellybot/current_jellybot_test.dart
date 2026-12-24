@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,12 +8,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/fladder_config.dart';
+import 'package:fladder/util/jellybot_connection.dart';
 
 import '../../regressions/support/harness.dart';
 
@@ -32,12 +35,22 @@ class _Jellyfin {
   int status = HttpStatus.ok;
   int asked = 0;
 
+  /// Down, behind a proxy that says 404 to everything.
+  bool isDown = false;
+
+  /// Holds the answer about JellyBot back until then.
+  Future<void>? until;
+
   String get url => 'http://127.0.0.1:${_server.port}';
 
-  void _serve(HttpRequest request) {
+  Future<void> _serve(HttpRequest request) async {
     final response = request.response..headers.contentType = ContentType.json;
-    if (request.uri.path == '/JellyMaktep/JellyBot') {
+    if (isDown) {
+      if (request.uri.path == '/JellyMaktep/JellyBot') asked++;
+      response.statusCode = HttpStatus.notFound;
+    } else if (request.uri.path == '/JellyMaktep/JellyBot') {
       asked++;
+      await until;
       expect(request.headers.value('authorization'), contains('secret-'));
       response.statusCode = answer == null ? HttpStatus.notFound : status;
       response.write(jsonEncode(answer ?? {}));
@@ -67,12 +80,21 @@ class _Gate {
   String? redirectTo;
   int status = HttpStatus.forbidden;
   final seen = <(String?, String?)>[];
+  Future<void>? until;
+
+  /// Closes the connection without an answer, as a browser sees a gate that refuses.
+  bool isMute = false;
 
   String get url => 'http://${_server.address.address}:${_server.port}';
 
-  void _serve(HttpRequest request) {
+  Future<void> _serve(HttpRequest request) async {
     final shown = (request.headers.value('P-Access-Token-Id'), request.headers.value('P-Access-Token'));
     seen.add(shown);
+    await until;
+    if (isMute && shown != (id, token)) {
+      (await request.response.detachSocket(writeHeaders: false)).destroy();
+      return;
+    }
     final response = request.response..headers.contentType = ContentType.json;
     if (redirectTo case final target?) {
       response
@@ -86,6 +108,8 @@ class _Gate {
       ..close().ignore();
   }
 }
+
+Future<void> _soon() => Future<void>.delayed(const Duration(milliseconds: 200));
 
 AccountModel _account(String id, _Jellyfin server, {String serverId = 'home'}) => AccountModel(
   name: id,
@@ -259,6 +283,31 @@ void main() {
     });
   }
 
+  test(
+    'in a browser a refusal is a silence: the new tokens are asked for, only what changes nothing goes twice',
+    () async {
+      final gate = await _Gate.start()
+        ..isMute = true;
+      const fresh = JellybotConnection(url: '', source: JellybotSource.server, tokenId: 'id-1', token: 'token-1');
+      var asked = 0;
+      final client = createJellybotClient(
+        JellybotConnection(url: gate.url, source: JellybotSource.server, tokenId: 'id-0', token: 'token-0'),
+        refusals: (
+          after: (_) async {
+            asked++;
+            return JellybotConnection(url: gate.url, source: fresh.source, tokenId: fresh.tokenId, token: fresh.token);
+          },
+          passedInstead: (_) async {},
+        ),
+        isWeb: true,
+      ).client;
+      await expectLater(client.post<String, String>(Uri.parse('/api/add/book')), throwsA(anything));
+      expect((asked, gate.seen.length), (1, 1));
+      expect((await client.get<String, String>(Uri.parse('/api/logs'))).statusCode, 200);
+      expect((asked, gate.seen.length), (2, 3));
+    },
+  );
+
   test('old tokens typed on a TV give way once the gate refuses them', () async {
     final gate = await _Gate.start();
     await jellybot().setUrl(gate.url);
@@ -269,6 +318,125 @@ void main() {
     expect(await callJellybot(), 200);
     expect(await callJellybot(), 200);
     expect(gate.seen, [('id-old', 'token-old'), ('id-1', 'token-1'), ('id-1', 'token-1')]);
+  });
+
+  group('an address typed before the update', () {
+    test('and equal to the server\'s is forgotten: JellyBot moves, then goes', () async {
+      final server = await _Jellyfin.start(_set('https://bot.example'));
+      await preferences.setString('jellybotBaseUrl', 'https://bot.example/');
+      container = open();
+      await signIn(_account('nina', server));
+      await jellybot().ask();
+      expect(current()?.source, JellybotSource.server);
+      server.answer = _set('https://moved.example');
+      await jellybot().ask();
+      expect((current()?.url, current()?.token), ('https://moved.example', 'token-1'));
+      server.answer = {'Configured': false};
+      await jellybot().ask();
+      expect(current(), isNull);
+    });
+
+    test('keeps its tokens: another host typed later does not get them', () async {
+      final gate = await _Gate.start();
+      await preferences.setString('jellybotBaseUrl', 'https://bot.example');
+      await preferences.setString('jellybotAccessTokenId', 'id-old');
+      await preferences.setString('jellybotAccessToken', 'token-old');
+      container = open();
+      expect(current()?.token, 'token-old');
+      await jellybot().setUrl(gate.url);
+      expect(await callJellybot(), 403);
+      expect(gate.seen, [(null, null)]);
+      await jellybot().setUrl('https://bot.example');
+      expect(current()?.token, 'token-old');
+    });
+
+    test('is unknown for tokens typed over config.json: nobody gets them', () async {
+      final gate = await _Gate.start();
+      await preferences.setString('jellybotAccessTokenId', 'id-old');
+      await preferences.setString('jellybotAccessToken', 'token-old');
+      container = open();
+      await jellybot().setUrl(gate.url);
+      expect(await callJellybot(), 403);
+      expect(gate.seen, [(null, null)]);
+    });
+  });
+
+  group('the first request failed', () {
+    late _Jellyfin server;
+    setUp(() async {
+      server = await _Jellyfin.start(_set('https://bot.example'))
+        ..status = HttpStatus.serviceUnavailable;
+      await signIn(_account('nina', server));
+      expect(current(), isNull);
+      server.status = HttpStatus.ok;
+    });
+
+    test('asked again at the first connection of the socket, once', () async {
+      for (final connected in [true, false, true]) {
+        container.read(jellyfinWebSocketConnectedProvider.notifier).state = connected;
+        await _soon();
+      }
+      expect(current()?.url, 'https://bot.example');
+      expect(server.asked, 2);
+    });
+
+    test('asked again when the app is back online', () async {
+      final connectivity = container.read(connectivityStatusProvider.notifier);
+      connectivity.state = ConnectionState.offline;
+      await _soon();
+      connectivity.state = ConnectionState.wifi;
+      await _soon();
+      expect(current()?.url, 'https://bot.example');
+      expect(server.asked, 2);
+    });
+  });
+
+  test('a 404 of the proxy while Jellyfin is down erases nothing', () async {
+    final server = await _Jellyfin.start(_set('https://bot.example'));
+    await signIn(_account('nina', server));
+    server.isDown = true;
+    await jellybot().ask();
+    expect(current()?.url, 'https://bot.example');
+    server
+      ..isDown = false
+      ..answer = null;
+    await jellybot().ask();
+    expect(current(), isNull);
+  });
+
+  group('the account changes meanwhile', () {
+    test("a refused call is not sent again to the other one's JellyBot", () async {
+      final refused = Completer<void>();
+      final (gate, otherGate) = (await _Gate.start(id: 'nobody'), await _Gate.start());
+      gate.until = refused.future;
+      await signIn(_account('nina', await _Jellyfin.start(_set(gate.url))));
+      final call = callJellybot();
+      await _soon();
+      expect(gate.seen, hasLength(1));
+      await signIn(_account('zoe', await _Jellyfin.start(_set(otherGate.url)), serverId: 'other'));
+      expect(current()?.url, otherGate.url);
+      refused.complete();
+      expect(await call, 403);
+      expect(otherGate.seen, isEmpty);
+    });
+
+    test("the other server's answer is not kept for the first one", () async {
+      final (nina, zoe) = (
+        _account('nina', await _Jellyfin.start(_set('https://bot.example'))),
+        _account('zoe', await _Jellyfin.start(_set('https://other.example')), serverId: 'other'),
+      );
+      await container.read(sharedUtilityProvider).addAccount(nina);
+      await container.read(sharedUtilityProvider).addAccount(zoe);
+      container.read(userProvider.notifier).loginUser(nina);
+      container.read(currentJellybotProvider);
+      final asking = jellybot().ask();
+      // Before the request looks up whose it is.
+      container.read(userProvider.notifier).loginUser(zoe);
+      await asking;
+      await _soon();
+      expect(JellybotOfServers(preferences).of(nina.credentials)?.url, isNot('https://other.example'));
+      expect(current()?.url, 'https://other.example');
+    });
   });
 
   test('another server gets nothing of it, and coming back finds it again', () async {

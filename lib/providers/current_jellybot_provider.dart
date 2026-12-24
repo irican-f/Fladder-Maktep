@@ -1,12 +1,11 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:developer';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/models/account_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -17,41 +16,64 @@ export 'package:fladder/util/jellybot_connection.dart' show JellybotConnection, 
 
 part 'current_jellybot_provider.g.dart';
 
+/// Whose JellyBot it is: an answer or a refusal waited for is only good for the account it was asked for.
+typedef JellybotAccount = ({String id, String server, String url});
+
+JellybotAccount? jellybotAccountOf(AccountModel? user) =>
+    user == null ? null : (id: user.id, server: JellybotOfServers.keyOf(user.credentials), url: user.credentials.url);
+
 /// Whether there is a JellyBot for the signed-in account. Everything about JellyBot asks this first, and shows nothing
 /// without one. A JellyBot that is down, or a plugin that does not answer for a moment, is still there.
 @Riverpod(keepAlive: true)
 bool hasJellybot(Ref ref) => ref.watch(currentJellybotProvider.select((connection) => connection != null));
 
 /// The JellyBot of the signed-in account. Its server is asked at the start, after a sign-in or a new address, when the
-/// admin changes it, and once more when the gate refuses; until then what it said last holds.
+/// admin changes it, and once more when the gate refuses; until then what it said last holds. As long as it gave no clear
+/// answer, it is asked again when the socket connects and when the app is back online.
 @Riverpod(keepAlive: true)
 class CurrentJellybot extends _$CurrentJellybot {
   Future<void>? _asking;
   Future<void> _first = Future.value();
   DateTime? _refusedAt;
+  bool _answered = false;
+
+  /// Counts the accounts, for one that left and came back.
+  int _turn = 0;
 
   @override
   JellybotConnection? build() {
     ref.watch(sharedPreferencesProvider);
-    final account = ref.watch(
-      userProvider.select((user) => user == null ? null : (user.id, user.credentials.serverId, user.credentials.url)),
-    );
+    final account = ref.watch(userProvider.select(jellybotAccountOf));
+    _turn++;
+    _answered = false;
     if (account != null) {
       _refusedAt = null;
       _asking = null;
       _first = Future.microtask(ask);
       final signals = ref.read(jellyMaktepJellybotSignalProvider).stream.listen((_) => ask());
       ref.onDispose(signals.cancel);
+      ref.listen(jellyfinWebSocketConnectedProvider, (_, isConnected) {
+        if (isConnected) _askUnlessAnswered();
+      });
+      ref.listen(offlineStateProvider, (wasOffline, isOffline) {
+        if (wasOffline == true && !isOffline) _askUnlessAnswered();
+      });
     }
     return _resolve();
   }
 
-  CredentialsModel? get _account => ref.read(userProvider)?.credentials;
+  JellybotAccount? get _account => jellybotAccountOf(ref.read(userProvider));
 
-  JellybotConnection? _resolve() => jellybotConnectionFor(ref.read(sharedPreferencesProvider), _account);
+  JellybotConnection? _resolve() =>
+      jellybotConnectionFor(ref.read(sharedPreferencesProvider), ref.read(userProvider)?.credentials);
 
   /// Done once the server was asked for this account, whatever came of it. At once when it is already known.
   Future<void> get settled => state == null ? _first : Future.value();
+
+  Future<void> _askUnlessAnswered() async {
+    await _asking;
+    if (ref.mounted && !_answered) await ask();
+  }
 
   /// Asks the JellyMaktep plugin. Only a clear answer changes something: the address, "not set", or no plugin (404).
   Future<void> ask() {
@@ -64,54 +86,28 @@ class CurrentJellybot extends _$CurrentJellybot {
   }
 
   Future<void> _ask() async {
-    final account = _account;
-    if (account == null) return;
-    try {
-      final response = await ref
-          .read(jellyApiProvider)
-          .api
-          .client
-          .get<String, String>(Uri.parse('/JellyMaktep/JellyBot'));
-      final kept = JellybotOfServers(ref.read(sharedPreferencesProvider));
-      // Signed out meanwhile: nothing to keep.
-      final key = JellybotOfServers.keyOf(account);
-      final accounts = ref.read(sharedUtilityProvider).getAccounts();
-      if (!accounts.any((other) => JellybotOfServers.keyOf(other.credentials) == key)) return;
-      if (response.statusCode == 404) {
-        await kept.set(account, null);
-      } else if (response.isSuccessful) {
-        await kept.set(account, _read(response.bodyString));
-      } else {
-        log('JellyMaktep did not say where JellyBot is: ${response.statusCode}');
-        return;
-      }
-    } catch (e) {
-      log('JellyMaktep did not say where JellyBot is: ${e.runtimeType}');
-      return;
-    }
+    final (user, turn) = (ref.read(userProvider), _turn);
+    if (user == null) return;
+    final answer = await askForJellybot(ref.read(jellyApiProvider).api.client);
+    // Of another account meanwhile, the request may have gone to its server.
+    if (answer == null || !ref.mounted || turn != _turn || _account != jellybotAccountOf(user)) return;
+    // Signed out meanwhile: nothing to keep.
+    final key = JellybotOfServers.keyOf(user.credentials);
+    final accounts = ref.read(sharedUtilityProvider).getAccounts();
+    if (!accounts.any((other) => JellybotOfServers.keyOf(other.credentials) == key)) return;
+    _answered = true;
+    final preferences = ref.read(sharedPreferencesProvider);
+    await JellybotOfServers(preferences).set(user.credentials, answer.given);
+    await TypedJellybot(preferences).dropSameUrl(answer.given?.url);
     if (ref.mounted) {
       state = _resolve();
     }
   }
 
-  static JellybotTokens _read(String body) {
-    final json = jsonDecode(body) as Map<String, dynamic>;
-    String? text(String key) => switch (json[key]) {
-      final String value when value.trim().isNotEmpty => value.trim(),
-      _ => null,
-    };
-    final url = text('Url');
-    if (json['Configured'] is! bool || url != null && !sameOrigin(url, url)) {
-      throw const FormatException('Not the answer of JellyMaktep');
-    }
-    return json['Configured'] == true
-        ? (url: url, id: text('AccessTokenId'), token: text('AccessToken'))
-        : (url: null, id: null, token: null);
-  }
-
-  /// The gate refused [refused]: what to try instead, once, or null. JellyBot refuses for reasons of its own too, so
-  /// the server is not asked each time.
-  Future<JellybotConnection?> afterRefusal(JellybotConnection refused) async {
+  /// The gate refused [refused] to [account]: what to try instead, once, or null, also when another account is signed in
+  /// by then. JellyBot refuses for reasons of its own too, so the server is not asked each time.
+  Future<JellybotConnection?> afterRefusal(JellybotConnection refused, JellybotAccount? account) async {
+    if (!ref.mounted || _account != account) return null;
     JellybotConnection? changed() => state?.shows(refused) == false ? state : null;
     if (changed() case final other?) return other;
     final last = _refusedAt;
@@ -120,19 +116,19 @@ class CurrentJellybot extends _$CurrentJellybot {
     }
     _refusedAt = DateTime.now();
     await ask();
-    if (!ref.mounted) return null;
+    if (!ref.mounted || _account != account) return null;
     if (changed() case final other?) return other;
     // Typed by hand for the same gate, long ago perhaps: the server's own are tried.
-    final account = _account;
-    final given = account == null ? null : JellybotOfServers(ref.read(sharedPreferencesProvider)).of(account);
+    final user = ref.read(userProvider);
+    final given = user == null ? null : JellybotOfServers(ref.read(sharedPreferencesProvider)).of(user.credentials);
     if (given == null || given.id == null || given.token == null || !sameOrigin(given.url, refused.url)) return null;
     final other = JellybotConnection(url: refused.url, source: refused.source, tokenId: given.id, token: given.token);
     return other.shows(refused) ? null : other;
   }
 
   /// [passed] went through where the tokens in use did not: the typed ones are of no use any more.
-  Future<void> passedInstead(JellybotConnection passed) async {
-    if (ref.mounted && state?.shows(passed) == false) {
+  Future<void> passedInstead(JellybotConnection passed, JellybotAccount? account) async {
+    if (ref.mounted && _account == account && state?.shows(passed) == false) {
       await TypedJellybot(ref.read(sharedPreferencesProvider)).clearTokens();
       state = _resolve();
     }

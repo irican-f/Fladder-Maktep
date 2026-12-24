@@ -23,16 +23,20 @@ typedef JellybotRefusals = ({
 /// Builds a client of [jellybot] that shows its gate the access tokens and, on calls that don't name one, the
 /// [userToken] of the signed-in Jellyfin user: JellyBot checks who calls every endpoint, admin ones included. Also
 /// used by the background worker. Without a [jellybot] every call throws [JellybotNotSetUp] and nothing leaves.
-Jellybot createJellybotClient(JellybotConnection? jellybot, {String? userToken, JellybotRefusals? refusals}) =>
-    Jellybot.create(
-      baseUrl: Uri.parse(jellybot?.url ?? 'http://jellybot.invalid'),
-      httpClient: _NoRedirects(jellybot == null ? null : _createHttpClient(jellybot)),
-      interceptors: [
-        _AccessTokenInterceptor(jellybot, userToken, refusals),
-        // Level.headers would log the access tokens — keep at basic.
-        if (kDebugMode) HttpLoggingInterceptor(level: Level.basic),
-      ],
-    );
+Jellybot createJellybotClient(
+  JellybotConnection? jellybot, {
+  String? userToken,
+  JellybotRefusals? refusals,
+  @visibleForTesting bool isWeb = kIsWeb,
+}) => Jellybot.create(
+  baseUrl: Uri.parse(jellybot?.url ?? 'http://jellybot.invalid'),
+  httpClient: _NoRedirects(jellybot == null ? null : _createHttpClient(jellybot)),
+  interceptors: [
+    _AccessTokenInterceptor(jellybot, userToken, refusals, isWeb),
+    // Level.headers would log the access tokens — keep at basic.
+    if (kDebugMode) HttpLoggingInterceptor(level: Level.basic),
+  ],
+);
 
 /// There is no JellyBot for this account: whoever sees this should have asked [hasJellybotProvider] first.
 class JellybotNotSetUp implements Exception {
@@ -47,10 +51,14 @@ class JellybotApi extends _$JellybotApi {
   @override
   Jellybot build() {
     final current = ref.read(currentJellybotProvider.notifier);
+    final account = ref.watch(userProvider.select(jellybotAccountOf));
     return createJellybotClient(
       ref.watch(currentJellybotProvider),
       userToken: ref.watch(userProvider.select((user) => user?.credentials.token)),
-      refusals: (after: current.afterRefusal, passedInstead: current.passedInstead),
+      refusals: (
+        after: (refused) => current.afterRefusal(refused, account),
+        passedInstead: (passed) => current.passedInstead(passed, account),
+      ),
     );
   }
 }
@@ -60,7 +68,8 @@ class _AccessTokenInterceptor implements Interceptor {
   final JellybotConnection? jellybot;
   final String? userToken;
   final JellybotRefusals? refusals;
-  const _AccessTokenInterceptor(this.jellybot, this.userToken, this.refusals);
+  final bool isWeb;
+  const _AccessTokenInterceptor(this.jellybot, this.userToken, this.refusals, this.isWeb);
 
   @override
   FutureOr<Response<BodyType>> intercept<BodyType>(Chain<BodyType> chain) async {
@@ -83,8 +92,9 @@ class _AccessTokenInterceptor implements Interceptor {
       response = await show(jellybot);
     } on http.ClientException {
       // A browser hides the answer of a gate that refuses: it sends no CORS header.
-      final next = kIsWeb ? await refusals?.after(jellybot) : null;
-      if (next == null) rethrow;
+      final next = isWeb ? await refusals?.after(jellybot) : null;
+      // Or the network failed once it had arrived: what adds or changes something is not sent twice.
+      if (next == null || request.method != HttpMethod.Get) rethrow;
       return show(next);
     }
     if (!_isRefused(response)) return response;
