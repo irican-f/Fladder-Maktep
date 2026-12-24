@@ -4666,5 +4666,7 @@
   "serverAnswerTimeout": "Time before the server counts as unreachable",
   "serverAnswerTimeoutDesc": "Raise it if your connection is slow.",
   "serverPatience": "Time before the downloaded copy plays",
-  "serverPatienceDesc": "How long the server has to answer when the film is also on this device."
+  "serverPatienceDesc": "How long the server has to answer when the film is also on this device.",
+  "jellybotFromServer": "Given by the server",
+  "pageNotOnThisServer": "This page is not available on this server."
 }

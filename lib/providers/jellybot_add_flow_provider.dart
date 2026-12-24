@@ -13,10 +13,10 @@ import 'package:fladder/models/jellybot/jellybot_add_results.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/models/jellybot/jellybot_problem_details.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/services/notification_service.dart';
@@ -487,7 +487,7 @@ class JellybotAddSearch extends _$JellybotAddSearch {
       _stopWaiting();
     });
     final trimmed = query.trim();
-    if (trimmed.length < 2 || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+    if (trimmed.length < 2 || !ref.read(hasJellybotProvider)) {
       return null;
     }
     final api = ref.watch(jellybotApiProvider);

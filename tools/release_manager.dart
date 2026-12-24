@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import 'build_tv.dart' show TvBuildException, buildTv;
+import 'package_secrets.dart' show checkPackages;
 
 class PubspecVersion {
   final String version;
@@ -214,6 +215,8 @@ Map<String, ReleaseArtifact> releaseArtifacts(String version) => {
 };
 
 const _changelogDir = 'tools/changelogs';
+const _windowsBuild = 'build/windows/x64/runner/Release';
+const _webBuild = 'build/web';
 const _defaultConfigPath = 'tools/release_manager.config.local.json';
 const _dockerImageRepo = 'docker.maktep.fr/cine-maktep';
 
@@ -377,6 +380,8 @@ Future<void> main(List<String> args) async {
         '--dart-define=ALIST_BASE_URL=${cfg.alistDownloadUrl}',
       ]);
       if (wcode != 0) exit(wcode);
+      // The installer is compressed: looked into before.
+      if (!checkPackages([_windowsBuild])) exit(5);
 
       final icode = await runProcess(iscc!, ['/DFLADDER_VERSION=$version', r'windows\windows_setup.iss']);
       if (icode != 0) exit(icode);
@@ -391,6 +396,7 @@ Future<void> main(List<String> args) async {
         '--dart-define=ALIST_BASE_URL=${cfg.alistDownloadUrl}',
       ]);
       if (wcode != 0) exit(wcode);
+      if (!checkPackages([_webBuild])) exit(5);
 
       final dbCode = await runProcess('docker', [
         'build',
@@ -420,6 +426,15 @@ Future<void> main(List<String> args) async {
     if (platforms.contains('windows')) 'windows_installer',
     if (platforms.contains('tv')) ...['tizen', 'webos'],
   };
+
+  // Right before publishing, with --skip-build too: these may come from an earlier build.
+  final published = [
+    for (final key in platformKeys)
+      if (key != 'windows_installer') artifacts[key]!.path,
+    if (platforms.contains('windows')) _windowsBuild,
+    if (platforms.contains('web')) _webBuild,
+  ].where((path) => FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound);
+  if (!checkPackages(published)) exit(5);
 
   String filenameFor(String key) => artifacts[key]!.filename;
 

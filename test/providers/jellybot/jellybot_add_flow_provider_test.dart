@@ -52,7 +52,9 @@ void main() {
     // showAddFlowSheet() seeds state via ref.read (no listener), and the sheet
     // only starts watching one frame later — the state must not be disposed
     // in between (the provider is keepAlive, reset manually via cancel()).
-    container.read(jellybotAddFlowProvider.notifier).debugSetState(
+    container
+        .read(jellybotAddFlowProvider.notifier)
+        .debugSetState(
           const JellybotAddFlowState(
             item: ProviderSearchItemDto(title: 'X', url: 'https://a/x'),
             category: MediaCategory.movie,

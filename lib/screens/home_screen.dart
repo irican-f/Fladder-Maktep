@@ -6,19 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/dashboard_mode_provider.dart';
 import 'package:fladder/providers/friends_provider.dart';
-import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_live_tv_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/notification_feed_provider.dart';
 import 'package:fladder/providers/reviews_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/window_title_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
+import 'package:fladder/routes/jellybot_guard.dart';
 import 'package:fladder/screens/notifications/notification_inbox_page.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/global_hotkeys.dart';
@@ -156,6 +156,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final isMusicDashboardMode = ref.watch(musicDashboardModeProvider);
     // Admin "popup" messages: on open (first load) and live (the plugin's websocket signal reloads the feed).
     ref.listen(notificationFeedProvider, (_, next) => showNextPopup(context, ref, next.value));
+    // Its pages go with it: another account, or the admin took it away.
+    ref.listen(hasJellybotProvider, (had, has) {
+      final pages = context.router.innerRouterOf<StackRouter>(HomeRoute.name)?.stack ?? const [];
+      if (had == true && !has && pages.any((page) => jellybotRoutes.contains(page.name))) {
+        HomeTabs.dashboard.navigate(context);
+        sayNotOnThisServer(ref);
+      }
+    });
     final destinations = HomeTabs.values
         .map((e) {
           switch (e) {
@@ -210,9 +218,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 );
               }
             case HomeTabs.jellybot:
-              // Builds without a JellyBot address (the TV packages) show it once one is set in the settings.
-              ref.watch(jellybotBaseUrlProvider);
-              if (configuredJellybotBaseUrl(ref.watch(sharedPreferencesProvider)) != null) {
+              if (ref.watch(hasJellybotProvider)) {
                 return DestinationModel(
                   label: context.localized.jellybot,
                   icon: _JellybotTabIcon(e.icon),
@@ -333,7 +339,7 @@ class _NotificationsTabIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unread = ref.watch(notificationFeedProvider.select((value) => value.value?.unreadCount ?? 0));
+    final unread = ref.watch(shownNotificationFeedProvider.select((page) => page?.unreadCount ?? 0));
     return Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: Icon(icon));
   }
 }

@@ -11,11 +11,11 @@ import 'package:args/args.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
-/// TV packages bundle no server, Seerr or JellyBot: the user sets them in the app, which also lets the same package
-/// go to the stores.
-const emptyTvConfig =
-    '{"baseUrl":null,"seerrBaseUrl":null,"seerrHeader":null,"jellybotBaseUrl":null,'
-    '"jellybotAccessTokenId":null,"jellybotAccessToken":null}';
+import 'package_secrets.dart' show checkPackages;
+
+/// TV packages bundle no server or Seerr: the user sets them in the app, which also lets the same package go to the
+/// stores.
+const emptyTvConfig = '{"baseUrl":null,"seerrBaseUrl":null,"seerrHeader":null}';
 
 class TvBuildException implements Exception {
   final String message;
@@ -86,10 +86,6 @@ Future<void> buildTv({
     File(p.join(root, 'tv', 'tv.js')).copySync(p.join(app, 'tv.js'));
     _copyFolder(Directory(p.join(root, 'tv', target)), Directory(app));
     final config = Directory(p.join(app, 'assets', 'config'))..createSync(recursive: true);
-    final local = File(p.join(config.path, 'config.local.json'));
-    if (local.existsSync()) {
-      local.deleteSync();
-    }
     File(p.join(config.path, 'config.json')).writeAsStringSync(emptyTvConfig);
   }
 
@@ -116,6 +112,9 @@ Future<void> buildTv({
     orElse: () => throw const TvBuildException('tizen package produced no .wgt'),
   );
   wgt.renameSync(p.join(out, 'CineMaktep.wgt'));
+  if (!checkPackages([web, out])) {
+    throw const TvBuildException('The TV packages hold something about JellyBot');
+  }
 
   for (final file in outFolder.listSync().whereType<File>()) {
     stdout.writeln('${p.basename(file.path)}  ${file.lengthSync()} bytes');

@@ -7,13 +7,12 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/external_list.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/external_list_provider.dart';
 import 'package:fladder/providers/image_provider.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
-import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_tab_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/util/focus_provider.dart';
@@ -66,7 +65,7 @@ class ExternalPosterCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.localized;
     // Mes ajouts stays for users who can no longer add; adding itself needs the permission.
-    final jellybot = configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) != null;
+    final jellybot = ref.watch(hasJellybotProvider);
     final canAdd = canAddTitles(ref.watch(jellybotCanAddProvider));
     final additions = jellybot
         ? ref.watch(jellybotAdditionsProvider()).value ?? const <AdditionDto>[]

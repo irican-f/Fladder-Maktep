@@ -165,3 +165,50 @@ abstract class _$NewMediaPreference extends $AsyncNotifier<bool?> {
     return element.handleCreate(ref, build);
   }
 }
+
+/// The feed as it is shown: nothing of JellyBot without one.
+
+@ProviderFor(shownNotificationFeed)
+final shownNotificationFeedProvider = ShownNotificationFeedProvider._();
+
+/// The feed as it is shown: nothing of JellyBot without one.
+
+final class ShownNotificationFeedProvider
+    extends $FunctionalProvider<FeedPage?, FeedPage?, FeedPage?>
+    with $Provider<FeedPage?> {
+  /// The feed as it is shown: nothing of JellyBot without one.
+  ShownNotificationFeedProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'shownNotificationFeedProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$shownNotificationFeedHash();
+
+  @$internal
+  @override
+  $ProviderElement<FeedPage?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  FeedPage? create(Ref ref) {
+    return shownNotificationFeed(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(FeedPage? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<FeedPage?>(value),
+    );
+  }
+}
+
+String _$shownNotificationFeedHash() =>
+    r'76039d3cd7d33ec1a7823010d1899a1fd716a181';

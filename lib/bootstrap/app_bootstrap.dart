@@ -62,7 +62,7 @@ Future<AppBootstrapResult> bootstrapApplication(List<String> args) async {
   ).wait;
 
   // Load bundled config once during bootstrap on all platforms, reusing the already-opened SharedPreferences.
-  await FladderConfig.loadBundledConfig(sharedPreferences: sharedPreferences);
+  await FladderConfig.loadBundledConfig();
 
   final leanBackEnabled = nativeLeanBack || _storedLeanBackMode(sharedPreferences);
 

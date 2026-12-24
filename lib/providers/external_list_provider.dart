@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:fladder/models/external_list.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 
 part 'external_list_provider.g.dart';
@@ -34,7 +35,8 @@ Future<({bool mdblist, bool tmdb})?> moonbaseSources(Ref ref) async {
 bool watchSectionOffered(WidgetRef ref, DashboardSorting section) {
   final list = section.externalList;
   if (list == null) {
-    return true;
+    // What is popular is JellyBot's to say.
+    return section != DashboardSorting.popular || ref.watch(hasJellybotProvider);
   }
   final sources = ref.watch(moonbaseSourcesProvider).value;
   return sources != null && (list.mdblist ? sources.mdblist : sources.tmdb);

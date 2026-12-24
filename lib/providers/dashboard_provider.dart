@@ -16,6 +16,7 @@ import 'package:fladder/models/recommended_model.dart';
 import 'package:fladder/models/settings/home_settings_model.dart';
 import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/dashboard_filters_mixin.dart';
 import 'package:fladder/providers/external_list_provider.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
@@ -24,7 +25,6 @@ import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/util/guarded_loading.dart';
@@ -564,8 +564,10 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
   /// they cannot see drop out. A refused request (401, 404, not configured) leaves the row empty.
   Future<void> _fetchPopular() async {
     state = state.copyWith(popular: [], popularViewers: {});
+    // Right after the first sign-in on a server, its answer is on its way.
+    await ref.read(currentJellybotProvider.notifier).settled;
     final account = ref.read(userProvider);
-    if (account == null || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+    if (account == null || !ref.read(hasJellybotProvider)) {
       return;
     }
     final response = await ref

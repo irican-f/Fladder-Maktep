@@ -25,6 +25,7 @@ import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/fladder_config.dart';
+import 'package:fladder/util/jellybot_connection.dart';
 import 'package:fladder/util/tv_platform.dart';
 
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -150,6 +151,7 @@ class SharedHelper {
     savedAccounts.removeWhere((element) {
       return element.sameIdentity(account);
     });
+    await JellybotOfServers(sharedPreferences).keepOnly(savedAccounts);
     return (await saveAccounts(savedAccounts));
   }
 

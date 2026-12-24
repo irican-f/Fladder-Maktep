@@ -3,8 +3,8 @@ import 'dart:developer';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 
 part 'jellybot_access_provider.g.dart';
@@ -20,7 +20,7 @@ bool canAddTitles(AsyncValue<bool> access) => !access.isReloading && (access.val
 Future<bool> jellybotCanAdd(Ref ref) async {
   final api = ref.watch(jellybotApiProvider);
   final token = ref.watch(userProvider.select((user) => user?.credentials.token));
-  if (token == null || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+  if (token == null || !ref.read(hasJellybotProvider)) {
     return false;
   }
   try {

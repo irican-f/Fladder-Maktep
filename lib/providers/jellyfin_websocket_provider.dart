@@ -77,6 +77,14 @@ final jellyMaktepNotificationsSignalProvider = Provider<StreamController<void>>(
   return signals;
 });
 
+/// The JellyMaktep plugin's `JellyMaktepJellyBot` general command: the admin changed JellyBot's address or tokens. Also
+/// after a reconnection, for what was missed.
+final jellyMaktepJellybotSignalProvider = Provider<StreamController<void>>((ref) {
+  final signals = StreamController<void>.broadcast();
+  ref.onDispose(signals.close);
+  return signals;
+});
+
 final jellyfinWebSocketProvider = StreamProvider<JellyfinWebSocketEvent>((ref) {
   if (ref.watch(offlineStateProvider)) return const Stream.empty();
   final serverUrl = ref.watch(serverUrlProvider);
@@ -88,12 +96,14 @@ final jellyfinWebSocketProvider = StreamProvider<JellyfinWebSocketEvent>((ref) {
   final connected = ref.read(jellyfinWebSocketConnectedProvider.notifier);
   final syncPlayMessages = ref.read(jellyfinSyncPlayMessagesProvider);
   final jellyMaktepSignals = ref.read(jellyMaktepNotificationsSignalProvider);
+  final jellybotSignals = ref.read(jellyMaktepJellybotSignalProvider);
   final socket = _JellyfinWebSocket(
     uri,
     credentials.header(ref),
     (value) => connected.state = value,
     syncPlayMessages.add,
     () => jellyMaktepSignals.add(null),
+    () => jellybotSignals.add(null),
   );
   // A phone's socket often dies in the background; don't wait out the backoff when the app comes back.
   final lifecycle = AppLifecycleListener(onResume: socket.ensureConnected);
@@ -127,6 +137,7 @@ class _JellyfinWebSocket {
     this.onConnectionChanged,
     this.onSyncPlayMessage,
     this.onJellyMaktepNotifications,
+    this.onJellyMaktepJellybot,
   ) {
     _connect();
   }
@@ -136,6 +147,7 @@ class _JellyfinWebSocket {
   final void Function(bool connected) onConnectionChanged;
   final void Function(Map<String, dynamic> message) onSyncPlayMessage;
   final void Function() onJellyMaktepNotifications;
+  final void Function() onJellyMaktepJellybot;
   final _events = StreamController<JellyfinWebSocketEvent>();
 
   WebSocketChannel? _channel;
@@ -161,7 +173,10 @@ class _JellyfinWebSocket {
     }
     if (_closed) return;
     _retryDelay = 1;
-    if (_connectedBefore) _events.add(JellyfinWebSocketReconnected());
+    if (_connectedBefore) {
+      _events.add(JellyfinWebSocketReconnected());
+      onJellyMaktepJellybot();
+    }
     _connectedBefore = true;
     onConnectionChanged(true);
     _subscription = channel.stream.listen(_handleMessage, onDone: _reconnect, onError: (_) {});
@@ -202,8 +217,11 @@ class _JellyfinWebSocket {
           onSyncPlayMessage(json);
         // Read raw: the command's Name is not in Jellyfin's GeneralCommandType enum.
         case SessionMessageType.generalcommand:
-          if ((json['Data'] as Map?)?['Name'] == 'JellyMaktepNotifications') {
-            onJellyMaktepNotifications();
+          switch ((json['Data'] as Map?)?['Name']) {
+            case 'JellyMaktepNotifications':
+              onJellyMaktepNotifications();
+            case 'JellyMaktepJellyBot':
+              onJellyMaktepJellybot();
           }
         default:
       }
