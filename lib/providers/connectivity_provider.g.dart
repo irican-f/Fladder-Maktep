@@ -83,7 +83,7 @@ final class ConnectivityStatusProvider extends $NotifierProvider<ConnectivitySta
   }
 }
 
-String _$connectivityStatusHash() => r'18394a22ccf9416edb663b6dd4f56417dbc34681';
+String _$connectivityStatusHash() => r'3222aa6de4c03ac9bfbc98e57ad360658bdb07a1';
 
 abstract class _$ConnectivityStatus extends $Notifier<ConnectionState> {
   ConnectionState build();

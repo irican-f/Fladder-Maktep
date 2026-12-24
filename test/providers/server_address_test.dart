@@ -39,6 +39,9 @@ class _Server {
   final String userId;
   final withToken = <String>[];
 
+  /// The user names that came with a password.
+  final signIns = <String>[];
+
   /// Sends everyone there, as port 80 does to https, or an old domain to the new one.
   String? movedTo;
   Duration delay = Duration.zero;
@@ -46,6 +49,16 @@ class _Server {
   String get url => 'http://127.0.0.1:${_server.port}';
 
   Future<void> stop() => _server.close(force: true);
+
+  Future<Map<String, Object>> _signIn(HttpRequest request) async {
+    final name = (jsonDecode(await utf8.decodeStream(request)) as Map)['Username'] as String;
+    signIns.add(name);
+    return {
+      'AccessToken': 'secret-of-$id',
+      'ServerId': id,
+      'User': {'Id': name, 'Name': name},
+    };
+  }
 
   Future<void> _answer(HttpRequest request) async {
     if (request.headers.value('authorization')?.contains('secret') == true) withToken.add(request.uri.path);
@@ -61,6 +74,7 @@ class _Server {
       '/Users/Me' => {'Id': userId, 'Name': userId},
       '/Users/Public' => <Object>[],
       '/QuickConnect/Enabled' => false,
+      '/Users/AuthenticateByName' => await _signIn(request),
       _ => <String, Object>{},
     };
     request.response.headers.contentType = ContentType.json;
@@ -419,6 +433,55 @@ void main() {
       await auth.typeServer(gone);
       await auth.initModel();
       expect((shown(), container.read(authProvider).hasBaseUrl), (bundled.url, true));
+    });
+
+    group('a link to another server', () {
+      late _Server named;
+      late AuthNotifier auth;
+      setUp(() async {
+        named = await _Server.start(id: 'other');
+        auth = container.read(authProvider.notifier);
+        await auth.initModel();
+      });
+      List<(String, String)> saved() => [
+        for (final account in container.read(sharedUtilityProvider).getAccounts())
+          (account.credentials.url, account.credentials.token),
+      ];
+
+      test('is only the default once somebody signed in there', () async {
+        expect(await auth.useServerOfLink(named.url), isTrue);
+        expect(container.read(sharedUtilityProvider).typedServerUrl, isNull);
+        await auth.initModel();
+        expect(shown(), bundled.url);
+
+        await auth.useServerOfLink(named.url);
+        await auth.authenticateByName('nina', 'password');
+        expect(saved(), [(named.url, 'secret-of-other')]);
+        await auth.initModel();
+        expect(shown(), named.url);
+      });
+
+      test('opened while a sign-in waits for its answer: that answer is dropped', () async {
+        bundled.delay = const Duration(milliseconds: 400);
+        final first = auth.authenticateByName('nina', 'password');
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await auth.useServerOfLink(named.url);
+        expect((await first)?.body, isNull);
+        expect(saved(), isEmpty);
+        expect(container.read(userProvider), isNull);
+
+        await auth.authenticateByName('zoe', 'password');
+        expect(saved(), [(named.url, 'secret-of-other')]);
+      });
+
+      test('opened right after the sign-in was asked for: the password still goes where it was meant to', () async {
+        final first = auth.authenticateByName('nina', 'password');
+        await auth.useServerOfLink(named.url);
+        await first;
+        expect(bundled.signIns, ['nina']);
+        expect(named.signIns, isEmpty);
+        expect(saved(), isEmpty);
+      });
     });
 
     test('going back without choosing finds the usual one again', () async {

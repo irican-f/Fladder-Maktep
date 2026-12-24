@@ -97,6 +97,36 @@ class _Seerr implements SeerrService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The sign-in page and its route, as in the app.
+Widget _signInPage(SharedPreferences preferences, AuthNotifier Function(Ref ref) auth, {String? link}) => pageApp(
+  PageInfo(
+    LoginRoute.name,
+    builder: (data) => Builder(
+      builder: (context) => Localizations.override(
+        context: context,
+        delegates: FladderLocalizations.legacyDelegates,
+        child: link == null ? LoginRoute.page.builder(data) : LoginScreen(authLink: link),
+      ),
+    ),
+  ),
+  preferences,
+  overrides: [authProvider.overrideWith(auth)],
+);
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var step = 0; step < 30; step++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Opens [link] while the page is there, the way the app does.
+Future<void> _open(WidgetTester tester, AuthLinkData link) async {
+  final target = DeepLinkTarget.parse(Uri.parse('$deepLinkScheme://login?authLink=${encodeAuthLink(link)}'))!;
+  AutoRouter.of(tester.element(find.byType(LoginScreen))).replaceAll([target.route]).ignore();
+  await _settle(tester);
+}
+
 void main() {
   setUpBench();
 
@@ -117,35 +147,18 @@ void main() {
       FladderConfig.fromJson({'baseUrl': usual.url});
       addTearDown(() => FladderConfig.fromJson({}));
       late _AuthUpToThePassword auth;
-      Future<void> settle() async {
-        for (var step = 0; step < 30; step++) {
-          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-      }
-
-      final link = encodeAuthLink(AuthLinkData(serverUrl: named.url, userName: 'nina', password: 'secret'));
+      final link = AuthLinkData(serverUrl: named.url, userName: 'nina', password: 'secret');
       await tester.pumpWidget(
-        pageApp(
-          PageInfo(
-            LoginRoute.name,
-            builder: (data) => Builder(
-              builder: (context) => Localizations.override(
-                context: context,
-                delegates: FladderLocalizations.legacyDelegates,
-                child: isOpen ? LoginRoute.page.builder(data) : LoginScreen(authLink: link),
-              ),
-            ),
-          ),
+        _signInPage(
           await SharedPreferences.getInstance(),
-          overrides: [authProvider.overrideWith((ref) => auth = _AuthUpToThePassword(ref))],
+          (ref) => auth = _AuthUpToThePassword(ref),
+          link: isOpen ? null : encodeAuthLink(link),
         ),
       );
-      await settle();
+      await _settle(tester);
       if (isOpen) {
         expect(auth.state.serverLoginModel?.tempCredentials.url, usual.url);
-        AutoRouter.of(tester.element(find.byType(LoginScreen))).replaceAll([LoginRoute(authLink: link)]).ignore();
-        await settle();
+        await _open(tester, link);
       }
       expect(auth.signIns, isThere ? [('nina', named.url)] : isEmpty);
       expect(find.text('secret'), isThere ? findsOneWidget : findsNothing);
@@ -153,6 +166,33 @@ void main() {
       await tester.pump(const Duration(seconds: 35));
     });
   }
+
+  testWidgets('the same link works once its server is back', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final (usual, named) = (await tester.runAsync(
+      () async => (await FakeJellyfinServer.start(), await FakeJellyfinServer.start()),
+    ))!;
+    addTearDown(usual.stop);
+    addTearDown(named.stop);
+    for (final (server, id) in [(usual, 'usual'), (named, 'named')]) {
+      server.setAnswer('/System/Info/Public', {'Id': id, 'ServerName': id, 'Version': '12.1.0'});
+    }
+    named.setFailing(['/']);
+    FladderConfig.fromJson({'baseUrl': usual.url});
+    addTearDown(() => FladderConfig.fromJson({}));
+    late _AuthUpToThePassword auth;
+    await tester.pumpWidget(
+      _signInPage(await SharedPreferences.getInstance(), (ref) => auth = _AuthUpToThePassword(ref)),
+    );
+    await _settle(tester);
+    final link = AuthLinkData(serverUrl: named.url, userName: 'nina', password: 'secret');
+    await _open(tester, link);
+    expect(auth.signIns, isEmpty);
+    named.setFailing([]);
+    await _open(tester, link);
+    expect(auth.signIns, [('nina', named.url)]);
+    await tester.pump(const Duration(seconds: 35));
+  });
 
   testWidgets('a Seerr that never answers does not hold the sign-in back', (tester) async {
     SharedPreferences.setMockInitialValues({});

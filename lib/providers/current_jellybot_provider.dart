@@ -34,7 +34,7 @@ bool hasJellybot(Ref ref) => ref.watch(currentJellybotProvider.select((connectio
 class CurrentJellybot extends _$CurrentJellybot {
   Future<void>? _asking;
   Future<void> _first = Future.value();
-  DateTime? _refusedAt;
+  Stopwatch? _sinceRefusal;
   bool _answered = false;
 
   /// Counts the accounts, for one that left and came back.
@@ -47,7 +47,7 @@ class CurrentJellybot extends _$CurrentJellybot {
     _turn++;
     _answered = false;
     if (account != null) {
-      _refusedAt = null;
+      _sinceRefusal = null;
       _asking = null;
       _first = Future.microtask(ask);
       final signals = ref.read(jellyMaktepJellybotSignalProvider).stream.listen((_) => ask());
@@ -110,11 +110,11 @@ class CurrentJellybot extends _$CurrentJellybot {
     if (!ref.mounted || _account != account) return null;
     JellybotConnection? changed() => state?.shows(refused) == false ? state : null;
     if (changed() case final other?) return other;
-    final last = _refusedAt;
-    if (_asking == null && last != null && DateTime.now().difference(last) < FladderConfig.jellybotRefusalPause) {
+    final last = _sinceRefusal;
+    if (_asking == null && last != null && last.elapsed < FladderConfig.jellybotRefusalPause) {
       return null;
     }
-    _refusedAt = DateTime.now();
+    _sinceRefusal = Stopwatch()..start();
     await ask();
     if (!ref.mounted || _account != account) return null;
     if (changed() case final other?) return other;
