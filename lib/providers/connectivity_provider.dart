@@ -80,6 +80,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
 
   Future<void> checkConnectivity({bool immediate = false}) async {
     final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    if (!ref.mounted) return;
     _handleHardwareChange(results, immediate: immediate);
   }
 
@@ -94,6 +95,7 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     final onLocal = ref.read(localConnectionAvailableProvider);
     if (state != ConnectionState.offline && (!hasLocalUrl || onLocal)) return;
     final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    if (!ref.mounted) return;
     final hardwareState = _parseHardwareState(results);
     if (hardwareState != ConnectionState.offline) {
       _queueProbe(hardwareState, immediate: true, blocking: false);
