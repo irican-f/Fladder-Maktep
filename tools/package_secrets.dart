@@ -24,9 +24,20 @@ void main(List<String> args) {
 /// Says what was found in [packages], and whether they are clean.
 bool checkPackages(Iterable<String> packages) {
   final secrets = localSecrets(File(p.join('config', _localConfig)));
+  if (secrets.isEmpty) {
+    stderr.writeln(
+      'WARNING: no tokens in config/$_localConfig on this machine. Only names and keys are looked for: a token compiled '
+      'in would not be seen.',
+    );
+  }
   var clean = true;
   for (final package in packages) {
-    final problems = packageSecrets(package, secrets: secrets);
+    List<String> problems;
+    try {
+      problems = packageSecrets(package, secrets: secrets);
+    } on FileSystemException catch (e) {
+      problems = ['$package could not be looked into: ${e.message}'];
+    }
     for (final problem in problems) {
       stderr.writeln('NOT TO BE PUBLISHED: $problem');
     }

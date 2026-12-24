@@ -214,6 +214,14 @@ Map<String, ReleaseArtifact> releaseArtifacts(String version) => {
   'webos': (path: 'build/tv/com.maktep.cine_${version}_all.ipk', filename: 'CineMaktep-webOS.ipk'),
 };
 
+/// Why [platforms] can't be published with --skip-build, or null. What is published for these two can't be looked into:
+/// the installer is compressed and the image is in Docker. Only a build of this run is known to be clean.
+String? skipBuildRefusal(Set<String> platforms) => switch (platforms.intersection({'web', 'windows'})) {
+  final closed when closed.isNotEmpty =>
+    '--skip-build is not for ${closed.join(' and ')}: what was built before can not be checked for secrets. Build again.',
+  _ => null,
+};
+
 const _changelogDir = 'tools/changelogs';
 const _windowsBuild = 'build/windows/x64/runner/Release';
 const _webBuild = 'build/web';
@@ -314,6 +322,12 @@ Future<void> main(List<String> args) async {
 
   final dryRun = parsed['dry-run'] as bool;
   final skipBuild = parsed['skip-build'] as bool;
+  if (skipBuild) {
+    if (skipBuildRefusal(platforms) case final refusal?) {
+      stderr.writeln(refusal);
+      exit(64);
+    }
+  }
   final skipCodegen = parsed['skip-codegen'] as bool;
   final cleanFirst = parsed['clean'] as bool;
 
@@ -427,13 +441,13 @@ Future<void> main(List<String> args) async {
     if (platforms.contains('tv')) ...['tizen', 'webos'],
   };
 
-  // Right before publishing, with --skip-build too: these may come from an earlier build.
+  // Right before publishing, with --skip-build too: these may come from an earlier build. Only a dry run may miss some.
   final published = [
     for (final key in platformKeys)
       if (key != 'windows_installer') artifacts[key]!.path,
     if (platforms.contains('windows')) _windowsBuild,
     if (platforms.contains('web')) _webBuild,
-  ].where((path) => FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound);
+  ].where((path) => !dryRun || FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound);
   if (!checkPackages(published)) exit(5);
 
   String filenameFor(String key) => artifacts[key]!.filename;
