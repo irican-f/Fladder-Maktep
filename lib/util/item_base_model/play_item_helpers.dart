@@ -31,6 +31,7 @@ import 'package:fladder/models/video_stream_model.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
@@ -699,12 +700,16 @@ extension ItemBaseModelExtensions on ItemBaseModel? {
         } catch (e) {
           log('Error closing loading dialog: $e');
         }
-        if (!showPlaybackOption) {
+        final isOffline = ref.read(offlineStateProvider);
+        if (!showPlaybackOption || isOffline) {
           log(
             'unableToPlayMedia [ItemBaseModel._default]: '
             'createPlaybackModel returned null for item=${itemModel.id}',
           );
-          FladderSnack.show(context.localized.unableToPlayMedia, context: context);
+          FladderSnack.show(
+            isOffline ? context.localized.notOnDeviceOffline : context.localized.unableToPlayMedia,
+            context: context,
+          );
         }
       }
       return;
@@ -995,7 +1000,17 @@ Future<void> _showLoadingIndicator(
     barrierDismissible: false,
     useRootNavigator: true,
     context: context,
-    builder: (context) => _LoadIndicatorCancelable(op: op, item: item, autoCloseOnComplete: autoCloseOnComplete),
+    builder: (context) => PopScope(
+      canPop: false,
+      // Back gives up, like the close button. Once there is something to play, the player takes over.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !op.isCompleted) {
+          op.cancel();
+          Navigator.of(context, rootNavigator: true).pop();
+        }
+      },
+      child: _LoadIndicatorCancelable(op: op, item: item, autoCloseOnComplete: autoCloseOnComplete),
+    ),
   );
 }
 
