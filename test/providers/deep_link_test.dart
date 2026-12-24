@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,10 +36,118 @@ class _Router extends RootStackRouter {
   List<AutoRoute> get routes => [
     AutoRoute(page: PageInfo(SplashRoute.name, builder: (_) => const Text('splash')), initial: true),
     CustomRoute<void>(page: _home, duration: Duration.zero, reverseDuration: Duration.zero),
+    CustomRoute<void>(
+      page: PageInfo(DetailsRoute.name, builder: (data) => Text('page ${data.queryParams.getString('id')}')),
+      path: '/details',
+      duration: Duration.zero,
+      reverseDuration: Duration.zero,
+    ),
   ];
 }
 
+/// The app on its home page, without a server: links then open without asking it.
+Future<(_Router, DeepLinkNotifier)> _openApp(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({});
+  final preferences = await SharedPreferences.getInstance();
+  final router = _Router();
+  late WidgetRef widgetRef;
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(preferences),
+        userProvider.overrideWith(_User.new),
+        offlineStateProvider.overrideWithValue(true),
+      ],
+      child: Consumer(
+        builder: (context, ref, _) {
+          widgetRef = ref;
+          return MaterialApp.router(routerConfig: router.config());
+        },
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  router.replace(PageRouteInfo<void>(_home.name));
+  await tester.pumpAndSettle();
+  return (router, widgetRef.read(deepLinkProvider.notifier)..attach(router, widgetRef));
+}
+
+/// Opens like the readers and the player: over every page.
+Future<void> _cover(_Router router, Widget child) => showDialog<void>(
+  context: router.navigatorKey.currentContext!,
+  useSafeArea: false,
+  builder: (_) => Dialog.fullscreen(child: child),
+);
+
+/// Leaves like the player: Back stops it first, then it closes.
+class _Player extends StatelessWidget {
+  const _Player({required this.onStop});
+
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) async {
+      if (!didPop) {
+        onStop();
+        await WidgetsBinding.instance.endOfFrame;
+        if (context.mounted) {
+          Navigator.of(context).pop();
+        }
+      }
+    },
+    child: const Text('player'),
+  );
+}
+
 void main() {
+  testWidgets('a link opens its page over the page another link opened', (tester) async {
+    final (router, links) = await _openApp(tester);
+    links.handleLink('fladder://details?id=film');
+    await tester.pumpAndSettle();
+    expect(find.text('page film'), findsOneWidget);
+
+    links.handleLink('fladder://details?id=serie');
+    await tester.pumpAndSettle();
+    expect(find.text('page serie'), findsOneWidget);
+
+    // The same link again changes nothing, and doesn't hold the next one back.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 2)));
+    links.handleLink('fladder://details?id=serie');
+    await tester.pumpAndSettle();
+    links.handleLink('fladder://details?id=film');
+    await tester.pumpAndSettle();
+    expect(find.text('page film'), findsOneWidget);
+    expect(router.stack.length, greaterThanOrEqualTo(4));
+  });
+
+  testWidgets('a link leaves the reader as Back does: closed, and its place saved', (tester) async {
+    final (router, links) = await _openApp(tester);
+    var saved = false;
+    unawaited(_cover(router, const Text('reader')).then((_) => saved = true));
+    await tester.pumpAndSettle();
+    links.handleLink('fladder://details?id=film');
+    await tester.pumpAndSettle();
+    expect(saved, isTrue);
+    expect(find.text('reader'), findsNothing);
+    expect(find.text('page film'), findsOneWidget);
+  });
+
+  testWidgets('a link leaves the player as Back does, with a sheet open on it', (tester) async {
+    final (router, links) = await _openApp(tester);
+    var stops = 0;
+    unawaited(_cover(router, _Player(onStop: () => stops++)));
+    await tester.pumpAndSettle();
+    unawaited(_cover(router, const Text('sheet')));
+    await tester.pumpAndSettle();
+    links.handleLink('fladder://details?id=film');
+    await tester.pumpAndSettle();
+    expect(stops, 1);
+    expect(find.text('player'), findsNothing);
+    expect(find.text('page film'), findsOneWidget);
+  });
+
   testWidgets('the app opened by a notification for another account says so, and offers to switch', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();

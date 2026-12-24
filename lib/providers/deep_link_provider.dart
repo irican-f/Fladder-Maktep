@@ -12,6 +12,7 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/login/lock_screen.dart';
 import 'package:fladder/screens/login/login_screen_credentials.dart';
@@ -24,6 +25,7 @@ final deepLinkProvider = NotifierProvider<DeepLinkNotifier, DeepLinkTarget?>(Dee
 
 class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
   static const _accessTimeout = Duration(seconds: 6);
+  static const _closingTimeout = Duration(seconds: 2);
   static const _blockingRoutes = {SplashRoute.name, LoginRoute.name, LockRoute.name};
 
   StackRouter? _router;
@@ -127,7 +129,9 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
 
     final itemId = target.itemId;
     if (itemId == null || ref.read(offlineStateProvider) || await _currentUserCanOpen(itemId)) {
-      await router.push(target.route);
+      await _leaveReaderOrPlayer(router);
+      // Not awaited: a push only ends when its page is closed, and the next link would wait until then.
+      unawaited(router.push(target.route));
       return;
     }
 
@@ -160,8 +164,11 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     // At the start, the page this answers to is on its way out, and would take the dialog with it.
     await WidgetsBinding.instance.endOfFrame;
     final router = _router;
-    final context = router?.navigatorKey.currentContext;
-    if (router == null || context == null || !context.mounted) return;
+    if (router == null) return;
+    // Before the account changes: the place is saved for the one who was reading.
+    await _leaveReaderOrPlayer(router);
+    final context = router.navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
 
     final selected = await showDeepLinkAccountDialog(
       context,
@@ -177,10 +184,39 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     tapLoggedInAccount(loginContext, selected, widgetRef, redirect: target.route);
   }
 
+  /// The readers, the player and their sheets lie over every page, and would hide the one a link opens. Each closes
+  /// the way Back closes it, so it saves its place.
+  Future<void> _leaveReaderOrPlayer(StackRouter router) async {
+    if (ref.read(isVideoPlayerRouteOpenProvider) && ref.read(videoPlayerProvider).isNativePlayerActive) {
+      // Android's own player screen, on TV: stopping closes it.
+      await ref.read(videoPlayerProvider.notifier).userStop();
+    }
+    while (true) {
+      final navigator = router.navigatorKey.currentState;
+      Route<dynamic>? top;
+      navigator?.popUntil((route) {
+        top = route;
+        return true;
+      });
+      final closing = top;
+      if (navigator == null || closing == null || closing.settings is Page) {
+        return;
+      }
+      unawaited(navigator.maybePop());
+      // The player stops before it closes. One that stays open keeps its place, and the link opens below.
+      final closed = await closing.popped.then((_) => true).timeout(_closingTimeout, onTimeout: () => false);
+      if (!closed) {
+        return;
+      }
+    }
+  }
+
   Future<bool> _currentUserCanOpen(String itemId) async {
     try {
-      final response =
-          await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: itemId).timeout(_accessTimeout);
+      final response = await ref
+          .read(jellyApiProvider)
+          .usersUserIdItemsItemIdGet(itemId: itemId)
+          .timeout(_accessTimeout);
       return response.isSuccessful && response.body != null;
     } catch (e) {
       log('Unable to check deep link access for current user: $e');
