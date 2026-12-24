@@ -9,6 +9,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/screens/shared/media/poster_widget.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/util/list_padding.dart';
 import 'package:fladder/util/sticky_header_text.dart';
@@ -429,9 +430,7 @@ class _HorizontalListState extends ConsumerState<HorizontalList> {
                         : widget.itemBuilder(context, index),
                   ),
                   separatorBuilder: (context, index) => SizedBox(width: contentPadding),
-                  itemCount: widget.onLabelClick != null && isDpad
-                      ? widget.items.length + 1
-                      : widget.items.length,
+                  itemCount: widget.onLabelClick != null && isDpad ? widget.items.length + 1 : widget.items.length,
                 ),
               ),
             ),
@@ -514,8 +513,10 @@ void railAwareRequestFocus(
 }
 
 List<FocusNode> _nodesInRow(FocusNode parentNode) {
-  return parentNode.descendants.where((n) => n.canRequestFocus && n.context != null).toList()
-    ..sort((a, b) => a.rect.center.dx.compareTo(b.rect.center.dx));
+  return sortedByRect(
+    parentNode.descendants.where((n) => n.canRequestFocus && n.context != null),
+    (a, b) => a.center.dx.compareTo(b.center.dx),
+  );
 }
 
 class HorizontalRailFocus extends WidgetOrderTraversalPolicy {

@@ -1,5 +1,7 @@
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -25,6 +27,7 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/refresh_state.dart';
 import 'package:fladder/util/router_extension.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/settings_user_icon.dart';
+import 'package:fladder/widgets/shared/faded_backdrop.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/widgets/shared/modal_bottom_sheet.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
@@ -251,18 +254,28 @@ class _DetailScaffoldState extends ConsumerState<DetailScaffold> {
                                 minHeight: minHeight - 22,
                                 maxHeight: maxHeight.clamp(minHeight, 2500) - (20 + topBarPadding),
                               ),
-                              child: FadeEdges(
-                                leftFade: sideBarPadding > 0 && !isRtl ? 0.05 : 0.0,
-                                rightFade: sideBarPadding > 0 && isRtl ? 0.05 : 0.0,
-                                topFade: topBarPadding > 0 ? 0.1 : 0.0,
-                                bottomFade: 0.2,
-                                child: FladderImage(
-                                  image: backgroundImage,
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.topCenter,
-                                  disableBlur: true,
-                                ),
-                              ),
+                              child: kIsWeb
+                                  ? FadedBackdrop(
+                                      image: backgroundImage!,
+                                      fades: (
+                                        left: sideBarPadding > 0 && !isRtl ? 0.05 : 0.0,
+                                        top: topBarPadding > 0 ? 0.1 : 0.0,
+                                        right: sideBarPadding > 0 && isRtl ? 0.05 : 0.0,
+                                        bottom: 0.2,
+                                      ),
+                                    )
+                                  : FadeEdges(
+                                      leftFade: sideBarPadding > 0 && !isRtl ? 0.05 : 0.0,
+                                      rightFade: sideBarPadding > 0 && isRtl ? 0.05 : 0.0,
+                                      topFade: topBarPadding > 0 ? 0.1 : 0.0,
+                                      bottomFade: 0.2,
+                                      child: FladderImage(
+                                        image: backgroundImage,
+                                        fit: BoxFit.cover,
+                                        alignment: Alignment.topCenter,
+                                        disableBlur: true,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
