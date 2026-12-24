@@ -89,7 +89,7 @@ final class CurrentJellybotProvider extends $NotifierProvider<CurrentJellybot, J
   }
 }
 
-String _$currentJellybotHash() => r'fe89259d6554a3eeec2cea6d86be6a8918aa39a5';
+String _$currentJellybotHash() => r'6127ac65c4e31f9c9c1fcabd69436931ca8dc12d';
 
 /// The JellyBot of the signed-in account. Its server is asked at the start, after a sign-in or a new address, when the
 /// admin changes it, and once more when the gate refuses; until then what it said last holds. As long as it gave no clear

@@ -53,7 +53,8 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   Timer? _debounceTimer;
   int _probeId = 0;
   Completer<void>? _probeCompleter;
-  DateTime? _lastProbe;
+  // Not the time of day: a clock set back would hold the next probe up.
+  final _sinceProbe = Stopwatch();
 
   @override
   ConnectionState build() {
@@ -86,11 +87,12 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   }
 
   Future<void> checkConnectivityThrottled() async {
-    final lastProbe = _lastProbe;
-    if (lastProbe != null && DateTime.now().difference(lastProbe) < const Duration(seconds: 30)) return;
+    if (_sinceProbe.isRunning && _sinceProbe.elapsed < const Duration(seconds: 30)) return;
     // A request just succeeded; only re-probe in the background (without blocking other requests)
     // when that can change something: back online after an outage, or a localUrl we aren't using yet.
-    _lastProbe = DateTime.now();
+    _sinceProbe
+      ..reset()
+      ..start();
     final user = ref.read(userProvider);
     final hasLocalUrl = user?.credentials.localUrl?.isNotEmpty == true;
     final onLocal = ref.read(localConnectionAvailableProvider);
@@ -148,7 +150,9 @@ class ConnectivityStatus extends _$ConnectivityStatus {
   }
 
   Future<void> _probeReachability(int id, ConnectionState candidateState) async {
-    _lastProbe = DateTime.now();
+    _sinceProbe
+      ..reset()
+      ..start();
     try {
       final user = ref.read(userProvider);
       if (user == null) return;
