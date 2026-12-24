@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_add_results.dart';
 
-AddTitleDto _title(String key, {String? name, List<String>? former}) =>
-    AddTitleDto(key: key, title: name ?? key, formerKeys: former);
+AddTitleDto _title(String key, {String? name, List<String>? former, int? year}) =>
+    AddTitleDto(key: key, title: name ?? key, formerKeys: former, year: year, type: AddTitleType.movie);
 
 void main() {
   List<AddResultCard> cards(List<String> keys) =>
@@ -41,6 +41,34 @@ void main() {
     ];
     expect(line(mergeAddResults(cards(['dune:-', 'dune:2021', 'z']), fresh, frozen: 2)), 'Dune dune:2021');
     expect(line(mergeAddResults(cards(['dune:-', 'dune:2021', 'z']), fresh, frozen: 1)), 'Dune');
+  });
+
+  test('a title that splits: the card goes on with the film it showed, whatever the order and the keys', () {
+    final shown = mergeAddResults(const [], [
+      _title('movie:roi lion:2019', name: 'Le Roi Lion', year: 2019),
+    ], frozen: 0);
+    final of2019 = _title('movie:tmdb-movie:2', name: 'Le Roi Lion', year: 2019, former: ['movie:roi lion:2019']);
+    final of1994 = _title('movie:tmdb-movie:1', name: 'Le Roi Lion', year: 1994, former: ['movie:roi lion:2019']);
+    for (final fresh in [
+      [of2019, of1994],
+      [of1994, of2019],
+    ]) {
+      for (final frozen in [0, 1]) {
+        final merged = mergeAddResults(shown, fresh, frozen: frozen);
+        expect(merged.firstWhere((c) => c.id == 'movie:roi lion:2019').title.year, 2019, reason: '$frozen');
+        expect(merged.map((c) => c.title.year).toSet(), {2019, 1994});
+      }
+    }
+    // Only the other film is left: the card stays as it was.
+    expect(mergeAddResults(shown, [of1994], frozen: 1).map((c) => c.title.year), [2019, 1994]);
+  });
+
+  test('its own key goes before the former key of another', () {
+    final merged = mergeAddResults(cards(['dune']), [
+      _title('dune', name: 'Dune'),
+      _title('x', former: ['dune']),
+    ], frozen: 1);
+    expect(merged.first.title.title, 'Dune');
   });
 
   test('ids stay unique when a new title takes a key a card once had', () {

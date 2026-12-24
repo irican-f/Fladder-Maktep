@@ -248,14 +248,59 @@ void main() {
       final flow = container.read(jellybotAddFlowProvider.notifier)
         ..startGroup(serie([1, 2]))
         ..pickSeason(2);
-      flow.completeGroup(serie([1, 2, 3], title: 'Dune : la série', ref: 'b'));
+      flow.completeGroup(serie([1, 2, 3], title: 'DUNE', ref: 'b'));
       final state = container.read(jellybotAddFlowProvider)!;
       expect((state.step, state.selectedSeason), (AddFlowStep.confirming, 2));
-      expect((state.mediaTitle, state.posterUrl), ('Dune', 'a.jpg'));
-      // Added under its best name.
-      expect(state.group!.title, 'Dune : la série');
+      expect((state.mediaTitle, state.posterUrl), ('DUNE', 'a.jpg'));
       expect(addSeasonsOf(state.group!), [1, 2, 3]);
       expect(releaseRefFor(state.group!, season: 2), 'b2');
+    });
+
+    test('never becomes another title: another year, another name, another identity', () {
+      AddTitleDto film(String key, String name, int? year, String ref) => AddTitleDto(
+        key: key,
+        title: name,
+        year: year,
+        type: AddTitleType.movie,
+        best: AddReleaseDto(releaseRef: ref),
+      );
+      final flow = container.read(jellybotAddFlowProvider.notifier);
+      void check(AddTitleDto shown, AddTitleDto fresh, String ref) {
+        flow
+          ..startGroup(shown)
+          ..completeGroup(fresh);
+        final state = container.read(jellybotAddFlowProvider)!;
+        expect(releaseRefFor(state.group!), ref);
+        // What is written is what is added.
+        expect(state.mediaTitle, state.group!.title);
+      }
+
+      final lion = film('movie:roi lion:2019', 'Le Roi Lion', 2019, 'old');
+      check(lion, film('movie:tmdb-movie:1', 'Le Roi Lion', 1994, 'new'), 'old');
+      check(lion, film('movie:tmdb-movie:2', 'Le Roi Lion', 2019, 'new'), 'new');
+      check(
+        film('movie:dune:-', 'Dune', null, 'old'),
+        film('movie:tmdb-movie:3', 'Dune : Deuxième partie', 2024, 'new'),
+        'old',
+      );
+      check(film('movie:tmdb-movie:1', 'Dune', null, 'old'), film('movie:tmdb-movie:2', 'Dune', null, 'new'), 'old');
+      // The same book under its better name, which is then the one written.
+      const book = AddTitleDto(key: 'book:kyojin:-', title: 'Shingeki no Kyojin', type: AddTitleType.book);
+      flow
+        ..startGroup(book)
+        ..completeGroup(book.copyWith(key: 'book:anilist:1', title: "L'Attaque des Titans"));
+      expect(container.read(jellybotAddFlowProvider)!.mediaTitle, "L'Attaque des Titans");
+    });
+
+    test('adds what was on screen when the user pressed Ajouter', () async {
+      final bodies = <String>[];
+      reply = (request, _) => (400, null);
+      final flow = container.read(jellybotAddFlowProvider.notifier)..startGroup(serie([1], ref: 'seen'));
+      final seen = container.read(jellybotAddFlowProvider)!;
+      flow.completeGroup(serie([1], ref: 'late'));
+      container.listen(jellybotAddFlowProvider, (_, next) => bodies.add(releaseRefFor(next!.group!, season: 1)!));
+      await flow.confirmGroup(seen);
+      expect(bodies.toSet(), {'seen1'});
     });
 
     test('is left alone once the user has said Ajouter, and when it is closed', () {

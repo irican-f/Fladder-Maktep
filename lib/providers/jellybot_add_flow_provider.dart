@@ -63,15 +63,17 @@ class JellybotAddFlow extends _$JellybotAddFlow {
   }
 
   /// The sites that answered since found more of the title of the summary: its new seasons can be picked, and it is added
-  /// with the best release of them all, under its best name: the folder of a book takes it. The name and the poster shown,
-  /// [JellybotAddFlowState.mediaTitle] and [JellybotAddFlowState.posterUrl], stay, and so does the season picked.
+  /// with the best release of them all. The poster and the season picked stay. Another title never takes its place, and a
+  /// book that gets a better name, which its folder takes, shows it.
   void completeGroup(AddTitleDto title) {
     final s = state;
-    if (s == null || s.group == null || s.step != AddFlowStep.confirming) {
+    final shown = s?.group;
+    if (s == null || shown == null || s.step != AddFlowStep.confirming || !canCompleteSummary(shown, title)) {
       return;
     }
     state = s.copyWith(
       group: title,
+      mediaTitle: title.title,
       posterUrl: s.posterUrl ?? title.posterUrl,
       selectedSeason: s.selectedSeason ?? missingSeasonsOf(title).firstOrNull,
     );
@@ -86,12 +88,13 @@ class JellybotAddFlow extends _$JellybotAddFlow {
     state = s.copyWith(selectedSeason: season);
   }
 
-  /// "Ajouter" in the summary confirm: previews the chosen release, then commits it.
-  Future<void> confirmGroup() async {
-    final s = state;
-    if (s == null || s.group == null || s.step != AddFlowStep.confirming) {
+  /// "Ajouter" in the summary confirm: previews the chosen release, then commits it. What is added is [shown], what was on
+  /// screen when the user said so, even if a site has answered since.
+  Future<void> confirmGroup([JellybotAddFlowState? shown]) async {
+    if (state?.group == null || state?.step != AddFlowStep.confirming) {
       return;
     }
+    final s = shown ?? state!;
     await (isBookTitle(s.group!) ? _addBook(s) : _addGroup(s));
   }
 

@@ -607,7 +607,7 @@ class _GroupConfirmStep extends ConsumerWidget {
             FilledButton.icon(
               autofocus: true,
               style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
-              onPressed: canAdd ? notifier.confirmGroup : null,
+              onPressed: canAdd ? () => notifier.confirmGroup(state) : null,
               icon: const Icon(IconsaxPlusLinear.add),
               label: Text(l10n.jellybotAddButton),
             ),
