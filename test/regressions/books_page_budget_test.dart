@@ -95,6 +95,19 @@ void main() {
     expect(container.read(viewsProvider).views.any((view) => view.recentlyAdded.isNotEmpty), isTrue);
   });
 
+  test('the option turned off while the Accueil loads: its books are there at the end', () async {
+    await start(booksPage: true);
+    server.setLatency(const Duration(milliseconds: 60));
+    final loading = container.read(dashboardProvider.notifier).refreshDashboard();
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    expect(container.read(dashboardProvider).loading, isTrue);
+    container.read(homeSettingsProvider.notifier).update((value) => value.copyWith(booksPage: false));
+    await loading;
+    final books = container.read(viewsProvider).dashboardViews.firstWhere((view) => view.id == 'livres');
+    expect(books.recentlyAdded, isNotEmpty);
+    expect((await server.takeRequests()).where((e) => e.contains('/Resume') && isAboutBooks(e)), isNotEmpty);
+  });
+
   test('the page Livres', () async {
     for (final (series, isWarm) in const [(3, false), (3, true), (60, true)]) {
       await start(booksPage: true, series: series);

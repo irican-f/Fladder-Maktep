@@ -42,8 +42,12 @@ class DashboardNotifier extends StateNotifier<HomeModel> with DashboardFiltersMi
     ref.listen(jellyfinWebSocketProvider, (previous, next) {
       next.whenData(_handleWebSocketEvent);
     });
-    // The books come back, or leave.
-    ref.listen(homeSettingsProvider.select((value) => value.booksPage), (_, _) => refreshLoadedSections());
+    // The books come back. A load under way left without them: another follows it.
+    ref.listen(homeSettingsProvider.select((value) => value.booksPage), (_, booksPage) {
+      if (!booksPage) {
+        state.loading ? refreshDashboard() : refreshLoadedSections();
+      }
+    });
   }
 
   @override
