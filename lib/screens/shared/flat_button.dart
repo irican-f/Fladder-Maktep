@@ -83,7 +83,7 @@ class _FlatButtonState extends State<FlatButton> {
         widget.child ?? const SizedBox.shrink(),
         Positioned.fill(
           child: Material(
-            color: Colors.transparent,
+            type: MaterialType.transparency,
             clipBehavior: widget.clipBehavior,
             borderRadius: widget.borderRadiusGeometry ?? FladderTheme.defaultShape.borderRadius,
             elevation: 0,
