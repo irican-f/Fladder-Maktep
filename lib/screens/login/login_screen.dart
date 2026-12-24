@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/models/account_model.dart';
 import 'package:fladder/models/login_screen_model.dart';
 import 'package:fladder/providers/auth_provider.dart';
+import 'package:fladder/providers/server_address_provider.dart';
 import 'package:fladder/screens/login/login_edit_user.dart';
 import 'package:fladder/screens/login/login_screen_credentials.dart';
 import 'package:fladder/screens/login/login_user_grid.dart';
@@ -19,6 +20,7 @@ import 'package:fladder/util/deep_link_helper.dart';
 import 'package:fladder/widgets/keyboard/slide_in_keyboard.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/adaptive_fab.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/fladder_app_bar.dart';
+import 'package:fladder/widgets/shared/server_address.dart';
 
 @RoutePage()
 class LoginScreen extends ConsumerStatefulWidget {
@@ -107,6 +109,9 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
                       children: [
                         const FladderLogo(),
                         const SizedBox(height: 24),
+                        if (screen == LoginScreenType.users)
+                          for (final account in ref.watch(unreachableAccountsProvider).value ?? const <AccountModel>[])
+                            ServerUnreachableNotice(account: account),
                         AnimatedFadeSize(
                           child: switch (screen) {
                             LoginScreenType.login ||
@@ -134,7 +139,7 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
       builder: (context) => LoginEditUser(
         user: user,
         onTapServer: (value) {
-          ref.read(authProvider.notifier).setServer(value);
+          ref.read(authProvider.notifier).typeServer(value);
           Navigator.of(context).pop();
         },
       ),

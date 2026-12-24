@@ -1,0 +1,268 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:background_downloader/background_downloader.dart' show FileDownloader;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/credentials_model.dart';
+import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/auth_provider.dart';
+import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/providers/server_address_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/sync/background_download_provider.dart';
+import 'package:fladder/providers/sync_provider.dart';
+import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/fladder_config.dart';
+
+import '../regressions/support/harness.dart';
+
+/// A Jellyfin that says who it is, and remembers who showed a token.
+class _Server {
+  _Server._(this._server, this.id, this.userId);
+
+  static Future<_Server> start({String id = 'home', String userId = 'nina'}) async {
+    final server = _Server._(await HttpServer.bind(InternetAddress.loopbackIPv4, 0), id, userId);
+    server._server.listen(server._answer);
+    addTearDown(() => server._server.close(force: true));
+    return server;
+  }
+
+  final HttpServer _server;
+  final String id;
+  final String userId;
+  final withToken = <String>[];
+
+  String get url => 'http://127.0.0.1:${_server.port}';
+
+  Future<void> stop() => _server.close(force: true);
+
+  void _answer(HttpRequest request) {
+    if (request.headers.value('authorization')?.contains('secret') == true) withToken.add(request.uri.path);
+    final body = switch (request.uri.path) {
+      '/System/Info/Public' => {'Id': id, 'ServerName': 'Name of $id', 'Version': '12.1.0'},
+      '/Users/Me' => {'Id': userId, 'Name': userId},
+      '/Users/Public' => <Object>[],
+      '/QuickConnect/Enabled' => false,
+      _ => <String, Object>{},
+    };
+    request.response.headers.contentType = ContentType.json;
+    request.response
+      ..write(jsonEncode(body))
+      ..close();
+  }
+}
+
+AccountModel _account(String id, String url, {String serverId = 'home'}) => AccountModel(
+  name: id,
+  id: id,
+  avatar: '$url/Users/$id/Images/Primary?tag=1',
+  lastUsed: DateTime(2026),
+  credentials: CredentialsModel(token: 'secret-$id', url: url, serverId: serverId, deviceId: 'device-$id'),
+);
+
+class _NoDownloads extends BackgroundDownloader {
+  @override
+  FileDownloader? build() => null;
+}
+
+void main() {
+  setUpBench();
+
+  late ProviderContainer container;
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    FladderConfig.fromJson({});
+    container = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(await SharedPreferences.getInstance()),
+        syncProvider.overrideWith((ref) => NoSync()),
+        backgroundDownloaderProvider.overrideWith(_NoDownloads.new),
+      ],
+    );
+    addTearDown(container.dispose);
+  });
+
+  Future<void> save(List<AccountModel> accounts) => container.read(sharedUtilityProvider).saveAccounts(accounts);
+  List<AccountModel> saved() => container.read(sharedUtilityProvider).getAccounts();
+  Future<ServerAddressResult> change(AccountModel account, String url, {bool confirmed = false}) =>
+      container.read(serverAddressProvider).change(account, url, confirmed: confirmed);
+
+  const gone = 'http://gone.invalid';
+
+  test('same server: every account of it moves, and keeps the rest', () async {
+    final server = await _Server.start();
+    final accounts = [
+      _account('nina', gone),
+      _account('paul', gone),
+      _account('zoe', 'http://elsewhere', serverId: 'other'),
+    ];
+    await save(accounts);
+    container.read(userProvider.notifier).loginUser(accounts.first);
+
+    expect(await change(accounts.first, '${server.url}/'), ServerAddressResult.saved);
+
+    final [nina, paul, zoe] = saved();
+    for (final moved in [nina, paul]) {
+      expect(moved.credentials.url, server.url);
+      expect(moved.credentials.token, 'secret-${moved.id}');
+      expect(moved.credentials.deviceId, 'device-${moved.id}');
+      expect(moved.avatar, '${server.url}/Users/${moved.id}/Images/Primary?tag=1');
+    }
+    expect(paul.lastUsed, DateTime(2026));
+    expect(jsonEncode(zoe), jsonEncode(accounts.last));
+    expect(container.read(userProvider)!.credentials.url, server.url);
+    expect(container.read(serverUrlProvider), server.url);
+    expect(server.withToken, isEmpty);
+  });
+
+  test('another server is refused and gets no token', () async {
+    final other = await _Server.start(id: 'other');
+    final account = _account('nina', gone);
+    await save([account]);
+    expect(await change(account, other.url, confirmed: true), ServerAddressResult.otherServer);
+    expect(saved().single.credentials.url, gone);
+    expect(other.withToken, isEmpty);
+  });
+
+  test('no answer, or no address at all: nothing changes', () async {
+    final account = _account('nina', 'http://old');
+    await save([account]);
+    for (final typed in ['http://nobody.invalid', '', 'not an address', 'http://']) {
+      expect(await change(account, typed), ServerAddressResult.noAnswer, reason: typed);
+    }
+    expect(saved().single.credentials.url, 'http://old');
+  });
+
+  group('an account without a server id', () {
+    test('learns it from its old address when that one still answers', () async {
+      final old = await _Server.start();
+      final server = await _Server.start();
+      final accounts = [_account('nina', old.url, serverId: ''), _account('paul', old.url, serverId: '')];
+      await save(accounts);
+      expect(await change(accounts.first, server.url), ServerAddressResult.saved);
+      expect(saved().map((account) => account.credentials.serverId), ['home', 'home']);
+      expect(saved().map((account) => account.credentials.url), [server.url, server.url]);
+      expect(server.withToken, isEmpty);
+    });
+
+    test('is refused when its old address answers as another server', () async {
+      final old = await _Server.start();
+      final other = await _Server.start(id: 'other');
+      final account = _account('nina', old.url, serverId: '');
+      await save([account]);
+      expect(await change(account, other.url, confirmed: true), ServerAddressResult.otherServer);
+      expect(other.withToken, isEmpty);
+    });
+
+    test('asks first when the old address is silent, and only then shows its token', () async {
+      final server = await _Server.start();
+      final account = _account('nina', gone, serverId: '');
+      await save([account]);
+      container.read(userProvider.notifier).loginUser(account);
+      expect(await change(account, server.url), ServerAddressResult.needsConfirmation);
+      expect(server.withToken, isEmpty);
+      expect(saved().single.credentials.url, gone);
+
+      expect(await change(account, server.url, confirmed: true), ServerAddressResult.saved);
+      expect(server.withToken, ['/Users/Me']);
+      expect(saved().single.credentials.url, server.url);
+      expect(saved().single.credentials.serverId, 'home');
+      expect(container.read(userProvider)!.credentials.serverId, 'home');
+    });
+
+    test('is refused where its token belongs to someone else', () async {
+      final server = await _Server.start(userId: 'paul');
+      final account = _account('nina', gone, serverId: '');
+      await save([account]);
+      expect(await change(account, server.url, confirmed: true), ServerAddressResult.unknownSession);
+      expect(saved().single.credentials.url, gone);
+    });
+  });
+
+  test('what is typed or pasted becomes an address', () {
+    expect(cleanServerAddress(' https://cine.example/ '), 'https://cine.example');
+    expect(cleanServerAddress('https://cine.example/web/#/home.html'), 'https://cine.example');
+    expect(cleanServerAddress('https://cine.example/jellyfin/web'), 'https://cine.example/jellyfin');
+    expect(cleanServerAddress('https://cine.example/webtoons'), 'https://cine.example/webtoons');
+    expect(cleanServerAddress('192.168.1.2:8096'), '192.168.1.2:8096');
+    expect(moveUrl('http://a:80/x?y=1', from: 'http://a:80/', to: 'https://b'), 'https://b/x?y=1');
+    expect(moveUrl('http://a:8096/x', from: 'http://a:80', to: 'https://b'), 'http://a:8096/x');
+  });
+
+  group('sign-in with an address in config.json', () {
+    late _Server bundled;
+    setUp(() async {
+      bundled = await _Server.start();
+      FladderConfig.fromJson({'baseUrl': bundled.url});
+    });
+
+    String? shown() => container.read(authProvider).serverLoginModel?.tempCredentials.url;
+
+    test('the typed one is used next time, until the usual one is asked for', () async {
+      final typed = await _Server.start(id: 'other');
+      final auth = container.read(authProvider.notifier);
+      await auth.initModel();
+      expect((shown(), container.read(authProvider).hasBaseUrl), (bundled.url, true));
+
+      auth.chooseServer();
+      expect((shown(), container.read(authProvider).hasBaseUrl), (null, false));
+      await auth.typeServer(typed.url);
+      await auth.initModel();
+      expect((shown(), container.read(authProvider).hasBaseUrl), (typed.url, false));
+
+      await auth.useBundledServer();
+      expect((shown(), container.read(authProvider).hasBaseUrl), (bundled.url, true));
+      await auth.initModel();
+      expect(shown(), bundled.url);
+    });
+
+    test('the usual one typed by hand still follows config.json', () async {
+      final auth = container.read(authProvider.notifier);
+      await auth.initModel();
+      auth.chooseServer();
+      await auth.typeServer(bundled.url);
+      expect(container.read(authProvider).hasBaseUrl, isTrue);
+      expect(container.read(sharedUtilityProvider).typedServerUrl, isNull);
+    });
+
+    test('one that does not answer is not kept', () async {
+      final auth = container.read(authProvider.notifier);
+      await auth.initModel();
+      auth.chooseServer();
+      await auth.typeServer(gone);
+      await auth.initModel();
+      expect((shown(), container.read(authProvider).hasBaseUrl), (bundled.url, true));
+    });
+
+    test('going back without choosing finds the usual one again', () async {
+      final auth = container.read(authProvider.notifier);
+      await auth.initModel();
+      auth.chooseServer();
+      auth.goUserSelect();
+      await Future.delayed(const Duration(milliseconds: 300));
+      expect((shown(), container.read(authProvider).hasBaseUrl), (bundled.url, true));
+    });
+  });
+
+  test('a JellyBot address nobody typed does not hide the next one of config.json', () async {
+    final preferences = container.read(sharedPreferencesProvider);
+    FladderConfig.fromJson({'jellybotBaseUrl': 'https://bot.old'});
+    // Saved by confirming the address shown, before this was told apart.
+    await preferences.setString('jellybotBaseUrl', 'https://bot.old');
+    final bot = container.read(jellybotBaseUrlProvider.notifier);
+    await bot.setUrl('https://bot.old');
+    FladderConfig.fromJson({'jellybotBaseUrl': 'https://bot.new'});
+    expect(configuredJellybotBaseUrl(preferences), 'https://bot.new');
+
+    await bot.setUrl('https://bot.typed');
+    expect(configuredJellybotBaseUrl(preferences), 'https://bot.typed');
+    await bot.setUrl(' ');
+    expect(configuredJellybotBaseUrl(preferences), 'https://bot.new');
+    expect(container.read(jellybotBaseUrlProvider), 'https://bot.new');
+  });
+}

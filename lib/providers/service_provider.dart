@@ -461,9 +461,7 @@ class JellyService {
       enableImages: enableImages,
     );
 
-    return response.copyWith(
-      body: await ServerQueryResult.fromBaseQueryAsync(response.bodyOrThrow, ref),
-    );
+    return response.copyWith(body: await ServerQueryResult.fromBaseQueryAsync(response.bodyOrThrow, ref));
   }
 
   Future<List<PhotoModel>> itemsGetAlbumPhotos({String? albumId}) async {
@@ -1620,8 +1618,9 @@ class JellyService {
     Object? streamOptions,
     bool? enableAudioVbrEncoding,
   }) {
+    // The address of the sign-in stays in authProvider: it may have changed since.
     final serverUrl =
-        ref.read(authProvider).serverLoginModel?.tempCredentials.url ?? ref.read(userProvider)?.credentials.url ?? '';
+        ref.read(userProvider)?.credentials.url ?? ref.read(authProvider).serverLoginModel?.tempCredentials.url ?? '';
 
     final baseUrl = serverUrl.endsWith('/') ? serverUrl.substring(0, serverUrl.length - 1) : serverUrl;
     final path = '/Videos/$itemId/stream.$container';
