@@ -76,6 +76,14 @@ enum _TrackColumn {
   action(label: '', width: 40, sortable: false);
 
   final String label;
+
+  String labelIn(BuildContext context) => switch (this) {
+    title => context.localized.trackColumnTitle,
+    plays => context.localized.trackColumnPlays,
+    duration => context.localized.trackColumnDuration,
+    _ => label,
+  };
+
   final int? flex;
   final double? width;
   final bool sortable;
@@ -207,9 +215,9 @@ class _TrackListState extends ConsumerState<TrackList> {
   Widget _buildHeaderLabel(BuildContext context, _TrackColumn column) {
     final active = column.sortable && _sortColumn == column.sortColumn;
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.bold,
-        );
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      fontWeight: FontWeight.bold,
+    );
 
     if (!column.sortable) {
       return Align(
@@ -218,7 +226,7 @@ class _TrackListState extends ConsumerState<TrackList> {
           TextAlign.end => Alignment.centerRight,
           _ => Alignment.centerLeft,
         },
-        child: Text(column.label, style: style, textAlign: column.align),
+        child: Text(column.labelIn(context), style: style, textAlign: column.align),
       );
     }
 
@@ -246,7 +254,7 @@ class _TrackListState extends ConsumerState<TrackList> {
         children: [
           Flexible(
             child: Text(
-              column.label,
+              column.labelIn(context),
               style: style,
               textAlign: column.align,
               overflow: TextOverflow.ellipsis,
@@ -297,8 +305,7 @@ class _TrackListState extends ConsumerState<TrackList> {
             spacing: 8,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.title?.isNotEmpty == true)
-                Text(widget.title!, style: Theme.of(context).textTheme.titleLarge),
+              if (widget.title?.isNotEmpty == true) Text(widget.title!, style: Theme.of(context).textTheme.titleLarge),
               if (widget.showHeader) _buildHeaderWidget(context, compactLayout: compactLayout, phoneSize: phoneSize),
               for (var index = 0; index < visibleTracks.length; index++)
                 () {
@@ -316,7 +323,8 @@ class _TrackListState extends ConsumerState<TrackList> {
                     showAlbum: widget.showAlbum,
                     compactLayout: compactLayout,
                     phoneSize: phoneSize,
-                    showDiscSplit: widget.showDiscSplit &&
+                    showDiscSplit:
+                        widget.showDiscSplit &&
                             containsMultipleDiscs &&
                             track.discNumber != null &&
                             track.discNumber != previousTrackDisk
@@ -341,10 +349,7 @@ class _TrackListState extends ConsumerState<TrackList> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(
-              width: _TrackColumn.position.width,
-              child: _buildHeaderLabel(context, _TrackColumn.position),
-            ),
+            SizedBox(width: _TrackColumn.position.width, child: _buildHeaderLabel(context, _TrackColumn.position)),
             const SizedBox(width: _trackCellSpacing),
             Expanded(flex: _TrackColumn.title.flex!, child: _buildHeaderLabel(context, _TrackColumn.title)),
             if (!compactLayout && widget.showAlbum) ...[
@@ -353,27 +358,15 @@ class _TrackListState extends ConsumerState<TrackList> {
             ],
             if (!compactLayout) ...[
               const SizedBox(width: _trackCellSpacing),
-              SizedBox(
-                width: _TrackColumn.plays.width!,
-                child: _buildHeaderLabel(context, _TrackColumn.plays),
-              ),
+              SizedBox(width: _TrackColumn.plays.width!, child: _buildHeaderLabel(context, _TrackColumn.plays)),
             ],
             if (widget.showSyncStatus) ...[
               const SizedBox(width: _trackCellSpacing),
-              SizedBox(
-                width: _TrackColumn.sync.width!,
-                child: _buildHeaderLabel(context, _TrackColumn.sync),
-              ),
+              SizedBox(width: _TrackColumn.sync.width!, child: _buildHeaderLabel(context, _TrackColumn.sync)),
             ],
             const SizedBox(width: _trackCellSpacing),
-            SizedBox(
-              width: _TrackColumn.duration.width!,
-              child: _buildHeaderLabel(context, _TrackColumn.duration),
-            ),
-            if (!phoneSize) ...[
-              const SizedBox(width: _trackCellSpacing),
-              SizedBox(width: _TrackColumn.action.width!),
-            ],
+            SizedBox(width: _TrackColumn.duration.width!, child: _buildHeaderLabel(context, _TrackColumn.duration)),
+            if (!phoneSize) ...[const SizedBox(width: _trackCellSpacing), SizedBox(width: _TrackColumn.action.width!)],
           ],
         ),
       ),
@@ -430,11 +423,7 @@ class _TrackListItemState extends State<_TrackListItem> {
     final actions = prebuiltActions ?? widget.actionsBuilder();
     if (actions.isEmpty) return;
     final position = RelativeRect.fromLTRB(globalPosition.dx, globalPosition.dy, globalPosition.dx, globalPosition.dy);
-    await showMenu(
-      context: context,
-      position: position,
-      items: actions.popupMenuItems(useIcons: true),
-    );
+    await showMenu(context: context, position: position, items: actions.popupMenuItems(useIcons: true));
   }
 
   void _handleHover(bool hovering) {
@@ -445,9 +434,7 @@ class _TrackListItemState extends State<_TrackListItem> {
 
   @override
   Widget build(BuildContext context) {
-    final trackArtists = widget.track.artists.isNotEmpty
-        ? widget.track.artists.map((e) => e.name).join(', ')
-        : null;
+    final trackArtists = widget.track.artists.isNotEmpty ? widget.track.artists.map((e) => e.name).join(', ') : null;
     final durationText = widget.track.overview.runTime?.readAbleDuration;
     final playCountText = widget.track.userData.playCount > 0 ? 'x${widget.track.userData.playCount}' : '-';
 
@@ -563,7 +550,9 @@ class _TrackListItemState extends State<_TrackListItem> {
             SizedBox(
               width: _TrackColumn.sync.width,
               child: Consumer(
-                builder: (context, ref, _) => ref.watch(syncedItemProvider(widget.track)).when(
+                builder: (context, ref, _) => ref
+                    .watch(syncedItemProvider(widget.track))
+                    .when(
                       error: (error, stackTrace) => const SizedBox.shrink(),
                       data: (syncedItem) {
                         if (syncedItem == null) {
@@ -582,19 +571,13 @@ class _TrackListItemState extends State<_TrackListItem> {
           const SizedBox(width: _trackCellSpacing),
           SizedBox(
             width: _TrackColumn.duration.width,
-            child: Text(
-              durationText ?? '',
-              style: textTheme.bodySmall,
-              textAlign: TextAlign.end,
-            ),
+            child: Text(durationText ?? '', style: textTheme.bodySmall, textAlign: TextAlign.end),
           ),
           if (!phoneSize) ...[
             const SizedBox(width: _trackCellSpacing),
             SizedBox(
               width: _TrackColumn.action.width,
-              child: PopupMenuButton(
-                itemBuilder: (context) => widget.actionsBuilder().popupMenuItems(useIcons: true),
-              ),
+              child: PopupMenuButton(itemBuilder: (context) => widget.actionsBuilder().popupMenuItems(useIcons: true)),
             ),
           ],
         ],
@@ -668,10 +651,7 @@ class _TrackListItemState extends State<_TrackListItem> {
           alignment: Alignment.centerLeft,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              context.localized.disc(widget.showDiscSplit ?? 1),
-              style: textTheme.titleMedium,
-            ),
+            child: Text(context.localized.disc(widget.showDiscSplit ?? 1), style: textTheme.titleMedium),
           ),
         ),
         itemTile,

@@ -63,8 +63,12 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
     serverTextController.text = pendingLink.serverUrl;
     usernameController.text = pendingLink.userName;
     passwordController.text = pendingLink.password ?? "";
-    ref.read(authProvider.notifier).setServer(pendingLink.serverUrl);
     try {
+      // Waited for: signing in needs the server's address.
+      await ref.read(authProvider.notifier).setServer(pendingLink.serverUrl);
+      if (!mounted) {
+        return;
+      }
       if (passwordController.text.isNotEmpty) {
         setState(() {
           loggingIn = true;
@@ -77,9 +81,11 @@ class _LoginScreenCredentialsState extends ConsumerState<LoginScreenCredentials>
       log("Error during auto-login with auth link: $e");
       FladderSnack.show(context.localized.error);
     } finally {
-      setState(() {
-        loggingIn = false;
-      });
+      if (mounted) {
+        setState(() {
+          loggingIn = false;
+        });
+      }
     }
   }
 

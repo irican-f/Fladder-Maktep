@@ -138,13 +138,15 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
       }
     }
 
-    final player = playerForTest?.call() ?? switch (ref.read(videoPlayerSettingsProvider).wantedPlayer) {
-      PlayerOptions.libMDK => LibMDK(),
-      PlayerOptions.libMPV => LibMPV(),
-      PlayerOptions.nativePlayer => NativePlayer(),
-      PlayerOptions.tizenAvPlay => TizenAvPlayer(),
-      PlayerOptions.webOsVideo => WebOsVideoPlayer(),
-    };
+    final player =
+        playerForTest?.call() ??
+        switch (ref.read(videoPlayerSettingsProvider).wantedPlayer) {
+          PlayerOptions.libMDK => LibMDK(),
+          PlayerOptions.libMPV => LibMPV(),
+          PlayerOptions.nativePlayer => NativePlayer(),
+          PlayerOptions.tizenAvPlay => TizenAvPlayer(),
+          PlayerOptions.webOsVideo => WebOsVideoPlayer(),
+        };
 
     // Waited for: a film played from the device loads at once, and would find no player yet.
     try {
@@ -257,7 +259,14 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
     return _player?.open(context);
   }
 
-  /// Removes the player route wherever it sits in the stack; no-op for the native player (closed by [stop]).
+  /// Closes Android's own player screen, on TV: [stop] ends the video, and leaves the screen black.
+  Future<void> closeNativePlayer() async {
+    if (_player case final NativePlayer player) {
+      await player.dispose();
+    }
+  }
+
+  /// Removes the player route wherever it sits in the stack; no-op for the native player ([closeNativePlayer]).
   void closePlayerRoute() {
     final player = _player;
     final route = player?.playerRoute;

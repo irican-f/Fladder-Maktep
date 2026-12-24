@@ -183,6 +183,35 @@ class PlaybackModelHelper {
 
   JellyService get api => ref.read(jellyApiProvider);
 
+  /// Asks the server for a sign of life. The rest of the app learns the answer too, and shows that it is offline.
+  Future<bool> serverAnswers() async {
+    final connectivity = ref.read(connectivityStatusProvider.notifier);
+    await connectivity.checkConnectivity(immediate: true);
+    await connectivity.waitForProbe();
+    return !ref.read(offlineStateProvider);
+  }
+
+  /// [answer], however slow, as long as the server is there; [otherwise] once it isn't.
+  Future<T> _unlessServerIsGone<T>(Future<T> answer, Future<T> Function() otherwise) async {
+    while (true) {
+      final done = await answer.then<(T,)?>((value) => (value,)).timeout(serverPatience, onTimeout: () => null);
+      if (done != null) {
+        return done.$1;
+      }
+      if (!await serverAnswers()) {
+        return otherwise();
+      }
+    }
+  }
+
+  /// The copy on the device of what [model] streams, if there is one.
+  Future<PlaybackModel?> copyOnDevice(PlaybackModel model) async => _createOfflinePlaybackModel(
+    model.item,
+    null,
+    await ref.read(syncProvider.notifier).getSyncedItem(model.item.id),
+    oldModel: model,
+  );
+
   Future<void> _ensureLocalTrackSwitchAutoplay() async {
     // media-kit on web sometimes drops the first play() calls after a reload, so re-issue until the backend's
     // real state confirms playing. In a SyncPlay group the group state decides whether to play at all.
@@ -373,6 +402,11 @@ class PlaybackModelHelper {
       final sync = ref.read(syncProvider.notifier);
       final downloaded = await sync.getSyncedItem(item.id);
       final isDownloaded = downloaded?.status == TaskStatus.complete;
+      // Nothing to wait for: the page says so at once.
+      final isSingle = item is! SeriesModel && item is! SeasonModel && item is! ChannelModel;
+      if (isSingle && !isDownloaded && ref.read(offlineStateProvider)) {
+        return null;
+      }
       var isUnreachable = false;
       Future<T> askServer<T>(Future<T> answer, Future<T> Function() onDevice) =>
           isDownloaded && !ref.read(offlineStateProvider)
@@ -383,7 +417,7 @@ class PlaybackModelHelper {
                 return onDevice();
               },
             )
-          : answer;
+          : _unlessServerIsGone(answer, () => throw TimeoutException('The server stopped answering'));
 
       final queue =
           oldModel?.queue ??
@@ -444,14 +478,17 @@ class PlaybackModelHelper {
         queueSource: effectiveQueueSource,
       );
 
-      Future<PlaybackModel?> getServerModel(PlaybackType type) => _createServerPlaybackModel(
-        fullItem,
-        item.streamModel,
-        forcedPlaybackType ?? type,
-        oldModel: oldModel,
-        libraryQueue: queue,
-        queueSource: effectiveQueueSource,
-        startPosition: actualStartPosition,
+      Future<PlaybackModel?> getServerModel(PlaybackType type) => _unlessServerIsGone(
+        _createServerPlaybackModel(
+          fullItem,
+          item.streamModel,
+          forcedPlaybackType ?? type,
+          oldModel: oldModel,
+          libraryQueue: queue,
+          queueSource: effectiveQueueSource,
+          startPosition: actualStartPosition,
+        ),
+        getOfflineModel,
       );
 
       if (((showPlaybackOptions || firstItemIsSynced) && !isOffline) && context != null) {

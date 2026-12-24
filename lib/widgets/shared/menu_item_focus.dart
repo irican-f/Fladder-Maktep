@@ -6,8 +6,11 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 /// when the menu opens.
 class MenuItemFocus extends StatefulWidget {
   final bool isCurrent;
+
+  /// Keeps the outline off a child that has no margin of its own.
+  final EdgeInsetsGeometry padding;
   final Widget child;
-  const MenuItemFocus({required this.isCurrent, required this.child, super.key});
+  const MenuItemFocus({required this.isCurrent, this.padding = EdgeInsets.zero, required this.child, super.key});
 
   @override
   State<MenuItemFocus> createState() => _MenuItemFocusState();
@@ -38,7 +41,7 @@ class _MenuItemFocusState extends State<MenuItemFocus> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(width: 3, color: hasFocus ? Theme.of(context).colorScheme.primary : Colors.transparent),
       ),
-      child: widget.child,
+      child: Padding(padding: widget.padding, child: widget.child),
     );
   }
 }
