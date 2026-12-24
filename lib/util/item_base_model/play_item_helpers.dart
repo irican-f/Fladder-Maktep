@@ -32,6 +32,7 @@ import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
+import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -548,24 +549,7 @@ extension ArtistModelAddToQueue on ArtistModel? {
   }
 }
 
-Future<List<ItemBaseModel>> _fetchAlbumQueue(AlbumModel album, WidgetRef ref) async {
-  final response = await ref
-      .read(jellyApiProvider)
-      .itemsGet(
-        parentId: album.id,
-        includeItemTypes: [BaseItemKind.audio],
-        enableUserData: true,
-        enableImages: true,
-        imageTypeLimit: 1,
-        fields: [ItemFields.primaryimageaspectratio, ItemFields.mediasources, ItemFields.mediastreams],
-        sortBy: [ItemSortBy.sortname, ItemSortBy.parentindexnumber],
-        sortOrder: [SortOrder.ascending],
-        limit: 200,
-      );
-
-  final tracks = response.body?.items.whereType<AudioModel>().toList() ?? [];
-  return tracks;
-}
+Future<List<ItemBaseModel>> _fetchAlbumQueue(AlbumModel album, WidgetRef ref) => _albumTracks(album.id, ref);
 
 Future<List<ItemBaseModel>> _fetchAudioTrackQueue(AudioModel audio, WidgetRef ref) async {
   final albumId = audio.albumId ?? audio.parentId;
@@ -573,7 +557,21 @@ Future<List<ItemBaseModel>> _fetchAudioTrackQueue(AudioModel audio, WidgetRef re
     return [audio];
   }
 
-  final response = await ref
+  final tracks = await _albumTracks(albumId, ref);
+
+  if (tracks.isEmpty) {
+    return [audio];
+  }
+  return tracks;
+}
+
+/// The tracks of an album; those on the device when the server doesn't answer.
+Future<List<AudioModel>> _albumTracks(String albumId, WidgetRef ref) async {
+  final onDevice = [
+    for (final track in await ref.read(syncProvider.notifier).getChildren(albumId))
+      if (track.itemModel case final AudioModel audio when track.videoFile.existsSync()) audio,
+  ];
+  final answer = ref
       .read(jellyApiProvider)
       .itemsGet(
         parentId: albumId,
@@ -585,14 +583,17 @@ Future<List<ItemBaseModel>> _fetchAudioTrackQueue(AudioModel audio, WidgetRef re
         sortBy: [ItemSortBy.sortname, ItemSortBy.parentindexnumber],
         sortOrder: [SortOrder.ascending],
         limit: 200,
-      );
-
-  final tracks = response.body?.items.whereType<AudioModel>().toList() ?? [];
-
-  if (tracks.isEmpty) {
-    return [audio];
+      )
+      .then((response) => response.body?.items.whereType<AudioModel>().toList() ?? <AudioModel>[]);
+  if (onDevice.isEmpty) {
+    return answer;
   }
-  return tracks;
+  try {
+    return await answer.timeout(serverPatience);
+  } catch (e) {
+    log('Album taken from the device: $e');
+    return onDevice;
+  }
 }
 
 Future<void> _playInstantMix(

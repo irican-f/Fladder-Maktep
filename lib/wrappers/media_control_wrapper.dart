@@ -109,6 +109,9 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
   bool _audioQueueSourceDepleted = false;
   int _audioQueueNextStartIndex = 0;
 
+  @visibleForTesting
+  static BasePlayer Function()? playerForTest;
+
   Future<void> init() async {
     if (!initializedWrapper) {
       initializedWrapper = true;
@@ -135,7 +138,7 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
       }
     }
 
-    final player = switch (ref.read(videoPlayerSettingsProvider).wantedPlayer) {
+    final player = playerForTest?.call() ?? switch (ref.read(videoPlayerSettingsProvider).wantedPlayer) {
       PlayerOptions.libMDK => LibMDK(),
       PlayerOptions.libMPV => LibMPV(),
       PlayerOptions.nativePlayer => NativePlayer(),
@@ -143,7 +146,12 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
       PlayerOptions.webOsVideo => WebOsVideoPlayer(),
     };
 
-    setup(player);
+    // Waited for: a film played from the device loads at once, and would find no player yet.
+    try {
+      await setup(player);
+    } catch (error, stackTrace) {
+      log('Unable to set the player up: $error\n$stackTrace');
+    }
   }
 
   Future<void> dispose() async {

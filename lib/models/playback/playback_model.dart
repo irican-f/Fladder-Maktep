@@ -173,6 +173,9 @@ final playbackModelHelper = Provider<PlaybackModelHelper>((ref) {
   return PlaybackModelHelper(ref: ref);
 });
 
+/// How long a server is waited for when what to play is on the device too.
+const serverPatience = Duration(seconds: 3);
+
 class PlaybackModelHelper {
   const PlaybackModelHelper({required this.ref});
 
@@ -366,7 +369,29 @@ class PlaybackModelHelper {
       final userId = ref.read(userProvider)?.id;
       if (userId?.isEmpty == true) return null;
 
-      final queue = oldModel?.queue ?? libraryQueue ?? await collectQueue(item);
+      // A downloaded item doesn't depend on a server that never answers: the connection can still pass for a good one.
+      final sync = ref.read(syncProvider.notifier);
+      final downloaded = await sync.getSyncedItem(item.id);
+      final isDownloaded = downloaded?.status == TaskStatus.complete;
+      var isUnreachable = false;
+      Future<T> askServer<T>(Future<T> answer, Future<T> Function() onDevice) =>
+          isDownloaded && !ref.read(offlineStateProvider)
+          ? answer.timeout(
+              serverPatience,
+              onTimeout: () {
+                isUnreachable = true;
+                return onDevice();
+              },
+            )
+          : answer;
+
+      final queue =
+          oldModel?.queue ??
+          libraryQueue ??
+          await askServer<List<ItemBaseModel>>(
+            collectQueue(item),
+            () async => [for (final sibling in await sync.getSiblings(downloaded!)) ?sibling.itemModel],
+          );
       final effectiveQueueSource = oldModel?.queueSource ?? queueSource;
 
       final firstItemToPlay = switch (item) {
@@ -376,9 +401,12 @@ class PlaybackModelHelper {
 
       if (firstItemToPlay == null) return null;
 
-      final fullItemResponse = await api.usersUserIdItemsItemIdGet(itemId: firstItemToPlay.id);
-
-      final fullItem = fullItemResponse.body;
+      final fullItem = isUnreachable
+          ? downloaded?.itemModel
+          : await askServer(
+              api.usersUserIdItemsItemIdGet(itemId: firstItemToPlay.id).then((response) => response.body),
+              () async => downloaded?.itemModel,
+            );
 
       if (fullItem == null) {
         return null;
@@ -392,7 +420,7 @@ class PlaybackModelHelper {
 
       final options = {PlaybackType.directStream, PlaybackType.transcode, if (firstItemIsSynced) PlaybackType.offline};
 
-      final isOffline = ref.read(offlineStateProvider);
+      final isOffline = isUnreachable || ref.read(offlineStateProvider);
 
       if (firstItemToPlay is AudioModel && firstItemIsSynced) {
         final offlinePlayback = await _createOfflinePlaybackModel(
