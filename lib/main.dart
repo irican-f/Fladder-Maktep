@@ -39,7 +39,12 @@ void main(List<String> args) async {
     // focus then stayed invisible wherever it is only shown to a keyboard.
     FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   }
-  unawaited(deleteBookLeftovers());
+  unawaited(
+    deleteBookLeftovers().then(
+      (_) =>
+          trimPageCache(SharedHelper(sharedPreferences: bootstrap.sharedPreferences).bookViewSettings.loading.cacheMb),
+    ),
+  );
 
   runApp(
     ProviderScope(

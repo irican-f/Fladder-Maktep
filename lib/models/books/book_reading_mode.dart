@@ -37,6 +37,9 @@ class BookReadingChoices {
   /// Mode of a type for any series without a choice; null for books without a type while the page shapes decide.
   BookReadingMode? ofType(BookType? type) => types[type] ?? (type == null ? null : BookReadingMode.ofType(type));
 
+  /// Whether the page shapes of a series without a type would change nothing.
+  bool isDecided(String series) => this.series.containsKey(series) || ofType(null) != null || strips.contains(series);
+
   /// The first that exists: the choice for this series, the user's default for its type, the built-in default. Without a
   /// type, the last one is the page shapes, then [fallback].
   BookReadingMode resolve(String? series, BookType? type, {required ReadDirection fallback}) =>

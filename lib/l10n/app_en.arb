@@ -4618,5 +4618,21 @@
   "downloadMusicQuality": "Music quality",
   "keyboardSpace": "Space",
   "bookCountRepaired": "{books}, with {count, plural, one{1 repaired chapter} other{{count} repaired chapters}}",
-  "@bookCountRepaired": { "placeholders": { "books": { "type": "String" }, "count": { "type": "int" } } }
+  "@bookCountRepaired": { "placeholders": { "books": { "type": "String" }, "count": { "type": "int" } } },
+  "bookReaderPageNotLoaded": "Page {page} could not be loaded",
+  "@bookReaderPageNotLoaded": { "placeholders": { "page": { "type": "String" } } },
+  "bookLoadingWholeTitle": "Load the whole book",
+  "bookLoadingWhole": "{when, select, always{Always} unmetered{Not on mobile data} other{Never}}",
+  "@bookLoadingWhole": { "placeholders": { "when": { "type": "String" } } },
+  "bookLoadingWholeDesc": "Otherwise only the pages around the one you are reading are loaded.",
+  "bookLoadingAheadTitle": "Pages loaded ahead",
+  "bookLoadingAheadDesc": "Loaded first, after the page on screen.",
+  "bookLoadingParallelTitle": "Simultaneous requests",
+  "bookLoadingParallelDesc": "More of them can be faster, and asks more of the server.",
+  "bookLoadingGroupTitle": "Size of a request (MB)",
+  "bookLoadingGroupDesc": "Pages that follow each other are loaded together, up to this size.",
+  "bookLoadingKeepTitle": "Pages kept in memory (MB)",
+  "bookLoadingKeepDesc": "Beyond this, pages far from the one you are reading are loaded again when needed.",
+  "bookLoadingCacheTitle": "Last books read (MB)",
+  "bookLoadingCacheDesc": "Space for their pages on this device, to open them again at once. 0 keeps nothing."
 }

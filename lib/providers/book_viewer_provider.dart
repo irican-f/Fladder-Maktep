@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_loading_limits.dart';
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/books/book_unit.dart';
@@ -17,6 +18,7 @@ import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
+import 'package:fladder/providers/metered_connection_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_books.dart';
@@ -24,8 +26,10 @@ import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/books/book_file_io.dart'
     if (dart.library.js_interop) 'package:fladder/util/books/book_file_web.dart';
+import 'package:fladder/util/books/book_ranges.dart';
 import 'package:fladder/util/books/book_source.dart';
 import 'package:fladder/util/books/page_chapters.dart';
+import 'package:fladder/util/books/page_stream.dart';
 
 /// Bytes received, and how many there are when the server says it.
 typedef BookDownload = ({int received, int? total});
@@ -70,9 +74,11 @@ class BookViewerModel {
   /// What Jellyfin stores.
   int get clampedCurrentPage => currentPage.clamp(0, pages.length);
 
-  /// Page by page, showing the last page is enough; it can be a very long one in vertical mode.
+  /// Page by page, showing the last page is enough; it can be a very long one in vertical mode. Not when it never came.
   bool isFinished({required bool vertical}) =>
-      pages.isNotEmpty && (vertical ? currentPage > pages.length : currentPage >= pages.length);
+      pages.isNotEmpty &&
+      pages.last.arrival == PageArrival.there &&
+      (vertical ? currentPage > pages.length : currentPage >= pages.length);
 
   BookViewerModel copyWith({
     ValueGetter<BookModel?>? book,
@@ -113,7 +119,6 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   BookPositions get _positions => ref.read(bookPositionsProvider);
 
   static const _scrollReportInterval = Duration(seconds: 5);
-  static const _downloadStall = Duration(seconds: 30);
   static const _downloadReportInterval = Duration(milliseconds: 300);
 
   /// Longest wait for the server before going on without it.
@@ -125,6 +130,9 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   int _opening = 0;
   int? _closed;
   Completer<void>? _abortDownload;
+
+  /// Opens the same book, whose file was replaced: at a place, or where it was asked for.
+  Future<void> Function(BookSpot? place)? _openAgain;
 
   /// The book whose position is reported; null when nothing must be sent (reading a finished book again).
   BookModel? _reported;
@@ -145,7 +153,10 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   BookFailure? _downloadFailure;
 
   int _nextOpening() {
-    _abortDownload?.complete();
+    _source?.stream?.stop();
+    if (_abortDownload case final abort? when !abort.isCompleted) {
+      abort.complete();
+    }
     _abortDownload = null;
     return ++_opening;
   }
@@ -157,14 +168,35 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     int? startPage,
     Iterable<BookModel> series = const [],
     Set<int> readChapters = const {},
+  }) => _fetchBook(book, startPage: startPage, series: series, readChapters: readChapters);
+
+  Future<void> _fetchBook(
+    BookModel? book, {
+    required int? startPage,
+    required Iterable<BookModel> series,
+    required Set<int> readChapters,
+    BookSpot? place,
+    bool isAgain = false,
   }) async {
     final opening = _nextOpening();
     final saving = _saveProgress(leaving: true);
+    _guessFromAll();
     final oldSource = _source;
     _source = null;
     state = BookViewerModel(book: book, loading: book != null);
     final abort = _abortDownload = Completer<void>();
     _downloadFailure = null;
+    // Once: a server could give another date each time.
+    _openAgain = isAgain
+        ? null
+        : (place) => _fetchBook(
+            book,
+            startPage: startPage,
+            series: series,
+            readChapters: readChapters,
+            place: place,
+            isAgain: true,
+          );
 
     await saving.timeout(_saveWait, onTimeout: () {});
     await oldSource?.dispose();
@@ -185,7 +217,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       if (current.format case BookFormat.unsupported || BookFormat.epub) {
         throw const BookOpenException(BookFailure.unsupported);
       }
-      final source = await _open(current, opening, abort.future);
+      final source = await _open(current, opening, abort);
       if (opening != _opening) {
         await source.dispose();
         return;
@@ -193,17 +225,28 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       _source = source;
       _reported = current.isReread ? null : current;
       // A shorter file can have replaced the one the position was saved in.
-      final saved = (startPage ?? current.currentPage).clamp(1, source.pages.length).toInt();
+      final saved = (place?.page ?? startPage ?? current.currentPage).clamp(1, source.pages.length).toInt();
       final unit = current.unit;
       final chapters = chaptersOfPages(source.names, tome: unit.kind == BookUnitKind.tome ? unit.number : null);
-      final page = startPage == null ? pageAfterChapters(saved, chapters, readChapters) : saved;
-      final isSaved = startPage == null && page == current.currentPage;
-      _spot = _start = (page: page, fraction: isSaved ? current.userData.playbackPositionTicks % 10000 / 9999 : 0);
+      final isAsked = place != null || startPage != null;
+      final page = isAsked ? saved : pageAfterChapters(saved, chapters, readChapters);
+      final fraction = switch (place) {
+        final place? => page == place.page ? place.fraction : 0.0,
+        null when !isAsked && page == current.currentPage => current.userData.playbackPositionTicks % 10000 / 9999,
+        null => 0.0,
+      };
+      _spot = _start = (page: page, fraction: fraction);
       _reportedTicks = _ticks;
       _moved = false;
+      source.stream?.focus(page - 1);
       final modes = ref.read(bookReadingModesProvider.notifier)..adopt(modeKey, [book.id, ...series.map((e) => e.id)]);
       if (type == null) {
-        modes.guess(modeKey, source.pages);
+        final isKnown = ref.read(bookReadingModesProvider).isDecided(modeKey);
+        final shapes = isKnown ? const <BookPage>[] : await source.stream?.look() ?? source.pages;
+        if (opening != _opening) {
+          return;
+        }
+        modes.guess(modeKey, shapes);
       }
       state = state.copyWith(pages: source.pages, currentPage: page, loading: false, pageChapters: chapters);
     } catch (e) {
@@ -226,7 +269,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   }
 
   /// The file on this device when there is one, online too, else the one of the server.
-  Future<BookSource> _open(BookModel book, int opening, Future<void> abort) async {
+  Future<BookSource> _open(BookModel book, int opening, Completer<void> abort) async {
     final local = await ref.read(localBookProvider)(book.id);
     final offline = ref.read(offlineStateProvider);
     var isDamaged = false;
@@ -244,11 +287,85 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     } else if (offline) {
       throw const BookOpenException(BookFailure.offline);
     }
-    final source = await openBookFile(_download(book, opening, abort), isCancelled: () => opening != _opening);
+    final source = await _openFromServer(book, opening, abort);
     if (isDamaged) {
       unawaited(ref.read(syncProvider.notifier).downloadBookAgain(book.id));
     }
     return source;
+  }
+
+  /// Page by page when the file and the server allow it, else the whole file first.
+  Future<BookSource> _openFromServer(BookModel book, int opening, Completer<void> abort) async {
+    final limits = ref.read(bookViewerSettingsProvider).loading;
+    final ranges = BookRanges(
+      Uri.parse(buildServerUrl(ref, pathSegments: ['Items', book.id, 'Download'])),
+      ref.read(userProvider)?.credentials.header(ref) ?? const {},
+      stall: Duration(seconds: limits.stallSeconds),
+    );
+    _downloadFailure = BookFailure.download;
+    http.StreamedResponse? started;
+    if (book.format != BookFormat.pdf && book.format != BookFormat.cbt) {
+      try {
+        final opened = await openStreamed(
+          ranges,
+          abort: abort,
+          limits: limits,
+          store: () => openPageStore('${book.id} ${ranges.fileSize} ${ranges.modified}', limits),
+          onChanged: () => _onReplaced(opening),
+          isMetered: limits.wholeBook == WholeBook.unmetered ? _watchMetered : null,
+        );
+        if (opened.source case final source?) {
+          _downloadFailure = null;
+          return source;
+        }
+        started = opened.started;
+      } on BookOpenException {
+        // The index came, and says that this is no book to read.
+        _downloadFailure = null;
+        ranges.close();
+        rethrow;
+      } catch (_) {
+        ranges.close();
+        rethrow;
+      }
+    }
+    return openBookFile(_download(ranges, started, opening, abort.future), isCancelled: () => opening != _opening);
+  }
+
+  /// The file was replaced on the server while it was read: its pages are not mixed with the new ones.
+  void _onReplaced(int opening) {
+    if (opening != _opening || _closed == _opening) {
+      return;
+    }
+    final again = _openAgain;
+    if (again != null) {
+      unawaited(again(state.pages.isEmpty ? null : _spot));
+      return;
+    }
+    log('The file of this book keeps changing');
+    _nextOpening();
+    unawaited(_saveProgress(leaving: true));
+    state = BookViewerModel(book: state.book, error: const BookOpenException(BookFailure.download));
+  }
+
+  ProviderSubscription<bool>? _metered;
+
+  /// Whether the user pays for what they load, now and from now on.
+  bool _watchMetered() {
+    _metered ??= ref.listen(meteredConnectionProvider, (_, isMetered) => _source?.stream?.isMetered = isMetered);
+    return ref.read(meteredConnectionProvider);
+  }
+
+  /// The network is back, or the app.
+  void resumeLoading() => _source?.stream?.retry();
+
+  /// A few shapes were asked for when the book opened. All of them are known now: the next opening goes by them.
+  void _guessFromAll() {
+    final stream = _source?.stream;
+    final series = state.series;
+    if (stream != null && stream.isComplete && series != null && state.type == null) {
+      ref.read(bookReadingModesProvider.notifier).guess(series, stream.pages);
+    }
   }
 
   Future<ItemBaseModel?> _seriesFolder(BookModel book) async {
@@ -260,16 +377,15 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     }
   }
 
-  Stream<List<int>> _download(BookModel book, int opening, Future<void> abort) async* {
-    final client = http.Client();
+  Stream<List<int>> _download(
+    BookRanges ranges,
+    http.StreamedResponse? started,
+    int opening,
+    Future<void> abort,
+  ) async* {
     _downloadFailure = BookFailure.download;
     try {
-      final request = http.AbortableRequest(
-        'GET',
-        Uri.parse(buildServerUrl(ref, pathSegments: ['Items', book.id, 'Download'])),
-        abortTrigger: abort,
-      )..headers.addAll(ref.read(userProvider)?.credentials.header(ref) ?? const {});
-      final response = await client.send(request).timeout(_downloadStall);
+      final response = started ?? await ranges.send(abort);
       if (response.statusCode != 200) {
         if (response.statusCode == 403) {
           _downloadFailure = BookFailure.forbidden;
@@ -279,7 +395,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       final total = response.contentLength;
       var received = 0;
       final sinceReport = Stopwatch()..start();
-      await for (final chunk in response.stream.timeout(_downloadStall)) {
+      await for (final chunk in ranges.read(response)) {
         received += chunk.length;
         if (opening == _opening && sinceReport.elapsed > _downloadReportInterval) {
           sinceReport.reset();
@@ -290,7 +406,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       }
       _downloadFailure = null;
     } finally {
-      client.close();
+      ranges.close();
       if (opening == _opening && state.download != null) {
         state = state.copyWith(download: () => null);
       }
@@ -313,6 +429,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     if (_spot.page != state.clampedCurrentPage) {
       _spot = (page: state.clampedCurrentPage, fraction: 0);
     }
+    _source?.stream?.focus(state.clampedCurrentPage - 1);
     if (_reported != null && _moved && _ticks != _reportedTicks) {
       _report();
     }
@@ -330,6 +447,9 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       _reportTimer ??= Timer(_scrollReportInterval, _report);
     }
   }
+
+  /// Vertical mode: the pages on screen, from 1. Can be called during a layout too.
+  void showing(int first, int last) => _source?.stream?.focus(first - 1, last: last - 1);
 
   /// How far down [page] the user is, when a vertical strip opens on it.
   double fractionAt(int page) => _spot.page == page ? _spot.fraction : 0;
@@ -374,7 +494,9 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   /// The reader closes. Its pages stay until [release], since they are still on screen.
   Future<void> stopPlayback() async {
     _closed = _nextOpening();
-    await _saveProgress(leaving: true).timeout(_saveWait, onTimeout: () {});
+    final saving = _saveProgress(leaving: true);
+    _guessFromAll();
+    await saving.timeout(_saveWait, onTimeout: () {});
   }
 
   /// The reader is gone. A book opened meanwhile is left alone.

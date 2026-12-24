@@ -48,6 +48,9 @@ class BookViewController {
   void Function(double? delta)? drag;
   void Function(double velocity)? fling;
 
+  /// Asks again for the pages on screen that failed; false when there is none.
+  bool Function()? retryPage;
+
   /// Around all the controls.
   final FocusNode controlsFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
 
@@ -67,6 +70,7 @@ class BookViewController {
     void Function(double factor)? zoom,
     void Function(double? delta)? drag,
     void Function(double velocity)? fling,
+    bool Function()? retry,
   }) {
     _reader = reader;
     this.jumpToPage = jumpToPage;
@@ -75,6 +79,7 @@ class BookViewController {
     this.zoom = zoom;
     this.drag = drag;
     this.fling = fling;
+    retryPage = retry;
   }
 
   /// When the mode changes, the new reader is attached before the old one goes.
@@ -89,6 +94,7 @@ class BookViewController {
     zoom = null;
     drag = null;
     fling = null;
+    retryPage = null;
   }
 
   void dispose() {

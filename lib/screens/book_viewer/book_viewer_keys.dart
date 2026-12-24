@@ -122,7 +122,9 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
         return KeyEventResult.ignored;
       }
       if (event is KeyDownEvent) {
-        remote ? _focusControls() : _view.toggleControls();
+        if (!(_view.retryPage?.call() ?? false)) {
+          remote ? _focusControls() : _view.toggleControls();
+        }
       }
       return KeyEventResult.handled;
     }

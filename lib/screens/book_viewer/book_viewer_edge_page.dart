@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/books/book_labels.dart';
 
@@ -102,28 +103,58 @@ WidgetStateProperty<BorderSide?> focusedBorder(Color color) => WidgetStateProper
   (states) => states.contains(WidgetState.focused) ? BorderSide(color: color, width: 3) : null,
 );
 
-/// In place of a page that can't be read.
+/// In place of a page that is on its way.
+class BookPageAwaited extends StatelessWidget {
+  const BookPageAwaited({this.isFailed = false, super.key});
+
+  /// Another piece of the same page says so.
+  final bool isFailed;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
+    child: isFailed ? null : const Center(child: CircularProgressIndicator(strokeCap: StrokeCap.round)),
+  );
+}
+
+/// In place of a page that can't be read, or with [onRetry], that didn't come.
 class BookPageError extends StatelessWidget {
-  const BookPageError({required this.page, super.key});
+  const BookPageError({required this.page, this.onRetry, super.key});
 
   final int page;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return ColoredBox(
       color: colors.surfaceContainer,
-      child: Center(
+      // A piece of a strip can be shorter than this.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 12,
           children: [
             Icon(Icons.broken_image_rounded, size: 40, color: colors.onSurfaceVariant),
             Text(
-              context.localized.bookReaderPageError('$page'),
+              onRetry == null
+                  ? context.localized.bookReaderPageError('$page')
+                  : context.localized.bookReaderPageNotLoaded('$page'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(color: colors.onSurfaceVariant),
             ),
+            if (onRetry case final onRetry?)
+              // The button goes when the page comes, and the focus would go with it: OK on a remote asks for the page too.
+              ExcludeFocus(
+                child: FilledButton(
+                  style: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad
+                      ? ButtonStyle(side: WidgetStatePropertyAll(BorderSide(color: colors.onSurface, width: 3)))
+                      : null,
+                  onPressed: onRetry,
+                  child: Text(context.localized.retry),
+                ),
+              ),
           ],
         ),
       ),

@@ -25,6 +25,7 @@ class BookVerticalReader extends StatefulWidget {
     this.initialFraction = 0,
     this.initialZoom = 1,
     this.onScrolled,
+    this.onShown,
     super.key,
   });
 
@@ -45,6 +46,9 @@ class BookVerticalReader extends StatefulWidget {
 
   /// Called at every move with the place at the top of the screen; may come during a layout.
   final ValueChanged<BookSpot>? onScrolled;
+
+  /// Called with the first and the last page on screen, counted from 1, moved or not; may come during a layout.
+  final void Function(int first, int last)? onShown;
   final ValueChanged<double> onZoomChanged;
 
   /// Whether [endPage] fills most of the screen.
@@ -64,7 +68,15 @@ class BookVerticalReader extends StatefulWidget {
 }
 
 class _BookVerticalReaderState extends State<BookVerticalReader> {
-  late final StripLayout _layout = StripLayout(widget.pages);
+  late StripLayout _layout = StripLayout(widget.pages);
+
+  /// The place asked for, until the user moves: a page whose size was only a guess is still opened there.
+  BookSpot? _place;
+
+  /// Not since the opening: what comes on screen by itself was not read.
+  bool _hasMoved = false;
+  late final Listenable _arrivals = Listenable.merge(widget.pages.map((page) => page.changes));
+  bool _isArriving = false;
   ScrollController? _scroll;
   late int _page = widget.initialPage;
   bool _endVisible = false;
@@ -91,6 +103,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   @override
   void initState() {
     super.initState();
+    _place = (page: widget.initialPage, fraction: widget.initialFraction);
+    _arrivals.addListener(_onArrival);
     widget.viewController.attach(
       this,
       jumpToPage: _jumpToPage,
@@ -102,18 +116,87 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       },
       drag: _drag,
       fling: _fling,
+      retry: _retry,
     );
+  }
+
+  void _leavePlace() {
+    _place = null;
+    _hasMoved = true;
+  }
+
+  Iterable<int> get _shown sync* {
+    final offset = _scroll?.offset ?? 0;
+    for (var page = _layout.pageAt(offset, _width); page <= widget.pages.length; page++) {
+      if (_layout.offsetOf(page, _width) >= offset + _view.height) {
+        return;
+      }
+      yield page;
+    }
+  }
+
+  bool _retry() {
+    final failed = _shown
+        .map((page) => widget.pages[page - 1])
+        .where((page) => page.arrival == PageArrival.failed)
+        .firstOrNull;
+    failed?.retry();
+    return failed != null;
   }
 
   @override
   void dispose() {
+    _arrivals.removeListener(_onArrival);
     widget.viewController.detach(this);
     _scroll?.dispose();
     super.dispose();
   }
 
+  void _onArrival() => setState(() => _isArriving = true);
+
+  /// Pages came, maybe with another size than their guess: nothing the user looks at moves. During the layout: earlier,
+  /// the next step of a fling would undo it.
+  void _layOutAgain() {
+    _isArriving = false;
+    final next = StripLayout(widget.pages);
+    final scroll = _scroll;
+    if (scroll == null || !scroll.hasClients || _width == 0) {
+      _layout = next;
+      return;
+    }
+    final offset = scroll.offset;
+    final wanted = switch (_place) {
+      final place? => _offsetOf(place, next),
+      null => _layout.offsetAfter(next, offset, _width, _view.height, _pixelRatio),
+    };
+    _layout = next;
+    if (wanted != offset) {
+      // A fling goes on from there at the same speed.
+      scroll.position.correctBy(wanted.clamp(0.0, _maxOffset).toDouble() - offset);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      if (_target case final target? when wanted != offset) {
+        _animateTo((target + wanted - offset).clamp(0.0, _maxOffset).toDouble());
+      }
+      _prepareNext();
+      _track();
+    });
+  }
+
+  double _offsetOf(BookSpot place, StripLayout layout) {
+    if (place.page > widget.pages.length) {
+      return layout.height * _width;
+    }
+    return layout.offsetOf(place.page, _width) + place.fraction * layout.aspectOf(math.max(1, place.page)) * _width;
+  }
+
   void _jumpToPage(int page) {
     _target = null;
+    _place = (page: math.max(1, page), fraction: 0);
+    _hasMoved = true;
     _jumpTo(page > widget.pages.length ? _maxOffset : _layout.offsetOf(page, _width));
     // The slider moved the page number already: the end can be on screen before the last page reaches the top.
     widget.onPageChanged(_page);
@@ -122,6 +205,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   /// A finger that slides over the bars instead of the strip. Null when it comes down.
   void _drag(double? delta) {
     _target = null;
+    if (delta != null) {
+      _leavePlace();
+    }
     _jumpTo((_scroll?.offset ?? 0) - (delta ?? 0));
     if (delta == null) {
       // It may have landed on the slider, which then showed another page.
@@ -130,6 +216,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   }
 
   void _fling(double velocity) {
+    if (velocity != 0) {
+      _leavePlace();
+    }
     if (_scroll?.position case final ScrollPositionWithSingleContext position) {
       position.goBallistic(-velocity);
     }
@@ -143,8 +232,13 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       return;
     }
     final target = ((_target ?? scroll.offset) + distance).clamp(0.0, _maxOffset).toDouble();
+    _leavePlace();
+    _animateTo(target);
+  }
+
+  void _animateTo(double target) {
     _target = target;
-    scroll.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOut).whenComplete(() {
+    _scroll!.animateTo(target, duration: const Duration(milliseconds: 160), curve: Curves.easeOut).whenComplete(() {
       if (_target == target) {
         _target = null;
       }
@@ -162,6 +256,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       return;
     }
     final ratio = zoom / _zoom;
+    _leavePlace();
     setState(() {
       _zoom = zoom;
       // The point under the fingers stays there. The offset changes together with the heights, in the same layout.
@@ -188,18 +283,24 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     }
     final offset = scroll.offset;
     var page = _layout.pageAt(offset, _width);
-    final pageHeight = widget.pages[page - 1].aspect * _width;
+    widget.onShown?.call(page, _shown.lastOrNull ?? page);
+    if (!_hasMoved) {
+      return;
+    }
+    final pageHeight = _layout.aspectOf(page) * _width;
     widget.onScrolled?.call((
       page: page,
       fraction: ((offset - _layout.offsetOf(page, _width)) / pageHeight).clamp(0.0, 1.0).toDouble(),
     ));
-    if (offset + _view.height >= _layout.height * _width && offset > 0) {
+    // Where the book ends is only known with its last page.
+    final hasEnd = widget.pages.last.arrival == PageArrival.there;
+    if (hasEnd && offset + _view.height >= _layout.height * _width && offset > 0) {
       page = widget.pages.length + 1;
     } else if (offset <= 0) {
       // Not started, unless page 1 was already the saved one.
       page = math.min(_page, 1);
     }
-    final endVisible = offset + _view.height / 2 >= _layout.height * _width;
+    final endVisible = hasEnd && offset + _view.height / 2 >= _layout.height * _width;
     if (page == _page && endVisible == _endVisible) {
       return;
     }
@@ -235,13 +336,15 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     _view = view;
     final scroll = _scroll;
     if (scroll == null) {
-      final offset = widget.initialPage > widget.pages.length
-          ? _maxOffset
-          : _layout.offsetOf(widget.initialPage, _width) +
-                widget.initialFraction * widget.pages[math.max(0, widget.initialPage - 1)].aspect * _width;
+      final offset = _offsetOf(_place!, _layout);
       _scroll = ScrollController(initialScrollOffset: offset)..addListener(_track);
       _left = _clampLeft((view.width - _width) / 2);
       _prepareNext();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _track();
+        }
+      });
     } else if (scroll.hasClients && oldWidth > 0) {
       _target = null;
       scroll.position.correctPixels(scroll.offset * _width / oldWidth);
@@ -259,6 +362,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
         _settleZoom();
       } else {
         _target = null;
+        _leavePlace();
         _jumpTo((_scroll?.offset ?? 0) + event.scrollDelta.dy);
       }
     });
@@ -273,6 +377,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       setState(() => _left = left);
     }
     if (details.focalPointDelta.dy != 0) {
+      _leavePlace();
       _jumpTo((_scroll?.offset ?? 0) - details.focalPointDelta.dy);
     }
   }
@@ -290,6 +395,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     return LayoutBuilder(
       builder: (context, constraints) {
         _measure(constraints.biggest, pixelRatio);
+        if (_isArriving) {
+          _layOutAgain();
+        }
         if (_view.isEmpty) {
           return const SizedBox.shrink();
         }
@@ -335,7 +443,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
                           page: page,
                           number: tile.page + 1,
                           tile: tile.tile,
-                          image: page.damage == PageDamage.unreadable
+                          image: page.damage == PageDamage.unreadable || page.arrival != PageArrival.there
                               ? null
                               : page.tileImage(
                                   tile.tile,
@@ -389,6 +497,12 @@ class _TileState extends State<_Tile> {
   Widget build(BuildContext context) {
     final page = widget.page;
     final image = widget.image;
+    if (page.arrival != PageArrival.there) {
+      // Said once for a page in several pieces.
+      return page.arrival == PageArrival.failed && widget.tile == 0
+          ? BookPageError(page: widget.number, onRetry: page.retry)
+          : BookPageAwaited(isFailed: page.arrival == PageArrival.failed);
+    }
     if (image == null) {
       return BookPageError(page: widget.number);
     }

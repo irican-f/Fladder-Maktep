@@ -8,6 +8,7 @@ import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/providers/book_positions_provider.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
+import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/repaired_chapters_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
@@ -112,6 +113,32 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     }
   }
 
+  /// The page on screen when it comes from the server: its damage is known once it is there.
+  Listenable? arrival;
+
+  void followPage() {
+    final changes = currentPage?.changes;
+    if (changes != arrival) {
+      arrival?.removeListener(onArrival);
+      arrival = changes?..addListener(onArrival);
+    }
+  }
+
+  /// Null on the start and end pages.
+  BookPage? get currentPage {
+    final viewer = ref.read(bookViewerProvider);
+    final page = viewer.currentPage;
+    return page < 1 || page > viewer.pages.length ? null : viewer.pages[page - 1];
+  }
+
+  void onArrival() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (mounted) {
+        updateOffer();
+      }
+    })
+    ..ensureVisualUpdate();
+
   void leaveAside(Iterable<String> chapters) => ref.read(repairedChaptersLeftProvider.notifier).add(chapters);
 
   void stayInTome() {
@@ -145,7 +172,13 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   @override
   void initState() {
     super.initState();
-    lifecycle = AppLifecycleListener(onHide: notifier.saveProgress);
+    // The system may have emptied the cache meanwhile.
+    lifecycle = AppLifecycleListener(onHide: notifier.saveProgress, onShow: notifier.resumeLoading);
+    ref.listenManual(offlineStateProvider, (_, isOffline) {
+      if (!isOffline) {
+        notifier.resumeLoading();
+      }
+    });
     viewController.visibilityChanged.addListener(rebuild);
     viewController.controlsFocus.addListener(rebuild);
     viewController.offerFocus.addListener(rebuild);
@@ -155,6 +188,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   @override
   void dispose() {
     offerTimer?.cancel();
+    arrival?.removeListener(onArrival);
     lifecycle.dispose();
     nextFocus.dispose();
     previousFocus.dispose();
@@ -189,6 +223,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     ref.listen(bookViewerProvider.select((value) => (value.book?.id, value.currentPage, value.pages.length)), (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
+          followPage();
           updateOffer();
         }
       });
@@ -230,6 +265,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       viewController: viewController,
                       onPageChanged: (page) => notifier.updatePlayback(page, scrolling: true),
                       onScrolled: notifier.scrolledTo,
+                      onShown: notifier.showing,
                       onEndVisible: onEdge,
                       onZoomChanged: (zoom) {
                         stripZoom = zoom;
@@ -436,7 +472,16 @@ class _PagedReaderState extends State<_PagedReader> {
   @override
   void initState() {
     super.initState();
-    widget.viewController.attach(this, jumpToPage: extendedController.jumpToPage, turn: turn);
+    widget.viewController.attach(this, jumpToPage: extendedController.jumpToPage, turn: turn, retry: retry);
+  }
+
+  bool retry() {
+    final page = widget.details.pages.elementAtOrNull((extendedController.page?.round() ?? 0) - 1);
+    if (page?.arrival != PageArrival.failed) {
+      return false;
+    }
+    page!.retry();
+    return true;
   }
 
   @override

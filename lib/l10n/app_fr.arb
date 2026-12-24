@@ -3183,5 +3183,19 @@
   "bookReaderNoSpace": "Il n'y a plus assez de place sur cet appareil pour ouvrir ce livre.",
   "downloadMusicQuality": "Qualité de la musique",
   "keyboardSpace": "Espace",
-  "bookCountRepaired": "{books}, avec {count, plural, one{1 chapitre réparé} other{{count} chapitres réparés}}"
+  "bookCountRepaired": "{books}, avec {count, plural, one{1 chapitre réparé} other{{count} chapitres réparés}}",
+  "bookReaderPageNotLoaded": "La page {page} n'a pas pu être chargée",
+  "bookLoadingWholeTitle": "Charger tout le livre",
+  "bookLoadingWhole": "{when, select, always{Toujours} unmetered{En Wi-Fi seulement} other{Jamais}}",
+  "bookLoadingWholeDesc": "Sinon, seules les pages autour de celle que vous lisez sont chargées.",
+  "bookLoadingAheadTitle": "Pages chargées d'avance",
+  "bookLoadingAheadDesc": "Chargées en premier, après la page à l'écran.",
+  "bookLoadingParallelTitle": "Requêtes simultanées",
+  "bookLoadingParallelDesc": "En augmenter le nombre peut accélérer le chargement, mais sollicite davantage le serveur.",
+  "bookLoadingGroupTitle": "Taille d'une requête (Mo)",
+  "bookLoadingGroupDesc": "Les pages qui se suivent sont chargées ensemble, jusqu'à cette taille.",
+  "bookLoadingKeepTitle": "Pages gardées en mémoire (Mo)",
+  "bookLoadingKeepDesc": "Au-delà, les pages éloignées de celle que vous lisez seront rechargées si besoin.",
+  "bookLoadingCacheTitle": "Derniers livres lus (Mo)",
+  "bookLoadingCacheDesc": "Place réservée à leurs pages sur cet appareil, pour les rouvrir aussitôt. 0 ne garde rien."
 }

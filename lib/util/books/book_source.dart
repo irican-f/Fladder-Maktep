@@ -5,15 +5,19 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:fladder/models/books/book_page.dart';
+import 'package:fladder/util/books/page_stream.dart';
 
 /// A book opened for the page reader.
 class BookSource {
-  const BookSource({required this.pages, required this.dispose, this.names = const []});
+  const BookSource({required this.pages, required this.dispose, this.names = const [], this.stream});
 
   final List<BookPage> pages;
 
   /// Of the pages in the archive; empty for a PDF.
   final List<String> names;
+
+  /// Set when the pages come from the server while they are read.
+  final PageStream? stream;
 
   /// Deletes temporary files and frees the document.
   final Future<void> Function() dispose;
@@ -137,15 +141,20 @@ List<ArchiveFile> pageEntries(InputStream input, BookContainer container) {
   if (archive.files.length > maxBookEntries) {
     throw const BookOpenException(BookFailure.tooLarge);
   }
-  if (archive.files.any((file) => file.name == 'META-INF/container.xml')) {
+  return pagesInOrder(archive.files.where((file) => file.isFile), (file) => file.name);
+}
+
+/// The images among the files of an archive, in reading order.
+List<T> pagesInOrder<T>(Iterable<T> files, String Function(T file) nameOf) {
+  if (files.any((file) => nameOf(file) == 'META-INF/container.xml')) {
     throw const BookOpenException(BookFailure.unsupported, 'EPUB');
   }
-  final entries = archive.files.where((file) => file.isFile && isPageFile(file.name)).toList()
-    ..sort((a, b) => comparePageNames(a.name, b.name));
-  if (entries.isEmpty) {
+  final pages = files.where((file) => isPageFile(nameOf(file))).toList()
+    ..sort((a, b) => comparePageNames(nameOf(a), nameOf(b)));
+  if (pages.isEmpty) {
     throw const BookOpenException(BookFailure.empty);
   }
-  return entries;
+  return pages;
 }
 
 /// A copy, so that a page doesn't keep the whole archive in memory.
@@ -153,6 +162,13 @@ Uint8List readEntry(ArchiveFile entry, UnpackBudget budget) {
   final output = _LimitedOutput(math.min(budget.page, budget.book));
   entry.writeContent(output);
   budget.book -= output.length;
+  return output.getBytes();
+}
+
+/// The same for a page alone, packed by deflate.
+Uint8List unpackDeflated(Uint8List packed, int limit) {
+  final output = _LimitedOutput(limit);
+  Inflate.stream(InputMemoryStream(packed), output: output);
   return output.getBytes();
 }
 
@@ -179,6 +195,24 @@ PixelSize? readImageSize(Uint8List bytes) {
     } catch (_) {
       // A damaged page keeps its place in the book and shows an error there.
     }
+  }
+  return null;
+}
+
+/// The same from the first bytes of a file, cut anywhere after the size.
+PixelSize? readSizeInHead(Uint8List head) {
+  if (head.length < 4 || head[0] != 0xFF || head[1] != 0xD8) {
+    return readImageSize(head);
+  }
+  final data = ByteData.sublistView(head);
+  // The decoder wants all that comes before the image data.
+  for (var at = 2; at + 9 <= head.length && head[at] == 0xFF;) {
+    final marker = head[at + 1];
+    if (marker >= 0xC0 && marker <= 0xC2) {
+      final size = (width: data.getUint16(at + 7), height: data.getUint16(at + 5));
+      return size.width > 0 && size.height > 0 ? size : null;
+    }
+    at += marker == 0xFF ? 1 : 2 + data.getUint16(at + 2);
   }
   return null;
 }

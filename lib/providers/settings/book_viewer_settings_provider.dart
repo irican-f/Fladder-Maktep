@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
+import 'package:fladder/models/books/book_loading_limits.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/util/debouncer.dart';
 
@@ -59,6 +60,9 @@ class BookViewerSettingsModel {
   final int downloadNext;
   final int downloadAskAbove;
 
+  /// Reading from the server.
+  final BookLoadingLimits loading;
+
   BookViewerSettingsModel({
     this.screenBrightness,
     this.readDirection = ReadDirection.leftToRight,
@@ -69,6 +73,7 @@ class BookViewerSettingsModel {
     this.stripWidth = 1,
     this.downloadNext = 3,
     this.downloadAskAbove = 500,
+    this.loading = const BookLoadingLimits(),
   });
 
   BookViewerSettingsModel copyWith({
@@ -81,6 +86,7 @@ class BookViewerSettingsModel {
     double? stripWidth,
     int? downloadNext,
     int? downloadAskAbove,
+    BookLoadingLimits? loading,
   }) {
     return BookViewerSettingsModel(
       screenBrightness: screenBrightness != null ? screenBrightness.call() : this.screenBrightness,
@@ -92,6 +98,7 @@ class BookViewerSettingsModel {
       stripWidth: stripWidth ?? this.stripWidth,
       downloadNext: downloadNext ?? this.downloadNext,
       downloadAskAbove: downloadAskAbove ?? this.downloadAskAbove,
+      loading: loading ?? this.loading,
     );
   }
 
@@ -106,6 +113,7 @@ class BookViewerSettingsModel {
       'stripWidth': stripWidth,
       'downloadNext': downloadNext,
       'downloadAskAbove': downloadAskAbove,
+      'loading': loading.toMap(),
     };
   }
 
@@ -120,6 +128,7 @@ class BookViewerSettingsModel {
       stripWidth: map['stripWidth']?.toDouble() ?? 1,
       downloadNext: map['downloadNext'] ?? 3,
       downloadAskAbove: map['downloadAskAbove'] ?? 500,
+      loading: BookLoadingLimits.fromMap(map['loading']),
     );
   }
 

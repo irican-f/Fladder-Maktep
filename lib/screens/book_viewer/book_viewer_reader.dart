@@ -66,7 +66,7 @@ class BookViewerReader extends ConsumerWidget {
           bookViewSettings.readDirection == ReadDirection.leftToRight ? nextPage() : previousPage();
         }
       },
-      child: _DamagedPage(
+      child: _PageState(
         page: page,
         number: index,
         builder: () => ExtendedImage(
@@ -123,6 +123,30 @@ class BookViewerReader extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A page still on the server, then as it came.
+class _PageState extends StatelessWidget {
+  const _PageState({required this.page, required this.number, required this.builder});
+
+  final BookPage page;
+  final int number;
+  final Widget Function() builder;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([page.changes]),
+    builder: (context, _) => page.arrival == PageArrival.there
+        ? _DamagedPage(page: page, number: number, builder: builder)
+        : Center(
+            child: AspectRatio(
+              aspectRatio: page.width / page.height,
+              child: page.arrival == PageArrival.failed
+                  ? BookPageError(page: number, onRetry: page.retry)
+                  : const BookPageAwaited(),
+            ),
+          ),
+  );
 }
 
 /// What is said in place of, or over, a page whose file is damaged.

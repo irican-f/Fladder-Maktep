@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 /// What is wrong with the file of a page.
@@ -9,7 +10,11 @@ enum PageDamage {
   unreadable,
 }
 
-/// One page of an opened book. [width] and [height] are known before anything is decoded.
+/// Whether the content of a page is here.
+enum PageArrival { there, awaited, failed }
+
+/// One page of an opened book. [width] and [height] are known before anything is decoded; while a page is still on the
+/// server they can be a guess ([isSized]).
 abstract class BookPage {
   const BookPage({required this.width, required this.height, this.damage = PageDamage.none});
 
@@ -19,6 +24,17 @@ abstract class BookPage {
   final PageDamage damage;
 
   double get aspect => height / width;
+
+  PageArrival get arrival => PageArrival.there;
+
+  /// Whether [width] and [height] are the real ones.
+  bool get isSized => true;
+
+  /// Tells when [arrival] or the size changes. Null for a book that is all there.
+  Listenable? get changes => null;
+
+  /// Asks again for a page that failed.
+  void retry() {}
 
   /// Longest side ever decoded in one piece: every GPU we target holds it.
   static const maxSide = 4096;
@@ -45,12 +61,14 @@ abstract class BookPage {
 }
 
 /// Position of every page and piece in the vertical mode, for a strip of width 1: known up front, so resuming and
-/// jumping never depend on what is decoded.
+/// jumping never depend on what is decoded. When a page comes with another size than its guess, a new one is made and
+/// [offsetAfter] says where to go on.
 class StripLayout {
   StripLayout(List<BookPage> pages) {
     var top = 0.0;
     for (final (index, page) in pages.indexed) {
       pageTops.add(top);
+      _sized.add(page.isSized);
       for (var tile = 0; tile < page.tileCount; tile++) {
         tiles.add((page: index, tile: tile, top: top + tile * page.tileHeight / page.width));
       }
@@ -60,8 +78,31 @@ class StripLayout {
   }
 
   final List<double> pageTops = [];
+  final List<bool> _sized = [];
   final List<({int page, int tile, double top})> tiles = [];
   late final double height;
+
+  /// Of a page counted from 1, when this layout was made.
+  double aspectOf(int page) => (page < pageTops.length ? pageTops[page] : height) - pageTops[page - 1];
+
+  /// The place in [next] that shows what is at [offset] here. The first page on a screen [view] tall whose size does not
+  /// change stays where it is, to the pixel; without one, the same part of the page at the top stays there.
+  double offsetAfter(StripLayout next, double offset, double width, double view, double pixelRatio) {
+    final first = pageAt(offset, width);
+    for (var page = first; page <= pageTops.length && offsetOf(page, width) < offset + view; page++) {
+      if (_sized[page - 1]) {
+        double snap(StripLayout layout) =>
+            (layout.pageTops[page - 1] * width * pixelRatio).roundToDouble() / pixelRatio;
+        return offset + snap(next) - snap(this);
+      }
+    }
+    final bottom = height * width;
+    if (offset >= bottom) {
+      return next.height * width + offset - bottom;
+    }
+    final fraction = (offset - offsetOf(first, width)) / (aspectOf(first) * width);
+    return next.offsetOf(first, width) + fraction * next.aspectOf(first) * width;
+  }
 
   /// Height of piece [index] on a strip [width] wide, on whole physical pixels so that pieces never drift apart.
   double extentOf(int index, double width, double pixelRatio) {
