@@ -70,7 +70,7 @@ final class JellybotAddFlowProvider extends $NotifierProvider<JellybotAddFlow, J
   }
 }
 
-String _$jellybotAddFlowHash() => r'a11fb327d59bc28e261105bb1da05cc0319ffee1';
+String _$jellybotAddFlowHash() => r'6feb552b20a8765e9d34348a042661655c354e3f';
 
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///
@@ -149,7 +149,7 @@ final class JellybotAddSearchProvider extends $AsyncNotifierProvider<JellybotAdd
   }
 }
 
-String _$jellybotAddSearchHash() => r'87e6f3ff6dc351fe3d00179724fa993c215e53f7';
+String _$jellybotAddSearchHash() => r'90d98834402397696577c3bdf655a3cb4f6977ac';
 
 /// Grouped search for the Ajouter tab: `POST /api/add/search`, then the titles of the sites that answer later. Null (the
 /// empty state) for an empty query or when no JellyBot is configured, so a retry that can never succeed is not offered.

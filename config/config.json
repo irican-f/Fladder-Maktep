@@ -6,6 +6,6 @@
 	"jellybotAccessTokenId": null,
 	"jellybotAccessToken": null,
 	"addSearchPatienceSeconds": 30,
-	"addSearchFailuresAllowed": 3,
+	"addSearchFailuresAllowed": 7,
 	"addSearchPauseMilliseconds": 1000
 }

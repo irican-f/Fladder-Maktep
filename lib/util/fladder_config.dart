@@ -30,12 +30,13 @@ class FladderConfig {
   String? _seerrBaseUrl;
 
   /// Ajouter, while the sites answer: how long one answer of JellyBot is waited for (it holds it 10 s by default), how many in a
-  /// row may fail before the search is given up, and the pause after a failure.
+  /// row may fail before the search is given up, and the pause after the first failure, doubled after each one: about a minute
+  /// in all, less than JellyBot keeps a search (120 s by default).
   static Duration get addSearchPatience => Duration(seconds: _instance._addSearchPatienceSeconds);
   static int get addSearchFailuresAllowed => _instance._addSearchFailuresAllowed;
   static Duration get addSearchPause => Duration(milliseconds: _instance._addSearchPauseMilliseconds);
   int _addSearchPatienceSeconds = 30;
-  int _addSearchFailuresAllowed = 3;
+  int _addSearchFailuresAllowed = 7;
   int _addSearchPauseMilliseconds = 1000;
 
   static void fromJson(Map<String, dynamic> json) => _instance = FladderConfig._fromJson(json);

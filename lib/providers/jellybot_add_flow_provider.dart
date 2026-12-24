@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:chopper/chopper.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -468,10 +468,24 @@ class JellybotAddSearch extends _$JellybotAddSearch {
   /// The search whose answers count: another query, user or screen drops it, and JellyBot stops it when nobody asks.
   Object? _search;
 
+  /// Completes when the app comes back on screen, or when the search is dropped: nothing waits any longer.
+  var _back = Completer<void>();
+
+  void _stopWaiting() {
+    _back.complete();
+    _back = Completer();
+  }
+
   @override
   Future<AddSearchResponseDto?> build(String query, AddSearchTab tab) async {
     final search = _search = Object();
-    ref.onDispose(() => _search = null);
+    // An answer sent while the phone slept is lost, and JellyBot keeps it: asked again at once.
+    final lifecycle = AppLifecycleListener(onShow: _stopWaiting);
+    ref.onDispose(() {
+      _search = null;
+      lifecycle.dispose();
+      _stopWaiting();
+    });
     final trimmed = query.trim();
     if (trimmed.length < 2 || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
       return null;
@@ -489,15 +503,10 @@ class JellybotAddSearch extends _$JellybotAddSearch {
   Future<void> _follow(Object search, Jellybot api, String? token, AddSearchResponseDto first) async {
     var last = first;
     var failures = 0;
-    while (identical(_search, search) && addSearchProgressOf(last) == AddSearchProgress.running) {
-      Response<AddSearchResponseDto>? response;
-      try {
-        response = await api
-            .apiAddSearchSearchIdGet(xJellyfinToken: token, searchId: last.searchId, revision: last.revision)
-            .timeout(FladderConfig.addSearchPatience);
-      } catch (e) {
-        log('The rest of the search failed', error: e);
-      }
+    while (addSearchProgressOf(last) == AddSearchProgress.running) {
+      final back = _back.future;
+      final isBack = back.then<Response<AddSearchResponseDto>?>((_) => null);
+      final response = await Future.any([_askNext(api, token, last), isBack]);
       if (!identical(_search, search)) {
         return;
       }
@@ -508,13 +517,44 @@ class JellybotAddSearch extends _$JellybotAddSearch {
         if (isNew) {
           state = AsyncData(last);
         }
-      } else if (response?.statusCode == 404 || ++failures >= FladderConfig.addSearchFailuresAllowed) {
-        // What was found stays, without an identifier: interrupted.
-        last = last.copyWithWrapped(searchId: const Wrapped.value(null));
-        state = AsyncData(last);
-      } else {
-        await Future<void>.delayed(FladderConfig.addSearchPause);
+        continue;
       }
+      // What was found stays, without an identifier: interrupted.
+      final interrupted = last.copyWithWrapped(searchId: const Wrapped.value(null));
+      if (response?.statusCode == 404) {
+        state = AsyncData(interrupted);
+        return;
+      }
+      if (!identical(back, _back.future)) {
+        failures = 0;
+        continue;
+      }
+      if (++failures < FladderConfig.addSearchFailuresAllowed) {
+        await back.timeout(FladderConfig.addSearchPause * (1 << (failures - 1)), onTimeout: () {});
+      } else {
+        state = AsyncData(interrupted);
+        await back;
+        if (identical(_search, search)) {
+          state = AsyncData(last);
+        }
+      }
+      if (!identical(_search, search)) {
+        return;
+      }
+      if (!identical(back, _back.future)) {
+        failures = 0;
+      }
+    }
+  }
+
+  Future<Response<AddSearchResponseDto>?> _askNext(Jellybot api, String? token, AddSearchResponseDto last) async {
+    try {
+      return await api
+          .apiAddSearchSearchIdGet(xJellyfinToken: token, searchId: last.searchId, revision: last.revision)
+          .timeout(FladderConfig.addSearchPatience);
+    } catch (e) {
+      log('The rest of the search failed', error: e);
+      return null;
     }
   }
 }

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -215,6 +217,79 @@ void main() {
       expect(asked, ['search dune', 'abc 1', 'abc 1']);
     }
     never.complete((502, null));
+  });
+
+  /// What the system tells an app that leaves the screen, and comes back.
+  void sleep(bool asleep) {
+    final states = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+    for (final state in asleep ? states : [...states.reversed.skip(1), AppLifecycleState.resumed]) {
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  test('a phone that slept asks at once on its return, and no site is asked again', () async {
+    FladderConfig.fromJson(const {'addSearchPauseMilliseconds': 60000});
+    final never = Completer<(int, Object?)>();
+    var there = false;
+    reply = (request, _) => request.startsWith('search')
+        ? (200, _answer(['Dune'], complete: false, id: 'abc', revision: 1))
+        : there
+        ? (200, _answer(['Dune', 'Dune 2'], complete: true, revision: 2))
+        : asked.length == 2
+        ? never.future
+        : (502, null);
+    final shown = watch('dune');
+    // Held when it falls asleep, then in the pause after a failure.
+    await until(() => asked.length == 2);
+    sleep(true);
+    sleep(false);
+    await until(() => asked.length == 3);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    there = true;
+    sleep(true);
+    sleep(false);
+    await until(() => shown.length == 2);
+    expect(titles(shown.last), 'Dune Dune 2');
+    expect(asked, ['search dune', 'abc 1', 'abc 1', 'abc 1']);
+    never.complete((502, null));
+  });
+
+  test('a search given up while the network was gone goes on when the app comes back', () async {
+    FladderConfig.fromJson(const {'addSearchFailuresAllowed': 2, 'addSearchPauseMilliseconds': 1});
+    var there = false;
+    reply = (request, _) => request.startsWith('search')
+        ? (200, _answer(['Dune'], complete: false, id: 'abc', revision: 1))
+        : there
+        ? (200, _answer(['Dune', 'Dune 2'], complete: true, revision: 2))
+        : (502, null);
+    final shown = watch('dune');
+    await until(() => shown.isNotEmpty && addSearchProgressOf(shown.last) == AddSearchProgress.interrupted);
+    there = true;
+    sleep(true);
+    sleep(false);
+    await until(() => addSearchProgressOf(shown.last) == AddSearchProgress.complete);
+    expect(titles(shown.last), 'Dune Dune 2');
+    expect(asked.where((a) => a.startsWith('search')), hasLength(1));
+  });
+
+  test('the pauses between failures grow, for about a minute by default', () async {
+    FladderConfig.fromJson(const {'addSearchFailuresAllowed': 4, 'addSearchPauseMilliseconds': 40});
+    final at = <Duration>[];
+    final watch_ = Stopwatch()..start();
+    reply = (request, _) {
+      at.add(watch_.elapsed);
+      return request.startsWith('search')
+          ? (200, _answer(['Dune'], complete: false, id: 'abc', revision: 1))
+          : (502, null);
+    };
+    final shown = watch('dune');
+    await until(() => shown.isNotEmpty && addSearchProgressOf(shown.last) == AddSearchProgress.interrupted);
+    expect(at, hasLength(5));
+    expect(at[3] - at[2], greaterThanOrEqualTo(const Duration(milliseconds: 78)));
+    expect(at[4] - at[3], greaterThanOrEqualTo(const Duration(milliseconds: 158)));
+    FladderConfig.fromJson(const {});
+    final total = FladderConfig.addSearchPause * ((1 << (FladderConfig.addSearchFailuresAllowed - 1)) - 1);
+    expect(total.inSeconds, inInclusiveRange(60, 110));
   });
 
   test('one failure on the way does not end it', () async {
