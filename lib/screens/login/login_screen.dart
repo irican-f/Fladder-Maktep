@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
@@ -43,6 +45,8 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
   bool loggingIn = false;
 
   AuthLinkData? parsedAuthLink;
+  String? openedLink;
+  final started = Completer<void>();
 
   @override
   void initState() {
@@ -50,19 +54,33 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // Waited for: it ends by choosing what the page shows, and would take the link's form away.
       await ref.read(authProvider.notifier).initModel();
-      if (mounted && widget.authLink != null) {
-        final data = AuthLinkData.parse(widget.authLink!);
-        if (data != null) {
-          initLink(data);
-        } else {
-          FladderSnack.show("Invalid auth link");
-        }
-      }
+      started.complete();
     });
+    openLink();
+  }
+
+  // A link opened while the page is there.
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    openLink();
+  }
+
+  Future<void> openLink() async {
+    await started.future;
+    if (mounted && widget.authLink != null && widget.authLink != openedLink) {
+      openedLink = widget.authLink;
+      final data = AuthLinkData.parse(widget.authLink!);
+      if (data != null) {
+        initLink(data);
+      } else {
+        FladderSnack.show("Invalid auth link");
+      }
+    }
   }
 
   Future<void> initLink(AuthLinkData value) async {
-    parsedAuthLink = value;
+    setState(() => parsedAuthLink = value);
     ref.read(authProvider.notifier).addNewUser();
   }
 
@@ -122,6 +140,7 @@ class _LoginPageState extends ConsumerState<LoginScreen> {
                         AnimatedFadeSize(
                           child: switch (screen) {
                             LoginScreenType.login || LoginScreenType.code => LoginScreenCredentials(
+                                key: ObjectKey(parsedAuthLink),
                                 authLinkData: parsedAuthLink,
                               ),
                             _ => LoginUserGrid(
