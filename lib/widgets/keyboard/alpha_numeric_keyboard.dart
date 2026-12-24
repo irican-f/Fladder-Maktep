@@ -5,6 +5,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/theme.dart';
+import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/keyboard/keyboard_localization.dart';
 
 class AlphaNumericKeyboard extends ConsumerStatefulWidget {
@@ -255,8 +256,8 @@ enum KeyboardActions {
 
   String label(BuildContext context) {
     return switch (this) {
-      KeyboardActions.space => "Space",
-      KeyboardActions.clear => "Clear",
+      KeyboardActions.space => context.localized.keyboardSpace,
+      KeyboardActions.clear => context.localized.clear,
       KeyboardActions.action => "Action",
       KeyboardActions.shift => "Shift",
     };

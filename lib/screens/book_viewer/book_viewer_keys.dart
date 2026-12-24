@@ -96,6 +96,8 @@ class _BookViewerKeysState extends State<BookViewerKeys> {
         _view.settingsFocus.requestFocus();
       }
     });
+    // Nothing else draws a frame when they were already there.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {

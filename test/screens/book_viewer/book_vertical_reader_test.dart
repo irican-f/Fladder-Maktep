@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -112,6 +113,76 @@ void main() {
     controller.jumpToPage!(121);
     await tester.pumpAndSettle();
     expect(seen.last, 121);
+  });
+
+  testWidgets('remote: with the bar open, no arrow reaches the end page, except at the end', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final gear = FocusNode();
+    final next = FocusNode();
+    controller = BookViewController();
+    addTearDown(gear.dispose);
+    addTearDown(next.dispose);
+    addTearDown(controller.dispose);
+    // Few enough pages for the end to be built from the first one.
+    final short = [for (var i = 0; i < 3; i++) const _Page(800, 300)];
+    seen = [];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Stack(
+          children: [
+            BookVerticalReader(
+              pages: short,
+              initialPage: 1,
+              viewController: controller,
+              onPageChanged: seen.add,
+              onZoomChanged: (_) {},
+              onEndVisible: (_) {},
+              endPage: Center(
+                child: FilledButton(focusNode: next, onPressed: () {}, child: const Text('next')),
+              ),
+            ),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: IconButton(focusNode: gear, onPressed: () {}, icon: const Icon(Icons.settings)),
+            ),
+          ],
+        ),
+      ),
+    );
+    gear.requestFocus();
+    await tester.pump();
+    for (final key in [
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowUp,
+      LogicalKeyboardKey.arrowLeft,
+      LogicalKeyboardKey.arrowRight,
+      LogicalKeyboardKey.tab,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect((offset(tester), gear.hasFocus), (0.0, true), reason: key.keyLabel);
+      expect(seen, isEmpty, reason: key.keyLabel);
+    }
+    controller.jumpToPage!(short.length + 1);
+    await tester.pumpAndSettle();
+    next.requestFocus();
+    await tester.pumpAndSettle();
+    expect(next.hasFocus, isTrue);
+  });
+
+  testWidgets('a finger on the bars moves the strip, and gives the page back that the slider showed', (tester) async {
+    await open(tester, page: 80);
+    final start = offset(tester);
+    controller.drag!(null);
+    expect(seen, [80]);
+    controller.drag!(-120);
+    await tester.pump();
+    expect(offset(tester), closeTo(start + 120, 0.01));
+    controller.fling!(-2000);
+    await tester.pumpAndSettle();
+    expect(offset(tester), greaterThan(start + 300));
   });
 
   testWidgets('dragging scrolls and reports the page at the top', (tester) async {

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:flutter/widgets.dart';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -155,6 +157,8 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
     List<AccountModel> accounts, {
     bool linkedAccount = false,
   }) async {
+    // At the start, the page this answers to is on its way out, and would take the dialog with it.
+    await WidgetsBinding.instance.endOfFrame;
     final router = _router;
     final context = router?.navigatorKey.currentContext;
     if (router == null || context == null || !context.mounted) return;

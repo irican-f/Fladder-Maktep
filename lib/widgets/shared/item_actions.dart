@@ -9,6 +9,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/focus_provider.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:fladder/widgets/shared/menu_item_focus.dart';
 
 abstract class ItemAction {
   Widget toMenuItemButton();
@@ -143,17 +144,20 @@ class ItemActionButton extends ItemAction {
                   ],
                 );
 
-          return Container(
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            padding: const EdgeInsets.all(6.0),
-            child: IconTheme(
-              data: IconThemeData(color: resolvedForegroundColor),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: resolvedForegroundColor),
-                child: child,
+          return MenuItemFocus(
+            isCurrent: selected,
+            child: Container(
+              decoration: BoxDecoration(
+                color: backgroundColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              padding: const EdgeInsets.all(6.0),
+              child: IconTheme(
+                data: IconThemeData(color: resolvedForegroundColor),
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: resolvedForegroundColor),
+                  child: child,
+                ),
               ),
             ),
           );

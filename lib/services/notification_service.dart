@@ -221,6 +221,8 @@ class NotificationService {
       id: baseId,
       title: groupTitle,
       body: summaryText ?? '${notifications.length} new item(s)',
+      // Tapping the closed group opens the first one, for the right account.
+      payload: notifications.first.payLoad,
       notificationDetails: NotificationDetails(
         android: androidSummary,
         iOS: iosSummary,

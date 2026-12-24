@@ -1,6 +1,7 @@
 import 'package:background_downloader/background_downloader.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart';
+import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/books/book_unit.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
@@ -23,7 +24,18 @@ List<BookModel> chooseBooks(BookChoice choice, ReadingProgress progress, {int co
     ].where((book) => !progress.isRead(book)).toList(),
     BookChoice.next => _next(progress, count),
   };
-  return withRepaired(chosen, progress);
+  final books = withRepaired(chosen, progress);
+  // A tome started brings its repaired chapters, not those read already.
+  return choice == BookChoice.unread ? books.where((book) => !progress.isRead(book)).toList() : books;
+}
+
+/// "3 livres", or "3 livres, avec 2 chapitres réparés": those come with their tome, and were not chosen.
+String booksCountText(AppLocalizations l10n, List<BookModel> books, ReadingProgress progress) {
+  final repaired = books.where((book) => progress.tomeOf(book) != null).length;
+  final chosen = books.length - repaired;
+  return repaired == 0 || chosen == 0
+      ? l10n.bookCount(books.length)
+      : l10n.bookCountRepaired(l10n.bookCount(chosen), repaired);
 }
 
 /// A tome goes with its repaired chapters.

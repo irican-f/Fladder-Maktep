@@ -90,6 +90,21 @@ void main() {
     expect(calls, ['scroll 1', 'first', 'scroll -1', 'turn 1']);
   });
 
+  testWidgets('remote: OK reaches the controls that are already shown, without waiting for a frame', (tester) async {
+    // As on a TV: a key does not change how the focus is shown, which would draw a frame.
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    await open(tester, BookReadingMode.vertical);
+    await tester.pumpAndSettle();
+    expect(controller.controlsVisible, isTrue);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    // On a real device nothing else would draw one.
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pumpAndSettle();
+    expect(controller.settingsFocus.hasFocus, isTrue);
+  });
+
   testWidgets('right to left swaps the arrows, not page down', (tester) async {
     await open(tester, BookReadingMode.rightToLeft, device: InputDevice.pointer);
     await press(tester, LogicalKeyboardKey.arrowLeft);

@@ -1,9 +1,12 @@
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show Locale;
+
 import 'package:background_downloader/background_downloader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:fladder/jellyfin/jellyfin_open_api.swagger.dart' show UserItemDataDto;
+import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
@@ -99,6 +102,24 @@ void main() {
     ]);
     expect(chooseBooks(BookChoice.all, progress).map((e) => e.id), ['T01', 'T02', 'Ch 0018']);
     expect(chooseBooks(BookChoice.unread, progress).map((e) => e.id), ['T02', 'Ch 0018']);
+  });
+
+  test('two repaired chapters read: they are not among the unread, and the text says who comes along', () async {
+    final progress = ReadingProgress([
+      book('T01', chapters: '0-0,4-11', position: 44),
+      book('T02', chapters: '12-23'),
+      book('T03', chapters: '24-35'),
+      book('Ch 0001', read: true),
+      book('Ch 0002', read: true),
+      book('Ch 0003'),
+    ]);
+    List<BookModel> of(BookChoice choice) => chooseBooks(choice, progress, count: 3);
+    expect(of(BookChoice.unread).map((e) => e.id), ['T01', 'Ch 0003', 'T02', 'T03']);
+    expect(of(BookChoice.all), hasLength(6));
+    final l10n = await AppLocalizations.delegate.load(const Locale('fr'));
+    expect(booksCountText(l10n, of(BookChoice.next), progress), '3 livres, avec 3 chapitres réparés');
+    expect(booksCountText(l10n, of(BookChoice.unread), progress), '3 livres, avec 1 chapitre réparé');
+    expect(booksCountText(l10n, [progress.repairedOf(progress.tomes.first).first], progress), '1 livre');
   });
 
   test('size and date from the answer to a one-byte request', () {

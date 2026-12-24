@@ -4614,5 +4614,9 @@
   "bookRepairedRead": "Read chapter {number}",
   "@bookRepairedRead": { "placeholders": { "number": { "type": "String" } } },
   "bookRepairedStay": "Stay in the volume",
-  "bookReaderNoSpace": "There is not enough space left on this device to open this book."
+  "bookReaderNoSpace": "There is not enough space left on this device to open this book.",
+  "downloadMusicQuality": "Music quality",
+  "keyboardSpace": "Space",
+  "bookCountRepaired": "{books}, with {count, plural, one{1 repaired chapter} other{{count} repaired chapters}}",
+  "@bookCountRepaired": { "placeholders": { "books": { "type": "String" }, "count": { "type": "int" } } }
 }

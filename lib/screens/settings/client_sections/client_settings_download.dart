@@ -142,7 +142,7 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
           ),
         ),
         SettingsListTile(
-          label: const Text("Quality"),
+          label: Text(context.localized.quality),
           subLabel: Text(clientSettings.transcodeDownloadModel.label(context)),
           onTap: () => showTranscodeSettingsPopup(
             context: context,
@@ -155,7 +155,7 @@ List<Widget> buildClientSettingsDownload(BuildContext context, WidgetRef ref, Fu
           ),
         ),
         SettingsListTile(
-          label: const Text("Music Quality"),
+          label: Text(context.localized.downloadMusicQuality),
           subLabel: Text(clientSettings.transcodeMusicDownloadModel.label(context)),
           onTap: () => showTranscodeMusicSettingsPopup(
             context: context,

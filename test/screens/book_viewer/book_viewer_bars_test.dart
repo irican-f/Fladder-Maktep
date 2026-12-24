@@ -9,6 +9,8 @@ import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/book_model.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
+import 'package:fladder/models/books/book_page.dart';
+import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
@@ -16,6 +18,8 @@ import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
+import 'package:fladder/util/system_bars.dart';
+import 'package:fladder/widgets/shared/fladder_slider.dart';
 
 final _book = BookModel(
   parentName: null,
@@ -33,23 +37,47 @@ final _book = BookModel(
   canDelete: false,
 );
 
+class _Page extends BookPage {
+  const _Page() : super(width: 100, height: 150);
+
+  @override
+  bool get isStrip => false;
+  @override
+  double get tileHeight => height;
+  @override
+  ImageProvider image(Size view) => throw UnimplementedError();
+  @override
+  ImageProvider tileImage(int tile, {required double viewWidth, double zoom = 1}) => throw UnimplementedError();
+}
+
 class _Viewer extends BookViewerNotifier {
-  _Viewer(super.ref, BookDownload? download) {
-    state = BookViewerModel(book: _book, loading: true, download: download);
+  _Viewer(super.ref, BookDownload? download, {bool isLoaded = false}) {
+    state = isLoaded
+        ? BookViewerModel(book: _book, pages: const [_Page(), _Page(), _Page()], currentPage: 1)
+        : BookViewerModel(book: _book, loading: true, download: download);
   }
 }
 
 void main() {
-  Future<void> pump(WidgetTester tester, {BookDownload? download, bool open = true}) async {
+  late BookViewController controller;
+
+  Future<void> pump(
+    WidgetTester tester, {
+    BookDownload? download,
+    bool open = true,
+    bool isLoaded = false,
+    BookReadingMode mode = BookReadingMode.vertical,
+  }) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
-    final controller = BookViewController();
+    controller = BookViewController();
     await tester.pumpWidget(
       ProviderScope(
         key: ValueKey(download),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
-          bookViewerProvider.overrideWith((ref) => _Viewer(ref, download)),
+          bookViewerProvider.overrideWith((ref) => _Viewer(ref, download, isLoaded: isLoaded)),
+          currentBookReadingModeProvider.overrideWithValue(mode),
         ],
         child: MaterialApp(
           locale: const Locale('fr'),
@@ -71,12 +99,18 @@ void main() {
             child: child!,
           ),
           home: open
-              ? Scaffold(
-                  body: BookViewerControls(
-                    provider: bookDetailsProvider('S'),
-                    viewController: controller,
-                    onOpenBook: (_) {},
-                  ),
+              ? Stack(
+                  children: [
+                    // The page behind, still drawn: dark icons, for a light theme.
+                    AnnotatedRegion(value: barStyle(Brightness.dark), child: const SizedBox.expand()),
+                    Material(
+                      child: BookViewerControls(
+                        provider: bookDetailsProvider('S'),
+                        viewController: controller,
+                        onOpenBook: (_) {},
+                      ),
+                    ),
+                  ],
                 )
               : const SizedBox(),
         ),
@@ -106,5 +140,45 @@ void main() {
     await pump(tester);
     expect(find.textContaining('Mo'), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets('the title: series and tome, not the name of the file', (tester) async {
+    await pump(tester, isLoaded: true);
+    expect(find.text('S · Tome 1'), findsOneWidget);
+    expect(find.text('S T01'), findsNothing);
+  });
+
+  testWidgets('a finger on the bars: up and down go to the strip, sideways to the slider', (tester) async {
+    for (final mode in [BookReadingMode.vertical, BookReadingMode.leftToRight]) {
+      await pump(tester, isLoaded: true, mode: mode);
+      final moves = <double?>[];
+      final flings = <double>[];
+      final pages = <int>[];
+      controller.attach(
+        controller,
+        jumpToPage: pages.add,
+        turn: (_) {},
+        drag: mode == BookReadingMode.vertical ? moves.add : null,
+        fling: mode == BookReadingMode.vertical ? flings.add : null,
+      );
+      final slider = find.byType(FladderSlider);
+      await tester.fling(slider, const Offset(0, -200), 1500);
+      await tester.pumpAndSettle();
+      if (mode == BookReadingMode.vertical) {
+        expect(moves.first, isNull);
+        expect(moves.nonNulls.reduce((a, b) => a + b), lessThan(-100));
+        expect(flings.single, lessThan(-500));
+        expect(pages, isEmpty);
+      } else {
+        expect(moves, isEmpty);
+      }
+      pages.clear();
+      moves.clear();
+      await tester.drag(slider, const Offset(200, 0));
+      await tester.pumpAndSettle();
+      expect(moves, isEmpty);
+      expect(pages, isNotEmpty);
+      await pump(tester, open: false);
+    }
   });
 }

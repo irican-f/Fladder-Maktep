@@ -25,6 +25,7 @@ import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/books/book_downloads.dart';
 import 'package:fladder/util/books/book_labels.dart';
+import 'package:fladder/util/books/reading_progress.dart';
 import 'package:fladder/util/free_space.dart' if (dart.library.js_interop) 'package:fladder/util/free_space_web.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/size_formatting.dart';
@@ -67,7 +68,12 @@ Future<void> showBookDownloads(BuildContext context, ItemBaseModel item) async {
     }
     if (item is BookModel && !isThere) {
       final loaded = details.chapters.firstWhereOrNull((e) => e.id == item.id) ?? item;
-      await downloadBooksAfterCheck(context, withRepaired([loaded], details.progress), folder: details.parentModel);
+      await downloadBooksAfterCheck(
+        context,
+        withRepaired([loaded], details.progress),
+        progress: details.progress,
+        folder: details.parentModel,
+      );
     } else {
       final only = item is BookModel ? details.chapters.where((e) => e.id == item.id).toList() : null;
       await _showSheet(context, details, only: only);
@@ -134,7 +140,12 @@ Future<_Measure> _measure(SyncNotifier sync, List<BookModel> books) async {
 
 /// Says how big it is, checks that it fits, asks when it is above the limit of the settings, then downloads. True once
 /// the downloads are waiting their turn.
-Future<bool> downloadBooksAfterCheck(BuildContext context, List<BookModel> books, {ItemBaseModel? folder}) async {
+Future<bool> downloadBooksAfterCheck(
+  BuildContext context,
+  List<BookModel> books, {
+  required ReadingProgress progress,
+  ItemBaseModel? folder,
+}) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = context.localized;
   final sync = container.read(syncProvider.notifier);
@@ -174,7 +185,7 @@ Future<bool> downloadBooksAfterCheck(BuildContext context, List<BookModel> books
       tell(l10n.bookDownloadNoSpace(size, free.localizedByteFormat(l10n)!));
       return false;
     }
-    final count = l10n.bookCount(missing.length);
+    final count = booksCountText(l10n, missing, progress);
     final limit = container.read(bookViewerSettingsProvider).downloadAskAbove * 1024 * 1024;
     if (measure.total >= limit || measure.sizes.isEmpty) {
       var agreed = false;
@@ -357,18 +368,21 @@ class _BookDownloadSheetState extends ConsumerState<BookDownloadSheet> {
 
     Widget choice(BookChoice choice, String label, {bool autofocus = false, Widget? trailing}) {
       final books = chooseBooks(choice, _details.progress, count: settings.downloadNext);
-      final missing = books.where((book) => !(downloads[book.id]?.videoFile.existsSync() ?? false)).length;
+      final missing = books.where((book) => !(downloads[book.id]?.videoFile.existsSync() ?? false)).toList();
       return Row(
         spacing: 8,
         children: [
           Expanded(
             child: ListTile(
               autofocus: autofocus,
-              enabled: !_busy && !offline && missing > 0,
+              enabled: !_busy && !offline && missing.isNotEmpty,
               leading: const Icon(Icons.download_rounded),
               title: Text(label),
-              subtitle: Text(l10n.bookCount(missing)),
-              onTap: () => _run(() => downloadBooksAfterCheck(context, books, folder: _details.parentModel)),
+              subtitle: Text(booksCountText(l10n, missing, _details.progress)),
+              onTap: () => _run(
+                () =>
+                    downloadBooksAfterCheck(context, books, progress: _details.progress, folder: _details.parentModel),
+              ),
             ),
           ),
           ?trailing,

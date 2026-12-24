@@ -45,6 +45,8 @@ class BookViewController {
   /// Vertical mode only.
   void Function(int direction)? scroll;
   void Function(double factor)? zoom;
+  void Function(double? delta)? drag;
+  void Function(double velocity)? fling;
 
   /// Around all the controls.
   final FocusNode controlsFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
@@ -63,12 +65,16 @@ class BookViewController {
     required void Function(int direction) turn,
     void Function(int direction)? scroll,
     void Function(double factor)? zoom,
+    void Function(double? delta)? drag,
+    void Function(double velocity)? fling,
   }) {
     _reader = reader;
     this.jumpToPage = jumpToPage;
     this.turn = turn;
     this.scroll = scroll;
     this.zoom = zoom;
+    this.drag = drag;
+    this.fling = fling;
   }
 
   /// When the mode changes, the new reader is attached before the old one goes.
@@ -81,6 +87,8 @@ class BookViewController {
     turn = null;
     scroll = null;
     zoom = null;
+    drag = null;
+    fling = null;
   }
 
   void dispose() {
@@ -172,223 +180,237 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
     final double leftPadding = MediaQuery.of(context).viewPadding.left;
     final double rightPadding = MediaQuery.of(context).viewPadding.right;
 
-    return IconButtonTheme(
-      data: IconButtonThemeData(style: ButtonStyle(side: focusedBorder(colors.onSurface))),
-      child: Stack(
-        children: [
-          HiddenControls(
-            hidden: !showControls,
-            focusNode: viewController.controlsFocus,
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 500),
-              opacity: showControls ? 1 : 0,
-              child: Stack(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        // The page must not show through the title.
-                        stops: const [0, 0.75, 1],
-                        colors: [
-                          overlayColor.withValues(alpha: 0.95),
-                          overlayColor.withValues(alpha: 0.85),
-                          overlayColor.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: topPadding,
-                        left: leftPadding,
-                        right: rightPadding,
-                      ).copyWith(bottom: 8),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (AdaptiveLayout.of(context).isDesktop)
-                            const Flexible(child: DefaultTitleBar(height: 50, brightness: Brightness.dark)),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              const BackButton(),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Text(
-                                  bookViewerDetails.book?.name ?? "",
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
+    // Said here too: the page behind the reader is still drawn, and would give the bars its own colour at each frame.
+    return AnnotatedRegion(
+      value: barStyle(Brightness.light),
+      child: IconButtonTheme(
+        data: IconButtonThemeData(style: ButtonStyle(side: focusedBorder(colors.onSurface))),
+        child: Stack(
+          children: [
+            HiddenControls(
+              hidden: !showControls,
+              focusNode: viewController.controlsFocus,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 500),
+                opacity: showControls ? 1 : 0,
+                // The thumb starts where the bars are. Only what they cover, and only up and down.
+                child: GestureDetector(
+                  onVerticalDragStart: mode == BookReadingMode.vertical ? (_) => viewController.drag?.call(null) : null,
+                  onVerticalDragUpdate: mode == BookReadingMode.vertical
+                      ? (details) => viewController.drag?.call(details.delta.dy)
+                      : null,
+                  onVerticalDragEnd: mode == BookReadingMode.vertical
+                      ? (details) => viewController.fling?.call(details.velocity.pixelsPerSecond.dy)
+                      : null,
+                  child: Stack(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            // The page must not show through the title.
+                            stops: const [0, 0.75, 1],
+                            colors: [
+                              overlayColor.withValues(alpha: 0.95),
+                              overlayColor.withValues(alpha: 0.85),
+                              overlayColor.withValues(alpha: 0),
                             ],
                           ),
-                          const SizedBox(height: 16),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (!bookViewerDetails.loading) ...{
-                    if (bookViewerDetails.book != null && bookViewerDetails.pages.isNotEmpty) ...{
-                      Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                overlayColor.withValues(alpha: 0),
-                                overlayColor.withValues(alpha: 0.65),
-                                overlayColor.withValues(alpha: 1),
-                              ],
-                            ),
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              bottom: bottomPadding,
-                              left: leftPadding,
-                              right: rightPadding,
-                            ).copyWith(top: 16, bottom: 16),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(height: 30),
-                                Row(
-                                  children: [
-                                    const SizedBox(width: 8),
-                                    Tooltip(
-                                      message: bookViewerSettings.readDirection == ReadDirection.leftToRight
-                                          ? previousChapter != null
-                                                ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
-                                                : ""
-                                          : nextChapter != null
-                                          ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
-                                          : "",
-                                      child: IconButton.filled(
-                                        onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
-                                            ? previousChapter != null
-                                                  ? () => widget.onOpenBook(previousChapter)
-                                                  : null
-                                            : nextChapter != null
-                                            ? () => widget.onOpenBook(nextChapter)
-                                            : null,
-                                        icon: const Icon(IconsaxPlusLinear.backward),
-                                      ),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: topPadding,
+                            left: leftPadding,
+                            right: rightPadding,
+                          ).copyWith(bottom: 8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (AdaptiveLayout.of(context).isDesktop)
+                                const Flexible(child: DefaultTitleBar(height: 50, brightness: Brightness.dark)),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  const BackButton(),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Text(
+                                      bookViewerDetails.book?.seriesUnitTitle(l10n) ?? "",
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context).textTheme.titleLarge,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Container(
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.7),
-                                          borderRadius: BorderRadius.circular(60),
-                                        ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                                          child: Row(
-                                            children: [
-                                              if (bookViewerSettings.readDirection == ReadDirection.leftToRight)
-                                                ...controls(currentPage, bookViewerSettings, bookViewerDetails)
-                                              else
-                                                ...controls(
-                                                  currentPage,
-                                                  bookViewerSettings,
-                                                  bookViewerDetails,
-                                                ).reversed,
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Tooltip(
-                                      message: bookViewerSettings.readDirection == ReadDirection.leftToRight
-                                          ? nextChapter != null
-                                                ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
-                                                : ""
-                                          : previousChapter != null
-                                          ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
-                                          : "",
-                                      child: IconButton.filled(
-                                        onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
-                                            ? nextChapter != null
-                                                  ? () => widget.onOpenBook(nextChapter)
-                                                  : null
-                                            : previousChapter != null
-                                            ? () => widget.onOpenBook(previousChapter)
-                                            : null,
-                                        icon: const Icon(IconsaxPlusLinear.forward),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
-                                ),
-                                const SizedBox(height: 16),
-                                Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    Transform.flip(
-                                      flipX: bookViewerSettings.readDirection == ReadDirection.rightToLeft,
-                                      child: IconButton(
-                                        tooltip: l10n.bookReaderFirstPage,
-                                        onPressed: () => viewController.jumpToPage?.call(1),
-                                        icon: const Icon(Icons.first_page_rounded),
-                                      ),
-                                    ),
-                                    if (mode == BookReadingMode.vertical) ...[
-                                      IconButton(
-                                        tooltip: l10n.bookReaderZoomOut,
-                                        onPressed: () => viewController.zoom?.call(1 / 1.2),
-                                        icon: const Icon(IconsaxPlusLinear.search_zoom_out),
-                                      ),
-                                      IconButton(
-                                        tooltip: l10n.bookReaderZoomIn,
-                                        onPressed: () => viewController.zoom?.call(1.2),
-                                        icon: const Icon(IconsaxPlusLinear.search_zoom_in),
-                                      ),
-                                    ],
-                                    IconButton(
-                                      tooltip: l10n.bookReaderSettings,
-                                      focusNode: viewController.settingsFocus,
-                                      onPressed: () {
-                                        showBookViewerSettings(context);
-                                      },
-                                      icon: const Icon(IconsaxPlusLinear.setting_2),
-                                    ),
-                                    IconButton(
-                                      tooltip: l10n.bookReaderBooks,
-                                      onPressed: chapters.length > 1
-                                          ? () {
-                                              showBookViewerChapters(
-                                                context,
-                                                widget.provider,
-                                                onPressed: (book) async {
-                                                  Navigator.of(context).pop();
-                                                  widget.onOpenBook(book);
-                                                },
-                                              );
-                                            }
-                                          : () => FladderSnack.show(l10n.bookReaderNoOtherBooks, context: context),
-                                      icon: const Icon(Icons.format_list_bulleted_rounded),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                            ],
                           ),
                         ),
                       ),
-                    },
-                  },
-                ],
+                      if (!bookViewerDetails.loading) ...{
+                        if (bookViewerDetails.book != null && bookViewerDetails.pages.isNotEmpty) ...{
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    overlayColor.withValues(alpha: 0),
+                                    overlayColor.withValues(alpha: 0.65),
+                                    overlayColor.withValues(alpha: 1),
+                                  ],
+                                ),
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: bottomPadding,
+                                  left: leftPadding,
+                                  right: rightPadding,
+                                ).copyWith(top: 16, bottom: 16),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const SizedBox(height: 30),
+                                    Row(
+                                      children: [
+                                        const SizedBox(width: 8),
+                                        Tooltip(
+                                          message: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                              ? previousChapter != null
+                                                    ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
+                                                    : ""
+                                              : nextChapter != null
+                                              ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
+                                              : "",
+                                          child: IconButton.filled(
+                                            onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                                ? previousChapter != null
+                                                      ? () => widget.onOpenBook(previousChapter)
+                                                      : null
+                                                : nextChapter != null
+                                                ? () => widget.onOpenBook(nextChapter)
+                                                : null,
+                                            icon: const Icon(IconsaxPlusLinear.backward),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Container(
+                                            decoration: BoxDecoration(
+                                              color: Colors.black.withValues(alpha: 0.7),
+                                              borderRadius: BorderRadius.circular(60),
+                                            ),
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 24),
+                                              child: Row(
+                                                children: [
+                                                  if (bookViewerSettings.readDirection == ReadDirection.leftToRight)
+                                                    ...controls(currentPage, bookViewerSettings, bookViewerDetails)
+                                                  else
+                                                    ...controls(
+                                                      currentPage,
+                                                      bookViewerSettings,
+                                                      bookViewerDetails,
+                                                    ).reversed,
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Tooltip(
+                                          message: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                              ? nextChapter != null
+                                                    ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
+                                                    : ""
+                                              : previousChapter != null
+                                              ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
+                                              : "",
+                                          child: IconButton.filled(
+                                            onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                                ? nextChapter != null
+                                                      ? () => widget.onOpenBook(nextChapter)
+                                                      : null
+                                                : previousChapter != null
+                                                ? () => widget.onOpenBook(previousChapter)
+                                                : null,
+                                            icon: const Icon(IconsaxPlusLinear.forward),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.max,
+                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                      children: [
+                                        Transform.flip(
+                                          flipX: bookViewerSettings.readDirection == ReadDirection.rightToLeft,
+                                          child: IconButton(
+                                            tooltip: l10n.bookReaderFirstPage,
+                                            onPressed: () => viewController.jumpToPage?.call(1),
+                                            icon: const Icon(Icons.first_page_rounded),
+                                          ),
+                                        ),
+                                        if (mode == BookReadingMode.vertical) ...[
+                                          IconButton(
+                                            tooltip: l10n.bookReaderZoomOut,
+                                            onPressed: () => viewController.zoom?.call(1 / 1.2),
+                                            icon: const Icon(IconsaxPlusLinear.search_zoom_out),
+                                          ),
+                                          IconButton(
+                                            tooltip: l10n.bookReaderZoomIn,
+                                            onPressed: () => viewController.zoom?.call(1.2),
+                                            icon: const Icon(IconsaxPlusLinear.search_zoom_in),
+                                          ),
+                                        ],
+                                        IconButton(
+                                          tooltip: l10n.bookReaderSettings,
+                                          focusNode: viewController.settingsFocus,
+                                          onPressed: () {
+                                            showBookViewerSettings(context);
+                                          },
+                                          icon: const Icon(IconsaxPlusLinear.setting_2),
+                                        ),
+                                        IconButton(
+                                          tooltip: l10n.bookReaderBooks,
+                                          onPressed: chapters.length > 1
+                                              ? () {
+                                                  showBookViewerChapters(
+                                                    context,
+                                                    widget.provider,
+                                                    onPressed: (book) async {
+                                                      Navigator.of(context).pop();
+                                                      widget.onOpenBook(book);
+                                                    },
+                                                  );
+                                                }
+                                              : () => FladderSnack.show(l10n.bookReaderNoOtherBooks, context: context),
+                                          icon: const Icon(Icons.format_list_bulleted_rounded),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        },
+                      },
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-          if (bookViewerDetails.loading) Center(child: BookLoading(details: bookViewerDetails)),
-        ],
+            if (bookViewerDetails.loading) Center(child: BookLoading(details: bookViewerDetails)),
+          ],
+        ),
       ),
     );
   }
@@ -473,7 +495,9 @@ class BookLoading extends StatelessWidget {
               spacing: 16,
               children: [
                 if (details.book case final book?)
-                  Flexible(child: Text('${l10n.loading} ${book.name}', style: theme.textTheme.titleMedium)),
+                  Flexible(
+                    child: Text('${l10n.loading} ${book.seriesUnitTitle(l10n)}', style: theme.textTheme.titleMedium),
+                  ),
                 CircularProgressIndicator(value: fraction, strokeCap: StrokeCap.round),
               ],
             ),

@@ -100,6 +100,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
         _setZoom(_zoom * factor, _view.center(Offset.zero));
         _settleZoom();
       },
+      drag: _drag,
+      fling: _fling,
     );
   }
 
@@ -115,6 +117,22 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     _jumpTo(page > widget.pages.length ? _maxOffset : _layout.offsetOf(page, _width));
     // The slider moved the page number already: the end can be on screen before the last page reaches the top.
     widget.onPageChanged(_page);
+  }
+
+  /// A finger that slides over the bars instead of the strip. Null when it comes down.
+  void _drag(double? delta) {
+    _target = null;
+    _jumpTo((_scroll?.offset ?? 0) - (delta ?? 0));
+    if (delta == null) {
+      // It may have landed on the slider, which then showed another page.
+      widget.onPageChanged(_page);
+    }
+  }
+
+  void _fling(double velocity) {
+    if (_scroll?.position case final ScrollPositionWithSingleContext position) {
+      position.goBallistic(-velocity);
+    }
   }
 
   void _jumpTo(double offset) => _scroll?.jumpTo(offset.clamp(0, _maxOffset).toDouble());
@@ -189,10 +207,12 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       _page = page;
       _prepareNext();
     }
-    _endVisible = endVisible;
     // A resize moves the offset during layout, when nothing may rebuild.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
+        if (endVisible != _endVisible) {
+          setState(() => _endVisible = endVisible);
+        }
         widget.onPageChanged(_page);
         widget.onEndVisible(_endVisible);
       }
@@ -259,9 +279,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
 
   void _onScaleEnd(ScaleEndDetails details) {
     _settleZoom();
-    final position = _scroll?.position;
-    if (position is ScrollPositionWithSingleContext && details.pointerCount == 0) {
-      position.goBallistic(-details.velocity.pixelsPerSecond.dy);
+    if (details.pointerCount == 0) {
+      _fling(details.velocity.pixelsPerSecond.dy);
     }
   }
 
@@ -330,7 +349,11 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
                   SliverToBoxAdapter(
                     child: SizedBox(
                       height: _view.height,
-                      child: ColoredBox(color: Colors.black, child: widget.endPage),
+                      child: ColoredBox(
+                        color: Colors.black,
+                        // Always built: from any page, a remote would jump to its button, and the strip with it.
+                        child: ExcludeFocus(excluding: !_endVisible, child: widget.endPage),
+                      ),
                     ),
                   ),
                 ],

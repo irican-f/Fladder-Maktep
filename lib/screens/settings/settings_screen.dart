@@ -20,6 +20,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/theme_extensions.dart';
 import 'package:fladder/util/window_actions.dart';
+import 'package:fladder/widgets/shared/stops_at_bottom.dart';
 import 'package:fladder/widgets/shared/tab_back_gesture.dart';
 
 @RoutePage()
@@ -70,7 +71,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       flex: 3,
                       child: Padding(
                         padding: EdgeInsets.only(left: MediaQuery.paddingOf(context).left),
-                        child: content,
+                        child: StopsAtBottom(child: content),
                       ),
                     ),
                   ],

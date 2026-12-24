@@ -24,6 +24,7 @@ import 'package:fladder/widgets/navigation_scaffold/components/destination_model
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_button.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/navigation_items.dart';
 import 'package:fladder/widgets/shared/custom_tooltip.dart';
+import 'package:fladder/widgets/shared/menu_item_focus.dart';
 import 'package:fladder/widgets/shared/simple_overflow_widget.dart';
 
 class SideNavigationButtons extends ConsumerWidget {
@@ -171,63 +172,80 @@ class SideNavigationButtons extends ConsumerWidget {
                         horizontal: true,
                       ),
                     ),
-                    itemBuilder: (context) => overFlowItems.sublist(overFlowItems.length - remainingCount).map((e) {
-                      if (e is ViewModel) {
-                        return PopupMenuItem(
-                          onTap: () => e.navigateToView(context),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              usePostersForLibrary
-                                  ? e.createIcon(context, selected: false)
-                                  : Icon(e.collectionType.iconOutlined),
-                              Text(e.name),
-                            ],
-                          ),
-                        );
-                      } else if (e is LibraryFiltersModel) {
-                        return PopupMenuItem(
-                          onTap: () => e.navigateTo(context),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              e.createIcon(
-                                    context,
-                                    usePostersForLibrary: usePostersForLibrary,
-                                    expandedSideBar: false,
-                                    selected: false,
-                                    views: views,
-                                  ) ??
-                                  const Icon(IconsaxPlusLinear.document_filter),
-                              Text(e.name),
-                            ],
-                          ),
-                        );
-                      } else if (e is PlaylistModel) {
-                        final derivePosterColor = ref.watch(
-                          clientSettingsProvider.select((value) => value.dynamicPosterColors),
-                        );
-                        final backgroundColor = derivePosterColor
-                            ? e.name.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
-                            : Theme.of(context).colorScheme.surface;
-                        return PopupMenuItem(
-                          onTap: () => e.navigateTo(context),
-                          child: Row(
-                            spacing: 8,
-                            children: [
-                              e.iconWidget(context, usePoster: usePostersForLibrary, backgroundColor: backgroundColor),
-                              Text(e.name),
-                            ],
-                          ),
-                        );
-                      } else if (e is MusicLibraryItem) {
-                        return PopupMenuItem(
-                          onTap: () => e.onTap(),
-                          child: Row(spacing: 8, children: [e.icon, Text(e.label)]),
-                        );
-                      }
-                      return const PopupMenuItem(onTap: null, child: SizedBox.shrink());
-                    }).toList(),
+                    itemBuilder: (context) =>
+                        overFlowItems.sublist(overFlowItems.length - remainingCount).mapIndexed((index, e) {
+                          if (e is ViewModel) {
+                            return PopupMenuItem(
+                              onTap: () => e.navigateToView(context),
+                              child: MenuItemFocus(
+                                isCurrent: index == 0,
+                                child: Row(
+                                  spacing: 8,
+                                  children: [
+                                    usePostersForLibrary
+                                        ? e.createIcon(context, selected: false)
+                                        : Icon(e.collectionType.iconOutlined),
+                                    Text(e.name),
+                                  ],
+                                ),
+                              ),
+                            );
+                          } else if (e is LibraryFiltersModel) {
+                            return PopupMenuItem(
+                              onTap: () => e.navigateTo(context),
+                              child: MenuItemFocus(
+                                isCurrent: index == 0,
+                                child: Row(
+                                  spacing: 8,
+                                  children: [
+                                    e.createIcon(
+                                          context,
+                                          usePostersForLibrary: usePostersForLibrary,
+                                          expandedSideBar: false,
+                                          selected: false,
+                                          views: views,
+                                        ) ??
+                                        const Icon(IconsaxPlusLinear.document_filter),
+                                    Text(e.name),
+                                  ],
+                                ),
+                              ),
+                            );
+                          } else if (e is PlaylistModel) {
+                            final derivePosterColor = ref.watch(
+                              clientSettingsProvider.select((value) => value.dynamicPosterColors),
+                            );
+                            final backgroundColor = derivePosterColor
+                                ? e.name.toColor.harmonizeWith(Theme.of(context).colorScheme.surface)
+                                : Theme.of(context).colorScheme.surface;
+                            return PopupMenuItem(
+                              onTap: () => e.navigateTo(context),
+                              child: MenuItemFocus(
+                                isCurrent: index == 0,
+                                child: Row(
+                                  spacing: 8,
+                                  children: [
+                                    e.iconWidget(
+                                      context,
+                                      usePoster: usePostersForLibrary,
+                                      backgroundColor: backgroundColor,
+                                    ),
+                                    Text(e.name),
+                                  ],
+                                ),
+                              ),
+                            );
+                          } else if (e is MusicLibraryItem) {
+                            return PopupMenuItem(
+                              onTap: () => e.onTap(),
+                              child: MenuItemFocus(
+                                isCurrent: index == 0,
+                                child: Row(spacing: 8, children: [e.icon, Text(e.label)]),
+                              ),
+                            );
+                          }
+                          return const PopupMenuItem(onTap: null, child: SizedBox.shrink());
+                        }).toList(),
                   ),
                 ),
               ),

@@ -341,6 +341,8 @@ class _ReaderState extends ConsumerState<_Reader> {
           _firstControl.requestFocus();
         }
       });
+      // Nothing else draws a frame when they were already there.
+      WidgetsBinding.instance.ensureVisualUpdate();
     }
   }
 
