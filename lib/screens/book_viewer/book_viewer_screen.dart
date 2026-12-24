@@ -173,7 +173,13 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   void initState() {
     super.initState();
     // The system may have emptied the cache meanwhile.
-    lifecycle = AppLifecycleListener(onHide: notifier.saveProgress, onShow: notifier.resumeLoading);
+    lifecycle = AppLifecycleListener(
+      onHide: () {
+        notifier.pauseLoading();
+        notifier.saveProgress();
+      },
+      onShow: notifier.resumeLoading,
+    );
     ref.listenManual(offlineStateProvider, (_, isOffline) {
       if (!isOffline) {
         notifier.resumeLoading();

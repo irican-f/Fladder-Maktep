@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:fladder/models/book_model.dart';
-import 'package:fladder/models/books/book_loading_limits.dart';
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/books/book_unit.dart';
@@ -312,7 +311,7 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
           limits: limits,
           store: () => openPageStore('${book.id} ${ranges.fileSize} ${ranges.modified}', limits),
           onChanged: () => _onReplaced(opening),
-          isMetered: limits.wholeBook == WholeBook.unmetered ? _watchMetered : null,
+          isMetered: _watchMetered,
         );
         if (opened.source case final source?) {
           _downloadFailure = null;
@@ -352,12 +351,20 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
 
   /// Whether the user pays for what they load, now and from now on.
   bool _watchMetered() {
-    _metered ??= ref.listen(meteredConnectionProvider, (_, isMetered) => _source?.stream?.isMetered = isMetered);
+    _metered ??= ref.listen(meteredConnectionProvider, (_, isMetered) {
+      // Another network: what was asked for on the last one may never come.
+      _source?.stream
+        ?..isMetered = isMetered
+        ..retry();
+    });
     return ref.read(meteredConnectionProvider);
   }
 
   /// The network is back, or the app.
   void resumeLoading() => _source?.stream?.retry();
+
+  /// The app is hidden.
+  void pauseLoading() => _source?.stream?.pause();
 
   /// A few shapes were asked for when the book opened. All of them are known now: the next opening goes by them.
   void _guessFromAll() {

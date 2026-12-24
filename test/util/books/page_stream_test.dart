@@ -335,6 +335,64 @@ void main() {
     expect(server.asked, hasLength(3));
   });
 
+  /// Nothing comes any more: the request goes to a network that is gone. Done once the server holds an answer.
+  Future<void> goSilent() async {
+    var isSilent = false;
+    server.gate = (_) {
+      isSilent = true;
+      return Completer<void>().future;
+    };
+    stream!.focus(0);
+    await until(() => isSilent);
+  }
+
+  test('the network is back: a request that hangs is not waited for', () async {
+    // Nothing else can end it.
+    await open(stall: const Duration(hours: 1), limits: const BookLoadingLimits(screenStallSeconds: 3600));
+    await goSilent();
+    server.gate = null;
+    stream!.retry();
+    await until(() => isThere(1));
+    expect(server.asked[2]!.$1, server.asked[1]!.$1);
+  });
+
+  test('the network is back: an answer that still comes, however slowly, goes on', () async {
+    await open(limits: const BookLoadingLimits(wholeBook: WholeBook.never, ahead: 0, deadAfterChangeSeconds: 2));
+    // 5 pieces: longer in all than what is allowed between two of them.
+    server.pace = const Duration(milliseconds: 700);
+    stream!.focus(0);
+    await until(() => server.sent > zipTailLength);
+    stream!.retry();
+    await until(() => isThere(1));
+    expect(server.asked, hasLength(2));
+  });
+
+  test('a page that stays silent says so, then comes by itself; one try at a time', () async {
+    await open(stall: const Duration(hours: 1), limits: const BookLoadingLimits(screenStallSeconds: 1));
+    await goSilent();
+    await until(() => stream!.pages[0].arrival == PageArrival.failed);
+    // Not a word on the pages nobody looks at.
+    expect(stream!.pages[30].arrival, PageArrival.awaited);
+    expect(ranges.mostOpen, 1);
+    expect(server.asked.length, lessThanOrEqualTo(4));
+    server.gate = null;
+    await until(() => isThere(1));
+  });
+
+  test('nothing is asked for while the app is hidden', () async {
+    await open(limits: const BookLoadingLimits(wholeBook: WholeBook.never, ahead: 0));
+    stream!.focus(0);
+    await until(() => isThere(1) && ranges.held == 0);
+    final asked = server.asked.length;
+    stream!
+      ..pause()
+      ..focus(30);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(server.asked.length, asked);
+    stream!.retry();
+    await until(() => isThere(31));
+  });
+
   test('answers cut in the middle: what came is kept, the rest comes back by itself', () async {
     server.cutAfter = 700000;
     await open();

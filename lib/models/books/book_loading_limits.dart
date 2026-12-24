@@ -15,6 +15,7 @@ class BookLoadingLimits {
     this.lastRetrySeconds = 15,
     this.stallSeconds = 30,
     this.screenStallSeconds = 5,
+    this.deadAfterChangeSeconds = 1,
     this.shapesAsked = 8,
     this.shapesSeconds = 2,
   });
@@ -48,9 +49,12 @@ class BookLoadingLimits {
   /// An answer that sends nothing for this long has failed.
   final int stallSeconds;
 
-  /// The same for the page on screen, once: it is then asked for again on another connection. After that the server is
-  /// taken for slow, and has [stallSeconds].
+  /// The same for the page on screen: it then says so, and is asked for again on another connection. Each new try has
+  /// three times longer, up to [stallSeconds], in case the server is only slow.
   final int screenStallSeconds;
+
+  /// When the network changes, or the server is reached again, a request that brings nothing for this long is dropped.
+  final int deadAfterChangeSeconds;
 
   /// Pages whose shape is asked for before a book without a type opens, to tell a webtoon.
   final int shapesAsked;
@@ -87,6 +91,7 @@ class BookLoadingLimits {
     'lastRetrySeconds': lastRetrySeconds,
     'stallSeconds': stallSeconds,
     'screenStallSeconds': screenStallSeconds,
+    'deadAfterChangeSeconds': deadAfterChangeSeconds,
     'shapesAsked': shapesAsked,
     'shapesSeconds': shapesSeconds,
   };
@@ -110,6 +115,7 @@ class BookLoadingLimits {
       lastRetrySeconds: number('lastRetrySeconds', usual.lastRetrySeconds, 1),
       stallSeconds: number('stallSeconds', usual.stallSeconds, 1),
       screenStallSeconds: number('screenStallSeconds', usual.screenStallSeconds, 1),
+      deadAfterChangeSeconds: number('deadAfterChangeSeconds', usual.deadAfterChangeSeconds),
       shapesAsked: number('shapesAsked', usual.shapesAsked),
       shapesSeconds: number('shapesSeconds', usual.shapesSeconds),
     );

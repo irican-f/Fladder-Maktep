@@ -50,7 +50,9 @@ class StreamedPage extends ArchivePage with ChangeNotifier {
   /// What came out of the zip the last time; what the index says before.
   late int _length = entry.size;
   bool _wasCounted = false;
-  bool _wasHurried = false;
+
+  /// Requests given up because they went silent while the page was on screen.
+  int _hurries = 0;
   int _attempts = 0;
   DateTime? _notBefore;
 
@@ -71,7 +73,7 @@ class StreamedPage extends ArchivePage with ChangeNotifier {
   @override
   PageArrival get arrival => !_isMissing
       ? PageArrival.there
-      : math.max(_attempts, _stream._failures) > _stream.limits.retries
+      : _hurries > 0 || math.max(_attempts, _stream._failures) > _stream.limits.retries
       ? PageArrival.failed
       : PageArrival.awaited;
 
@@ -179,8 +181,12 @@ class PageStream {
   Timer? _wake;
   Timer? _settle;
   Timer? _hurry;
-  DateTime? _movedAt;
+
+  /// Runs for a moment after each move to another page.
+  Timer? _moved;
   bool _isStopped = false;
+  bool _isPaused = false;
+  Timer? _change;
   final _budget = UnpackBudget();
 
   /// Bytes to keep at most. Set later when the device gets full.
@@ -196,29 +202,43 @@ class PageStream {
   void focus(int page, {int? last}) {
     final rank = page.clamp(0, pages.length - 1);
     final lastRank = (last ?? rank).clamp(rank, pages.length - 1);
-    if (_isStopped || _movedAt != null && rank == _current && lastRank == _last) {
+    if (_isStopped || _moved != null && rank == _current && lastRank == _last) {
       return;
     }
     _last = lastRank;
-    if (rank == _current && _movedAt != null) {
+    if (rank == _current && _moved != null) {
       if (!(_settle?.isActive ?? false)) {
         _settle = Timer(Duration.zero, _pump);
       }
       return;
     }
-    final now = DateTime.now();
-    final isQuick = _movedAt != null && now.difference(_movedAt!) < _settling;
-    _movedAt = now;
+    final isQuick = _moved?.isActive ?? false;
+    _moved?.cancel();
+    _moved = Timer(_settling, () {});
     _current = rank;
     _settle?.cancel();
     _settle = Timer(isQuick ? _settling : Duration.zero, _pump);
   }
 
-  /// The network may be back, or the user asks, or comes back to the app.
+  /// The app is hidden: nothing more is asked for until [retry].
+  void pause() => _isPaused = true;
+
+  /// The network changed or may be back, or the user asks, or comes back to the app. What is under way may never end: a
+  /// request from another network doesn't fail, it stays silent.
   void retry() {
     if (_isStopped) {
       return;
     }
+    _isPaused = false;
+    final limit = Duration(seconds: limits.deadAfterChangeSeconds);
+    _giveUp(_running.where((group) => group.silence.elapsed >= limit));
+    // The others still have to show that they live.
+    final doubtful = [..._running];
+    _change?.cancel();
+    _change = Timer(limit, () {
+      _giveUp(doubtful.where((group) => group.silence.elapsed >= limit));
+      _pump();
+    });
     for (final page in pages) {
       if (page._content case final content? when _store.isLost(content)) {
         page
@@ -228,13 +248,22 @@ class PageStream {
     }
     _failures = 0;
     _pausedUntil = null;
-    for (final page in pages.where((page) => page._isMissing && page._attempts > 0)) {
+    for (final page in pages.where((page) => page._isMissing && page._attempts + page._hurries > 0)) {
       page
         .._attempts = 0
+        .._hurries = 0
         .._notBefore = null;
     }
     _tellMissing();
     _pump();
+  }
+
+  void _giveUp(Iterable<_Group> silent) {
+    // What comes is not read while a page is written.
+    for (final group in silent.where((group) => !_storing.containsKey(group.left.firstOrNull)).toList()) {
+      group.stop();
+      _running.remove(group);
+    }
   }
 
   /// Asks for the shape of a few pages all over the book, without the pages. Gives those that are known, after
@@ -293,6 +322,8 @@ class PageStream {
     _wake?.cancel();
     _settle?.cancel();
     _hurry?.cancel();
+    _change?.cancel();
+    _moved?.cancel();
     for (final group in [..._running, ..._looking]) {
       group.stop();
     }
@@ -356,7 +387,7 @@ class PageStream {
   }
 
   void _pump() {
-    if (_isStopped) {
+    if (_isStopped || _isPaused) {
       return;
     }
     _ask();
@@ -368,20 +399,21 @@ class PageStream {
     _hurry?.cancel();
     final page = pages[_current];
     final group = _running.where((group) => group.left.contains(_current)).firstOrNull;
-    // What comes is not read while a page is written.
-    if (group == null || page._wasHurried || _storing.containsKey(group.left.first)) {
+    final seconds = limits.screenStallSeconds * math.pow(3, math.min(page._hurries, 10)).toInt();
+    if (group == null || _isPaused || _storing.containsKey(group.left.first) || seconds > limits.stallSeconds) {
       return;
     }
-    final left = Duration(seconds: limits.screenStallSeconds) - group.silence.elapsed;
+    final left = Duration(seconds: seconds) - group.silence.elapsed;
     if (left > Duration.zero) {
       _hurry = Timer(left, _hurryScreen);
       return;
     }
     log('Page ${_current + 1} is asked for again');
-    page._wasHurried = true;
+    page._hurries++;
     group.stop();
     _running.remove(group);
-    _ask();
+    page._changed();
+    _pump();
   }
 
   void _ask() {
@@ -583,7 +615,7 @@ class PageStream {
     }
     page
       .._attempts = 0
-      .._wasHurried = false
+      .._hurries = 0
       .._notBefore = null;
     final wasFailing = _failures > limits.retries;
     _failures = 0;

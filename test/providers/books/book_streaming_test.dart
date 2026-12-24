@@ -38,6 +38,14 @@ BookModel _book(String id, {int page = 0, int below = 0, List<String> tags = con
       canDelete: false,
     );
 
+/// Wi-Fi, until the test says otherwise.
+class _Network extends MeteredConnection {
+  @override
+  bool build() => false;
+
+  void change({required bool isMobile}) => state = isMobile;
+}
+
 void main() {
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
@@ -67,7 +75,7 @@ void main() {
         serverUrlProvider.overrideWith((ref) => server.url.origin),
         localBookProvider.overrideWithValue((_) async => null),
         offlineStateProvider.overrideWithValue(false),
-        meteredConnectionProvider.overrideWithValue(false),
+        meteredConnectionProvider.overrideWith(_Network.new),
         currentBookProvider.overrideWithValue((book) async => book),
         bookPositionsProvider.overrideWithValue(
           BookPositions(
@@ -249,6 +257,29 @@ void main() {
     expect(mode(), BookReadingMode.vertical);
     // Known now: nothing is asked for.
     expect(container.read(bookReadingModesProvider).strips, contains('Mixed'));
+  });
+
+  test('the Wi-Fi is back: the page on screen is asked for again at once', () async {
+    // Silent: a request to a network that is gone hangs, it doesn't fail.
+    var isSilent = false;
+    server.gate = (at) {
+      if (at > 11000000) {
+        return Future.value();
+      }
+      isSilent = true;
+      return Completer<void>().future;
+    };
+    final network = container.read(meteredConnectionProvider.notifier) as _Network;
+    network.change(isMobile: true);
+    await reader().fetchBook(_book('T01', page: 3));
+    await until(() => isSilent, 'a request');
+    server.gate = null;
+    final watch = Stopwatch()..start();
+    network.change(isMobile: false);
+    await until(() => state().pages[2].arrival == PageArrival.there, 'the page');
+    // Sooner than the reader gives up a silent request by itself.
+    expect(watch.elapsed.inSeconds, lessThan(5));
+    expect(server.asked.length, lessThanOrEqualTo(4));
   });
 
   test('a PDF is asked for whole at once', () async {
