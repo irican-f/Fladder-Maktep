@@ -12,6 +12,7 @@ import 'package:fladder/providers/recent_books_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 
 //Known supported collection types
@@ -85,7 +86,12 @@ class ViewsNotifier extends StateNotifier<ViewsModel> {
     Set<String> libraryIds = const {},
     void Function(Future<void> books)? onBooks,
   }) async {
-    final views = state.dashboardViews.where((view) => libraryIds.isEmpty || libraryIds.contains(view.id));
+    final booksPage = ref.read(homeSettingsProvider).booksPage;
+    final views = state.dashboardViews.where(
+      (view) =>
+          (libraryIds.isEmpty || libraryIds.contains(view.id)) &&
+          (view.collectionType != CollectionType.books || !booksPage),
+    );
     if (views.isEmpty) return;
     final revision = _requests.startAll(views.map((view) => view.id));
     // On their own: several requests, which the other rows neither wait for nor depend on.

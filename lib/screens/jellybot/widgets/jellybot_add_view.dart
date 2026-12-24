@@ -32,6 +32,7 @@ import 'package:fladder/widgets/shared/ensure_visible.dart';
 /// releases and picks the best one; the user only sees titles.
 class JellybotAddView extends ConsumerStatefulWidget {
   final String? initialQuery;
+  final AddSearchTab initialTab;
 
   /// "Voir mes ajouts" in the success dialog.
   final VoidCallback onViewMyAdds;
@@ -39,7 +40,7 @@ class JellybotAddView extends ConsumerStatefulWidget {
   /// Shown left of the search field (the page pushed over the library search).
   final Widget? leading;
 
-  const JellybotAddView({required this.onViewMyAdds, this.initialQuery, this.leading, super.key});
+  const JellybotAddView({required this.onViewMyAdds, this.initialQuery, this.initialTab = AddSearchTab.all, this.leading, super.key});
 
   @override
   ConsumerState<JellybotAddView> createState() => _JellybotAddViewState();
@@ -48,7 +49,7 @@ class JellybotAddView extends ConsumerStatefulWidget {
 class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
   late final TextEditingController _controller = TextEditingController(text: widget.initialQuery ?? '');
   late String _query = widget.initialQuery?.trim() ?? '';
-  AddSearchTab _tab = AddSearchTab.all;
+  late AddSearchTab _tab = widget.initialTab;
 
   @override
   void initState() {

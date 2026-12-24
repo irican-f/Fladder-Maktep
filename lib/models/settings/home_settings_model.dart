@@ -22,6 +22,12 @@ abstract class HomeSettingsModel with _$HomeSettingsModel {
     @Default(HomeBanner.carousel) HomeBanner homeBanner,
     @Default(HomeCarouselSettings.combined) HomeCarouselSettings carouselSettings,
     @JsonKey(unknownEnumValue: HomeNextUp.separate) @Default(HomeNextUp.separate) HomeNextUp nextUp,
+
+    /// "Livres sur une page à part": the books leave the Accueil for a page of their own.
+    @Default(false) bool booksPage,
+
+    /// "Rouvrir sur la dernière page utilisée", Accueil or Livres. Of this device, whoever signs in.
+    @Default(false) bool reopenLastPage,
   }) = _HomeSettingsModel;
 
   static HomeSettingsModel defaultModel() {

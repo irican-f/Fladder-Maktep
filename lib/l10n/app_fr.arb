@@ -3230,5 +3230,15 @@
   "serverPatience": "Délai avant de lire la copie téléchargée",
   "serverPatienceDesc": "Temps laissé au serveur pour répondre quand le film est aussi sur cet appareil.",
   "jellybotFromServer": "Fournie par le serveur",
-  "pageNotOnThisServer": "Cette page n'est pas disponible sur ce serveur."
+  "pageNotOnThisServer": "Cette page n'est pas disponible sur ce serveur.",
+  "booksPageSetting": "Livres sur une page à part",
+  "booksPageSettingDesc": "Ils quittent l'accueil pour une page « Livres », à côté dans le menu.",
+  "reopenLastPageSetting": "Rouvrir sur la dernière page utilisée",
+  "reopenLastPageSettingDesc": "Accueil ou Livres. Vaut pour tous les comptes de cet appareil.",
+  "booksRecent": "Ajoutés récemment",
+  "booksResume": "Reprendre la lecture",
+  "booksNext": "À lire ensuite",
+  "booksAll": "Toute la collection",
+  "booksAdd": "Ajouter un livre",
+  "booksEmpty": "Il n'y a pas encore de livre dans votre bibliothèque."
 }

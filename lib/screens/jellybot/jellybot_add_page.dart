@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/providers/jellybot_tab_provider.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
@@ -13,7 +14,10 @@ import 'package:fladder/util/router_extension.dart';
 @RoutePage()
 class JellybotAddPage extends ConsumerWidget {
   final String? query;
-  const JellybotAddPage({@QueryParam('query') this.query, super.key});
+
+  /// Opens on the books tab.
+  final bool books;
+  const JellybotAddPage({@QueryParam('query') this.query, @QueryParam('books') this.books = false, super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,6 +28,7 @@ class JellybotAddPage extends ConsumerWidget {
           backgroundColor: Colors.transparent,
           body: JellybotAddView(
             initialQuery: query,
+            initialTab: books ? AddSearchTab.books : AddSearchTab.all,
             leading: AdaptiveLayout.inputDeviceOf(context) == InputDevice.dPad ? null : context.router.backButton(),
             onViewMyAdds: () {
               ref.read(jellybotActiveTabProvider.notifier).select(JellybotTab.myAdds);
