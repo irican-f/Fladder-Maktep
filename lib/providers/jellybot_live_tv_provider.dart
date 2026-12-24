@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:flutter_riverpod/legacy.dart';
 
@@ -13,10 +14,12 @@ part 'jellybot_live_tv_provider.g.dart';
 class JellybotLiveTvChannels extends _$JellybotLiveTvChannels {
   @override
   Future<List<LiveTvChannelDto>> build() async {
+    ref.watch(currentJellybotProvider);
     return _fetchChannels();
   }
 
   Future<List<LiveTvChannelDto>> _fetchChannels() async {
+    if (!ref.read(hasJellybotProvider)) return [];
     try {
       final api = ref.read(jellybotApiProvider);
       final response = await api.apiLiveTvChannelsGet();

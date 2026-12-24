@@ -8,6 +8,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/models/notifications/notification_feed.dart';
 import 'package:fladder/providers/api_provider.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
@@ -170,4 +171,11 @@ class NewMediaPreference extends _$NewMediaPreference {
     await ref.read(notificationsClientProvider).setNewMedia(value);
     state = AsyncData(value);
   }
+}
+
+/// The feed as it is shown: nothing of JellyBot without one.
+@riverpod
+FeedPage? shownNotificationFeed(Ref ref) {
+  final page = ref.watch(notificationFeedProvider).value;
+  return ref.watch(hasJellybotProvider) ? page : page?.withoutJellybot();
 }

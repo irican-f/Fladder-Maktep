@@ -3,8 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/jellybot/jellybot_addition.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 
 part 'jellybot_additions_provider.g.dart';
@@ -15,7 +15,7 @@ part 'jellybot_additions_provider.g.dart';
 Future<List<AdditionDto>> jellybotAdditions(Ref ref, {bool all = false}) async {
   final api = ref.watch(jellybotApiProvider);
   final token = ref.watch(userProvider.select((u) => u?.credentials.token));
-  if (token == null || configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) == null) {
+  if (token == null || !ref.read(hasJellybotProvider)) {
     return const [];
   }
   final response = await api.apiMeAdditionsGet(all: all, includeBooks: true, xJellyfinToken: token);

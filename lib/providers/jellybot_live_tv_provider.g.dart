@@ -41,7 +41,7 @@ final class JellybotLiveTvChannelsProvider
 }
 
 String _$jellybotLiveTvChannelsHash() =>
-    r'7b2b089eab5a40d5f65f7b121f21b3ea8a5dd146';
+    r'673617456fe327171e9e2eb726ec6676882f4c1b';
 
 /// Provider for fetching and caching Live TV channels from Jellybot API.
 /// Returns empty list if API fails - this will hide Live TV from navigation.

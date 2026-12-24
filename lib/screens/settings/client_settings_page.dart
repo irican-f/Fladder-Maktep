@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
@@ -76,8 +77,10 @@ class _ClientSettingsPageState extends ConsumerState<ClientSettingsPage> {
         const SizedBox(height: 12),
         ...buildClientSettingsDashboard(context, ref),
         const SizedBox(height: 12),
-        ...buildClientSettingsJellybot(context, ref, setState),
-        const SizedBox(height: 12),
+        if (ref.watch(hasJellybotProvider)) ...[
+          ...buildClientSettingsJellybot(context, ref),
+          const SizedBox(height: 12),
+        ],
         ...buildClientSettingsVisual(context, ref, nextUpDaysEditor, libraryPageSizeController),
         const SizedBox(height: 12),
         ...buildClientSettingsTheme(context, ref),

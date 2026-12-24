@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
@@ -125,6 +127,13 @@ class FeedPage {
       unreadCount: ((map['UnreadCount'] ?? map['unreadCount']) as num?)?.toInt() ?? 0,
       cursor: (map['Cursor'] ?? map['cursor'])?.toString(),
     );
+  }
+
+  /// What is left on a server that has no JellyBot any more.
+  FeedPage withoutJellybot() {
+    final left = items.where((item) => item.type != FeedItem.jellybotReady).toList();
+    final unreadGone = items.where((item) => item.type == FeedItem.jellybotReady && !item.read).length;
+    return FeedPage(items: left, unreadCount: max(0, unreadCount - unreadGone), cursor: cursor);
   }
 }
 

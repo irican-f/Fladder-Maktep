@@ -95,7 +95,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     ref.listenManual(userProvider.select((user) => user?.id), (_, _) => _sendKeptBookPositions());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(sharedUtilityProvider).loadSettings();
-      await FladderConfig.loadBundledConfig(sharedPreferences: ref.read(sharedPreferencesProvider));
+      await FladderConfig.loadBundledConfig();
       await Future.wait([platformInit().then((_) => _platformReady = true), _initializeNotifications()]);
     });
   }

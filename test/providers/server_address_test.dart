@@ -12,7 +12,7 @@ import 'package:fladder/models/login_screen_model.dart';
 import 'package:fladder/models/syncing/download_stream.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/auth_provider.dart';
-import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/server_address_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
@@ -436,15 +436,16 @@ void main() {
     FladderConfig.fromJson({'jellybotBaseUrl': 'https://bot.old'});
     // Saved by confirming the address shown, before this was told apart.
     await preferences.setString('jellybotBaseUrl', 'https://bot.old');
-    final bot = container.read(jellybotBaseUrlProvider.notifier);
+    String? address() => jellybotConnectionFor(preferences, null)?.url;
+    final bot = container.read(currentJellybotProvider.notifier);
     await bot.setUrl('https://bot.old');
     FladderConfig.fromJson({'jellybotBaseUrl': 'https://bot.new'});
-    expect(configuredJellybotBaseUrl(preferences), 'https://bot.new');
+    expect(address(), 'https://bot.new');
 
     await bot.setUrl('https://bot.typed');
-    expect(configuredJellybotBaseUrl(preferences), 'https://bot.typed');
+    expect(address(), 'https://bot.typed');
     await bot.setUrl(' ');
-    expect(configuredJellybotBaseUrl(preferences), 'https://bot.new');
-    expect(container.read(jellybotBaseUrlProvider), 'https://bot.new');
+    expect(address(), 'https://bot.new');
+    expect(container.read(currentJellybotProvider)?.url, 'https://bot.new');
   });
 }

@@ -41,7 +41,7 @@ final class JellybotApiProvider
   }
 }
 
-String _$jellybotApiHash() => r'f296686e051324f8417b228e043c51afa14f906f';
+String _$jellybotApiHash() => r'f50bf08019ad13dbecde7cfa3b37b56231627100';
 
 abstract class _$JellybotApi extends $Notifier<Jellybot> {
   Jellybot build();

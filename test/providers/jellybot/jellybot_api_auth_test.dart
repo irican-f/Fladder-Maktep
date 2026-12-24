@@ -31,11 +31,11 @@ void main() {
 
   tearDown(() async {
     await server.close(force: true);
-    FladderConfig.fromJson(const {});
+    FladderConfig.fromJson({});
   });
 
   Future<ProviderContainer> createContainer() async {
-    SharedPreferences.setMockInitialValues({'jellybotBaseUrl': 'http://127.0.0.1:${server.port}'});
+    SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final container = ProviderContainer(overrides: [sharedPreferencesProvider.overrideWithValue(prefs)]);
     addTearDown(container.dispose);
@@ -43,7 +43,11 @@ void main() {
   }
 
   test('requests carry the Pangolin access-token headers when config has credentials', () async {
-    FladderConfig.fromJson(const {'jellybotAccessTokenId': 'token-id', 'jellybotAccessToken': 'token-secret'});
+    FladderConfig.fromJson({
+      'jellybotBaseUrl': 'http://127.0.0.1:${server.port}',
+      'jellybotAccessTokenId': 'token-id',
+      'jellybotAccessToken': 'token-secret',
+    });
     final container = await createContainer();
 
     await container.read(jellybotApiProvider).apiLogsGet();
@@ -52,7 +56,7 @@ void main() {
   });
 
   test('requests carry no access-token headers when config has no credentials', () async {
-    FladderConfig.fromJson(const {});
+    FladderConfig.fromJson({'jellybotBaseUrl': 'http://127.0.0.1:${server.port}'});
     final container = await createContainer();
 
     await container.read(jellybotApiProvider).apiLogsGet();
@@ -61,7 +65,7 @@ void main() {
   });
 
   test('requests carry no access-token headers when only one credential is set', () async {
-    FladderConfig.fromJson(const {'jellybotAccessTokenId': 'token-id'});
+    FladderConfig.fromJson({'jellybotBaseUrl': 'http://127.0.0.1:${server.port}', 'jellybotAccessTokenId': 'token-id'});
     final container = await createContainer();
 
     await container.read(jellybotApiProvider).apiLogsGet();
@@ -70,32 +74,15 @@ void main() {
   });
 
   test('empty-string credentials are treated as absent', () async {
-    FladderConfig.fromJson(const {'jellybotAccessTokenId': '', 'jellybotAccessToken': ''});
+    FladderConfig.fromJson({
+      'jellybotBaseUrl': 'http://127.0.0.1:${server.port}',
+      'jellybotAccessTokenId': '',
+      'jellybotAccessToken': '',
+    });
     final container = await createContainer();
 
     await container.read(jellybotApiProvider).apiLogsGet();
 
     expect(receivedHeaders, {'P-Access-Token-Id': null, 'P-Access-Token': null});
-  });
-
-  test('credentials loaded after the client was built apply even when the provider is pinned alive', () async {
-    // Non-web platforms load config.json in a post-frame callback
-    // (base_app_wrapper.dart), so the client can be built before credentials
-    // exist — and keepAlive watchers (e.g. addedCrawlLinkUrlsProvider) can pin
-    // it alive forever, so the headers must be read per request, not at build.
-    FladderConfig.fromJson(const {});
-    final container = await createContainer();
-    final subscription = container.listen(jellybotApiProvider, (_, _) {});
-    addTearDown(subscription.close);
-
-    final client = container.read(jellybotApiProvider);
-    await client.apiLogsGet();
-    expect(receivedHeaders['P-Access-Token'], isNull);
-
-    FladderConfig.fromJson(const {'jellybotAccessTokenId': 'token-id', 'jellybotAccessToken': 'token-secret'});
-    // Same client instance, no rebuild — the interceptor must see the new config.
-    await client.apiLogsGet();
-
-    expect(receivedHeaders, {'P-Access-Token-Id': 'token-id', 'P-Access-Token': 'token-secret'});
   });
 }

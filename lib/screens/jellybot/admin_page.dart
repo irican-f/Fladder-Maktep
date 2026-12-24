@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
@@ -516,7 +517,7 @@ class _ServerUrlCardState extends ConsumerState<_ServerUrlCard> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: ref.read(jellybotBaseUrlProvider));
+    _controller = TextEditingController(text: ref.read(currentJellybotProvider)?.url);
   }
 
   @override
@@ -527,7 +528,8 @@ class _ServerUrlCardState extends ConsumerState<_ServerUrlCard> {
 
   @override
   Widget build(BuildContext context) {
-    final isUsingDefault = ref.watch(jellybotBaseUrlProvider.notifier).isUsingDefault;
+    final source = ref.watch(currentJellybotProvider.select((jellybot) => jellybot?.source));
+    final isUsingDefault = source != JellybotSource.typed;
 
     return Card(
       child: Padding(
@@ -554,9 +556,9 @@ class _ServerUrlCardState extends ConsumerState<_ServerUrlCard> {
                         context.localized.jellybotServerUrl,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      if (!isUsingDefault)
+                      if (source != JellybotSource.bundled)
                         Text(
-                          'Custom URL',
+                          source == JellybotSource.server ? context.localized.jellybotFromServer : 'Custom URL',
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                 color: Theme.of(context).colorScheme.primary,
                               ),
@@ -571,10 +573,10 @@ class _ServerUrlCardState extends ConsumerState<_ServerUrlCard> {
               controller: _controller,
               decoration: InputDecoration(
                 border: const OutlineInputBorder(),
-                hintText: 'http://localhost:8888',
+                hintText: 'https://jellybot.example.com',
                 suffixIcon: IconButton(
                   onPressed: () async {
-                    await ref.read(jellybotBaseUrlProvider.notifier).setUrl(_controller.text);
+                    await ref.read(currentJellybotProvider.notifier).setUrl(_controller.text);
                     if (context.mounted) {
                       FladderSnack.show(context.localized.jellybotServerUrlUpdated, context: context);
                     }
@@ -588,9 +590,9 @@ class _ServerUrlCardState extends ConsumerState<_ServerUrlCard> {
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: () async {
-                  await ref.read(jellybotBaseUrlProvider.notifier).resetToDefault();
-                  _controller.text = ref.read(jellybotBaseUrlProvider);
+                  await ref.read(currentJellybotProvider.notifier).setUrl('');
                   if (context.mounted) {
+                    _controller.text = ref.read(currentJellybotProvider)?.url ?? '';
                     FladderSnack.show(context.localized.jellybotServerUrlReset, context: context);
                   }
                 },

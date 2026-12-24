@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/services.dart';
-
-import 'package:shared_preferences/shared_preferences.dart';
 
 class FladderConfig {
   static FladderConfig _instance = FladderConfig._();
@@ -36,6 +35,10 @@ class FladderConfig {
   static int get addSearchFailuresAllowed => _instance._addSearchFailuresAllowed;
   static Duration get addSearchPause => Duration(milliseconds: _instance._addSearchPauseMilliseconds);
   int _addSearchPatienceSeconds = 30;
+
+  /// JellyBot refused: how long before the server is asked again whether its tokens changed.
+  static Duration get jellybotRefusalPause => Duration(seconds: _instance._jellybotRefusalPauseSeconds);
+  int _jellybotRefusalPauseSeconds = 60;
   int _addSearchFailuresAllowed = 7;
   int _addSearchPauseMilliseconds = 1000;
 
@@ -43,60 +46,34 @@ class FladderConfig {
 
   static bool _bundledConfigLoaded = false;
 
-  /// Loads [config/config.json] from the asset bundle (all platforms), overlaid
-  /// with the git-ignored [config/config.local.json] holding private values
-  /// (e.g. the Jellybot access tokens) that must stay out of the repository.
-  static Future<void> loadBundledConfig({SharedPreferences? sharedPreferences, bool force = false}) async {
+  /// Loads [config/config.json] from the asset bundle (all platforms). Nothing about JellyBot is in there: the
+  /// JellyMaktep plugin gives it to signed-in users.
+  static Future<void> loadBundledConfig({bool force = false}) async {
     if (_bundledConfigLoaded && !force) return;
-    final (base, local) = await (
-      _loadJsonAsset('config/config.json', logFailure: true),
-      _loadJsonAsset('config/config.local.json'),
-    ).wait;
-    if (base != null || local != null) {
-      fromJson({...?base, ...?local});
+    final base = await _loadJsonAsset('config/config.json');
+    if (base != null || _local.isNotEmpty) {
+      fromJson({...?base, ..._local});
     }
-    await _applySavedJellybotToken(sharedPreferences: sharedPreferences);
     _bundledConfigLoaded = true;
   }
 
-  static const jellybotAccessTokenIdKey = 'jellybotAccessTokenId';
-  static const jellybotAccessTokenKey = 'jellybotAccessToken';
+  /// Development only: the git-ignored [config/config.local.json], given with
+  /// `--dart-define-from-file=config/config.local.json`. A release holds none of it, even when it is given.
+  static final Map<String, dynamic> _local = kReleaseMode
+      ? const {}
+      : ({
+          'baseUrl': const String.fromEnvironment('baseUrl'),
+          'seerrBaseUrl': const String.fromEnvironment('seerrBaseUrl'),
+          'jellybotBaseUrl': const String.fromEnvironment('jellybotBaseUrl'),
+          'jellybotAccessTokenId': const String.fromEnvironment('jellybotAccessTokenId'),
+          'jellybotAccessToken': const String.fromEnvironment('jellybotAccessToken'),
+        }..removeWhere((_, value) => value.isEmpty));
 
-  /// A JellyBot token saved in the app's settings wins over the bundled one: TV builds bundle none.
-  static Future<void> _applySavedJellybotToken({SharedPreferences? sharedPreferences}) async {
-    final prefs = sharedPreferences ?? await SharedPreferences.getInstance();
-    final tokenId = prefs.getString(jellybotAccessTokenIdKey);
-    final token = prefs.getString(jellybotAccessTokenKey);
-    if (tokenId != null) {
-      jellybotAccessTokenId = tokenId.isEmpty ? null : tokenId;
-    }
-    if (token != null) {
-      jellybotAccessToken = token.isEmpty ? null : token;
-    }
-  }
-
-  /// Saves a JellyBot token value from the settings and applies it right away; empty clears it.
-  static Future<void> saveJellybotToken(SharedPreferences prefs, {required String key, required String value}) async {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) {
-      await prefs.remove(key);
-    } else {
-      await prefs.setString(key, trimmed);
-    }
-    if (key == jellybotAccessTokenIdKey) {
-      jellybotAccessTokenId = trimmed.isEmpty ? null : trimmed;
-    } else {
-      jellybotAccessToken = trimmed.isEmpty ? null : trimmed;
-    }
-  }
-
-  static Future<Map<String, dynamic>?> _loadJsonAsset(String path, {bool logFailure = false}) async {
+  static Future<Map<String, dynamic>?> _loadJsonAsset(String path) async {
     try {
       return jsonDecode(await rootBundle.loadString(path)) as Map<String, dynamic>;
     } catch (e, stackTrace) {
-      if (logFailure) {
-        developer.log('Failed to load $path', error: e, stackTrace: stackTrace);
-      }
+      developer.log('Failed to load $path', error: e, stackTrace: stackTrace);
       return null;
     }
   }
@@ -118,6 +95,7 @@ class FladderConfig {
     config._addSearchFailuresAllowed = json['addSearchFailuresAllowed'] as int? ?? config._addSearchFailuresAllowed;
     config._addSearchPauseMilliseconds =
         json['addSearchPauseMilliseconds'] as int? ?? config._addSearchPauseMilliseconds;
+    config._jellybotRefusalPauseSeconds = json['jellybotRefusalPauseSeconds'] as int? ?? config._jellybotRefusalPauseSeconds;
     return config;
   }
 }

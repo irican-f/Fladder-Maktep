@@ -20,6 +20,7 @@ import 'package:fladder/seerr/seerr_chopper_service.dart';
 import 'package:fladder/seerr/seerr_models.dart';
 import 'package:fladder/services/notification_service.dart';
 import 'package:fladder/util/fladder_config.dart';
+import 'package:fladder/util/jellybot_connection.dart';
 import 'package:fladder/util/jellybot_ready_notifications.dart';
 import 'package:fladder/util/notification_helpers.dart';
 
@@ -57,7 +58,7 @@ bool accountWantsUpdateNotifications(AccountModel account, SharedPreferences pre
     shouldPollJellybot(
       JellybotNotificationStore(prefs),
       account.id,
-      jellybotConfigured: configuredJellybotBaseUrl(prefs) != null,
+      jellybotConfigured: jellybotConnectionFor(prefs, account.credentials) != null,
     );
 
 /// The language of the app: the one [chosen] in its settings, else the device's, else English.
@@ -97,15 +98,12 @@ Future<LastSeenNotificationsModel?> _performHeadlessUpdateCheck({
     await prefs.reload();
     final sharedHelper = SharedHelper(sharedPreferences: prefs);
 
-    // The background isolate never ran the app's bootstrap, so the JellyBot URL and Pangolin tokens aren't loaded.
-    if (FladderConfig.jellybotAccessToken == null && FladderConfig.jellybotBaseUrl == null) {
-      try {
-        await FladderConfig.loadBundledConfig();
-      } catch (e) {
-        log('Error loading bundled config for notifications: $e');
-      }
+    // The background isolate never ran the app's bootstrap: config.json may still name a JellyBot (development).
+    try {
+      await FladderConfig.loadBundledConfig();
+    } catch (e) {
+      log('Error loading bundled config for notifications: $e');
     }
-    final jellybotBaseUrl = configuredJellybotBaseUrl(prefs);
     final jellybotStore = JellybotNotificationStore(prefs);
 
     final accounts = sharedHelper.getAccounts().where((a) => accountWantsUpdateNotifications(a, prefs)).toList();
@@ -145,10 +143,11 @@ Future<LastSeenNotificationsModel?> _performHeadlessUpdateCheck({
 
         // JellyBot runs first so the latest-items batch can drop what it already announced.
         var jellybotIds = const <String>{};
+        final jellybot = jellybotConnectionFor(prefs, account.credentials);
         if (feedNotifications == null &&
-            jellybotBaseUrl != null &&
+            jellybot != null &&
             shouldPollJellybot(jellybotStore, account.id, jellybotConfigured: true)) {
-          final jellybotEvents = await _fetchAndNotifyJellybotForAccount(account, l10n, jellybotBaseUrl, jellybotStore);
+          final jellybotEvents = await _fetchAndNotifyJellybotForAccount(account, l10n, jellybot, jellybotStore);
           jellybotIds = jellybotReportedIds(jellybotEvents.map((e) => e.event));
           accountNotifications.addAll(jellybotEvents.map((e) => e.notification));
         }
@@ -286,7 +285,8 @@ Future<List<NotificationModel>?> _fetchAndNotifyFeedForAccount(
     if (storedCursor == null && account.updateNotificationsEnabled) {
       await client.setNewMedia(true);
     }
-    final result = newFeedItems(storedCursor, page, since: lastCheck);
+    final hasJellybot = jellybotConnectionFor(prefs, account.credentials) != null;
+    final result = newFeedItems(storedCursor, hasJellybot ? page : page.withoutJellybot(), since: lastCheck);
     final notifications = [for (final item in result.items) _feedNotification(item, l10n, account)];
     if (notifications.isNotEmpty) {
       final serverName = account.credentials.serverName.isNotEmpty
@@ -332,10 +332,10 @@ NotificationModel _feedNotification(FeedItem item, AppLocalizations l10n, Accoun
 Future<List<({ReadyNotificationDto event, NotificationModel notification})>> _fetchAndNotifyJellybotForAccount(
   AccountModel account,
   AppLocalizations l10n,
-  String jellybotBaseUrl,
+  JellybotConnection jellybot,
   JellybotNotificationStore store,
 ) async {
-  final api = createJellybotClient(jellybotBaseUrl, userToken: account.credentials.token);
+  final api = createJellybotClient(jellybot, userToken: account.credentials.token);
   try {
     final storedCursor = store.cursor(account.id);
     final response = await api.apiNotificationsGet(

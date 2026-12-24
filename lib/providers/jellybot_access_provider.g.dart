@@ -19,7 +19,8 @@ final jellybotCanAddProvider = JellybotCanAddProvider._();
 /// configured. When JellyBot can't say (unreachable, or older than this endpoint) adding stays offered: the server
 /// refuses it anyway. Refreshed with the dashboard.
 
-final class JellybotCanAddProvider extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
+final class JellybotCanAddProvider
+    extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
     with $FutureModifier<bool>, $FutureProvider<bool> {
   /// Whether the current user can add titles with JellyBot (`GET /api/me/access`); false when JellyBot is not
   /// configured. When JellyBot can't say (unreachable, or older than this endpoint) adding stays offered: the server
@@ -40,7 +41,8 @@ final class JellybotCanAddProvider extends $FunctionalProvider<AsyncValue<bool>,
 
   @$internal
   @override
-  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
+  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
 
   @override
   FutureOr<bool> create(Ref ref) {
@@ -48,4 +50,4 @@ final class JellybotCanAddProvider extends $FunctionalProvider<AsyncValue<bool>,
   }
 }
 
-String _$jellybotCanAddHash() => r'cd115cfa5b51020876c8fe43c320d1c1c4c89a6c';
+String _$jellybotCanAddHash() => r'12f7517b58b736147057eb0ba6bc50cc7f4341e3';

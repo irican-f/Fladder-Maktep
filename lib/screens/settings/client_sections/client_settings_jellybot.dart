@@ -2,70 +2,68 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:fladder/providers/jellybot_api_provider.dart';
-import 'package:fladder/providers/shared_provider.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
 import 'package:fladder/screens/shared/outlined_text_field.dart';
-import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/localization_helper.dart';
 
-/// JellyBot address and Pangolin access token, for builds that bundle none (the TV packages).
-List<Widget> buildClientSettingsJellybot(BuildContext context, WidgetRef ref, StateSetter setState) {
-  final prefs = ref.watch(sharedPreferencesProvider);
-  ref.watch(jellybotBaseUrlProvider);
-  final url = configuredJellybotBaseUrl(prefs);
+/// JellyBot's address and access tokens, and where they come from. Empty without a JellyBot: one line stays, see
+/// [JellybotAddressTile].
+List<Widget> buildClientSettingsJellybot(BuildContext context, WidgetRef ref) {
+  final jellybot = ref.watch(currentJellybotProvider);
+  if (jellybot == null) return const [];
+  final l10n = context.localized;
+  final notifier = ref.read(currentJellybotProvider.notifier);
 
-  String tokenState(String? value) => value == null ? context.localized.notConfigured : context.localized.configured;
+  // A token is never shown back: the field starts empty, and saving it empty clears what was typed.
+  Widget token(String label, String? value, Future<void> Function(String value) save) => SettingsListTile(
+    label: Text(label),
+    subLabel: Text(value == null ? l10n.notConfigured : l10n.configured),
+    onTap: () async {
+      final typed = await _askValue(context, label, '');
+      if (typed != null) {
+        await save(typed);
+      }
+    },
+  );
 
-  Future<void> editToken(String key, String label, String? current) async {
-    final value = await _askValue(context, label, current ?? '');
-    if (value == null) {
-      return;
-    }
-    await FladderConfig.saveJellybotToken(prefs, key: key, value: value);
-    setState(() {});
-  }
+  return settingsListGroup(context, SettingsLabelDivider(label: l10n.jellybot), [
+    const JellybotAddressTile(),
+    token(l10n.jellybotAccessTokenId, jellybot.tokenId, (value) => notifier.setToken(id: value)),
+    token(l10n.jellybotAccessToken, jellybot.token, (value) => notifier.setToken(token: value)),
+  ]);
+}
 
-  return settingsListGroup(context, SettingsLabelDivider(label: context.localized.jellybot), [
-    SettingsListTile(
-      label: Text(context.localized.jellybotServerUrl),
-      subLabel: Text(url ?? context.localized.jellybotSettingsDescription),
+/// The address of JellyBot, to type by hand on a server that gives none.
+class JellybotAddressTile extends ConsumerWidget {
+  const JellybotAddressTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.localized;
+    final jellybot = ref.watch(currentJellybotProvider);
+    return SettingsListTile(
+      label: Text(jellybot == null ? l10n.jellybot : l10n.jellybotServerUrl),
+      subLabel: Text(switch (jellybot) {
+        null => l10n.notConfigured,
+        JellybotConnection(source: JellybotSource.server, :final url) => '$url\n${l10n.jellybotFromServer}',
+        JellybotConnection(:final url) => url,
+      }),
       onTap: () async {
         final value = await _askValue(
           context,
-          context.localized.jellybotServerUrl,
-          url ?? '',
+          l10n.jellybotServerUrl,
+          jellybot?.url ?? '',
           keyboardType: TextInputType.url,
         );
-        if (value == null) {
-          return;
-        }
-        final notifier = ref.read(jellybotBaseUrlProvider.notifier);
-        if (value.trim().isEmpty) {
-          await notifier.resetToDefault();
-        } else {
-          await notifier.setUrl(value.trim());
+        if (value != null) {
+          await ref.read(currentJellybotProvider.notifier).setUrl(value);
         }
       },
-    ),
-    SettingsListTile(
-      label: Text(context.localized.jellybotAccessTokenId),
-      subLabel: Text(tokenState(FladderConfig.jellybotAccessTokenId)),
-      onTap: () => editToken(
-        FladderConfig.jellybotAccessTokenIdKey,
-        context.localized.jellybotAccessTokenId,
-        FladderConfig.jellybotAccessTokenId,
-      ),
-    ),
-    SettingsListTile(
-      label: Text(context.localized.jellybotAccessToken),
-      subLabel: Text(tokenState(FladderConfig.jellybotAccessToken)),
-      // The secret itself is never shown back: the field starts empty and an empty save clears it.
-      onTap: () => editToken(FladderConfig.jellybotAccessTokenKey, context.localized.jellybotAccessToken, null),
-    ),
-  ]);
+    );
+  }
 }
 
 /// The new value, or null when cancelled. An empty value clears the setting.

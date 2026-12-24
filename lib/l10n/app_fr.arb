@@ -3228,5 +3228,7 @@
   "serverAnswerTimeout": "Délai avant de considérer le serveur injoignable",
   "serverAnswerTimeoutDesc": "Augmentez-le si votre connexion est lente.",
   "serverPatience": "Délai avant de lire la copie téléchargée",
-  "serverPatienceDesc": "Temps laissé au serveur pour répondre quand le film est aussi sur cet appareil."
+  "serverPatienceDesc": "Temps laissé au serveur pour répondre quand le film est aussi sur cet appareil.",
+  "jellybotFromServer": "Fournie par le serveur",
+  "pageNotOnThisServer": "Cette page n'est pas disponible sur ce serveur."
 }

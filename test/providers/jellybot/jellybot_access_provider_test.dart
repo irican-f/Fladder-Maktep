@@ -11,6 +11,8 @@ import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/util/fladder_config.dart';
 
+import '../../regressions/support/harness.dart';
+
 AccountModel _account(String name) => AccountModel(
   name: name,
   id: name,
@@ -27,6 +29,8 @@ class _SignedInUser extends User {
 }
 
 void main() {
+  setUpBench();
+
   late HttpServer server;
   late int port;
   late int status;

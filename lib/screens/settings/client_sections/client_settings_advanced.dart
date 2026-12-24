@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/settings/client_settings_model.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/incognito_mode_provider.dart';
 import 'package:fladder/providers/linux_impeller_provider.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
+import 'package:fladder/screens/settings/client_sections/client_settings_jellybot.dart';
 import 'package:fladder/screens/settings/settings_list_tile.dart';
 import 'package:fladder/screens/settings/widgets/settings_label_divider.dart';
 import 'package:fladder/screens/settings/widgets/settings_list_group.dart';
@@ -186,6 +188,7 @@ List<Widget> buildClientSettingsAdvanced(BuildContext context, WidgetRef ref) {
             }
           },
         ),
+      if (!ref.watch(hasJellybotProvider)) const JellybotAddressTile(),
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
         SettingsListTileCheckbox(
           label: Text(context.localized.impellerRendererTitle),

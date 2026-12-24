@@ -29,7 +29,7 @@ class NotificationInboxPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.localized;
     final padding = AdaptiveLayout.adaptivePadding(context);
-    final page = ref.watch(notificationFeedProvider).value;
+    final page = ref.watch(shownNotificationFeedProvider);
     final items = page?.items ?? const <FeedItem>[];
     return PullToRefresh(
       refreshOnStart: false,

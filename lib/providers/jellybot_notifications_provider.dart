@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/update_notifications_provider.dart';
@@ -28,7 +29,7 @@ Future<void> _recordJellybotAuth(Ref ref, String? accountId, Response<dynamic> r
   }
 }
 
-bool _jellybotConfigured(Ref ref) => configuredJellybotBaseUrl(ref.read(sharedPreferencesProvider)) != null;
+bool _jellybotConfigured(Ref ref) => ref.read(hasJellybotProvider);
 
 /// The signed-in user's JellyBot notification preferences; null when JellyBot is not configured, unreachable, or
 /// does not know this account's server (401).
