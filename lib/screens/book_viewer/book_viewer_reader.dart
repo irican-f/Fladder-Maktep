@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:extended_image/extended_image.dart';
@@ -74,6 +75,7 @@ class BookViewerReader extends ConsumerWidget {
         page: page,
         number: index,
         builder: () => ExtendedImage(
+          extendedImageGestureKey: GlobalObjectKey<ExtendedImageGestureState>(page),
           fit: BoxFit.contain,
           loadStateChanged: (state) =>
               state.extendedImageLoadState == LoadState.failed ? BookPageError(page: index) : null,
@@ -126,6 +128,36 @@ class BookViewerReader extends ConsumerWidget {
   }
 }
 
+/// Leaves one finger to the page turning while the image is not zoomed. The image hears each move first: in a very fast
+/// swipe, one move is enough for both, and the image kept it for nothing.
+class _SwipeFirst extends StatelessWidget {
+  const _SwipeFirst({required this.image, required this.child});
+
+  final GlobalKey<ExtendedImageGestureState> image;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      gestureSettings: _ZoomedOnly(
+        touchSlop: MediaQuery.gestureSettingsOf(context).touchSlop,
+        isZoomed: () => (image.currentState?.gestureDetails?.totalScale ?? 1) > 1,
+      ),
+    ),
+    child: child,
+  );
+}
+
+/// Read at each move, so that zooming needs no rebuild. Two fingers don't depend on it.
+class _ZoomedOnly extends DeviceGestureSettings {
+  const _ZoomedOnly({required super.touchSlop, required this.isZoomed});
+
+  final ValueGetter<bool> isZoomed;
+
+  @override
+  double? get panSlop => isZoomed() ? super.panSlop : double.infinity;
+}
+
 /// A page still on the server, then as it came.
 class _PageState extends StatelessWidget {
   const _PageState({required this.page, required this.number, required this.builder});
@@ -138,7 +170,10 @@ class _PageState extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([page.changes]),
     builder: (context, _) => page.arrival == PageArrival.there
-        ? _DamagedPage(page: page, number: number, builder: builder)
+        ? _SwipeFirst(
+            image: GlobalObjectKey<ExtendedImageGestureState>(page),
+            child: _DamagedPage(page: page, number: number, builder: builder),
+          )
         : Center(
             child: AspectRatio(
               aspectRatio: page.width / page.height,
