@@ -48,17 +48,23 @@ class User extends _$User {
   Future<Response<bool>> quickConnect(String pin) async => api.quickConnect(pin);
 
   Future<Response<AccountModel>?> updateInformation() async {
-    if (state == null) return null;
+    final userId = state?.id;
+    if (userId == null) return null;
+    // Asked together: without one of these three, what the app already knows stays.
+    final quickConnectFuture = _optional(api.quickConnectEnabled());
+    final systemConfigurationFuture = _optional(api.systemConfigurationGet());
+    final customConfigFuture = _optional(api.getCustomConfig());
     try {
       var response = await api.usersMeGet();
-      var quickConnectStatus = await api.quickConnectEnabled();
-      var systemConfiguration = await api.systemConfigurationGet();
+      final quickConnectStatus = await quickConnectFuture;
+      final systemConfiguration = await systemConfigurationFuture;
+      final customConfig = await customConfigFuture;
+      // Another user signed in meanwhile.
+      if (state?.id != userId) return null;
 
-      final customConfig = await api.getCustomConfig();
-
-      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
-          response.body?.id ?? "",
-          tag: response.body?.primaryImageTag);
+      var imageUrl = ref
+          .read(imageUtilityProvider)
+          .getUserImageUrl(response.body?.id ?? "", tag: response.body?.primaryImageTag);
 
       final user = response.body;
       if (user == null) return null;
@@ -68,12 +74,12 @@ class User extends _$User {
           name: user.name ?? state?.name ?? "",
           policy: user.policy,
           avatar: imageUrl,
-          serverConfiguration: systemConfiguration.body,
+          serverConfiguration: systemConfiguration ?? state?.serverConfiguration,
           userConfiguration: user.configuration,
-          quickConnectState: quickConnectStatus.body ?? false,
+          quickConnectState: quickConnectStatus ?? state?.quickConnectState ?? false,
           latestItemsExcludes: user.configuration?.latestItemsExcludes ?? [],
-          userSettings: customConfig.body,
-          libraryFilters: customConfig.body?.libraryFilters ?? state?.libraryFilters ?? [],
+          userSettings: customConfig ?? state?.userSettings,
+          libraryFilters: customConfig?.libraryFilters ?? state?.libraryFilters ?? [],
           hasConfiguredPassword: user.hasConfiguredPassword ?? false,
           hasPassword: user.hasPassword ?? false,
         );
@@ -83,6 +89,15 @@ class User extends _$User {
       return null;
     }
     return null;
+  }
+
+  Future<T?> _optional<T>(Future<Response<T>> request) async {
+    try {
+      final response = await request;
+      return response.isSuccessful ? response.body : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   void setRememberAudioSelections() async {
