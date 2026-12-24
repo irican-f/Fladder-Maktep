@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,11 +29,16 @@ class _NoUser extends User {
 /// Answers when the test says so.
 class _Search extends JellybotAddSearch {
   static _Search? last;
+  static int builds = 0;
+
+  /// Null: the first answer comes at once.
+  static Completer<AddSearchResponseDto?>? first;
 
   @override
   Future<AddSearchResponseDto?> build(String query, AddSearchTab tab) async {
     last = this;
-    return _answer(const [], awaited: 3);
+    builds++;
+    return first == null ? _answer(const [], awaited: 3) : await first!.future;
   }
 
   void answer(AddSearchResponseDto response) => state = AsyncData(response);
@@ -62,6 +69,11 @@ AddSearchResponseDto _answer(
 );
 
 void main() {
+  setUp(() {
+    _Search.first = null;
+    _Search.builds = 0;
+  });
+
   Future<void> pump(WidgetTester tester, {bool tv = false}) async {
     tester.view.physicalSize = tv ? const Size(1280, 720) : const Size(400, 800);
     tester.view.devicePixelRatio = 1;
@@ -70,6 +82,8 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(
+        // As in main.dart.
+        retry: (_, _) => null,
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
           userProvider.overrideWith(_NoUser.new),
@@ -246,6 +260,91 @@ void main() {
     await answer(tester, grown);
     expect(tester.getSize(card('film 0')).height, greaterThan(height));
     expect(tester.getTopLeft(card(seen)), place);
+  });
+
+  FocusNode? focused() => FocusManager.instance.primaryFocus;
+  AddTitleCard? focusedCard() => focused()?.context?.findAncestorWidgetOfExactType<AddTitleCard>();
+  void focusOn(WidgetTester tester, Finder text) => Focus.of(tester.element(text)).requestFocus();
+
+  testWidgets('TV: the focus stays on the card when Ajouter becomes Regarder, or when a book has no button left', (
+    tester,
+  ) async {
+    await pump(tester, tv: true);
+    await answer(tester, _answer(['a', 'b'], awaited: 1));
+    focusOn(tester, find.descendant(of: card('b'), matching: find.text('Ajouter')));
+    await tester.pump();
+    expect(focusedCard()?.title.title, 'b');
+
+    final owned = _answer(['a', 'b'], awaited: 1);
+    owned.groups![1] = owned.groups![1].copyWith(onServer: true, jellyfinItemId: 'x');
+    await answer(tester, owned);
+    expect(find.descendant(of: card('b'), matching: find.text('Ajouter')), findsNothing);
+    expect(focusedCard()?.title.title, 'b');
+
+    final book = _answer(['a', 'b'], complete: true);
+    book.groups![1] = const AddTitleDto(
+      key: 'b',
+      title: 'b',
+      type: AddTitleType.book,
+      book: AddBookDto(tomes: 1, followed: true),
+    );
+    await answer(tester, book);
+    expect(
+      find.descendant(of: card('b'), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton)),
+      findsNothing,
+    );
+    expect(focusedCard()?.title.title ?? tester.widget<AddTitleCard>(card('b')).title.title, 'b');
+    expect(focused()?.context?.findAncestorStateOfType<State<AddTitleCard>>()?.widget.title.title, 'b');
+  });
+
+  for (final failed in [false, true]) {
+    testWidgets('TV: Réessayer says it is running, asks once, and leaves the focus on a card; failed: $failed', (
+      tester,
+    ) async {
+      if (failed) {
+        _Search.first = Completer();
+      }
+      await pump(tester, tv: true);
+      if (failed) {
+        _Search.first!.completeError(const JellybotAddSearchException(500));
+        await tester.pump();
+      } else {
+        await answer(tester, _answer(['a', 'b'], id: null));
+      }
+      await tester.pump();
+      await tester.ensureVisible(find.text('Réessayer'));
+      _Search.first = Completer();
+      final builds = _Search.builds;
+      focusOn(tester, find.text('Réessayer'));
+      await tester.pump();
+      final button = focused();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+
+      expect(_Search.builds, builds + 1);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text("La recherche s'est arrêtée avant la fin."), findsNothing);
+      expect(focused(), same(button));
+
+      _Search.first!.complete(_answer(['a', 'b'], awaited: 2));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Réessayer'), findsNothing);
+      expect(focused()?.context?.widget, isNot(isA<FocusScope>()));
+      expect(failed || focusedCard() != null, isTrue);
+      expect(focused()?.hasPrimaryFocus, isTrue);
+      expect(focused(), isNot(isA<FocusScopeNode>()));
+    });
+  }
+
+  testWidgets('a search cut short with nothing found does not say there is nothing', (tester) async {
+    await pump(tester);
+    await answer(tester, _answer([], id: null));
+    expect(find.textContaining('Aucun titre'), findsNothing);
+    expect(find.text("La recherche s'est arrêtée avant la fin."), findsOneWidget);
+    expect(find.text('Réessayer'), findsOneWidget);
   });
 
   testWidgets('a search cut short keeps its titles and offers to try again', (tester) async {

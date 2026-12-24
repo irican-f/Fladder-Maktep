@@ -58,8 +58,19 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     }
   }
 
+  /// "Réessayer" stays in place while it runs, with the focus.
+  final _retryFocus = FocusNode();
+
+  void _retry() {
+    final search = jellybotAddSearchProvider(_query, _tab);
+    if (!ref.read(search).isLoading) {
+      ref.invalidate(search);
+    }
+  }
+
   @override
   void dispose() {
+    _retryFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -298,6 +309,15 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
       ref.watch(jellybotSearchControllerProvider);
     }
     final search = advanced || _query.length < 2 ? null : ref.watch(jellybotAddSearchProvider(_query, _tab));
+    if (search != null) {
+      ref.listen(jellybotAddSearchProvider(_query, _tab), (_, next) {
+        // "Réessayer" goes: to what is just above it.
+        final canRetry = next.hasError || addSearchProgressOf(next.value) == AddSearchProgress.interrupted;
+        if (!canRetry && _retryFocus.hasFocus) {
+          _retryFocus.previousFocus();
+        }
+      });
+    }
 
     Widget message(String text, {Widget? action}) => SliverToBoxAdapter(
       child: Padding(
@@ -328,14 +348,10 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
       AsyncError() => [
         message(
           l10n.jellybotAddSearchFailed,
-          action: FilledButton.tonalIcon(
-            onPressed: () => ref.invalidate(jellybotAddSearchProvider(_query, _tab)),
-            icon: const Icon(IconsaxPlusLinear.refresh),
-            label: Text(l10n.retry),
-          ),
+          action: _RetryButton(focusNode: _retryFocus, isRunning: search.isLoading, onPressed: _retry),
         ),
       ],
-      AsyncData(:final value) => _resultSlivers(context, value, isAdmin),
+      AsyncData(:final value, :final isLoading) => _resultSlivers(context, value, isAdmin, isLoading: isLoading),
     };
 
     return CustomScrollView(
@@ -419,14 +435,20 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     );
   }
 
-  List<Widget> _resultSlivers(BuildContext context, AddSearchResponseDto? response, bool isAdmin) {
+  List<Widget> _resultSlivers(
+    BuildContext context,
+    AddSearchResponseDto? response,
+    bool isAdmin, {
+    required bool isLoading,
+  }) {
     final l10n = context.localized;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     _merge(response, (_query, _tab, ref.watch(userProvider.select((user) => user?.id))));
     final cards = _cards;
     final progress = addSearchProgressOf(response);
-    final status = _statusOf(context, response);
+    final isRetrying = progress == AddSearchProgress.interrupted && isLoading;
+    final status = isRetrying ? l10n.jellybotAddSitesAwaited(0) : _statusOf(context, response);
     return [
       SliverToBoxAdapter(
         child: Padding(
@@ -442,7 +464,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
                       : l10n.jellybotAddResultsLine(cards.length),
                   style: muted,
                 )
-              else if (progress != AddSearchProgress.running)
+              else if (progress == AddSearchProgress.complete)
                 Text(l10n.jellybotAddNoResults(_query), style: theme.textTheme.bodyLarge),
               // Partial failure: never a bare "no results". The line stays, empty, when it has nothing more to say: the grid
               // below does not move.
@@ -493,11 +515,7 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 32),
             child: Center(
-              child: FilledButton.tonalIcon(
-                onPressed: () => ref.invalidate(jellybotAddSearchProvider(_query, _tab)),
-                icon: const Icon(IconsaxPlusLinear.refresh),
-                label: Text(l10n.retry),
-              ),
+              child: _RetryButton(focusNode: _retryFocus, isRunning: isRetrying, onPressed: _retry),
             ),
           ),
         ),
@@ -518,6 +536,30 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
       },
     };
   }
+}
+
+/// Disabled while it runs, but for the focus: a disabled button would lose it, and the remote with it.
+class _RetryButton extends StatelessWidget {
+  final FocusNode focusNode;
+  final bool isRunning;
+  final VoidCallback onPressed;
+  const _RetryButton({required this.focusNode, required this.isRunning, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    enabled: !isRunning,
+    child: Opacity(
+      opacity: isRunning ? 0.6 : 1,
+      child: FilledButton.tonalIcon(
+        focusNode: focusNode,
+        onPressed: isRunning ? () {} : onPressed,
+        icon: isRunning
+            ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(IconsaxPlusLinear.refresh),
+        label: Text(context.localized.retry),
+      ),
+    ),
+  );
 }
 
 /// What the search is doing, or which site did not answer.
@@ -619,6 +661,35 @@ class AddTitleCard extends StatefulWidget {
 class _AddTitleCardState extends State<AddTitleCard> {
   bool _focused = false;
 
+  /// Of the first button, whichever it is: "Ajouter" can become "Regarder" under the focus.
+  final _firstButton = FocusNode();
+  final _card = FocusNode();
+
+  static bool _hasButton(AddTitleCard card) {
+    final actions = addCardActionsOf(card.title);
+    return actions.canAdd || actions.canWatch || showOtherVersions(card.title, isAdmin: card.isAdmin);
+  }
+
+  @override
+  void didUpdateWidget(AddTitleCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final hadFocus = _firstButton.hasFocus || _card.hasFocus;
+    if (hadFocus && _hasButton(widget) != _hasButton(oldWidget)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          (_hasButton(widget) ? _firstButton : _card).requestFocus();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _firstButton.dispose();
+    _card.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = widget.title;
@@ -629,7 +700,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
     final versions = title.versions?.length ?? 0;
     final otherVersions = showOtherVersions(title, isAdmin: widget.isAdmin);
     final book = bookOf(title);
-    final focusable = book != null && !actions.canAdd && !actions.canWatch && !otherVersions;
+    final focusable = book != null && !_hasButton(widget);
     final titleStyle = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
     final metaStyle = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
     const buttonSize = Size.fromHeight(48);
@@ -658,6 +729,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
     );
 
     return Focus(
+      focusNode: _card,
       // A book already followed has no button, but still takes a stop: the remote can reach it and read its state.
       canRequestFocus: focusable,
       skipTraversal: !focusable,
@@ -700,6 +772,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
           ),
           if (actions.canAdd)
             FilledButton.icon(
+              focusNode: _firstButton,
               style: FilledButton.styleFrom(minimumSize: buttonSize),
               onPressed: widget.onAdd,
               icon: const Icon(IconsaxPlusLinear.add),
@@ -707,13 +780,18 @@ class _AddTitleCardState extends State<AddTitleCard> {
             ),
           if (actions.canWatch)
             OutlinedButton.icon(
+              focusNode: actions.canAdd ? null : _firstButton,
               style: OutlinedButton.styleFrom(minimumSize: buttonSize),
               onPressed: widget.onWatch,
               icon: Icon(book != null ? IconsaxPlusLinear.book_1 : IconsaxPlusLinear.play),
               label: Text(book != null ? l10n.bookRead : l10n.watch),
             ),
           if (otherVersions)
-            TextButton(onPressed: widget.onOtherVersions, child: Text(l10n.jellybotAddOtherVersions(versions))),
+            TextButton(
+              focusNode: actions.canAdd || actions.canWatch ? null : _firstButton,
+              onPressed: widget.onOtherVersions,
+              child: Text(l10n.jellybotAddOtherVersions(versions)),
+            ),
         ],
       ),
     );
