@@ -188,8 +188,8 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
   /// the way Back closes it, so it saves its place.
   Future<void> _leaveReaderOrPlayer(StackRouter router) async {
     if (ref.read(isVideoPlayerRouteOpenProvider) && ref.read(videoPlayerProvider).isNativePlayerActive) {
-      // Android's own player screen, on TV: stopping closes it.
       await ref.read(videoPlayerProvider.notifier).userStop();
+      await ref.read(videoPlayerProvider).closeNativePlayer();
     }
     while (true) {
       final navigator = router.navigatorKey.currentState;
