@@ -179,6 +179,7 @@ class SideNavigationButtons extends ConsumerWidget {
                               onTap: () => e.navigateToView(context),
                               child: MenuItemFocus(
                                 isCurrent: index == 0,
+                                padding: const EdgeInsets.all(8),
                                 child: Row(
                                   spacing: 8,
                                   children: [
@@ -195,6 +196,7 @@ class SideNavigationButtons extends ConsumerWidget {
                               onTap: () => e.navigateTo(context),
                               child: MenuItemFocus(
                                 isCurrent: index == 0,
+                                padding: const EdgeInsets.all(8),
                                 child: Row(
                                   spacing: 8,
                                   children: [
@@ -222,6 +224,7 @@ class SideNavigationButtons extends ConsumerWidget {
                               onTap: () => e.navigateTo(context),
                               child: MenuItemFocus(
                                 isCurrent: index == 0,
+                                padding: const EdgeInsets.all(8),
                                 child: Row(
                                   spacing: 8,
                                   children: [
@@ -240,6 +243,7 @@ class SideNavigationButtons extends ConsumerWidget {
                               onTap: () => e.onTap(),
                               child: MenuItemFocus(
                                 isCurrent: index == 0,
+                                padding: const EdgeInsets.all(8),
                                 child: Row(spacing: 8, children: [e.icon, Text(e.label)]),
                               ),
                             );
