@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'package:fladder/models/books/book_loading_limits.dart';
 import 'package:fladder/models/books/book_page.dart';
@@ -116,6 +117,7 @@ void main() {
     PageStore? store,
     Duration stall = const Duration(seconds: 30),
     bool Function()? isMetered,
+    bool isBrowser = false,
   }) async {
     ranges = CountedRanges(server.url, const {}, stall: stall);
     final opened = await openStreamed(
@@ -125,6 +127,7 @@ void main() {
       store: () async => store ?? await openPageStore('item ${ranges.fileSize} ${ranges.modified}', limits),
       onChanged: () => changed++,
       isMetered: isMetered,
+      isBrowser: isBrowser,
     );
     stream = opened.source?.stream;
     order.clear();
@@ -281,6 +284,26 @@ void main() {
     await ranges.read(opened.started!).forEach(whole.add);
     expect(whole.takeBytes(), comic);
     expect(server.asked, hasLength(1));
+    ranges.close();
+  });
+
+  test('in a browser, a gateway that refuses `bytes=-n` does not close the book', () async {
+    server.refusesSuffix = true;
+    await expectLater(open(), throwsA(isA<http.ClientException>()));
+    ranges.close();
+    await open(isBrowser: true);
+    expect(stream!.pages, hasLength(60));
+    expect(server.asked.last, (comic.length - zipTailLength, comic.length));
+    stream!.focus(43);
+    await until(() => isThere(44));
+    // The answer that says the size is dropped as it starts.
+    expect(server.sent, lessThan(comic.length));
+  });
+
+  test('a browser that lets no range out reads the whole book', () async {
+    server.refusesRanges = true;
+    expect(await open(isBrowser: true), isNull);
+    expect(server.asked, isEmpty);
     ranges.close();
   });
 

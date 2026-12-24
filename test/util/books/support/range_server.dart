@@ -18,6 +18,10 @@ class RangeServer {
   /// Answers everything with 200 and the whole file, as a proxy that drops the header.
   bool ignoresRanges = false;
 
+  /// The gateway of a browser: closes the door on `bytes=-n`, or on every range for an older one.
+  bool refusesSuffix = false;
+  bool refusesRanges = false;
+
   /// Answers 500 to the ranges that touch these bytes, or to all of them.
   (int, int)? broken;
 
@@ -53,13 +57,19 @@ class RangeServer {
     final response = request.response;
     final header = request.headers.value('range');
     final match = RegExp(r'^bytes=(\d*)-(\d*)$').firstMatch(header ?? '');
+    if (refusesRanges && header != null || refusesSuffix && (header?.startsWith('bytes=-') ?? false)) {
+      (await request.response.detachSocket(writeHeaders: false)).destroy();
+      return;
+    }
     final file = this.file;
     var (from, end) = (0, file.length);
     if (match != null && match.group(1)!.isEmpty) {
       from = (file.length - int.parse(match.group(2)!)).clamp(0, file.length);
     } else if (match != null) {
       from = int.parse(match.group(1)!);
-      end = (int.parse(match.group(2)!) + 1).clamp(0, file.length);
+      if (match.group(2)!.isNotEmpty) {
+        end = (int.parse(match.group(2)!) + 1).clamp(0, file.length);
+      }
     }
     asked.add(match == null ? null : (from, end));
     if (changesFrom case final first? when asked.length > first) {

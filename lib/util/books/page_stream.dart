@@ -732,9 +732,23 @@ Future<({BookSource? source, http.StreamedResponse? started})> openStreamed(
   required Future<PageStore> Function() store,
   VoidCallback? onChanged,
   bool Function()? isMetered,
+  bool isBrowser = kIsWeb,
 }) async {
   const whole = (source: null, started: null);
-  final response = await ranges.send(abort.future, range: '-$zipTailLength');
+  final http.StreamedResponse? response;
+  try {
+    response = isBrowser
+        ? await _tailInBrowser(ranges, abort)
+        : await ranges.send(abort.future, range: '-$zipTailLength');
+  } on http.ClientException catch (e) {
+    // An older browser asks a gateway for leave even for a plain range. The whole file needs none.
+    if (!isBrowser || abort.isCompleted) rethrow;
+    log('No ranges in this browser: $e');
+    return whole;
+  }
+  if (response == null) {
+    return whole;
+  }
   if (response.statusCode != 206) {
     // No ranges here. A range that can't be is the one refusal that says nothing of the file.
     return response.statusCode == 416 ? whole : (source: null, started: response);
@@ -779,6 +793,23 @@ Future<({BookSource? source, http.StreamedResponse? started})> openStreamed(
     ),
     started: null,
   );
+}
+
+/// The end of the file. A browser sends `bytes=a-b` to another address as it is, but asks the server's leave for
+/// `bytes=-n`, which a gateway in front of it may not give. So the size is read first, from an answer that is dropped as
+/// soon as it starts. Null when it is not said.
+Future<http.StreamedResponse?> _tailInBrowser(BookRanges ranges, Completer<void> abort) async {
+  final sizeKnown = Completer<void>();
+  final response = await ranges.send(Future.any([abort.future, sizeKnown.future]), range: '0-');
+  if (response.statusCode != 206) {
+    return response;
+  }
+  final size = response.contentLength;
+  sizeKnown.complete();
+  response.stream.listen(null, onError: (_) {}).cancel().ignore();
+  return size == null || size == 0
+      ? null
+      : ranges.send(abort.future, range: '${math.max(0, size - zipTailLength)}-${size - 1}');
 }
 
 /// Well above the index of [maxBookEntries] files.
