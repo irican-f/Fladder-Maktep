@@ -103,6 +103,17 @@ class ConnectivityStatus extends _$ConnectivityStatus {
     }
   }
 
+  /// Asks the server once, and holds nothing back meanwhile.
+  Future<void> askAgain() async {
+    final results = await Connectivity().checkConnectivity().catchError((_) => [ConnectivityResult.ethernet]);
+    if (!ref.mounted) return;
+    final hardwareState = _parseHardwareState(results);
+    if (hardwareState != ConnectionState.offline) {
+      _debounceTimer?.cancel();
+      await _probeReachability(++_probeId, hardwareState);
+    }
+  }
+
   Future<void> waitForProbe() async => _probeCompleter?.future;
 
   void _handleHardwareChange(List<ConnectivityResult> results, {bool immediate = false}) {

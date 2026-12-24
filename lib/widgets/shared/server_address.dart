@@ -42,6 +42,12 @@ Future<void> editServerAddress(BuildContext context, AccountModel account, {bool
   );
 }
 
+/// Asked once per session: when the server did not answer then, their tabs are hidden.
+void askPluginAgain(ProviderContainer container) => container
+  ..invalidate(friendsOverviewProvider)
+  ..invalidate(notificationFeedProvider)
+  ..invalidate(myScoresProvider);
+
 Future<bool> _unlock(BuildContext context, AccountModel account) async => switch (account.authMethod) {
   Authentication.biometrics => await AuthService.authenticateUser(context, account),
   Authentication.passcode || Authentication.pattern => await verifyLocalCode(context, account),
@@ -88,11 +94,7 @@ Future<void> _changeAddress(
   final isSaved = result == ServerAddressResult.saved || result == ServerAddressResult.savedExceptLocked;
   if (isSaved && container.read(userProvider) != null) {
     await container.read(connectivityStatusProvider.notifier).waitForProbe();
-    // Asked once per session: without an answer at the old address, their tabs are hidden.
-    container
-      ..invalidate(friendsOverviewProvider)
-      ..invalidate(notificationFeedProvider)
-      ..invalidate(myScoresProvider);
+    askPluginAgain(container);
     await container.read(dashboardProvider.notifier).refreshDashboard();
   }
 }

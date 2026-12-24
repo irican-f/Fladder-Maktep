@@ -21,6 +21,7 @@ import 'package:fladder/providers/jellyfin_websocket_provider.dart';
 import 'package:fladder/providers/library_filters_provider.dart';
 import 'package:fladder/providers/music_dashboard_provider.dart';
 import 'package:fladder/providers/recent_books_provider.dart';
+import 'package:fladder/providers/server_return_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/home_settings_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
@@ -70,6 +71,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   void initState() {
     super.initState();
     _lifecycleListener = AppLifecycleListener(onResume: _refreshOnReturn);
+    ref.listenManual(serverReturnProvider, (_, _) {});
+    ref.listenManual(serverUnreachableProvider, (wasLost, isLost) {
+      if (wasLost == true && !isLost && ref.read(userProvider) != null) {
+        askPluginAgain(ProviderScope.containerOf(context, listen: false));
+        ref.read(musicDashboardModeProvider) ? _refresh() : _refreshHome();
+      }
+    });
     _refreshTimer = Timer.periodic(const Duration(minutes: 2), (timer) {
       if (!_canRefresh) return;
       if (!ref.read(jellyfinWebSocketConnectedProvider)) {
