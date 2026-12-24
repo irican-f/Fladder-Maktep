@@ -123,7 +123,7 @@ abstract class ClientSettingsModel with _$ClientSettingsModel {
   }) = _ClientSettingsModel;
 
   static ClientSettingsModel defaultModel() {
-    final lightweightDefaults = leanBackMode || lowResourceDevice;
+    final lightweightDefaults = leanBackMode || lowResourceDevice || tvPlatform != TvPlatform.none;
     return ClientSettingsModel(
       transcodeDownloadModel: TranscodeDownloadModel.fromDefaults(),
       blurPlaceHolders: !lightweightDefaults,
@@ -133,6 +133,19 @@ abstract class ClientSettingsModel with _$ClientSettingsModel {
       enableBlurEffects: !lightweightDefaults,
       useTVExpandedLayout: false,
       dynamicPosterColors: !lightweightDefaults,
+    );
+  }
+
+  /// The effects a TV's browser is too slow for, off as in [defaultModel], unless the user changed one of them.
+  ClientSettingsModel withLightEffectsIfUntouched() {
+    final untouched =
+        blurPlaceHolders && enableBlurEffects && dynamicPosterColors && backgroundImage == BackgroundType.blurred;
+    if (!untouched) return this;
+    return copyWith(
+      blurPlaceHolders: false,
+      enableBlurEffects: false,
+      dynamicPosterColors: false,
+      backgroundImage: BackgroundType.disabled,
     );
   }
 
