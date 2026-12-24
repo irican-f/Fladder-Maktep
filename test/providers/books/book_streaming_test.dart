@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/models/book_model.dart';
+import 'package:fladder/models/books/book_loading_limits.dart';
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
@@ -16,6 +17,7 @@ import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/metered_connection_provider.dart';
+import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/sync/sync_provider_books.dart';
 
@@ -259,48 +261,42 @@ void main() {
     expect(container.read(bookReadingModesProvider).strips, contains('Mixed'));
   });
 
-  test('the Wi-Fi is back: the page on screen is asked for again at once', () async {
-    // Silent: a request to a network that is gone hangs, it doesn't fail.
-    var isSilent = false;
-    server.gate = (at) {
-      if (at > 11000000) {
-        return Future.value();
-      }
-      isSilent = true;
-      return Completer<void>().future;
-    };
-    final network = container.read(meteredConnectionProvider.notifier) as _Network;
-    network.change(isMobile: true);
-    await reader().fetchBook(_book('T01', page: 3));
-    await until(() => isSilent, 'a request');
-    server.gate = null;
-    final watch = Stopwatch()..start();
-    network.change(isMobile: false);
-    await until(() => state().pages[2].arrival == PageArrival.there, 'the page');
-    // Sooner than the reader gives up a silent request by itself.
-    expect(watch.elapsed.inSeconds, lessThan(5));
-    // The index, the page twice, and the others once it is there.
-    expect(server.asked.length, lessThanOrEqualTo(6));
-  });
-
-  test('from one Wi-Fi to another: the page on screen is asked for again at once', () async {
-    var isSilent = false;
-    server.gate = (at) {
-      if (at > 11000000) {
-        return Future.value();
-      }
-      isSilent = true;
-      return Completer<void>().future;
-    };
-    await reader().fetchBook(_book('T01', page: 3));
-    await until(() => isSilent, 'a request');
-    server.gate = null;
-    final watch = Stopwatch()..start();
-    // Nothing between the two is mobile data.
-    (container.read(meteredConnectionProvider.notifier) as _Network).change(isMobile: false);
-    await until(() => state().pages[2].arrival == PageArrival.there, 'the page');
-    expect(watch.elapsed.inSeconds, lessThan(5));
-  });
+  for (final (name, wasMobile) in [('the Wi-Fi is back', true), ('from one Wi-Fi to another', false)]) {
+    test('$name: the page on screen is asked for again, once', () async {
+      // Only the change of network can end a silent request: the reader itself would wait an hour.
+      container
+          .read(bookViewerSettingsProvider.notifier)
+          .update(
+            (settings) =>
+                settings.copyWith(loading: const BookLoadingLimits(screenStallSeconds: 3600, stallSeconds: 3600)),
+          );
+      // A request to a network that is gone hangs, it doesn't fail.
+      var isSilent = false;
+      server.gate = (at) {
+        if (at > 11000000) {
+          return Future.value();
+        }
+        isSilent = true;
+        return Completer<void>().future;
+      };
+      final network = container.read(meteredConnectionProvider.notifier) as _Network..change(isMobile: wasMobile);
+      await reader().fetchBook(_book('T01', page: 3));
+      await until(() => isSilent, 'a request');
+      final page = state().pages[2];
+      // When the page shows. The rest of the book is asked for right after, as it should be.
+      List<int>? asked;
+      page.changes!.addListener(() {
+        if (page.arrival == PageArrival.there) {
+          asked ??= [for (final part in server.asked) part!.$1];
+        }
+      });
+      final [index, first] = [for (final part in server.asked) part!.$1];
+      server.gate = null;
+      network.change(isMobile: false);
+      await until(() => asked != null, 'the page');
+      expect(asked, [index, first, first]);
+    });
+  }
 
   test('another network while the app is hidden asks for nothing', () async {
     final others = sendOnly({3});
