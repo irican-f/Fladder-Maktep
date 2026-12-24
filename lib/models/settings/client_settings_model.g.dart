@@ -35,6 +35,12 @@ _ClientSettingsModel _$ClientSettingsModelFromJson(
       : Duration(
           microseconds: (json['updateNotificationsInterval'] as num).toInt(),
         ),
+  serverPatience: json['serverPatience'] == null
+      ? const Duration(seconds: 3)
+      : Duration(microseconds: (json['serverPatience'] as num).toInt()),
+  serverAnswerTimeout: json['serverAnswerTimeout'] == null
+      ? const Duration(seconds: 6)
+      : Duration(microseconds: (json['serverAnswerTimeout'] as num).toInt()),
   themeMode:
       $enumDecodeNullable(_$ThemeModeEnumMap, json['themeMode']) ??
       ThemeMode.system,
@@ -98,6 +104,8 @@ Map<String, dynamic> _$ClientSettingsModelToJson(
   'nextUpDateCutoff': instance.nextUpDateCutoff?.inMicroseconds,
   'updateNotificationsInterval':
       instance.updateNotificationsInterval.inMicroseconds,
+  'serverPatience': instance.serverPatience.inMicroseconds,
+  'serverAnswerTimeout': instance.serverAnswerTimeout.inMicroseconds,
   'themeMode': _$ThemeModeEnumMap[instance.themeMode]!,
   'themeColor': _$ColorThemesEnumMap[instance.themeColor],
   'deriveColorsFromItem': instance.deriveColorsFromItem,

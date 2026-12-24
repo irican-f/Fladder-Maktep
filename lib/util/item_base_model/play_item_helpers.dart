@@ -590,7 +590,7 @@ Future<List<AudioModel>> _albumTracks(String albumId, WidgetRef ref) async {
     return answer;
   }
   try {
-    return await answer.timeout(serverPatience);
+    return await answer.timeout(ref.read(playbackModelHelper).serverPatience);
   } catch (e) {
     log('Album taken from the device: $e');
     return onDevice;

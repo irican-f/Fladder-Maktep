@@ -4654,5 +4654,10 @@
   "serverAddressConfirm": "It's my server",
   "serverMoved": "If your server moved, give its new address. You stay signed in and keep your downloads.",
   "changeServer": "Change server",
-  "useUsualServer": "Back to the usual server"
+  "useUsualServer": "Back to the usual server",
+  "serverAddressSavedExceptLocked": "Address changed. Accounts protected by a code keep the old one until it is changed from each of them.",
+  "serverAnswerTimeout": "Time before the server counts as unreachable",
+  "serverAnswerTimeoutDesc": "Raise it if your connection is slow.",
+  "serverPatience": "Time before the downloaded copy plays",
+  "serverPatienceDesc": "How long the server has to answer when the film is also on this device."
 }

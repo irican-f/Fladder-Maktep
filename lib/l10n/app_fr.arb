@@ -3216,5 +3216,10 @@
   "serverAddressConfirm": "C'est mon serveur",
   "serverMoved": "Si votre serveur a changé d'adresse, indiquez la nouvelle. Vous restez connecté et gardez vos téléchargements.",
   "changeServer": "Changer de serveur",
-  "useUsualServer": "Revenir au serveur habituel"
+  "useUsualServer": "Revenir au serveur habituel",
+  "serverAddressSavedExceptLocked": "Adresse changée. Les comptes protégés par un code gardent l'ancienne tant qu'elle n'est pas changée depuis chacun d'eux.",
+  "serverAnswerTimeout": "Délai avant de considérer le serveur injoignable",
+  "serverAnswerTimeoutDesc": "Augmentez-le si votre connexion est lente.",
+  "serverPatience": "Délai avant de lire la copie téléchargée",
+  "serverPatienceDesc": "Temps laissé au serveur pour répondre quand le film est aussi sur cet appareil."
 }

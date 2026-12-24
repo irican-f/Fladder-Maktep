@@ -17,6 +17,7 @@ import 'package:fladder/screens/settings/widgets/settings_message_box.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/option_dialogue.dart';
+import 'package:fladder/util/simple_duration_picker.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 
 List<Widget> buildClientSettingsAdvanced(BuildContext context, WidgetRef ref) {
@@ -161,6 +162,30 @@ List<Widget> buildClientSettingsAdvanced(BuildContext context, WidgetRef ref) {
             )
             .toList(),
       ),
+      for (final (label, description, value, set) in [
+        (
+          context.localized.serverAnswerTimeout,
+          context.localized.serverAnswerTimeoutDesc,
+          ref.watch(clientSettingsProvider.select((value) => value.serverAnswerTimeout)),
+          (ClientSettingsModel settings, Duration duration) => settings.copyWith(serverAnswerTimeout: duration),
+        ),
+        (
+          context.localized.serverPatience,
+          context.localized.serverPatienceDesc,
+          ref.watch(clientSettingsProvider.select((value) => value.serverPatience)),
+          (ClientSettingsModel settings, Duration duration) => settings.copyWith(serverPatience: duration),
+        ),
+      ])
+        SettingsListTile(
+          label: Text(label),
+          subLabel: Text('$description\n${timePickerString(context, value)}'),
+          onTap: () async {
+            final duration = await showSimpleDurationPicker(context: context, initialValue: value, showNever: false);
+            if (duration != null && duration > Duration.zero) {
+              ref.read(clientSettingsProvider.notifier).update((settings) => set(settings, duration));
+            }
+          },
+        ),
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
         SettingsListTileCheckbox(
           label: Text(context.localized.impellerRendererTitle),

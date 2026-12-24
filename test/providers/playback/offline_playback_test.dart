@@ -143,6 +143,8 @@ class _Downloads extends NoSync {
   Future<int> updateItem(SyncedItem syncedItem) async => 1;
 }
 
+const serverPatience = Duration(seconds: 3);
+
 void main() {
   setUpBench();
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMessageHandler(

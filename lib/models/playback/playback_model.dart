@@ -35,6 +35,7 @@ import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
+import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/sync_provider.dart';
 import 'package:fladder/providers/syncplay/syncplay_provider.dart';
@@ -173,15 +174,15 @@ final playbackModelHelper = Provider<PlaybackModelHelper>((ref) {
   return PlaybackModelHelper(ref: ref);
 });
 
-/// How long a server is waited for when what to play is on the device too.
-const serverPatience = Duration(seconds: 3);
-
 class PlaybackModelHelper {
   const PlaybackModelHelper({required this.ref});
 
   final Ref ref;
 
   JellyService get api => ref.read(jellyApiProvider);
+
+  /// How long a server is waited for when what to play is on the device too.
+  Duration get serverPatience => ref.read(clientSettingsProvider).serverPatience;
 
   /// Asks the server for a sign of life. The rest of the app learns the answer too, and shows that it is offline.
   Future<bool> serverAnswers() async {
