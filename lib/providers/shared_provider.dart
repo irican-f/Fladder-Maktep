@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,6 +93,7 @@ class SharedKeys {
   static const String _loginCredentialsKey = 'loginCredentialsKey';
   static const String clientSettingsKey = 'clientSettings';
   static const String _tvLightEffectsKey = 'tvLightEffects';
+  static const String _typedServerUrlKey = 'typedServerUrl';
   static const String _homeSettingsKey = 'homeSettings';
   static const String _videoPlayerSettingsKey = 'videoPlayerSettings';
   static const String _subtitleSettingsKey = 'subtitleSettings';
@@ -153,6 +156,14 @@ class SharedHelper {
           return null;
         }
       }).toList();
+
+  /// The server typed on the sign-in page in place of the one of config.json. Never on the web: the page comes with
+  /// its server.
+  String? get typedServerUrl => kIsWeb ? null : sharedPreferences.getString(SharedKeys._typedServerUrlKey);
+
+  set typedServerUrl(String? url) => url == null
+      ? sharedPreferences.remove(SharedKeys._typedServerUrlKey)
+      : sharedPreferences.setString(SharedKeys._typedServerUrlKey, url);
 
   AccountModel? getActiveAccount() {
     try {

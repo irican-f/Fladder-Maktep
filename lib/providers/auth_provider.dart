@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:chopper/chopper.dart';
@@ -45,15 +47,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     ref.read(userProvider.notifier).clear();
     final currentAccounts = getSavedAccounts();
     ref.read(lockScreenActiveProvider.notifier).update((state) => true);
-    if (FladderConfig.baseUrl != null) {
-      final url = FladderConfig.baseUrl;
-      state = state.copyWith(
-        hasBaseUrl: true,
-      );
-      if (url != null) {
-        await setServer(url);
-      }
-    }
+    await _startServer();
     state = state.copyWith(
       accounts: currentAccounts,
       screen: currentAccounts.isEmpty ? LoginScreenType.login : LoginScreenType.users,
@@ -64,14 +58,39 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     }
   }
 
+  /// The address of config.json, or the one typed in its place the last time.
+  Future<void> _startServer() async {
+    final bundled = FladderConfig.baseUrl;
+    if (bundled == null) return;
+    final typed = ref.read(sharedUtilityProvider).typedServerUrl;
+    state = state.copyWith(hasBaseUrl: typed == null);
+    await setServer(typed ?? bundled);
+  }
+
+  /// Shows the address field in place of the server of config.json.
+  void chooseServer() =>
+      state = state.copyWith(hasBaseUrl: false, serverLoginModel: null, errorMessage: null, loading: false);
+
+  /// [server] was chosen by the user: once it answered, it stands in for config.json until [useBundledServer].
+  Future<void> typeServer(String server) async {
+    await setServer(server);
+    final credentials = state.serverLoginModel?.tempCredentials;
+    if (FladderConfig.baseUrl == null || state.hasBaseUrl || credentials?.serverId.isNotEmpty != true) return;
+    final isBundled = credentials?.url == normalizeUrl(FladderConfig.baseUrl!);
+    ref.read(sharedUtilityProvider).typedServerUrl = isBundled ? null : credentials?.url;
+    state = state.copyWith(hasBaseUrl: isBundled);
+  }
+
+  Future<void> useBundledServer() async {
+    ref.read(sharedUtilityProvider).typedServerUrl = null;
+    await _startServer();
+  }
+
   Future<void> _fetchServerInfo(String url) async {
     try {
       final newCredentials = CredentialsModel.createNewCredentials().copyWith(url: url);
       final newLoginModel = ServerLoginModel(tempCredentials: newCredentials);
-      state = state.copyWith(
-        serverLoginModel: newLoginModel,
-        loading: true,
-      );
+      state = state.copyWith(serverLoginModel: newLoginModel, loading: true);
       final publicUsers = (await getPublicUsers())?.body ?? [];
       final quickConnectStatus = (await api.quickConnectEnabled()).body ?? false;
       final branding = await api.getBranding();
@@ -95,10 +114,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       final seerrUrl = _findSeerrUrlForServer(serverId);
       setTempSeerrUrl(seerrUrl);
     } catch (e) {
-      state = state.copyWith(
-        errorMessage: localContext?.localized.invalidUrl,
-        loading: false,
-      );
+      state = state.copyWith(errorMessage: localContext?.localized.invalidUrl, loading: false);
       FladderSnack.show(localContext?.localized.unableToConnectHost ?? "");
     }
   }
@@ -113,11 +129,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         var models = response.body ?? [];
         return response.copyWith(body: models.toList());
       }
-      state = state.copyWith(
-        serverLoginModel: state.serverLoginModel?.copyWith(
-          accounts: response.body ?? [],
-        ),
-      );
+      state = state.copyWith(serverLoginModel: state.serverLoginModel?.copyWith(accounts: response.body ?? []));
       return response.copyWith(body: []);
     } catch (e) {
       return null;
@@ -148,9 +160,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         serverId: response.body?.serverId ?? "",
         serverName: serverResponse.body?.serverName ?? "",
       );
-      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
-          response.body?.user?.id ?? "",
-          tag: response.body?.user?.primaryImageTag);
+      var imageUrl = ref
+          .read(imageUtilityProvider)
+          .getUserImageUrl(response.body?.user?.id ?? "", tag: response.body?.user?.primaryImageTag);
       final loggedIn = AccountModel(
         name: response.body?.user?.name ?? "",
         id: response.body?.user?.id ?? "",
@@ -159,7 +171,8 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         lastUsed: DateTime.now(),
       );
       final existing = ref.read(sharedUtilityProvider).getAccounts().where(loggedIn.sameIdentity).firstOrNull;
-      final newUser = existing?.copyWith(
+      final newUser =
+          existing?.copyWith(
             name: loggedIn.name,
             avatar: loggedIn.avatar,
             credentials: credentials.copyWith(localUrl: credentials.localUrl ?? existing.credentials.localUrl),
@@ -172,9 +185,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       ref.read(userProvider.notifier).userState = newUser;
       final currentAccounts = getSavedAccounts();
 
-      state = state.copyWith(
-        accounts: currentAccounts,
-      );
+      state = state.copyWith(accounts: currentAccounts);
 
       return Response(response.base, newUser);
     }
@@ -238,16 +249,19 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   void addNewUser() {
-    state = state.copyWith(
-      screen: LoginScreenType.login,
-    );
+    state = state.copyWith(screen: LoginScreenType.login);
   }
 
   void goUserSelect() {
+    final hasBundledServer = FladderConfig.baseUrl != null;
     state = state.copyWith(
-      serverLoginModel: state.hasBaseUrl ? state.serverLoginModel : null,
+      serverLoginModel: hasBundledServer ? state.serverLoginModel : null,
       screen: LoginScreenType.users,
     );
+    // Left without choosing another server.
+    if (hasBundledServer && state.serverLoginModel == null) {
+      unawaited(_startServer());
+    }
   }
 
   String? _findSeerrUrlForServer(String? serverId) {

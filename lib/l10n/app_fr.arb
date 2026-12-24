@@ -3189,5 +3189,18 @@
   "bookReaderNoSpace": "Il n'y a plus assez de place sur cet appareil pour ouvrir ce livre.",
   "downloadMusicQuality": "Qualité de la musique",
   "keyboardSpace": "Espace",
-  "bookCountRepaired": "{books}, avec {count, plural, one{1 chapitre réparé} other{{count} chapitres réparés}}"
+  "bookCountRepaired": "{books}, avec {count, plural, one{1 chapitre réparé} other{{count} chapitres réparés}}",
+  "serverAddress": "Adresse du serveur",
+  "serverAddressChange": "Changer l'adresse",
+  "serverAddressChecking": "Vérification de l'adresse…",
+  "serverAddressSaved": "L'adresse du serveur a été changée",
+  "serverAddressNoAnswer": "Aucun serveur Jellyfin ne répond à cette adresse. Rien n'a été changé.",
+  "serverAddressOther": "C'est un autre serveur. Pour l'utiliser, ajoutez un compte depuis la page de choix de l'utilisateur.",
+  "serverAddressUnknownSession": "Ce serveur ne connaît pas votre session. Rien n'a été changé.",
+  "serverAddressConfirmTitle": "Est-ce bien votre serveur ?",
+  "serverAddressConfirmDesc": "L'ancienne adresse ne répond plus : l'application ne peut pas vérifier que {address} est le même serveur. Votre session lui sera envoyée : continuez seulement si vous connaissez cette adresse.",
+  "serverAddressConfirm": "C'est mon serveur",
+  "serverMoved": "Si votre serveur a changé d'adresse, indiquez la nouvelle. Vous restez connecté et gardez vos téléchargements.",
+  "changeServer": "Changer de serveur",
+  "useUsualServer": "Revenir au serveur habituel"
 }

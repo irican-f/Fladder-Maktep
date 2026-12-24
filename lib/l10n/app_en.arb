@@ -4624,5 +4624,19 @@
   "downloadMusicQuality": "Music quality",
   "keyboardSpace": "Space",
   "bookCountRepaired": "{books}, with {count, plural, one{1 repaired chapter} other{{count} repaired chapters}}",
-  "@bookCountRepaired": { "placeholders": { "books": { "type": "String" }, "count": { "type": "int" } } }
+  "@bookCountRepaired": { "placeholders": { "books": { "type": "String" }, "count": { "type": "int" } } },
+  "serverAddress": "Server address",
+  "serverAddressChange": "Change the address",
+  "serverAddressChecking": "Checking the address…",
+  "serverAddressSaved": "Server address changed",
+  "serverAddressNoAnswer": "No Jellyfin server answers at this address. Nothing was changed.",
+  "serverAddressOther": "This is another server. To use it, add an account from the user selection page.",
+  "serverAddressUnknownSession": "This server doesn't know your session. Nothing was changed.",
+  "serverAddressConfirmTitle": "Is this your server?",
+  "serverAddressConfirmDesc": "The old address no longer answers, so the app can't check that {address} is the same server. Your session will be sent to it: only continue if you know this address.",
+  "@serverAddressConfirmDesc": {"placeholders": {"address": {"type": "String"}}},
+  "serverAddressConfirm": "It's my server",
+  "serverMoved": "If your server moved, give its new address. You stay signed in and keep your downloads.",
+  "changeServer": "Change server",
+  "useUsualServer": "Back to the usual server"
 }
