@@ -4669,6 +4669,7 @@
   "serverPatienceDesc": "How long the server has to answer when the film is also on this device.",
   "jellybotFromServer": "Given by the server",
   "pageNotOnThisServer": "This page is not available on this server.",
+  "navigationMore": "More",
   "booksPageSetting": "Books on their own page",
   "booksPageSettingDesc": "They leave the home page for a “Books” page, next to it in the menu.",
   "reopenLastPageSetting": "Reopen on the last page used",

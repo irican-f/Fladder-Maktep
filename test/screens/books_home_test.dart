@@ -355,6 +355,23 @@ void main() {
   );
 
   testWidgets(
+    'the Back key closes the open menu, and the page stays',
+    (tester) => _App.run(tester, (app) async {
+      await app.choose('Livres');
+      final scaffold = tester
+          .stateList<ScaffoldState>(find.byType(Scaffold))
+          .firstWhere((scaffold) => scaffold.hasDrawer);
+      scaffold.openDrawer();
+      await app.settle();
+      expect(scaffold.isDrawerOpen, isTrue);
+      await tester.binding.handlePopRoute();
+      await app.settle();
+      expect(scaffold.isDrawerOpen, isFalse);
+      expect(app.page, BooksHomeRoute.name);
+    }),
+  );
+
+  testWidgets(
     'a server that does not answer: a word and a button, then the page',
     (tester) => _App.run(tester, settings: reopens, lastPageIsBooks: true, isLost: true, (app) async {
       expect(app.page, BooksHomeRoute.name);
