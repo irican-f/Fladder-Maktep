@@ -96,6 +96,10 @@ class JellybotSearchController extends _$JellybotSearchController {
 
   JellybotSearchState get searchState => _state;
 
+  /// Its result is not known yet, whatever the state still says.
+  bool get isSearching => _latest != null;
+  Object? _latest;
+
   /// Hits with their provider, and how many of how many providers failed, for the last
   /// "Tous les fournisseurs" search; null otherwise.
   ({List<ProviderSearchHit> hits, int failed, int total})? allProvidersResult;
@@ -172,7 +176,8 @@ class JellybotSearchController extends _$JellybotSearchController {
     }
     allProvidersResult = null;
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(() async {
+    final search = _latest = Object();
+    final result = await AsyncValue.guard(() async {
       final api = ref.read(jellybotApiProvider);
       if (_state.allProviders) {
         return _searchAllProviders(api);
@@ -187,6 +192,11 @@ class JellybotSearchController extends _$JellybotSearchController {
       }
       return response.body;
     });
+    // Another search started since: its result is the one to show.
+    if (identical(_latest, search)) {
+      _latest = null;
+      state = result;
+    }
   }
 
   /// Same as the JellyBot web UI: every provider in parallel, merged first pages, failures counted.

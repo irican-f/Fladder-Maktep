@@ -299,15 +299,20 @@ class ProviderSearchResults extends ConsumerWidget {
     final providers = ref.watch(jellybotProvidersProvider).value ?? const <IProvider>[];
     final allProvidersResult = ctrl.allProvidersResult;
 
-    Widget noResults() => SliverFillRemaining(
-      child: SearchNoResultsState(
-        onClearFilters: () => ctrl
-          ..setSelectedFilters(const {})
-          ..toggleExactMatch(false)
-          ..setMinScore(null),
-        hasActiveFilters: controllerState.activeFilterCount > 0,
-      ),
-    );
+    Widget searching() =>
+        SliverList(delegate: SliverChildBuilderDelegate((context, _) => const SearchSkeletonCard(), childCount: 6));
+
+    Widget noResults() => ctrl.isSearching
+        ? searching()
+        : SliverFillRemaining(
+            child: SearchNoResultsState(
+              onClearFilters: () => ctrl
+                ..setSelectedFilters(const {})
+                ..toggleExactMatch(false)
+                ..setMinScore(null),
+              hasActiveFilters: controllerState.activeFilterCount > 0,
+            ),
+          );
 
     return SliverMainAxisGroup(
       slivers: [
@@ -357,9 +362,7 @@ class ProviderSearchResults extends ConsumerWidget {
               ],
             );
           },
-          loading: () => SliverList(
-            delegate: SliverChildBuilderDelegate((context, _) => const SearchSkeletonCard(), childCount: 6),
-          ),
+          loading: searching,
           error: (e, _) => SliverFillRemaining(
             child: SearchErrorState(message: e.toString(), onRetry: () => ctrl.search()),
           ),

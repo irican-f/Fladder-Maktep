@@ -13,12 +13,7 @@ part of 'jellybot_search_provider.dart';
 final jellybotProvidersProvider = JellybotProvidersProvider._();
 
 final class JellybotProvidersProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<IProvider>>,
-          List<IProvider>,
-          FutureOr<List<IProvider>>
-        >
+    extends $FunctionalProvider<AsyncValue<List<IProvider>>, List<IProvider>, FutureOr<List<IProvider>>>
     with $FutureModifier<List<IProvider>>, $FutureProvider<List<IProvider>> {
   JellybotProvidersProvider._()
     : super(
@@ -36,9 +31,7 @@ final class JellybotProvidersProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<IProvider>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  $FutureProviderElement<List<IProvider>> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<List<IProvider>> create(Ref ref) {
@@ -52,15 +45,8 @@ String _$jellybotProvidersHash() => r'b5a7b3a357318938349ccac25ef3a1714c335880';
 final jellybotSearchFiltersProvider = JellybotSearchFiltersFamily._();
 
 final class JellybotSearchFiltersProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<ISearchFilter>>,
-          List<ISearchFilter>,
-          FutureOr<List<ISearchFilter>>
-        >
-    with
-        $FutureModifier<List<ISearchFilter>>,
-        $FutureProvider<List<ISearchFilter>> {
+    extends $FunctionalProvider<AsyncValue<List<ISearchFilter>>, List<ISearchFilter>, FutureOr<List<ISearchFilter>>>
+    with $FutureModifier<List<ISearchFilter>>, $FutureProvider<List<ISearchFilter>> {
   JellybotSearchFiltersProvider._({
     required JellybotSearchFiltersFamily super.from,
     required (String, MediaCategory) super.argument,
@@ -84,9 +70,8 @@ final class JellybotSearchFiltersProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<ISearchFilter>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  $FutureProviderElement<List<ISearchFilter>> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
 
   @override
   FutureOr<List<ISearchFilter>> create(Ref ref) {
@@ -105,15 +90,10 @@ final class JellybotSearchFiltersProvider
   }
 }
 
-String _$jellybotSearchFiltersHash() =>
-    r'65e3dbf40d3d960dd23c3643ce580fcd60c5b43c';
+String _$jellybotSearchFiltersHash() => r'65e3dbf40d3d960dd23c3643ce580fcd60c5b43c';
 
 final class JellybotSearchFiltersFamily extends $Family
-    with
-        $FunctionalFamilyOverride<
-          FutureOr<List<ISearchFilter>>,
-          (String, MediaCategory)
-        > {
+    with $FunctionalFamilyOverride<FutureOr<List<ISearchFilter>>, (String, MediaCategory)> {
   JellybotSearchFiltersFamily._()
     : super(
         retry: null,
@@ -123,13 +103,8 @@ final class JellybotSearchFiltersFamily extends $Family
         isAutoDispose: true,
       );
 
-  JellybotSearchFiltersProvider call(
-    String providerId,
-    MediaCategory category,
-  ) => JellybotSearchFiltersProvider._(
-    argument: (providerId, category),
-    from: this,
-  );
+  JellybotSearchFiltersProvider call(String providerId, MediaCategory category) =>
+      JellybotSearchFiltersProvider._(argument: (providerId, category), from: this);
 
   @override
   String toString() => r'jellybotSearchFiltersProvider';
@@ -149,12 +124,7 @@ final addedCrawlLinkUrlsProvider = AddedCrawlLinkUrlsProvider._();
 /// Invalidated after every successful add (and on 409s) to refresh badging.
 
 final class AddedCrawlLinkUrlsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<Set<String>>,
-          Set<String>,
-          FutureOr<Set<String>>
-        >
+    extends $FunctionalProvider<AsyncValue<Set<String>>, Set<String>, FutureOr<Set<String>>>
     with $FutureModifier<Set<String>>, $FutureProvider<Set<String>> {
   /// Normalized URL keys (see [normalizeCrawlUrlKey]) of every crawl link the
   /// server knows — backs the "already added" badge on search-result cards.
@@ -176,9 +146,7 @@ final class AddedCrawlLinkUrlsProvider
 
   @$internal
   @override
-  $FutureProviderElement<Set<String>> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
+  $FutureProviderElement<Set<String>> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<Set<String>> create(Ref ref) {
@@ -186,8 +154,7 @@ final class AddedCrawlLinkUrlsProvider
   }
 }
 
-String _$addedCrawlLinkUrlsHash() =>
-    r'5500d47642e8b11a68190db0cd4ff1c3faf09e82';
+String _$addedCrawlLinkUrlsHash() => r'5500d47642e8b11a68190db0cd4ff1c3faf09e82';
 
 /// Notifier holding the current search-request params (in `_state`) and the
 /// search response in its `AsyncValue<PaginatedResponseOfProviderSearchItemDto?>`.
@@ -208,11 +175,7 @@ final jellybotSearchControllerProvider = JellybotSearchControllerProvider._();
 /// `setQuery` deliberately does NOT auto-search — the search bar uses an
 /// explicit submit so we don't fire on every keystroke.
 final class JellybotSearchControllerProvider
-    extends
-        $AsyncNotifierProvider<
-          JellybotSearchController,
-          PaginatedResponseOfProviderSearchItemDto?
-        > {
+    extends $AsyncNotifierProvider<JellybotSearchController, PaginatedResponseOfProviderSearchItemDto?> {
   /// Notifier holding the current search-request params (in `_state`) and the
   /// search response in its `AsyncValue<PaginatedResponseOfProviderSearchItemDto?>`.
   ///
@@ -239,8 +202,7 @@ final class JellybotSearchControllerProvider
   JellybotSearchController create() => JellybotSearchController();
 }
 
-String _$jellybotSearchControllerHash() =>
-    r'ed14c6c80eba69c415fc355c3c13db74aaa3b6a1';
+String _$jellybotSearchControllerHash() => r'97b1f30ccf3b41d487e26a820c902a571f610717';
 
 /// Notifier holding the current search-request params (in `_state`) and the
 /// search response in its `AsyncValue<PaginatedResponseOfProviderSearchItemDto?>`.
@@ -250,18 +212,14 @@ String _$jellybotSearchControllerHash() =>
 /// `setQuery` deliberately does NOT auto-search — the search bar uses an
 /// explicit submit so we don't fire on every keystroke.
 
-abstract class _$JellybotSearchController
-    extends $AsyncNotifier<PaginatedResponseOfProviderSearchItemDto?> {
+abstract class _$JellybotSearchController extends $AsyncNotifier<PaginatedResponseOfProviderSearchItemDto?> {
   FutureOr<PaginatedResponseOfProviderSearchItemDto?> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
     final ref =
         this.ref
-            as $Ref<
-              AsyncValue<PaginatedResponseOfProviderSearchItemDto?>,
-              PaginatedResponseOfProviderSearchItemDto?
-            >;
+            as $Ref<AsyncValue<PaginatedResponseOfProviderSearchItemDto?>, PaginatedResponseOfProviderSearchItemDto?>;
     final element =
         ref.element
             as $ClassProviderElement<
@@ -283,8 +241,7 @@ abstract class _$JellybotSearchController
 final jellybotAddAdvancedSearchProvider = JellybotAddAdvancedSearchProvider._();
 
 /// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
-final class JellybotAddAdvancedSearchProvider
-    extends $NotifierProvider<JellybotAddAdvancedSearch, bool> {
+final class JellybotAddAdvancedSearchProvider extends $NotifierProvider<JellybotAddAdvancedSearch, bool> {
   /// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
   JellybotAddAdvancedSearchProvider._()
     : super(
@@ -306,15 +263,11 @@ final class JellybotAddAdvancedSearchProvider
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(bool value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<bool>(value),
-    );
+    return $ProviderOverride(origin: this, providerOverride: $SyncValueProvider<bool>(value));
   }
 }
 
-String _$jellybotAddAdvancedSearchHash() =>
-    r'faf28c31aa917fac97eb19d2ff42d4de53e363e2';
+String _$jellybotAddAdvancedSearchHash() => r'faf28c31aa917fac97eb19d2ff42d4de53e363e2';
 
 /// "Recherche avancée" on the Ajouter page: off by default, remembered for the session.
 
@@ -324,14 +277,7 @@ abstract class _$JellybotAddAdvancedSearch extends $Notifier<bool> {
   @override
   WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<bool, bool>,
-              bool,
-              Object?,
-              Object?
-            >;
+    final element = ref.element as $ClassProviderElement<AnyNotifier<bool, bool>, bool, Object?, Object?>;
     return element.handleCreate(ref, build);
   }
 }
