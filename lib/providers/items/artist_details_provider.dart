@@ -58,12 +58,7 @@ class ArtistDetailsNotifier extends StateNotifier<ArtistModel?> {
       favoriteTracks: current?.favoriteTracks ?? apiState.favoriteTracks,
     );
     state = newState;
-    await Future.wait([
-      fetchTracks(),
-      fetchAlbums(),
-      fetchSimilarArtists(),
-      fetchFavoriteTracks(),
-    ]);
+    await Future.wait([fetchTracks(), fetchAlbums(), fetchSimilarArtists(), fetchFavoriteTracks()]);
     return response;
   }
 

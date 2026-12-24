@@ -24,12 +24,12 @@ enum ConnectionState {
   vpn;
 
   bool get homeInternet => switch (this) {
-    ConnectionState.offline => false,
-    ConnectionState.mobile => false,
-    ConnectionState.wifi => true,
-    ConnectionState.ethernet => true,
-    ConnectionState.vpn => true,
-  };
+        ConnectionState.offline => false,
+        ConnectionState.mobile => false,
+        ConnectionState.wifi => true,
+        ConnectionState.ethernet => true,
+        ConnectionState.vpn => true,
+      };
 }
 
 final offlineStateProvider = Provider<bool>((ref) {
@@ -168,7 +168,10 @@ class ConnectivityStatus extends _$ConnectivityStatus {
           : Future<PublicSystemInfo?>.value(null);
 
       final remoteFuture = hasRemote
-          ? fetchSystemInfoDynamic(normalizeUrl(remoteUrl), timeout: ref.read(clientSettingsProvider).serverAnswerTimeout)
+          ? fetchSystemInfoDynamic(
+              normalizeUrl(remoteUrl),
+              timeout: ref.read(clientSettingsProvider).serverAnswerTimeout,
+            )
           : Future<PublicSystemInfo?>.value(null);
 
       var resolvedOnline = false;

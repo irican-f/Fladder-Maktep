@@ -164,7 +164,11 @@ class _FladderImageState extends ConsumerState<FladderImage> with SingleTickerPr
         children: [
           if (showBlur)
             Image(
-              image: BlurHashImage(newImage.hash, decodingHeight: 16, decodingWidth: 16),
+              image: BlurHashImage(
+                newImage.hash,
+                decodingHeight: 16,
+                decodingWidth: 16,
+              ),
               fit: widget.blurFit ?? widget.fit,
               height: 16,
             ),

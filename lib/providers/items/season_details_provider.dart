@@ -28,18 +28,20 @@ class SeasonDetailsNotifier extends StateNotifier<SeasonModel?> {
     SeasonModel? newState;
 
     // Fetch season metadata and special features concurrently.
-    final specialFeaturesFuture = api.itemsItemIdSpecialFeaturesGet(itemId: seasonId).then(
-      (res) => res.body ?? <BaseItemDto>[],
-      onError: (Object e, StackTrace s) {
-        log(
-          "Failed to get special features for season id $seasonId due to $e",
-          level: logging.Level.WARNING.value,
-          error: e,
-          stackTrace: s,
+    final specialFeaturesFuture = api
+        .itemsItemIdSpecialFeaturesGet(itemId: seasonId)
+        .then(
+          (res) => res.body ?? <BaseItemDto>[],
+          onError: (Object e, StackTrace s) {
+            log(
+              "Failed to get special features for season id $seasonId due to $e",
+              level: logging.Level.WARNING.value,
+              error: e,
+              stackTrace: s,
+            );
+            return <BaseItemDto>[];
+          },
         );
-        return <BaseItemDto>[];
-      },
-    );
 
     final season = await api.usersUserIdItemsItemIdGet(itemId: seasonId);
     if (!mounted) return season;
@@ -50,12 +52,7 @@ class SeasonDetailsNotifier extends StateNotifier<SeasonModel?> {
         seriesId: newState?.seriesId ?? "",
         seasonId: newState?.id,
         season: newState?.season,
-        fields: [
-          ItemFields.overview,
-          ItemFields.candelete,
-          ItemFields.candownload,
-          ItemFields.parentid,
-        ],
+        fields: [ItemFields.overview, ItemFields.candelete, ItemFields.candownload, ItemFields.parentid],
       ),
       specialFeaturesFuture,
     ).wait;

@@ -215,9 +215,9 @@ class _TrackListState extends ConsumerState<TrackList> {
   Widget _buildHeaderLabel(BuildContext context, _TrackColumn column) {
     final active = column.sortable && _sortColumn == column.sortColumn;
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-      fontWeight: FontWeight.bold,
-    );
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.bold,
+        );
 
     if (!column.sortable) {
       return Align(
@@ -434,7 +434,13 @@ class _TrackListItemState extends State<_TrackListItem> {
 
   @override
   Widget build(BuildContext context) {
-    final trackArtists = widget.track.artists.isNotEmpty ? widget.track.artists.map((e) => e.name).join(', ') : null;
+    final trackArtists = widget.track.artists.isNotEmpty
+        ? widget.track.artists
+            .map(
+              (e) => e.name,
+            )
+            .join(', ')
+        : null;
     final durationText = widget.track.overview.runTime?.readAbleDuration;
     final playCountText = widget.track.userData.playCount > 0 ? 'x${widget.track.userData.playCount}' : '-';
 

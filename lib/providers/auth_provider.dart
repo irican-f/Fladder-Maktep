@@ -103,7 +103,10 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
     try {
       final newCredentials = CredentialsModel.createNewCredentials().copyWith(url: url);
       final newLoginModel = ServerLoginModel(tempCredentials: newCredentials);
-      state = state.copyWith(serverLoginModel: newLoginModel, loading: true);
+      state = state.copyWith(
+        serverLoginModel: newLoginModel,
+        loading: true,
+      );
       final publicUsers = (await getPublicUsers())?.body ?? [];
       if (asked != _asked) return;
       final quickConnectStatus = (await api.quickConnectEnabled()).body ?? false;
@@ -189,9 +192,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         serverId: response.body?.serverId ?? "",
         serverName: serverResponse.body?.serverName ?? "",
       );
-      var imageUrl = ref
-          .read(imageUtilityProvider)
-          .getUserImageUrl(response.body?.user?.id ?? "", tag: response.body?.user?.primaryImageTag);
+      var imageUrl = ref.read(imageUtilityProvider).getUserImageUrl(
+          response.body?.user?.id ?? "",
+          tag: response.body?.user?.primaryImageTag);
       final loggedIn = AccountModel(
         name: response.body?.user?.name ?? "",
         id: response.body?.user?.id ?? "",
@@ -200,8 +203,7 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
         lastUsed: DateTime.now(),
       );
       final existing = ref.read(sharedUtilityProvider).getAccounts().where(loggedIn.sameIdentity).firstOrNull;
-      final newUser =
-          existing?.copyWith(
+      final newUser = existing?.copyWith(
             name: loggedIn.name,
             avatar: loggedIn.avatar,
             credentials: credentials.copyWith(localUrl: credentials.localUrl ?? existing.credentials.localUrl),
@@ -214,7 +216,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
       ref.read(userProvider.notifier).userState = newUser;
       final currentAccounts = getSavedAccounts();
 
-      state = state.copyWith(accounts: currentAccounts);
+      state = state.copyWith(
+        accounts: currentAccounts,
+      );
 
       return Response(response.base, newUser);
     }
@@ -287,7 +291,9 @@ class AuthNotifier extends StateNotifier<LoginScreenModel> {
   }
 
   void addNewUser() {
-    state = state.copyWith(screen: LoginScreenType.login);
+    state = state.copyWith(
+      screen: LoginScreenType.login,
+    );
   }
 
   void goUserSelect() {

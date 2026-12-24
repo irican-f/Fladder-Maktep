@@ -43,32 +43,26 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
       // Launch all 5 independent Jellyfin series calls — plus Seerr when tmdbId is already known —
       // concurrently at T=0 (1 RTT total instead of 2).
       final itemFuture = api.usersUserIdItemsItemIdGet(itemId: seriesModel.id);
-      final seasonsFuture = api.showsSeriesIdSeasonsGet(
-        seriesId: seriesModel.id,
-        enableUserData: false,
-      );
+      final seasonsFuture = api.showsSeriesIdSeasonsGet(seriesId: seriesModel.id, enableUserData: false);
       final episodesFuture = api.showsSeriesIdEpisodesGet(
         seriesId: seriesModel.id,
         enableUserData: true,
-        fields: [
-          ItemFields.mediastreams,
-          ItemFields.mediasources,
-          ItemFields.overview,
-          ItemFields.candownload,
-        ],
+        fields: [ItemFields.mediastreams, ItemFields.mediasources, ItemFields.overview, ItemFields.candownload],
       );
-      final specialFeaturesFuture = api.itemsItemIdSpecialFeaturesGet(itemId: seriesModel.id).then(
-        (res) => res.body ?? <BaseItemDto>[],
-        onError: (Object e, StackTrace s) {
-          log(
-            "Failed to get special features for series id ${seriesModel.id} due to $e",
-            level: logging.Level.WARNING.value,
-            error: e,
-            stackTrace: s,
+      final specialFeaturesFuture = api
+          .itemsItemIdSpecialFeaturesGet(itemId: seriesModel.id)
+          .then(
+            (res) => res.body ?? <BaseItemDto>[],
+            onError: (Object e, StackTrace s) {
+              log(
+                "Failed to get special features for series id ${seriesModel.id} due to $e",
+                level: logging.Level.WARNING.value,
+                error: e,
+                stackTrace: s,
+              );
+              return <BaseItemDto>[];
+            },
           );
-          return <BaseItemDto>[];
-        },
-      );
       final relatedFuture = ref.read(relatedUtilityProvider).relatedContent(seriesModel.id);
 
       final seerrCreds = ref.read(userProvider)?.seerrCredentials;
@@ -82,10 +76,7 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
       if (seerrApi != null && earlyTmdbId != null) {
         earlySeerrRelated = seerrApi.discoverRelatedSeries(tmdbId: earlyTmdbId);
         earlySeerrRecommended = seerrApi.discoverRecommendedSeries(tmdbId: earlyTmdbId);
-        earlySeerrPoster = seerrApi.fetchDashboardPosterFromIds(
-          tmdbId: earlyTmdbId,
-          mediaType: SeerrMediaType.tvshow,
-        );
+        earlySeerrPoster = seerrApi.fetchDashboardPosterFromIds(tmdbId: earlyTmdbId, mediaType: SeerrMediaType.tvshow);
       }
 
       // One failing before it is awaited must not surface as an uncaught error; awaiting it below still throws.
@@ -136,7 +127,10 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
 
       if (!mounted) return response;
 
-      final newEpisodes = EpisodeModel.episodesFromDto(episodes.body?.items, ref);
+      final newEpisodes = EpisodeModel.episodesFromDto(
+        episodes.body?.items,
+        ref,
+      );
 
       // Single O(E) pass grouping episodes by season + counting unplayed & downloadable flags.
       final episodesBySeason = <int, List<EpisodeModel>>{};
@@ -165,10 +159,7 @@ class SeriesDetailViewNotifier extends StateNotifier<SeriesModel?> {
           return element.copyWith(
             canDownload: true,
             episodes: episodesBySeason[element.season] ?? const [],
-            userData: UserData(
-              unPlayedItemCount: unPlayedCount,
-              played: unPlayedCount == 0,
-            ),
+            userData: UserData(unPlayedItemCount: unPlayedCount, played: unPlayedCount == 0),
           );
         }).toList(),
         specialFeatures: SpecialFeatureModel.specialFeaturesFromDto(specialFeatures, ref),

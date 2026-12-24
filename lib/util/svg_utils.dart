@@ -13,10 +13,7 @@ class SvgUtils {
       await Future.wait(
         allSvgs.map((path) {
           final loadSvg = SvgAssetLoader(path);
-          return svg.cache.putIfAbsent(
-            loadSvg.cacheKey(null),
-            () => loadSvg.loadBytes(null),
-          );
+          return svg.cache.putIfAbsent(loadSvg.cacheKey(null), () => loadSvg.loadBytes(null));
         }),
       );
     } catch (e) {

@@ -7,11 +7,9 @@ import 'package:fladder/l10n/generated/app_localizations.dart';
 final Map<String, NumberFormat> _decimalFormatCache = {};
 final Map<String, NumberFormat> _integerFormatCache = {};
 
-NumberFormat _decimalFormat(String locale) =>
-    _decimalFormatCache[locale] ??= NumberFormat('#,##0.#', locale);
+NumberFormat _decimalFormat(String locale) => _decimalFormatCache[locale] ??= NumberFormat('#,##0.#', locale);
 
-NumberFormat _integerFormat(String locale) =>
-    _integerFormatCache[locale] ??= NumberFormat('#,##0', locale);
+NumberFormat _integerFormat(String locale) => _integerFormatCache[locale] ??= NumberFormat('#,##0', locale);
 
 extension IntExtension on int? {
   String? get byteFormat {

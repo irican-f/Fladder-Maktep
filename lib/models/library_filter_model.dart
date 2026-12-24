@@ -49,7 +49,6 @@ abstract class LibraryFilterModel with _$LibraryFilterModel {
     @Default(SortingOptions.sortName) SortingOptions sortingOption,
     @Default(SortingOrder.ascending) SortingOrder sortOrder,
     bool? favourites,
-
     /// Rated by me (JellyMaktep reviews): only rated, only not rated, or both (null).
     bool? rated,
     @Default(true) bool hideEmptyShows,

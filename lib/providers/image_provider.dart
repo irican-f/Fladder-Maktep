@@ -24,7 +24,9 @@ bool _isSimplePathSegment(String value) {
 
 class ImageNotifier {
   final Ref ref;
-  ImageNotifier({required this.ref});
+  ImageNotifier({
+    required this.ref,
+  });
 
   String? _prefixUrl;
   String? _cachedBasePrefix;
@@ -139,7 +141,9 @@ class ImageNotifier {
       return buildServerUrl(
         ref,
         pathSegments: ['Items', itemId, 'Images', 'Backdrop', index.toString()],
-        queryParameters: {'tag': hash},
+        queryParameters: {
+          'tag': hash,
+        },
       );
     } catch (e) {
       return "";

@@ -57,8 +57,7 @@ class _DesktopAppWrapperState extends BaseAppWrapperState<DesktopAppWrapper> wit
           }
           if (enableAppLinks) unawaited(ensureWindowsProtocolRegistered());
         }(),
-      if (defaultTargetPlatform == TargetPlatform.macOS)
-        WindowManipulator.initialize(enableWindowDelegate: true),
+      if (defaultTargetPlatform == TargetPlatform.macOS) WindowManipulator.initialize(enableWindowDelegate: true),
       MultiWindowMediaSession.instance.init(isHub: !startupArguments.newWindow),
       () async {
         await WindowManager.instance.ensureInitialized();

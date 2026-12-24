@@ -93,18 +93,13 @@ class ItemBaseModel with ItemBaseModelMappable {
       ],
     ),
     // No score: no line, so the poster keeps its year under the title like the Name sort.
-    SortingOptions.communityRating ||
-    SortingOptions.criticRating when overview.communityRating == null && overview.criticRating == null => null,
-    SortingOptions.communityRating => MainScorePrefix(
-      item: this,
-      criticsFirst: false,
-      child: _ratingsSubtitle(criticsFirst: false),
-    ),
-    SortingOptions.criticRating => MainScorePrefix(
-      item: this,
-      criticsFirst: true,
-      child: _ratingsSubtitle(criticsFirst: true),
-    ),
+    SortingOptions.communityRating || SortingOptions.criticRating
+        when overview.communityRating == null && overview.criticRating == null =>
+      null,
+    SortingOptions.communityRating =>
+      MainScorePrefix(item: this, criticsFirst: false, child: _ratingsSubtitle(criticsFirst: false)),
+    SortingOptions.criticRating =>
+      MainScorePrefix(item: this, criticsFirst: true, child: _ratingsSubtitle(criticsFirst: true)),
     SortingOptions.myScore when userData.rating != null => MyScoreLine(item: this),
     _ => null,
   };

@@ -231,10 +231,8 @@ class DeepLinkNotifier extends Notifier<DeepLinkTarget?> {
 
   Future<bool> _currentUserCanOpen(String itemId) async {
     try {
-      final response = await ref
-          .read(jellyApiProvider)
-          .usersUserIdItemsItemIdGet(itemId: itemId)
-          .timeout(_accessTimeout);
+      final response =
+          await ref.read(jellyApiProvider).usersUserIdItemsItemIdGet(itemId: itemId).timeout(_accessTimeout);
       return response.isSuccessful && response.body != null;
     } catch (e) {
       log('Unable to check deep link access for current user: $e');

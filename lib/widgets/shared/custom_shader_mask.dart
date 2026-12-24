@@ -53,12 +53,7 @@ class CustomShaderMaskState extends State<CustomShaderMask> {
           final scaleX = bounds.width / image.width;
           final scaleY = bounds.height / image.height;
           final matrix = Matrix4.diagonal3Values(scaleX, scaleY, 1);
-          return ImageShader(
-            image,
-            TileMode.clamp,
-            TileMode.clamp,
-            matrix.storage,
-          );
+          return ImageShader(image, TileMode.clamp, TileMode.clamp, matrix.storage);
         },
         blendMode: BlendMode.dstIn,
         child: widget.child,

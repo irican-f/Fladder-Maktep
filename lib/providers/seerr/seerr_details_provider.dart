@@ -63,32 +63,28 @@ class SeerrDetails extends _$SeerrDetails {
       if (details != null) {
         final seasonStatusMap = SeerrHelpers.buildSeasonStatusMap(details);
         final firstAirDate = details.firstAirDate;
-        final releaseYear =
-            (firstAirDate != null && firstAirDate.isNotEmpty) ? firstAirDate.split('-').first : poster?.releaseYear;
+        final releaseYear = (firstAirDate != null && firstAirDate.isNotEmpty)
+            ? firstAirDate.split('-').first
+            : poster?.releaseYear;
         // Built anew, not from the poster that opened the page: its status changes once a request is made or removed.
         final derivedPoster = (SeerrDashboardPosterModel(
-                  id: 'tmdb:tv:$currentTmdbId',
-                  tmdbId: details.id?.toInt() ?? currentTmdbId,
-                  jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
-                  type: SeerrMediaType.tvshow,
-                  title: details.name ?? '',
-                  overview: details.overview ?? '',
-                  images: ImagesData(
-                    primary: details.posterUrl != null
-                        ? ImageData(path: details.posterUrl!, key: 'tmdb_tv_${currentTmdbId}_primary')
-                        : null,
-                    backDrop: details.backdropUrl != null
-                        ? [ImageData(path: details.backdropUrl!, key: 'tmdb_tv_${currentTmdbId}_backdrop')]
-                        : null,
-                  ),
-                  mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
-                  releaseYear: releaseYear,
-                ))
-            .copyWith(
-          seasons: details.seasons,
-          seasonStatuses: seasonStatusMap,
-          mediaInfo: details.mediaInfo,
-        );
+          id: 'tmdb:tv:$currentTmdbId',
+          tmdbId: details.id?.toInt() ?? currentTmdbId,
+          jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
+          type: SeerrMediaType.tvshow,
+          title: details.name ?? '',
+          overview: details.overview ?? '',
+          images: ImagesData(
+            primary: details.posterUrl != null
+                ? ImageData(path: details.posterUrl!, key: 'tmdb_tv_${currentTmdbId}_primary')
+                : null,
+            backDrop: details.backdropUrl != null
+                ? [ImageData(path: details.backdropUrl!, key: 'tmdb_tv_${currentTmdbId}_backdrop')]
+                : null,
+          ),
+          mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
+          releaseYear: releaseYear,
+        )).copyWith(seasons: details.seasons, seasonStatuses: seasonStatusMap, mediaInfo: details.mediaInfo);
         final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
         final contentRating = SeerrHelpers.extractContentRating(details.contentRatings, userRegion);
 
@@ -108,11 +104,7 @@ class SeerrDetails extends _$SeerrDetails {
           currentUser: currentUserBody,
         );
       } else if (poster != null) {
-        state = state.copyWith(
-          recommended: recommended,
-          similar: related,
-          currentUser: currentUserBody,
-        );
+        state = state.copyWith(recommended: recommended, similar: related, currentUser: currentUserBody);
       }
     } else {
       final (movieDetailsResponse, currentUserBody, ratings, recommended, related) = await (
@@ -129,28 +121,28 @@ class SeerrDetails extends _$SeerrDetails {
       SeerrDashboardPosterModel? poster = state.poster;
       if (details != null) {
         final releaseDate = details.releaseDate;
-        final releaseYear =
-            (releaseDate != null && releaseDate.isNotEmpty) ? releaseDate.split('-').first : poster?.releaseYear;
+        final releaseYear = (releaseDate != null && releaseDate.isNotEmpty)
+            ? releaseDate.split('-').first
+            : poster?.releaseYear;
         // Built anew, not from the poster that opened the page: its status changes once a request is made or removed.
         final derivedPoster = (SeerrDashboardPosterModel(
-                  id: 'tmdb:movie:$currentTmdbId',
-                  tmdbId: details.id?.toInt() ?? currentTmdbId,
-                  jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
-                  type: SeerrMediaType.movie,
-                  title: details.title ?? '',
-                  overview: details.overview ?? '',
-                  images: ImagesData(
-                    primary: details.posterUrl != null
-                        ? ImageData(path: details.posterUrl!, key: 'tmdb_movie_${currentTmdbId}_primary')
-                        : null,
-                    backDrop: details.backdropUrl != null
-                        ? [ImageData(path: details.backdropUrl!, key: 'tmdb_movie_${currentTmdbId}_backdrop')]
-                        : null,
-                  ),
-                  mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
-                  releaseYear: releaseYear,
-                ))
-            .copyWith(mediaInfo: details.mediaInfo);
+          id: 'tmdb:movie:$currentTmdbId',
+          tmdbId: details.id?.toInt() ?? currentTmdbId,
+          jellyfinItemId: details.mediaInfo?.primaryJellyfinMediaId,
+          type: SeerrMediaType.movie,
+          title: details.title ?? '',
+          overview: details.overview ?? '',
+          images: ImagesData(
+            primary: details.posterUrl != null
+                ? ImageData(path: details.posterUrl!, key: 'tmdb_movie_${currentTmdbId}_primary')
+                : null,
+            backDrop: details.backdropUrl != null
+                ? [ImageData(path: details.backdropUrl!, key: 'tmdb_movie_${currentTmdbId}_backdrop')]
+                : null,
+          ),
+          mediaStatus: details.mediaInfo?.mediaStatus ?? SeerrMediaStatus.unknown,
+          releaseYear: releaseYear,
+        )).copyWith(mediaInfo: details.mediaInfo);
         final userRegion = currentUserBody?.settings?.discoverRegion ?? 'US';
         final contentRating = SeerrHelpers.extractContentRating(details.contentRatings, userRegion);
 
@@ -169,11 +161,7 @@ class SeerrDetails extends _$SeerrDetails {
           currentUser: currentUserBody,
         );
       } else if (poster != null) {
-        state = state.copyWith(
-          recommended: recommended,
-          similar: related,
-          currentUser: currentUserBody,
-        );
+        state = state.copyWith(recommended: recommended, similar: related, currentUser: currentUserBody);
       }
     }
   }

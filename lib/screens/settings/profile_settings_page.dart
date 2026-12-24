@@ -114,10 +114,7 @@ class _UserSettingsPageState extends ConsumerState<ProfileSettingsPage> with Wid
       items: [
         if (user != null)
           ...settingsListGroup(context, SettingsLabelDivider(label: l10n.profilePicture), [
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: UserAvatarEditor(user: user),
-            ),
+            Padding(padding: const EdgeInsets.all(12), child: UserAvatarEditor(user: user)),
           ]),
         const SizedBox(height: 16),
         const LibraryOrderEditor(),

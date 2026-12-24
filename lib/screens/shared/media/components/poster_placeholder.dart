@@ -22,7 +22,10 @@ class PosterPlaceholder extends StatelessWidget {
           alignment: Alignment.topLeft,
           child: Padding(
             padding: const EdgeInsets.all(12.0),
-            child: Icon(item.type.icon, color: color.withValues(alpha: 0.5)),
+            child: Icon(
+              item.type.icon,
+              color: color.withValues(alpha: 0.5),
+            ),
           ),
         ),
         Padding(
@@ -35,9 +38,7 @@ class PosterPlaceholder extends StatelessWidget {
                 item.tileTitle(context.localized),
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: textTheme.titleMedium?.copyWith(
-                  fontSize: 18,
-                ),
+                style: textTheme.titleMedium?.copyWith(fontSize: 18),
                 softWrap: true,
               ),
               if (subtitleLabel != null)
@@ -45,14 +46,12 @@ class PosterPlaceholder extends StatelessWidget {
                   subtitleLabel,
                   maxLines: 2,
                   textAlign: TextAlign.center,
-                  style: textTheme.titleSmall?.copyWith(
-                    color: color.withValues(alpha: 0.75),
-                  ),
+                  style: textTheme.titleSmall?.copyWith(color: color.withValues(alpha: 0.75)),
                   softWrap: true,
                 ),
             ],
           ),
-        ),
+        )
       ],
     );
   }

@@ -147,10 +147,7 @@ class ItemActionButton extends ItemAction {
           return MenuItemFocus(
             isCurrent: selected,
             child: Container(
-              decoration: BoxDecoration(
-                color: backgroundColor,
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: BoxDecoration(color: backgroundColor, borderRadius: BorderRadius.circular(16)),
               padding: const EdgeInsets.all(6.0),
               child: IconTheme(
                 data: IconThemeData(color: resolvedForegroundColor),

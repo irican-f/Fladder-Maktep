@@ -8,14 +8,21 @@ import 'package:fladder/util/string_extensions.dart';
 class Ratings extends StatelessWidget {
   final double? communityRating;
   final String? officialRating;
-  const Ratings({super.key, this.communityRating, this.officialRating});
+  const Ratings({
+    super.key,
+    this.communityRating,
+    this.officialRating,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
         if (communityRating != null) ...{
-          const Icon(Icons.star_rounded, color: Colors.yellow),
+          const Icon(
+            Icons.star_rounded,
+            color: Colors.yellow,
+          ),
           Text(
             communityRating?.toStringAsFixed(1) ?? "",
             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -40,14 +47,22 @@ class Ratings extends StatelessWidget {
 
 class Tags extends StatelessWidget {
   final List<String> tags;
-  const Tags({super.key, required this.tags});
+  const Tags({
+    super.key,
+    required this.tags,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Wrap(
       runSpacing: 8,
       spacing: 8,
-      children: tags.map((tag) => ChipButton(onPressed: () {}, label: tag.capitalize())).toList(),
+      children: tags
+          .map((tag) => ChipButton(
+                onPressed: () {},
+                label: tag.capitalize(),
+              ))
+          .toList(),
     );
   }
 }

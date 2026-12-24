@@ -22,10 +22,7 @@ class ChannelDetails extends _$ChannelDetails {
   Future<void> fetchDetails(String id) async {
     final (channelResponse, programsResponse) = await (
       api.usersUserIdItemsItemIdGet(itemId: id),
-      api.liveTvChannelPrograms(
-        channelIds: [id],
-        minEndDate: DateTime.now(),
-      ),
+      api.liveTvChannelPrograms(channelIds: [id], minEndDate: DateTime.now()),
     ).wait;
     if (!ref.mounted) return;
     if (channelResponse.body == null || channelResponse.body is! ChannelModel) return;

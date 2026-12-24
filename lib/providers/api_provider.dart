@@ -149,10 +149,7 @@ class JellyRequest implements Interceptor {
       _cache.headers = headers;
     }
 
-    final requestWithHeaders = applyHeaders(
-      chain.request.copyWith(baseUri: baseUri),
-      headers,
-    );
+    final requestWithHeaders = applyHeaders(chain.request.copyWith(baseUri: baseUri), headers);
 
     for (var attempt = 0; attempt <= _maxRetries; attempt++) {
       try {

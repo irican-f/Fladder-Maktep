@@ -33,7 +33,11 @@ class BookViewerReader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    double? initScale({required Size imageSize, required Size size, double? initialScale}) {
+    double? initScale({
+      required Size imageSize,
+      required Size size,
+      double? initialScale,
+    }) {
       final double n1 = imageSize.height / imageSize.width;
       final double n2 = size.height / size.width;
       if (n1 > n2) {
@@ -82,16 +86,13 @@ class BookViewerReader extends ConsumerWidget {
                   }
                 : lastScale;
 
-            if (state.extendedImageInfo != null) {
-              initialScale = initScale(
+          if (state.extendedImageInfo != null) {
+            initialScale = initScale(
                 size: MediaQuery.sizeOf(context),
                 initialScale: initialScale,
                 imageSize: Size(
-                  state.extendedImageInfo!.image.width.toDouble(),
-                  state.extendedImageInfo!.image.height.toDouble(),
-                ),
-              );
-            }
+                    state.extendedImageInfo!.image.width.toDouble(), state.extendedImageInfo!.image.height.toDouble()));
+          }
 
             return GestureConfig(
               inertialSpeed: 300,

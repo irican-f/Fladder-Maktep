@@ -31,7 +31,10 @@ import 'package:fladder/services/notification_service.dart';
 import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/wrappers/players/native_player.dart';
 
-typedef PlatformAppBuilder = Widget Function(BuildContext context, AutoRouter autoRouter);
+typedef PlatformAppBuilder = Widget Function(
+  BuildContext context,
+  AutoRouter autoRouter,
+);
 
 const _defaultImageCacheBytes = 150 << 20;
 const _desktopImageCacheBytes = 256 << 20;
@@ -111,10 +114,13 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
   void _initializeAppLinks() {
     if (!enableAppLinks) return;
     try {
-      _appLinkSub = AppLinks().uriLinkStream.listen((uri) {
-        if (_platformReady) onAppLinkReceived();
-        _deepLinks.handle(uri);
-      }, onError: (Object e) => log('App link error: $e'));
+      _appLinkSub = AppLinks().uriLinkStream.listen(
+        (uri) {
+          if (_platformReady) onAppLinkReceived();
+          _deepLinks.handle(uri);
+        },
+        onError: (Object e) => log('App link error: $e'),
+      );
       final launchLink = ref.read(argumentsStateProvider).launchLink;
       if (!kIsWeb && Platform.isLinux && launchLink != null) {
         _deepLinks.handleLink(launchLink);
@@ -152,8 +158,7 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    final ignoreLifeCycle =
-        ref.read(lockScreenActiveProvider) ||
+    final ignoreLifeCycle = ref.read(lockScreenActiveProvider) ||
         ref.read(userProvider) == null ||
         ref.read(videoPlayerProvider).lastState?.playing == true ||
         nativeActivityStarted;
@@ -212,6 +217,9 @@ abstract class BaseAppWrapperState<T extends BaseAppWrapper> extends ConsumerSta
     // Open the socket for the whole session, not just while a screen listens; `listen` so events don't
     // rebuild the app.
     ref.listen(jellyfinWebSocketProvider, (_, _) {});
-    return widget.builder(context, autoRouter);
+    return widget.builder(
+      context,
+      autoRouter,
+    );
   }
 }
