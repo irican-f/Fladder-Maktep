@@ -379,6 +379,25 @@ void main() {
     await until(() => isThere(1));
   });
 
+  test('from its first byte, a page that was silent is on its way again', () async {
+    await open(stall: const Duration(hours: 1), limits: const BookLoadingLimits(screenStallSeconds: 1));
+    final (first, rest) = (Completer<void>(), Completer<void>());
+    server.gate = (at) => at == 0 ? first.future : rest.future;
+    stream!.focus(0);
+    await until(() => stream!.pages[0].arrival == PageArrival.failed);
+    // As the reader hears it: a state can be too short to be seen from here.
+    final said = <PageArrival>[];
+    stream!.pages[0].addListener(() => said.add(stream!.pages[0].arrival));
+    // The first piece of the page, and no more.
+    first.complete();
+    await until(() => said.isNotEmpty);
+    expect(said.first, PageArrival.awaited);
+    // Silent again: said again.
+    await until(() => said.contains(PageArrival.failed));
+    rest.complete();
+    await until(() => isThere(1));
+  });
+
   test('nothing is asked for while the app is hidden', () async {
     await open(limits: const BookLoadingLimits(wholeBook: WholeBook.never, ahead: 0));
     stream!.focus(0);
@@ -389,7 +408,13 @@ void main() {
       ..focus(30);
     await Future<void>.delayed(const Duration(milliseconds: 400));
     expect(server.asked.length, asked);
-    stream!.retry();
+    // Another network, or the server back: still hidden.
+    stream!
+      ..isMetered = true
+      ..retry();
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(server.asked.length, asked);
+    stream!.resume();
     await until(() => isThere(31));
   });
 

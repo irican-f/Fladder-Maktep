@@ -73,6 +73,8 @@ class StreamedPage extends ArchivePage with ChangeNotifier {
   @override
   PageArrival get arrival => !_isMissing
       ? PageArrival.there
+      : _stream._isComing(this)
+      ? PageArrival.awaited
       : _hurries > 0 || math.max(_attempts, _stream._failures) > _stream.limits.retries
       ? PageArrival.failed
       : PageArrival.awaited;
@@ -108,6 +110,9 @@ class _Group {
 
   /// Since something last came.
   final Stopwatch silence = Stopwatch()..start();
+
+  /// Something came.
+  bool isAlive = false;
 
   void stop() {
     if (!abort.isCompleted) {
@@ -220,8 +225,16 @@ class PageStream {
     _settle = Timer(isQuick ? _settling : Duration.zero, _pump);
   }
 
-  /// The app is hidden: nothing more is asked for until [retry].
+  /// The app is hidden: nothing more is asked for until [resume], whatever happens to the network.
   void pause() => _isPaused = true;
+
+  void resume() {
+    _isPaused = false;
+    retry();
+  }
+
+  bool _isComing(StreamedPage page) =>
+      _running.any((group) => group.isAlive && group.left.any((rank) => identical(pages[rank], page)));
 
   /// The network changed or may be back, or the user asks, or comes back to the app. What is under way may never end: a
   /// request from another network doesn't fail, it stays silent.
@@ -229,7 +242,6 @@ class PageStream {
     if (_isStopped) {
       return;
     }
-    _isPaused = false;
     final limit = Duration(seconds: limits.deadAfterChangeSeconds);
     _giveUp(_running.where((group) => group.silence.elapsed >= limit));
     // The others still have to show that they live.
@@ -522,6 +534,16 @@ class PageStream {
       final content = await ranges.open(at, pages[group.left.last].entry.end, group.abort);
       await for (final chunk in content) {
         group.silence.reset();
+        if (!group.isAlive) {
+          final failed = [
+            for (final rank in group.left)
+              if (pages[rank].arrival == PageArrival.failed) pages[rank],
+          ];
+          group.isAlive = true;
+          for (final page in failed) {
+            page._changed();
+          }
+        }
         var from = 0;
         while (from < chunk.length && group.left.isNotEmpty) {
           final rank = group.left.first;
@@ -661,7 +683,7 @@ class PageStream {
     if (isNew) {
       _pausedUntil = now.add(wait(++_failures));
     }
-    if (isNew && _failures == limits.retries + 1) {
+    if (isNew && _failures > limits.retries) {
       _tellMissing();
     } else {
       page._changed();

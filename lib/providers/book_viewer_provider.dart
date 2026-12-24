@@ -237,6 +237,9 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
       _spot = _start = (page: page, fraction: fraction);
       _reportedTicks = _ticks;
       _moved = false;
+      if (_isHidden) {
+        source.stream?.pause();
+      }
       source.stream?.focus(page - 1);
       final modes = ref.read(bookReadingModesProvider.notifier)..adopt(modeKey, [book.id, ...series.map((e) => e.id)]);
       if (type == null) {
@@ -352,7 +355,6 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
   /// Whether the user pays for what they load, now and from now on.
   bool _watchMetered() {
     _metered ??= ref.listen(meteredConnectionProvider, (_, isMetered) {
-      // Another network: what was asked for on the last one may never come.
       _source?.stream
         ?..isMetered = isMetered
         ..retry();
@@ -360,11 +362,21 @@ class BookViewerNotifier extends StateNotifier<BookViewerModel> {
     return ref.read(meteredConnectionProvider);
   }
 
-  /// The network is back, or the app.
-  void resumeLoading() => _source?.stream?.retry();
+  /// The server is reached again.
+  void retryLoading() => _source?.stream?.retry();
 
-  /// The app is hidden.
-  void pauseLoading() => _source?.stream?.pause();
+  bool _isHidden = false;
+
+  /// The app is hidden: a book opened again meanwhile waits too.
+  void pauseLoading() {
+    _isHidden = true;
+    _source?.stream?.pause();
+  }
+
+  void resumeLoading() {
+    _isHidden = false;
+    _source?.stream?.resume();
+  }
 
   /// A few shapes were asked for when the book opened. All of them are known now: the next opening goes by them.
   void _guessFromAll() {

@@ -182,7 +182,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
     );
     ref.listenManual(offlineStateProvider, (_, isOffline) {
       if (!isOffline) {
-        notifier.resumeLoading();
+        notifier.retryLoading();
       }
     });
     viewController.visibilityChanged.addListener(rebuild);

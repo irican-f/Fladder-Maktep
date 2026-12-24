@@ -17,6 +17,10 @@ class MeteredConnection extends _$MeteredConnection {
     // For the moment it takes to know.
     return true;
   }
+
+  /// Said at each change of network, from one Wi-Fi to another too: what was asked for on the last one may never come.
+  @override
+  bool updateShouldNotify(bool previous, bool next) => true;
 }
 
 /// With a VPN, the network under it is often in the list too.

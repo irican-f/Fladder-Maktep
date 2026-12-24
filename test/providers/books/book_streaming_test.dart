@@ -279,7 +279,44 @@ void main() {
     await until(() => state().pages[2].arrival == PageArrival.there, 'the page');
     // Sooner than the reader gives up a silent request by itself.
     expect(watch.elapsed.inSeconds, lessThan(5));
-    expect(server.asked.length, lessThanOrEqualTo(4));
+    // The index, the page twice, and the others once it is there.
+    expect(server.asked.length, lessThanOrEqualTo(6));
+  });
+
+  test('from one Wi-Fi to another: the page on screen is asked for again at once', () async {
+    var isSilent = false;
+    server.gate = (at) {
+      if (at > 11000000) {
+        return Future.value();
+      }
+      isSilent = true;
+      return Completer<void>().future;
+    };
+    await reader().fetchBook(_book('T01', page: 3));
+    await until(() => isSilent, 'a request');
+    server.gate = null;
+    final watch = Stopwatch()..start();
+    // Nothing between the two is mobile data.
+    (container.read(meteredConnectionProvider.notifier) as _Network).change(isMobile: false);
+    await until(() => state().pages[2].arrival == PageArrival.there, 'the page');
+    expect(watch.elapsed.inSeconds, lessThan(5));
+  });
+
+  test('another network while the app is hidden asks for nothing', () async {
+    final others = sendOnly({3});
+    await reader().fetchBook(_book('T01', page: 3));
+    await until(() => state().pages[2].arrival == PageArrival.there, 'the page');
+    // The index, page 3 and those after it, page 2, page 1: three at a time is all.
+    await until(() => server.asked.length == 4, 'the others');
+    reader().pauseLoading();
+    final asked = server.asked.length;
+    (container.read(meteredConnectionProvider.notifier) as _Network).change(isMobile: true);
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    expect(server.asked.length, asked);
+    server.gate = null;
+    others.complete();
+    reader().resumeLoading();
+    await until(() => state().pages[3].arrival == PageArrival.there, 'the next page');
   });
 
   test('a PDF is asked for whole at once', () async {
