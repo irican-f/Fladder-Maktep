@@ -13,6 +13,7 @@ import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/items/series_details_provider.dart';
 import 'package:fladder/providers/jellybot_notifications_provider.dart';
 import 'package:fladder/providers/moonbase_ratings_provider.dart';
+import 'package:fladder/providers/sync/offline_episodes_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/details_screens/components/media_stream_information.dart';
@@ -65,7 +66,10 @@ class _SeriesDetailScreenState extends ConsumerState<SeriesDetailScreen> {
     final episodes = details?.availableEpisodes ?? <EpisodeModel>[];
     final kept = watchKeptEpisodes(ref, episodes);
     final hidden = ref.watch(hiddenEpisodesProvider(widget.item.id)).value ?? const <String>{};
-    final currentEpisode = keptEpisodes(episodes, hidden).nextUp ?? details?.nextUp;
+    final onDevice = ref.watch(offlineEpisodesProvider(widget.item.id)).value;
+    final currentEpisode = onDevice == null
+        ? keptEpisodes(episodes, hidden).nextUp ?? details?.nextUp
+        : nextOnDevice(keptEpisodes(episodes, hidden), onDevice);
     final hideFiller = hideFillerAction(context, ref, widget.item.id);
 
     return DetailScaffold(
