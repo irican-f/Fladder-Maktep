@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_results.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
@@ -16,6 +17,7 @@ import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/adaptive_results_view.dart';
 import 'package:fladder/screens/jellybot/widgets/add_flow_sheet.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
+import 'package:fladder/screens/jellybot/widgets/book_language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/book_add_parts.dart';
 import 'package:fladder/screens/jellybot/widgets/book_sites_dialog.dart';
 import 'package:fladder/screens/jellybot/widgets/provider_search_parts.dart';
@@ -27,6 +29,7 @@ import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/position_provider.dart';
 import 'package:fladder/widgets/shared/ensure_visible.dart';
+import 'package:fladder/widgets/shared/filter_menu.dart';
 
 /// The Ajouter tab (spec §6): search field, type tabs, then one poster card per title. JellyBot groups the
 /// releases and picks the best one; the user only sees titles.
@@ -40,7 +43,13 @@ class JellybotAddView extends ConsumerStatefulWidget {
   /// Shown left of the search field (the page pushed over the library search).
   final Widget? leading;
 
-  const JellybotAddView({required this.onViewMyAdds, this.initialQuery, this.initialTab = AddSearchTab.all, this.leading, super.key});
+  const JellybotAddView({
+    required this.onViewMyAdds,
+    this.initialQuery,
+    this.initialTab = AddSearchTab.all,
+    this.leading,
+    super.key,
+  });
 
   @override
   ConsumerState<JellybotAddView> createState() => _JellybotAddViewState();
@@ -446,7 +455,12 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     _merge(response, (_query, _tab, ref.watch(userProvider.select((user) => user?.id))));
-    final cards = _cards;
+    // Known by at least one book, or there is nothing to choose, and nothing is hidden.
+    final languages = _tab == AddSearchTab.books
+        ? bookLanguagesOf(_cards.map((card) => card.title))
+        : const <BookLanguage, int>{};
+    final language = languages.isEmpty ? null : ref.watch(bookAddLanguageProvider);
+    final cards = language == null ? _cards : _cards.where((card) => bookLanguageOf(card.title) == language).toList();
     final progress = addSearchProgressOf(response);
     final isRetrying = progress == AddSearchProgress.interrupted && isLoading;
     final status = isRetrying ? l10n.jellybotAddSitesAwaited(0) : _statusOf(context, response);
@@ -458,12 +472,22 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 4,
             children: [
-              if (cards.isNotEmpty)
-                Text(
-                  _tab == AddSearchTab.books
-                      ? l10n.bookAddResultsLine(cards.length)
-                      : l10n.jellybotAddResultsLine(cards.length),
-                  style: muted,
+              if (_cards.isNotEmpty)
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // On the left, above the first card: Up from it comes here, and Down from the tabs goes to the cards.
+                    if (languages.isNotEmpty) _LanguageFilter(languages: languages, total: _cards.length),
+                    if (cards.isNotEmpty)
+                      Text(
+                        _tab == AddSearchTab.books
+                            ? l10n.bookAddResultsLine(cards.length)
+                            : l10n.jellybotAddResultsLine(cards.length),
+                        style: muted,
+                      ),
+                  ],
                 )
               else if (progress == AddSearchProgress.complete)
                 Text(l10n.jellybotAddNoResults(_query), style: theme.textTheme.bodyLarge),
@@ -474,7 +498,20 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
           ),
         ),
       ),
-      if (cards.isEmpty && progress == AddSearchProgress.running)
+      if (_cards.isNotEmpty && cards.isEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Column(
+              spacing: 16,
+              children: [
+                Text(l10n.bookAddNoneInLanguage, style: theme.textTheme.bodyLarge, textAlign: TextAlign.center),
+                FilledButton.tonal(onPressed: _showAllLanguages, child: Text(l10n.bookAddShowAllLanguages)),
+              ],
+            ),
+          ),
+        ),
+      if (_cards.isEmpty && progress == AddSearchProgress.running)
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(vertical: 48),
@@ -523,6 +560,20 @@ class _JellybotAddViewState extends ConsumerState<JellybotAddView> {
     ];
   }
 
+  void _showAllLanguages() {
+    ref.read(bookAddLanguageProvider.notifier).choose(null);
+    if (AdaptiveLayout.inputDeviceOf(context) != InputDevice.dPad) return;
+    // The button is gone with its focus: to the first book.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        FocusScope.of(context).traversalDescendants
+            .where((node) => node.context?.findAncestorWidgetOfExactType<AddTitleCard>() != null)
+            .firstOrNull
+            ?.requestFocus();
+      }
+    });
+  }
+
   String _statusOf(BuildContext context, AddSearchResponseDto? response) {
     final l10n = context.localized;
     return switch (addSearchProgressOf(response)) {
@@ -561,6 +612,29 @@ class _RetryButton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Toutes · Français · Anglais, with how many books each has so far. The one chosen stays, even at 0.
+class _LanguageFilter extends ConsumerWidget {
+  final Map<BookLanguage, int> languages;
+  final int total;
+  const _LanguageFilter({required this.languages, required this.total});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.localized;
+    final selected = ref.watch(bookAddLanguageProvider);
+    return FilterMenu<BookLanguage?>(
+      current: l10n.liveTvFilterLanguage(selected?.label(l10n) ?? l10n.bookLanguageAll),
+      selected: selected,
+      options: [
+        (value: null, label: l10n.bookLanguageAll, count: total),
+        for (final language in BookLanguage.values)
+          (value: language, label: language.label(l10n), count: languages[language] ?? 0),
+      ],
+      onChosen: ref.read(bookAddLanguageProvider.notifier).choose,
+    );
+  }
 }
 
 /// What the search is doing, or which site did not answer.
@@ -701,6 +775,8 @@ class _AddTitleCardState extends State<AddTitleCard> {
     final versions = title.versions?.length ?? 0;
     final otherVersions = showOtherVersions(title, isAdmin: widget.isAdmin);
     final book = bookOf(title);
+    final language = bookLanguageOf(title);
+    final shownTitle = titleBesideLanguage(title.title, language);
     final focusable = book != null && !_hasButton(widget);
     final titleStyle = theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600);
     final metaStyle = theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
@@ -746,7 +822,19 @@ class _AddTitleCardState extends State<AddTitleCard> {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(width: 3, color: _focused ? scheme.primary : Colors.transparent),
             ),
-            child: AddTitlePoster(title: title.title ?? '', posterUrl: title.posterUrl, badge: badge),
+            child: AddTitlePoster(
+              title: shownTitle,
+              posterUrl: title.posterUrl,
+              // Under the other one: the bottom holds the title of a cover without an image, and a phone has no room beside.
+              badge: language == null
+                  ? badge
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [badge, BookLanguageBadge(language)],
+                    ),
+            ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -755,7 +843,7 @@ class _AddTitleCardState extends State<AddTitleCard> {
               // Always two lines tall, so the buttons of a row line up whether the title wraps or not.
               SizedBox(
                 height: _twoLinesHeight(context, titleStyle),
-                child: Text(title.title ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle),
+                child: Text(shownTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: titleStyle),
               ),
               // Two lines as well for a book: its tomes add up while the sites answer, and must not push the button. The summary
               // says it in full.

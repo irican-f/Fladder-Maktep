@@ -10,8 +10,7 @@ import 'package:fladder/screens/shared/outlined_text_field.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/util/position_provider.dart';
-import 'package:fladder/widgets/shared/enum_selection.dart';
-import 'package:fladder/widgets/shared/item_actions.dart';
+import 'package:fladder/widgets/shared/filter_menu.dart';
 
 String liveTvLanguageLabel(AppLocalizations l10n, String code) {
   final name = l10n.liveTvLanguageName(code);
@@ -115,73 +114,44 @@ class LiveTvFilterButtons extends ConsumerWidget {
     final filters = ref.watch(liveTvFiltersProvider);
     final memories = ref.read(liveTvMemoriesProvider.notifier);
 
-    ItemActionButton option(String label, int? count, {required bool selected, required VoidCallback onChosen}) =>
-        ItemActionButton(label: Text(count == null ? label : '$label · $count'), selected: selected, action: onChosen);
-
     final (:language, :category, :languages, :categories) = filters;
-    final theme = Theme.of(context);
     // Both on one line: the choice alone, or what there is to choose.
     final isPhone = AdaptiveLayout.viewSizeOf(context) == ViewSize.phone;
-    return Theme(
-      // Quiet like the ones of a library: the accent is for the focus.
-      data: theme.copyWith(
-        colorScheme: theme.colorScheme.copyWith(
-          primaryContainer: theme.colorScheme.secondaryContainer,
-          onPrimaryContainer: theme.colorScheme.onSecondaryContainer,
-        ),
-      ),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          if (languages.isNotEmpty)
-            EnumBox(
-              current: isPhone
-                  ? (language == null ? l10n.bookLanguage : liveTvLanguageLabel(l10n, language))
-                  : l10n.liveTvFilterLanguage(
-                      language == null ? l10n.bookLanguageAll : liveTvLanguageLabel(l10n, language),
-                    ),
-              itemBuilder: (_) => [
-                option(
-                  l10n.bookLanguageAll,
-                  null,
-                  selected: language == null,
-                  onChosen: () => memories.chooseLanguage(null),
-                ),
-                for (final (:value, :count) in languages)
-                  option(
-                    liveTvLanguageLabel(l10n, value),
-                    count,
-                    selected: value == language,
-                    onChosen: () => memories.chooseLanguage(value),
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        if (languages.isNotEmpty)
+          FilterMenu<String?>(
+            current: isPhone
+                ? (language == null ? l10n.bookLanguage : liveTvLanguageLabel(l10n, language))
+                : l10n.liveTvFilterLanguage(
+                    language == null ? l10n.bookLanguageAll : liveTvLanguageLabel(l10n, language),
                   ),
-              ],
-            ),
-          if (categories.length > 1)
-            EnumBox(
-              current: isPhone
-                  ? (category == null ? l10n.liveTvCategory : liveTvCategoryLabel(l10n, category))
-                  : l10n.liveTvFilterCategory(
-                      category == null ? l10n.bookLanguageAll : liveTvCategoryLabel(l10n, category),
-                    ),
-              itemBuilder: (_) => [
-                option(
-                  l10n.bookLanguageAll,
-                  null,
-                  selected: category == null,
-                  onChosen: () => memories.chooseCategory(null),
-                ),
-                for (final (:value, :count) in categories)
-                  option(
-                    liveTvCategoryLabel(l10n, value),
-                    count,
-                    selected: value == category,
-                    onChosen: () => memories.chooseCategory(value),
+            selected: language,
+            options: [
+              (value: null, label: l10n.bookLanguageAll, count: null),
+              for (final (:value, :count) in languages)
+                (value: value, label: liveTvLanguageLabel(l10n, value), count: count),
+            ],
+            onChosen: memories.chooseLanguage,
+          ),
+        if (categories.length > 1)
+          FilterMenu<LiveTvChannelCategory?>(
+            current: isPhone
+                ? (category == null ? l10n.liveTvCategory : liveTvCategoryLabel(l10n, category))
+                : l10n.liveTvFilterCategory(
+                    category == null ? l10n.bookLanguageAll : liveTvCategoryLabel(l10n, category),
                   ),
-              ],
-            ),
-        ],
-      ),
+            selected: category,
+            options: [
+              (value: null, label: l10n.bookLanguageAll, count: null),
+              for (final (:value, :count) in categories)
+                (value: value, label: liveTvCategoryLabel(l10n, value), count: count),
+            ],
+            onChosen: memories.chooseCategory,
+          ),
+      ],
     );
   }
 }

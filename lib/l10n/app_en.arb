@@ -4456,6 +4456,8 @@
       }
     }
   },
+  "bookAddNoneInLanguage": "None of the books found is in this language.",
+  "bookAddShowAllLanguages": "Show all languages",
   "bookAddResultsLine": "{count, plural, =1{1 title found.} other{{count} titles found.}}",
   "@bookAddResultsLine": {
     "placeholders": {

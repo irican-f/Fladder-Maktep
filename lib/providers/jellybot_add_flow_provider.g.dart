@@ -74,7 +74,7 @@ final class JellybotAddFlowProvider
   }
 }
 
-String _$jellybotAddFlowHash() => r'6feb552b20a8765e9d34348a042661655c354e3f';
+String _$jellybotAddFlowHash() => r'66e2fca57fa935bdc9615a0a359a122f6e242a1e';
 
 /// Drives the add flow. State is null when no flow is active. The sheet (`AddFlowSheet`) is a thin consumer.
 ///

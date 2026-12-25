@@ -10,6 +10,7 @@ import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/localization_delegates.dart';
 import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_add_flow_provider.dart';
@@ -20,10 +21,18 @@ import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout_model.dart';
 import 'package:fladder/util/poster_defaults.dart';
+import 'package:fladder/widgets/shared/filter_menu.dart';
+
+import '../../regressions/support/harness.dart';
 
 class _NoUser extends User {
   @override
   AccountModel? build() => null;
+}
+
+class _SignedIn extends User {
+  @override
+  AccountModel? build() => benchAccount('http://127.0.0.1:1');
 }
 
 /// Answers when the test says so.
@@ -74,11 +83,16 @@ void main() {
     _Search.builds = 0;
   });
 
-  Future<void> pump(WidgetTester tester, {bool tv = false}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    bool tv = false,
+    AddSearchTab tab = AddSearchTab.all,
+    Map<String, Object> saved = const {},
+  }) async {
     tester.view.physicalSize = tv ? const Size(1280, 720) : const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues(saved);
     final preferences = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       ProviderScope(
@@ -86,7 +100,7 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
-          userProvider.overrideWith(_NoUser.new),
+          userProvider.overrideWith(tab == AddSearchTab.books ? _SignedIn.new : _NoUser.new),
           jellybotCanAddProvider.overrideWith((ref) async => true),
           jellybotKnowsBooksProvider.overrideWith((ref) async => true),
           jellybotAddSearchProvider.overrideWith2((_) => _Search()),
@@ -111,7 +125,7 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-            body: JellybotAddView(initialQuery: 'dune', onViewMyAdds: () {}),
+            body: JellybotAddView(initialQuery: 'dune', initialTab: tab, onViewMyAdds: () {}),
           ),
         ),
       ),
@@ -353,5 +367,156 @@ void main() {
     expect(find.text("La recherche s'est arrêtée avant la fin."), findsOneWidget);
     expect(find.text('Réessayer'), findsOneWidget);
     expect(card('a'), findsOneWidget);
+  });
+
+  testWidgets('advanced search is there for every user who can add, not only admins', (tester) async {
+    await pump(tester, tv: true, tab: AddSearchTab.books);
+    final account = ProviderScope.containerOf(tester.element(find.byType(JellybotAddView))).read(userProvider);
+    expect(account, isNotNull);
+    expect(account?.policy?.isAdministrator ?? false, isFalse);
+    expect(find.widgetWithText(FilterChip, 'Recherche avancée'), findsOneWidget);
+  });
+
+  group('books by language', () {
+    AddSearchResponseDto books(Map<String, String?> languages, {bool complete = false, AddTitleType? type}) =>
+        AddSearchResponseDto(
+          groups: [
+            for (final MapEntry(key: title, value: language) in languages.entries)
+              AddTitleDto(
+                key: title,
+                title: title,
+                type: type ?? AddTitleType.book,
+                book: AddBookDto(tomes: 1, chapters: 0, language: language, releaseRefs: const ['r1.a']),
+              ),
+          ],
+          complete: complete,
+          searchId: complete ? null : 'abc',
+          sitesAwaited: complete ? 0 : 1,
+        );
+    final filter = find.byType(FilterMenu<BookLanguage?>);
+
+    Future<void> choose(WidgetTester tester, String option) async {
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(option).last);
+      await tester.pumpAndSettle();
+    }
+
+    const both = {'un': 'fr', 'one (EN)': 'en', 'deux': 'fr', 'sans langue': null};
+
+    testWidgets('counts each language, and narrows what is there without another search', (tester) async {
+      await pump(tester, tab: AddSearchTab.books);
+      expect(filter, findsNothing);
+      await answer(tester, books(both, complete: true));
+      final builds = _Search.builds;
+      expect(find.text('Langue : Toutes'), findsOneWidget);
+      await tester.tap(filter);
+      await tester.pumpAndSettle();
+      for (final option in ['Toutes · 4', 'Français · 2', 'Anglais · 1']) {
+        expect(find.text(option), findsOneWidget);
+      }
+      await tester.tap(find.text('Français · 2'));
+      await tester.pumpAndSettle();
+      expect(grid(tester), ['un', 'deux']);
+      expect(find.text('2 titres trouvés.'), findsOneWidget);
+      await choose(tester, 'Toutes · 4');
+      // The one without a language only shows here.
+      expect(grid(tester), both.keys);
+      expect(_Search.builds, builds);
+    });
+
+    testWidgets('results that come later follow the filter, and the focus stays', (tester) async {
+      await pump(tester, tv: true, tab: AddSearchTab.books, saved: {'bookAddLanguage_server_user': 'fr'});
+      await answer(tester, books({'one (EN)': 'en'}));
+      // Chosen before, still 0: it stays, and the search goes on.
+      expect(find.text('Langue : Français'), findsOneWidget);
+      expect(grid(tester), isEmpty);
+      expect(find.text("Aucun des livres trouvés n'est dans cette langue."), findsOneWidget);
+      expect(find.text('Recherche sur 1 site encore…'), findsOneWidget);
+      focusOn(tester, find.text('Langue : Français'));
+      await tester.pump();
+      final focus = focused();
+
+      await answer(tester, books(both));
+      expect(grid(tester), ['un', 'deux']);
+      expect(focused(), same(focus));
+
+      focusOn(tester, find.descendant(of: card('deux'), matching: find.text('Ajouter')));
+      await tester.pump();
+      final place = tester.getTopLeft(card('deux'));
+      await answer(tester, books({'trois': 'fr', 'two (EN)': 'en', ...both}, complete: true));
+      expect(grid(tester).toSet(), {'un', 'deux', 'trois'});
+      expect(focusedCard()?.title.title, 'deux');
+      expect(tester.getTopLeft(card('deux')), place);
+    });
+
+    testWidgets('all hidden: said as it is, and one button shows them all', (tester) async {
+      await pump(tester, tv: true, tab: AddSearchTab.books, saved: {'bookAddLanguage_server_user': 'en'});
+      await answer(tester, books({'un': 'fr', 'deux': 'fr'}, complete: true));
+      expect(find.text("Aucun des livres trouvés n'est dans cette langue."), findsOneWidget);
+      expect(find.textContaining('Aucun titre trouvé'), findsNothing);
+      focusOn(tester, find.text('Afficher toutes les langues'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(grid(tester), ['un', 'deux']);
+      expect(focusedCard()?.title.title, 'un');
+      expect((await SharedPreferences.getInstance()).getString('bookAddLanguage_server_user'), isNull);
+    });
+
+    testWidgets('nothing found at all is the ordinary message, without a filter', (tester) async {
+      await pump(tester, tab: AddSearchTab.books, saved: {'bookAddLanguage_server_user': 'en'});
+      await answer(tester, books({}, complete: true));
+      expect(find.textContaining('Aucun titre trouvé'), findsOneWidget);
+      expect(filter, findsNothing);
+    });
+
+    testWidgets('the choice is kept after a restart', (tester) async {
+      await pump(tester, tab: AddSearchTab.books);
+      await answer(tester, books(both, complete: true));
+      await choose(tester, 'Anglais · 1');
+      final kept = (await SharedPreferences.getInstance()).getString('bookAddLanguage_server_user');
+      expect(kept, 'en');
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, tab: AddSearchTab.books, saved: {'bookAddLanguage_server_user': kept!});
+      await answer(tester, books(both, complete: true));
+      expect(find.text('Langue : Anglais'), findsOneWidget);
+      expect(grid(tester), ['one (EN)']);
+    });
+
+    testWidgets('an older JellyBot gives no language: no filter, and nothing is hidden', (tester) async {
+      await pump(tester, tab: AddSearchTab.books, saved: {'bookAddLanguage_server_user': 'en'});
+      await answer(tester, books({'un': null, 'deux': null}, complete: true));
+      expect(filter, findsNothing);
+      expect(grid(tester), ['un', 'deux']);
+    });
+
+    testWidgets('not on the "Tout" tab', (tester) async {
+      await pump(tester);
+      await answer(tester, books(both, complete: true));
+      expect(filter, findsNothing);
+      expect(grid(tester), both.keys);
+    });
+
+    testWidgets('with a remote: Up from the first book, and no press more from the tabs to the books', (tester) async {
+      await pump(tester, tv: true, tab: AddSearchTab.books);
+      await answer(tester, books(both, complete: true));
+      focusOn(tester, find.descendant(of: card('un'), matching: find.text('Ajouter')));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(focused()?.context?.findAncestorWidgetOfExactType<FilterMenu<BookLanguage?>>(), isNotNull);
+      focusOn(tester, find.text('Livres'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      var presses = 1;
+      while (focusedCard() == null && presses < 4) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        presses++;
+      }
+      expect(presses, lessThanOrEqualTo(2));
+    });
   });
 }

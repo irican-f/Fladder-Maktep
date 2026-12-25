@@ -3122,6 +3122,8 @@
   "bookNewChapters": "{count, plural, =1{1 nouveau chapitre} other{{count} nouveaux chapitres}}",
   "bookNewItems": "{count, plural, =1{1 nouveauté} other{{count} nouveautés}}",
   "recentlyAddedInShort": "{name} · ajouts récents",
+  "bookAddNoneInLanguage": "Aucun des livres trouvés n'est dans cette langue.",
+  "bookAddShowAllLanguages": "Afficher toutes les langues",
   "bookAddResultsLine": "{count, plural, =1{1 titre trouvé.} other{{count} titres trouvés.}}",
   "bookMarkRead": "Marquer comme lu",
   "bookMarkUnread": "Marquer comme non lu",

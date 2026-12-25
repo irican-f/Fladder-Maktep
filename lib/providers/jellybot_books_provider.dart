@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer';
 
 import 'package:flutter/widgets.dart';
@@ -7,10 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
+import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/jellybot_access_provider.dart';
 import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
+import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 
 part 'jellybot_books_provider.g.dart';
@@ -71,6 +75,27 @@ class JellybotBooksUnknown implements Exception {
 
   @override
   String toString() => 'JellyBot did not say whether it knows books ($statusCode)';
+}
+
+/// The language the books of the Ajouter page are narrowed to, null for all: kept on the device, by account.
+@Riverpod(keepAlive: true)
+class BookAddLanguage extends _$BookAddLanguage {
+  String? _key;
+
+  @override
+  BookLanguage? build() {
+    final account = ref.watch(userProvider.select(jellybotAccountOf));
+    final key = _key = account == null ? null : 'bookAddLanguage_${account.server}_${account.id}';
+    return key == null ? null : BookLanguage.fromCode(ref.watch(sharedPreferencesProvider).getString(key));
+  }
+
+  void choose(BookLanguage? language) {
+    state = language;
+    if (_key case final key?) {
+      final preferences = ref.read(sharedPreferencesProvider);
+      unawaited(language == null ? preferences.remove(key) : preferences.setString(key, language.code));
+    }
+  }
 }
 
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.

@@ -53,6 +53,64 @@ final class JellybotKnowsBooksProvider
 String _$jellybotKnowsBooksHash() =>
     r'32aa278dc629a3d441ec70629de63a22a4902dbb';
 
+/// The language the books of the Ajouter page are narrowed to, null for all: kept on the device, by account.
+
+@ProviderFor(BookAddLanguage)
+final bookAddLanguageProvider = BookAddLanguageProvider._();
+
+/// The language the books of the Ajouter page are narrowed to, null for all: kept on the device, by account.
+final class BookAddLanguageProvider
+    extends $NotifierProvider<BookAddLanguage, BookLanguage?> {
+  /// The language the books of the Ajouter page are narrowed to, null for all: kept on the device, by account.
+  BookAddLanguageProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'bookAddLanguageProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$bookAddLanguageHash();
+
+  @$internal
+  @override
+  BookAddLanguage create() => BookAddLanguage();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(BookLanguage? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BookLanguage?>(value),
+    );
+  }
+}
+
+String _$bookAddLanguageHash() => r'bbe6f91ba40ef3538eeaa74a58e0c38ce138e0d0';
+
+/// The language the books of the Ajouter page are narrowed to, null for all: kept on the device, by account.
+
+abstract class _$BookAddLanguage extends $Notifier<BookLanguage?> {
+  BookLanguage? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<BookLanguage?, BookLanguage?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<BookLanguage?, BookLanguage?>,
+              BookLanguage?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.
 
 @ProviderFor(JellybotBookActions)
@@ -90,7 +148,7 @@ final class JellybotBookActionsProvider
 }
 
 String _$jellybotBookActionsHash() =>
-    r'392941d245146040c18ead7fe5716a36cfc1d1e0';
+    r'62c595d1a3f93a46eef575a798cf9f18fe5415fb';
 
 /// Following a book series (`POST /api/add/book`) and, for admins, stopping it on one site.
 

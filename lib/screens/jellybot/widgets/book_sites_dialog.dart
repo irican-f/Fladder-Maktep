@@ -102,6 +102,7 @@ class _BookSitesDialogState extends ConsumerState<BookSitesDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.localized;
+    final language = bookLanguageOf(widget.group);
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
@@ -122,7 +123,14 @@ class _BookSitesDialogState extends ConsumerState<BookSitesDialog> {
     }
 
     return AlertDialog(
-      title: Text('${widget.group.title ?? ''} · ${l10n.jellybotAddOtherVersions(_sites.length)}'),
+      // From here a site is added without a summary: the language is said too.
+      title: Text(
+        [
+          titleBesideLanguage(widget.group.title, language),
+          ?language?.label(l10n),
+          l10n.jellybotAddOtherVersions(_sites.length),
+        ].join(' · '),
+      ),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(

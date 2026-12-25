@@ -7,6 +7,7 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
@@ -16,6 +17,7 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/screens/jellybot/widgets/book_add_parts.dart';
+import 'package:fladder/screens/jellybot/widgets/book_language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_meta_chip.dart';
 import 'package:fladder/screens/jellybot/widgets/language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/quality_badge.dart';
@@ -140,6 +142,7 @@ class AddFlowSheet extends ConsumerWidget {
                   AddFlowStep.success => _SuccessStep(
                     title: state.mediaTitle ?? state.item.title ?? '',
                     bookResult: state.bookResult,
+                    language: state.group == null ? null : bookLanguageOf(state.group!),
                   ),
                   AddFlowStep.failure => _FailureStep(state: state),
                 },
@@ -161,6 +164,7 @@ class _FlowHeader extends StatelessWidget {
     final item = state.item;
     final thumb = state.previewLink?.thumbnailUrl ?? item.thumbnailUrl;
     final scheme = Theme.of(context).colorScheme;
+    final language = state.group == null ? null : bookLanguageOf(state.group!);
     final isBook = state.category == MediaCategory.book || (state.group != null && isBookTitle(state.group!));
     final placeholder = Container(
       width: 48,
@@ -195,7 +199,10 @@ class _FlowHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                state.mediaTitle ?? decodeHtmlEntities(item.title ?? context.localized.unknown),
+                titleBesideLanguage(
+                  state.mediaTitle ?? decodeHtmlEntities(item.title ?? context.localized.unknown),
+                  language,
+                ),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -208,6 +215,7 @@ class _FlowHeader extends StatelessWidget {
                 children: [
                   if ((item.quality ?? state.previewLink?.quality ?? '').isNotEmpty)
                     QualityBadge(quality: (item.quality ?? state.previewLink?.quality)!),
+                  if (language != null) BookLanguageBadge(language),
                   if ((item.language ?? '').isNotEmpty) LanguageBadge(language: item.language!),
                   if (item.year != null || state.previewLink?.productionYear != null)
                     JellybotMetaChip(
@@ -560,6 +568,8 @@ class _GroupConfirmStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final group = state.group!;
+    final language = bookLanguageOf(group);
+    final title = titleBesideLanguage(state.mediaTitle ?? group.title, language);
     final theme = Theme.of(context);
     final l10n = context.localized;
     final notifier = ref.read(jellybotAddFlowProvider.notifier);
@@ -573,9 +583,10 @@ class _GroupConfirmStep extends ConsumerWidget {
       spacing: 12,
       children: [
         Text(
-          l10n.jellybotAddConfirmTitle(state.mediaTitle ?? group.title ?? ''),
+          l10n.jellybotAddConfirmTitle(title),
           style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
+        if (language != null) BookLanguageBadge(language),
         Text(
           addTitleMeta(context, group),
           style: theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -623,10 +634,7 @@ class _GroupConfirmStep extends ConsumerWidget {
 
     final poster = SizedBox(
       width: narrow ? 110 : 190,
-      child: AddTitlePoster(
-        title: state.mediaTitle ?? group.title ?? '',
-        posterUrl: state.posterUrl ?? group.posterUrl,
-      ),
+      child: AddTitlePoster(title: title, posterUrl: state.posterUrl ?? group.posterUrl),
     );
 
     return Row(
@@ -644,7 +652,8 @@ class _GroupConfirmStep extends ConsumerWidget {
 class _SuccessStep extends ConsumerWidget {
   final String title;
   final AddBookResultDto? bookResult;
-  const _SuccessStep({required this.title, this.bookResult});
+  final BookLanguage? language;
+  const _SuccessStep({required this.title, this.bookResult, this.language});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -673,8 +682,9 @@ class _SuccessStep extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
             ),
+            if (language case final language?) BookLanguageBadge(language),
             Text(
-              nothingNew ? l10n.bookAlreadyFollowed : l10n.jellybotAddSuccessBody(title),
+              nothingNew ? l10n.bookAlreadyFollowed : l10n.jellybotAddSuccessBody(titleBesideLanguage(title, language)),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyLarge,
             ),

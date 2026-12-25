@@ -12,13 +12,16 @@ import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/l10n/generated/app_localizations.dart';
 import 'package:fladder/models/account_model.dart';
+import 'package:fladder/models/books/book_type.dart';
 import 'package:fladder/models/jellybot/jellybot_add_flow_state.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/providers/jellybot_add_flow_provider.dart';
 import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/screens/jellybot/widgets/add_flow_sheet.dart';
+import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/screens/jellybot/widgets/addition_status.dart';
+import 'package:fladder/screens/jellybot/widgets/book_language_badge.dart';
 import 'package:fladder/screens/jellybot/widgets/book_sites_dialog.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_add_view.dart';
 import 'package:fladder/screens/jellybot/widgets/scroll_hint_row.dart';
@@ -39,10 +42,12 @@ class _FakeActions extends JellybotBookActions {
   Completer<void>? gate;
   final stopped = <String>[];
   final added = <String>[];
+  final addedTitles = <String?>[];
 
   @override
   Future<Response<AddBookResultDto>> add(AddTitleDto group, List<String> releaseRefs) async {
     added.addAll(releaseRefs);
+    addedTitles.add(group.title);
     await gate?.future;
     final result = AddBookResultDto(
       added: 1,
@@ -131,19 +136,46 @@ void main() {
     expect(find.text('Déjà disponible'), findsNothing);
   });
 
-  testWidgets('card: a language other than French is said', (tester) async {
-    AddTitleDto solo(String title, String? language) => AddTitleDto(
-      title: title,
-      year: 2018,
-      type: AddTitleType.book,
-      book: AddBookDto(tomes: 0, chapters: 200, language: language),
-    );
-    await pump(tester, card(solo('Solo Leveling (EN)', 'en')));
-    expect(find.text('Livre · Anglais · 2018 · 200 chapitres'), findsOneWidget);
-    for (final language in ['fr', null, 'xx']) {
-      await pump(tester, card(solo('Solo Leveling', language)));
-      expect(find.text('Livre · 2018 · 200 chapitres'), findsOneWidget, reason: '$language');
+  AddTitleDto solo(String title, String? language, {bool followed = false}) => AddTitleDto(
+    title: title,
+    year: 2018,
+    type: AddTitleType.book,
+    book: AddBookDto(tomes: 0, chapters: 200, language: language, followed: followed, releaseRefs: const ['r1.a']),
+  );
+
+  testWidgets('card: the language on the cover, French too, and once', (tester) async {
+    for (final (title, language, label) in [
+      ('SOLO LEVELING', 'fr', 'Français'),
+      ('Solo Leveling (EN)', 'en', 'Anglais'),
+    ]) {
+      await pump(tester, card(solo(title, language)));
+      expect(find.descendant(of: find.byType(AddTitlePoster), matching: find.text(label)), findsOneWidget);
+      expect(find.textContaining(label), findsOneWidget);
+      expect(find.text('Livre · 2018 · 200 chapitres'), findsOneWidget);
+      // On the cover, which has no image, and under it.
+      expect(find.text(BookLanguage.withoutMark(title)), findsNWidgets(2));
+      expect(find.textContaining('(EN)'), findsNothing);
     }
+  });
+
+  testWidgets('card: no language, or one the app does not know: nothing is guessed', (tester) async {
+    for (final language in [null, '', 'xx']) {
+      await pump(tester, card(solo('Solo Leveling (EN)', language)));
+      expect(find.byType(BookLanguageBadge), findsNothing, reason: '$language');
+      expect(find.text('Solo Leveling (EN)'), findsNWidgets(2), reason: '$language');
+    }
+    await pump(tester, card(const AddTitleDto(title: 'Dune', year: 2021, type: AddTitleType.movie)));
+    expect(find.byType(BookLanguageBadge), findsNothing);
+  });
+
+  testWidgets('card: on a narrow cover the language touches neither the other badge nor the title', (tester) async {
+    await pump(tester, card(solo('Solo Leveling Ragnarok Side Stories (EN)', 'en', followed: true)));
+    final language = tester.getRect(find.byType(BookLanguageBadge));
+    final cover = tester.getRect(find.byType(AddTitlePoster));
+    expect(cover.contains(language.topLeft) && cover.contains(language.bottomRight), isTrue);
+    expect(language.overlaps(tester.getRect(find.text('Déjà suivi'))), isFalse);
+    final title = find.descendant(of: find.byType(AddTitlePoster), matching: find.textContaining('Ragnarok'));
+    expect(language.overlaps(tester.getRect(title)), isFalse);
   });
 
   test('chapters not counted, when every site only lists chapters', () {
@@ -258,6 +290,32 @@ void main() {
       expect(find.text('Les suivants arriveront tout seuls.'), findsOneWidget);
       expect(find.textContaining('prêt à lire'), findsOneWidget);
       expect(find.byType(ChoiceChip), findsNothing);
+    });
+
+    testWidgets('confirm and success name the language; the title sent keeps its mark', (tester) async {
+      for (final (title, language, label) in [
+        ('Solo Leveling', 'fr', 'Français'),
+        ('Solo Leveling (EN)', 'en', 'Anglais'),
+      ]) {
+        final group = solo(title, language);
+        for (final step in [AddFlowStep.confirming, AddFlowStep.committing, AddFlowStep.success]) {
+          await show(tester, flow(step, of: group).copyWith(mediaTitle: title));
+          expect(find.text(label), findsOneWidget, reason: '$step');
+          expect(find.textContaining('(EN)'), findsNothing, reason: '$step');
+        }
+        await show(tester, flow(AddFlowStep.confirming, of: group).copyWith(mediaTitle: title));
+        expect(find.textContaining(RegExp(r'^Ajouter «\sSolo Leveling\s»\s\?$')), findsOneWidget);
+        final container = ProviderScope.containerOf(tester.element(find.byType(AddFlowSheet)));
+        expect(container.read(jellybotAddFlowProvider)?.group?.title, title);
+        final add = find.widgetWithText(FilledButton, 'Ajouter');
+        await tester.ensureVisible(add);
+        await tester.tap(add);
+        await tester.pump();
+        final sent = container.read(jellybotBookActionsProvider.notifier) as _FakeActions;
+        expect(sent.addedTitles.last, title);
+      }
+      await show(tester, flow(AddFlowStep.confirming, of: solo('Solo Leveling (EN)', null)));
+      expect(find.byType(BookLanguageBadge), findsNothing);
     });
 
     testWidgets('packs: a long download, and no count for one that hides its contents', (tester) async {

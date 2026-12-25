@@ -14,13 +14,14 @@ import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/add_title_poster.dart';
 import 'package:fladder/screens/jellybot/widgets/addition_status.dart';
+import 'package:fladder/screens/jellybot/widgets/book_language_badge.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/pull_to_refresh.dart';
 
-/// Mes ajouts (spec §6): one row per addition with its status, "Tous les ajouts" switch, refreshed every 30 s while
-/// shown. The page mounts it only while its tab is active.
+/// Mes ajouts (spec §6): one row per addition with its status, "Tous les ajouts" switch, refreshed when it opens or
+/// comes back on screen, then every 30 s while shown. The page mounts it only while its tab is active.
 class JellybotMyAddsView extends ConsumerStatefulWidget {
   final VoidCallback onAdd;
   const JellybotMyAddsView({required this.onAdd, super.key});
@@ -32,21 +33,35 @@ class JellybotMyAddsView extends ConsumerStatefulWidget {
 class _JellybotMyAddsViewState extends ConsumerState<JellybotMyAddsView> {
   static const _refreshEvery = Duration(seconds: 30);
   late final Timer _timer;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(_refreshEvery, (_) {
-      final foreground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-      if (mounted && foreground && TickerMode.valuesOf(context).enabled) {
-        ref.invalidate(jellybotAdditionsProvider);
-      }
-    });
+    _timer = Timer.periodic(_refreshEvery, (_) => _refresh());
+    _lifecycle = AppLifecycleListener(onShow: _refresh);
+    // The tab's counter keeps the list alive: what it holds can be old.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
+
+  void _refresh() {
+    // A window without the focus (inactive) is still on screen.
+    final hidden = switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
+      _ => false,
+    };
+    if (!mounted || hidden || !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    if (!ref.read(jellybotAdditionsProvider(all: ref.read(jellybotMyAddsShowAllProvider))).isLoading) {
+      ref.invalidate(jellybotAdditionsProvider);
+    }
   }
 
   @override
   void dispose() {
     _timer.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
@@ -188,7 +203,8 @@ class _AdditionRow extends ConsumerWidget {
     final color = additionStatusColor(context, addition);
     final id = addition.id ?? '';
     final actions = ref.read(jellybotAdditionActionsProvider.notifier);
-    final title = additionTitle(context, addition);
+    final language = additionLanguageOf(addition);
+    final title = titleBesideLanguage(additionTitle(context, addition), language);
 
     final buttons = [
       if (canPlayAddition(addition))
@@ -227,11 +243,19 @@ class _AdditionRow extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
-        Text(
-          meta,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (language != null) BookLanguageBadge(language),
+            Text(
+              meta,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
         ),
         Row(
           spacing: 8,

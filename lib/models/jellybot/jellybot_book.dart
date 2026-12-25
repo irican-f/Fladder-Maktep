@@ -13,11 +13,27 @@ AddBookDto? bookOf(AddTitleDto title) => switch (title.book) {
   _ => null,
 };
 
-/// The language to show: French goes without saying.
-BookLanguage? shownLanguageOf(AddBookDto book) => switch (BookLanguage.fromCode(book.language)) {
-  BookLanguage.french => null,
-  final language => language,
-};
+/// The language of a book to add, or null when it is not known: nothing is said then, rather than a guess.
+BookLanguage? bookLanguageOf(AddTitleDto title) => BookLanguage.fromCode(bookOf(title)?.language);
+
+/// The language of a book in Mes ajouts, as [bookLanguageOf].
+BookLanguage? additionLanguageOf(AdditionDto addition) =>
+    isBookAddition(addition) ? BookLanguage.fromCode(addition.language) : null;
+
+/// How many of [titles] are in each language. Empty when none says its own: an older JellyBot.
+Map<BookLanguage, int> bookLanguagesOf(Iterable<AddTitleDto> titles) {
+  final counts = <BookLanguage, int>{};
+  for (final title in titles) {
+    if (bookLanguageOf(title) case final language?) {
+      counts[language] = (counts[language] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
+/// [title] without its "(EN)" where [language] is shown beside it. For display only: JellyBot gets the title as it came.
+String titleBesideLanguage(String? title, BookLanguage? language) =>
+    language == null ? title ?? '' : BookLanguage.withoutMark(title ?? '');
 
 /// Whether what isn't counted is chapters: each site of [title] lists nothing else. Only admins get the sites.
 bool listsOnlyChapters(AddTitleDto title, List<IProvider> providers) {

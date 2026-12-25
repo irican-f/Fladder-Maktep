@@ -14,6 +14,7 @@ import 'package:fladder/models/jellybot/jellybot_add_title.dart';
 import 'package:fladder/models/jellybot/jellybot_book.dart';
 import 'package:fladder/models/jellybot/jellybot_problem_details.dart';
 import 'package:fladder/providers/current_jellybot_provider.dart';
+import 'package:fladder/providers/jellybot_additions_provider.dart';
 import 'package:fladder/providers/jellybot_api_provider.dart';
 import 'package:fladder/providers/jellybot_books_provider.dart';
 import 'package:fladder/providers/jellybot_search_provider.dart';
@@ -351,6 +352,7 @@ class JellybotAddFlow extends _$JellybotAddFlow {
         return;
       }
       ref.invalidate(addedCrawlLinkUrlsProvider);
+      ref.invalidate(jellybotAdditionsProvider);
       state = snapshot.copyWith(step: AddFlowStep.success);
       _askForNotifications();
     } catch (e) {
