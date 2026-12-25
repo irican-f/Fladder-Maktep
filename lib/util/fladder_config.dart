@@ -42,6 +42,15 @@ class FladderConfig {
   int _addSearchFailuresAllowed = 7;
   int _addSearchPauseMilliseconds = 1000;
 
+  /// Live TV: how long the link of a channel is waited for, how long after a dead link was replaced another one may be, and
+  /// how many of the channels watched last are kept.
+  static Duration get liveTvLinkPatience => Duration(seconds: _instance._liveTvLinkPatienceSeconds);
+  static Duration get liveTvRenewalPause => Duration(seconds: _instance._liveTvRenewalPauseSeconds);
+  static int get liveTvRecentChannels => _instance._liveTvRecentChannels;
+  int _liveTvLinkPatienceSeconds = 20;
+  int _liveTvRenewalPauseSeconds = 60;
+  int _liveTvRecentChannels = 10;
+
   static void fromJson(Map<String, dynamic> json) => _instance = FladderConfig._fromJson(json);
 
   static bool _bundledConfigLoaded = false;
@@ -96,6 +105,11 @@ class FladderConfig {
     config._addSearchPauseMilliseconds =
         json['addSearchPauseMilliseconds'] as int? ?? config._addSearchPauseMilliseconds;
     config._jellybotRefusalPauseSeconds = json['jellybotRefusalPauseSeconds'] as int? ?? config._jellybotRefusalPauseSeconds;
+    config._liveTvLinkPatienceSeconds =
+        json['liveTvLinkPatienceSeconds'] as int? ?? config._liveTvLinkPatienceSeconds;
+    config._liveTvRenewalPauseSeconds =
+        json['liveTvRenewalPauseSeconds'] as int? ?? config._liveTvRenewalPauseSeconds;
+    config._liveTvRecentChannels = json['liveTvRecentChannels'] as int? ?? config._liveTvRecentChannels;
     return config;
   }
 }

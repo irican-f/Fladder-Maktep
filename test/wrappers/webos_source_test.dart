@@ -8,6 +8,12 @@ void main() {
     expect(webOsSourceType('http://s/Videos/1/stream?Static=true', Duration.zero), 'video/mp4');
   });
 
+  test('a live stream is HLS, whatever its address, unless it names a file', () {
+    String type(String url) => webOsSourceType(url, Duration.zero, isLive: true);
+    expect(type('http://s/api/hls?token=x'), 'application/vnd.apple.mpegurl');
+    expect(type('http://s/live/1.ts'), 'video/mp4');
+  });
+
   test('a start position adds an encoded mediaOption', () {
     final type = webOsSourceType('http://s/Videos/1/stream', const Duration(seconds: 90));
     expect(

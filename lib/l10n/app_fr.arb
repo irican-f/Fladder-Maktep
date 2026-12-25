@@ -3241,5 +3241,17 @@
   "booksNext": "À lire ensuite",
   "booksAll": "Toute la collection",
   "booksAdd": "Ajouter un livre",
-  "booksEmpty": "Il n'y a pas encore de livre dans votre bibliothèque."
+  "booksEmpty": "Il n'y a pas encore de livre dans votre bibliothèque.",
+  "liveTvRecent": "Regardées récemment",
+  "liveTvAll": "Toutes les chaînes",
+  "liveTvSearchHint": "Rechercher une chaîne",
+  "liveTvNoMatch": "Aucune chaîne trouvée",
+  "liveTvSearchEverywhere": "Chercher dans toutes les chaînes",
+  "liveTvFilterLanguage": "Langue : {value}",
+  "liveTvCategory": "Catégorie",
+  "liveTvFilterCategory": "Catégorie : {value}",
+  "liveTvChannelCount": "{count, plural, =0{Aucune chaîne} =1{1 chaîne} other{{count} chaînes}}",
+  "liveTvChannelUnavailable": "Cette chaîne n'est pas disponible pour le moment. Choisissez-en une autre ou réessayez plus tard.",
+  "liveTvChannelUnreachable": "La chaîne n'a pas pu s'ouvrir. Vérifiez votre connexion, puis réessayez.",
+  "liveTvLanguageName": "{code, select, ar{Arabe} cs{Tchèque} da{Danois} de{Allemand} el{Grec} en{Anglais} es{Espagnol} fi{Finnois} fr{Français} hr{Croate} hu{Hongrois} it{Italien} ja{Japonais} ko{Coréen} nl{Néerlandais} no{Norvégien} pl{Polonais} pt{Portugais} ro{Roumain} ru{Russe} sr{Serbe} sv{Suédois} tr{Turc} uk{Ukrainien} zh{Chinois} other{{code}}}"
 }

@@ -30,6 +30,7 @@ import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/screens/shared/default_title_bar.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/screens/shared/media/components/item_logo.dart';
+import 'package:fladder/screens/video_player/components/live_tv_channel_browser.dart';
 import 'package:fladder/screens/video_player/components/syncplay_command_indicator.dart';
 import 'package:fladder/screens/video_player/components/video_playback_information.dart';
 import 'package:fladder/screens/video_player/components/video_player_brightness_indicator.dart';
@@ -528,6 +529,12 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           const Spacer(),
+                          if (isLiveStream)
+                            IconButton(
+                              tooltip: context.localized.channelBrowser,
+                              onPressed: () => showLiveTvChannelBrowser(context),
+                              icon: const Icon(IconsaxPlusLinear.grid_2),
+                            ),
                           if (AdaptiveLayout.viewSizeOf(context) >= ViewSize.tablet &&
                               ref.read(videoPlayerProvider).hasPlayer) ...{
                             if (bitRateOptions?.isNotEmpty == true)

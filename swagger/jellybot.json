@@ -1113,6 +1113,27 @@
         ],
         "summary": "Gets the list of Live TV channels.",
         "operationId": "LiveTv_GetLiveTvChannels",
+        "parameters": [
+          {
+            "name": "includeRefreshable",
+            "in": "query",
+            "description": "Also channels that only play through the stream endpoint, their token having expired.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 1
+          },
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Live TV channels returned",
@@ -1122,6 +1143,96 @@
                   "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/LiveTvChannelDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/live-tv/channels/{id}/stream": {
+      "get": {
+        "tags": [
+          "LiveTv"
+        ],
+        "summary": "Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).",
+        "operationId": "LiveTv_GetLiveTvChannelStream",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "X-Jellyfin-Token",
+            "in": "header",
+            "required": true,
+            "description": "The caller's Jellyfin access token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Playable stream returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveTvStreamDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "No playable stream is currently available"
+          }
+        }
+      }
+    },
+    "/api/live-tv/admin/providers/{id}/countries": {
+      "get": {
+        "tags": [
+          "LiveTv"
+        ],
+        "summary": "Gets the countries a Live TV provider lists.",
+        "operationId": "LiveTv_GetLiveTvProviderCountries",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "baseUrl",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 2
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available countries returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
                   }
                 }
               }
@@ -3382,15 +3493,63 @@
           "name": {
             "type": "string"
           },
+          "originalName": {
+            "type": "string"
+          },
           "iconUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "originalIconUrl": {
             "type": "string",
             "nullable": true
           },
           "category": {
             "$ref": "#/components/schemas/LiveTvChannelCategory"
           },
+          "originalCategory": {
+            "$ref": "#/components/schemas/LiveTvChannelCategory"
+          },
+          "region": {
+            "type": "string",
+            "nullable": true
+          },
+          "language": {
+            "type": "string",
+            "nullable": true
+          },
+          "customName": {
+            "type": "string",
+            "nullable": true
+          },
+          "customCategory": {
+            "nullable": true,
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LiveTvChannelCategory"
+              }
+            ]
+          },
+          "customIconUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "isEnabled": {
+            "type": "boolean"
+          },
           "streamUrl": {
             "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "streams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LiveTvStreamDto"
+            }
           },
           "createdAt": {
             "type": "string",
@@ -3399,6 +3558,29 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "LiveTvStreamDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "isRefreshable": {
+            "type": "boolean"
+          },
+          "isExpired": {
+            "type": "boolean"
           }
         }
       },
@@ -3552,6 +3734,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ICrawlLink"
+            }
+          },
+          "tvCountries": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string"
             }
           }
         }
@@ -3943,6 +4132,14 @@
                 "$ref": "#/components/schemas/ProviderContent"
               }
             ]
+          },
+          "tvCountries": {
+            "type": "array",
+            "description": "Live TV: countries to fetch channels for. Unchanged when absent.",
+            "nullable": true,
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

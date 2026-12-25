@@ -697,6 +697,8 @@ passing the addToken from that response.''',
 
   @override
   Future<Response<List<LiveTvChannelDto>>> _apiLiveTvChannelsGet({
+    bool? includeRefreshable,
+    String? xJellyfinToken,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: 'Gets the list of Live TV channels.',
@@ -709,13 +711,78 @@ passing the addToken from that response.''',
     ),
   }) {
     final Uri $url = Uri.parse('/api/live-tv/channels');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'includeRefreshable': includeRefreshable,
+    };
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
     final Request $request = Request(
       'GET',
       $url,
       client.baseUrl,
+      parameters: $params,
+      headers: $headers,
       tag: swaggerMetaData,
     );
     return client.send<List<LiveTvChannelDto>, LiveTvChannelDto>($request);
+  }
+
+  @override
+  Future<Response<LiveTvStreamDto>> _apiLiveTvChannelsIdStreamGet({
+    required String? id,
+    String? xJellyfinToken,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          'Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).',
+      operationId: 'LiveTv_GetLiveTvChannelStream',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["LiveTv"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/live-tv/channels/${id}/stream');
+    final Map<String, String> $headers = {
+      if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
+    };
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      headers: $headers,
+      tag: swaggerMetaData,
+    );
+    return client.send<LiveTvStreamDto, LiveTvStreamDto>($request);
+  }
+
+  @override
+  Future<Response<List<String>>> _apiLiveTvAdminProvidersIdCountriesGet({
+    required String? id,
+    String? baseUrl,
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: 'Gets the countries a Live TV provider lists.',
+      operationId: 'LiveTv_GetLiveTvProviderCountries',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["LiveTv"],
+      deprecated: false,
+    ),
+  }) {
+    final Uri $url = Uri.parse('/api/live-tv/admin/providers/${id}/countries');
+    final Map<String, dynamic> $params = <String, dynamic>{'baseUrl': baseUrl};
+    final Request $request = Request(
+      'GET',
+      $url,
+      client.baseUrl,
+      parameters: $params,
+      tag: swaggerMetaData,
+    );
+    return client.send<List<String>, String>($request);
   }
 
   @override

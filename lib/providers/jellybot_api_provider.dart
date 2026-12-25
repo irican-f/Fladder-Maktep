@@ -11,6 +11,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/providers/current_jellybot_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
+import 'package:fladder/util/jellyfin_json_converter.dart';
 
 part 'jellybot_api_provider.g.dart';
 
@@ -30,6 +31,8 @@ Jellybot createJellybotClient(
   @visibleForTesting bool isWeb = kIsWeb,
 }) => Jellybot.create(
   baseUrl: Uri.parse(jellybot?.url ?? 'http://jellybot.invalid'),
+  // Large answers, the live TV channels, are read off the UI thread.
+  converter: const JellyfinFastJsonConverter(),
   httpClient: _NoRedirects(jellybot == null ? null : _createHttpClient(jellybot)),
   interceptors: [
     _AccessTokenInterceptor(jellybot, userToken, refusals, isWeb),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
 import 'package:fladder/models/jellybot/jellybot_add_title.dart';
+import 'package:fladder/providers/jellybot_admin_provider.dart';
 import 'package:fladder/providers/user_provider.dart';
 import 'package:fladder/routes/auto_router.gr.dart';
 import 'package:fladder/screens/jellybot/widgets/jellybot_admin_lock.dart';
@@ -117,13 +118,14 @@ class _JellybotAdministrationScreenState extends ConsumerState<JellybotAdministr
               icon: IconsaxPlusLinear.global_edit,
               onTap: () => navigateTo(const JellybotProvidersRoute()),
             ),
-            SettingsListTile(
-              label: Text(context.localized.jellybotLiveTvSource),
-              subLabel: Text(context.localized.jellybotLiveTvSourceDesc),
-              selected: containsRoute(const JellybotLiveTvSourceRoute()),
-              icon: IconsaxPlusLinear.monitor,
-              onTap: () => navigateTo(const JellybotLiveTvSourceRoute()),
-            ),
+            if (ref.watch(jellybotHasLiveTvSourceProvider).value ?? false)
+              SettingsListTile(
+                label: Text(context.localized.jellybotLiveTvSource),
+                subLabel: Text(context.localized.jellybotLiveTvSourceDesc),
+                selected: containsRoute(const JellybotLiveTvSourceRoute()),
+                icon: IconsaxPlusLinear.monitor,
+                onTap: () => navigateTo(const JellybotLiveTvSourceRoute()),
+              ),
             SettingsListTile(
               label: Text(context.localized.jellybotAdmin),
               subLabel: Text(context.localized.jellybotAdminDesc),

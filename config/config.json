@@ -5,5 +5,8 @@
 	"addSearchPatienceSeconds": 30,
 	"addSearchFailuresAllowed": 7,
 	"addSearchPauseMilliseconds": 1000,
-	"jellybotRefusalPauseSeconds": 60
+	"jellybotRefusalPauseSeconds": 60,
+	"liveTvLinkPatienceSeconds": 20,
+	"liveTvRenewalPauseSeconds": 60,
+	"liveTvRecentChannels": 10
 }

@@ -4679,5 +4679,21 @@
   "booksNext": "Read next",
   "booksAll": "The whole collection",
   "booksAdd": "Add a book",
-  "booksEmpty": "There is no book in your library yet."
+  "booksEmpty": "There is no book in your library yet.",
+  "liveTvRecent": "Recently watched",
+  "liveTvAll": "All channels",
+  "liveTvSearchHint": "Search for a channel",
+  "liveTvNoMatch": "No channel found",
+  "liveTvSearchEverywhere": "Search all channels",
+  "liveTvFilterLanguage": "Language: {value}",
+  "@liveTvFilterLanguage": { "placeholders": { "value": { "type": "String" } } },
+  "liveTvCategory": "Category",
+  "liveTvFilterCategory": "Category: {value}",
+  "@liveTvFilterCategory": { "placeholders": { "value": { "type": "String" } } },
+  "liveTvChannelCount": "{count, plural, =1{1 channel} other{{count} channels}}",
+  "@liveTvChannelCount": { "placeholders": { "count": { "type": "int" } } },
+  "liveTvChannelUnavailable": "This channel is not available right now. Choose another one, or try again later.",
+  "liveTvChannelUnreachable": "The channel could not be opened. Check your connection, then try again.",
+  "liveTvLanguageName": "{code, select, ar{Arabic} cs{Czech} da{Danish} de{German} el{Greek} en{English} es{Spanish} fi{Finnish} fr{French} hr{Croatian} hu{Hungarian} it{Italian} ja{Japanese} ko{Korean} nl{Dutch} no{Norwegian} pl{Polish} pt{Portuguese} ro{Romanian} ru{Russian} sr{Serbian} sv{Swedish} tr{Turkish} uk{Ukrainian} zh{Chinese} other{{code}}}",
+  "@liveTvLanguageName": { "placeholders": { "code": { "type": "String" } } }
 }

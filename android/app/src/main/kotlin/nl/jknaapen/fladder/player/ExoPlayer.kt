@@ -50,6 +50,8 @@ import io.github.peerless2012.ass.media.type.AssRenderType
 import kotlinx.coroutines.delay
 
 import nl.jknaapen.fladder.composables.overlays.guide.GuideOverlay
+import nl.jknaapen.fladder.composables.overlays.isChannelList
+import nl.jknaapen.fladder.composables.overlays.ChannelListOverlay
 import nl.jknaapen.fladder.composables.overlays.NextUpOverlay
 import nl.jknaapen.fladder.messengers.properlySetSubAndAudioTracks
 import nl.jknaapen.fladder.objects.PlayerSettingsObject
@@ -159,7 +161,8 @@ internal fun ExoPlayer(
             playing = playing,
             buffering = playbackState == Player.STATE_BUFFERING,
             completed = playbackState == Player.STATE_ENDED,
-            failed = playbackState == Player.STATE_IDLE,
+            // Idle alone is no failure: a player that is closed, or has nothing to play yet, is idle too.
+            failed = exoPlayer.playerError != null,
             changeSource = changeSource
         )
     }
@@ -250,6 +253,7 @@ internal fun ExoPlayer(
     val fillScreen by PlayerSettingsObject.fillScreen.collectAsState(false)
     val videoFit by PlayerSettingsObject.videoFit.collectAsState(AspectRatioFrameLayout.RESIZE_MODE_FIT)
 
+    val tvGuide by VideoPlayerObject.tvGuide.collectAsState()
     val isTVPlayback by VideoPlayerObject.implementation.isTVMode.collectAsState(false)
     val nativeSubtitleSettings by PlayerSettingsObject.subtitleSettings.collectAsState(null)
 
@@ -322,15 +326,24 @@ internal fun ExoPlayer(
     AllowedOrientations(
         acceptedOrientations
     ) {
-        when (isTVPlayback) {
-            true -> GuideOverlay(
+        val channelList = tvGuide?.takeIf { it.isChannelList() }?.channels
+        when {
+            isTVPlayback && channelList != null -> ChannelListOverlay(
+                channels = channelList,
                 modifier = Modifier.fillMaxSize(),
                 overlay = {
                     createPlayer(showControls = it)
                 }
             )
 
-            false -> NextUpOverlay(
+            isTVPlayback -> GuideOverlay(
+                modifier = Modifier.fillMaxSize(),
+                overlay = {
+                    createPlayer(showControls = it)
+                }
+            )
+
+            else -> NextUpOverlay(
                 modifier = Modifier
                     .fillMaxSize(),
                 overlay = {

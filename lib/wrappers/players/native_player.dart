@@ -38,8 +38,16 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<void> loadVideo(String url, bool play,
-          {Duration startPosition = Duration.zero, bool isLiveStream = false}) async =>
-      player.open(url, play);
+          {Duration startPosition = Duration.zero, bool isLiveStream = false}) async {
+    _isLive = isLiveStream;
+    _hasStarted = false;
+    lastState = lastState.update(error: false);
+    await player.open(url, play);
+  }
+
+  /// Live TV: whether the link died. Until the new one loads, the player still tells the error of the one before.
+  bool _isLive = false;
+  bool _hasStarted = false;
 
   @override
   Future<StartResult> open(BuildContext newContext) async {
@@ -107,6 +115,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   @override
   Future<void> stop() async {
     nativeActivityStarted = false;
+    _isLive = false;
     return player.stop();
   }
 
@@ -123,11 +132,13 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
 
   @override
   Future<void> onPlaybackStateChanged(PlaybackState state) async {
+    _hasStarted = _hasStarted || !state.failed;
     lastState = lastState.update(
       playing: state.playing,
       position: Duration(milliseconds: state.position),
       buffer: Duration(milliseconds: state.buffered),
       buffering: state.buffering,
+      error: _isLive && _hasStarted && state.failed ? true : null,
       changeSource: state.changeSource,
       updateChangeSource: true,
     );

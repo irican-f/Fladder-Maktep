@@ -239,7 +239,7 @@ class WebOsVideoPlayer extends BasePlayer {
     _emit();
     final source = web.HTMLSourceElement()
       ..src = url
-      ..type = webOsSourceType(url, _startPosition);
+      ..type = webOsSourceType(url, _startPosition, isLive: isLiveStream);
     video
       ..append(source)
       ..load();

@@ -69,6 +69,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.delay
 import PlaybackChangeSource
+import nl.jknaapen.fladder.composables.overlays.isChannelList
 import nl.jknaapen.fladder.objects.Localized
 import nl.jknaapen.fladder.objects.Translate
 import nl.jknaapen.fladder.objects.VideoPlayerObject
@@ -91,6 +92,8 @@ internal fun ProgressBar(
     onUserInteraction: () -> Unit = {}
 ) {
     val tvGuide by VideoPlayerObject.tvGuide.collectAsState(null)
+    // Nothing to follow without programmes: neither a length nor a place in it.
+    if (tvGuide?.isChannelList() == true) return
 
     tvGuide?.let {
         TVProgressBar(

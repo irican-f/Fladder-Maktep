@@ -23,6 +23,7 @@ import 'package:fladder/models/playback/playback_queue_state.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/audio_lyrics_provider.dart';
+import 'package:fladder/providers/live_tv_native.dart';
 import 'package:fladder/providers/live_tv_provider.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
@@ -740,6 +741,7 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
   @override
   Future<void> loadProgram(GuideChannel selection) async {
     final channelId = selection.channelId;
+    if (await openLiveTvFromNative(ref, channelId)) return;
     final model = await ref.read(liveTvProvider.notifier).fetchDashboard();
     final channel = model.channels.firstWhereOrNull((c) => c.id == channelId);
     if (channel != null) {

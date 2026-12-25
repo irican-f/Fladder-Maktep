@@ -42,10 +42,7 @@ class JellybotProvidersPage extends ConsumerWidget {
               SliverAppBar(
                 automaticallyImplyLeading: false,
                 leading: AdaptiveLayout.layoutModeOf(context) == LayoutMode.single
-                    ? IconButton(
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () => context.router.maybePop(),
-                      )
+                    ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => context.router.maybePop())
                     : null,
                 title: Row(
                   children: [
@@ -65,9 +62,7 @@ class JellybotProvidersPage extends ConsumerWidget {
                     ),
                   ),
                 ),
-                loading: () => const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()),
-                ),
+                loading: () => const SliverFillRemaining(child: Center(child: CircularProgressIndicator())),
                 error: (e, _) => SliverFillRemaining(
                   child: SearchErrorState(
                     message: e.toString(),
@@ -202,6 +197,7 @@ class _ProviderEditDialog extends ConsumerStatefulWidget {
 class _ProviderEditDialogState extends ConsumerState<_ProviderEditDialog> {
   late final _name = TextEditingController(text: widget.provider.displayName ?? widget.provider.name ?? '');
   late final _url = TextEditingController(text: widget.provider.url ?? '');
+  late final Set<String> _countries = {...?widget.provider.tvCountries};
   String? _errorText;
   bool _saving = false;
 
@@ -228,6 +224,7 @@ class _ProviderEditDialogState extends ConsumerState<_ProviderEditDialog> {
         body: UpdateProviderRequest(
           displayName: _name.text.trim(),
           url: _url.text.trim(),
+          tvCountries: widget.provider.tvCountries == null ? null : _countries.toList(),
         ),
       );
       if (!mounted) {
@@ -260,8 +257,10 @@ class _ProviderEditDialogState extends ConsumerState<_ProviderEditDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(context.localized.jellybotProviderEditTitle),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TextField(
             controller: _name,
@@ -279,13 +278,18 @@ class _ProviderEditDialogState extends ConsumerState<_ProviderEditDialog> {
               border: const OutlineInputBorder(),
             ),
           ),
+          if (widget.provider.tvCountries != null)
+            _TvCountries(
+              providerId: widget.provider.id ?? '',
+              selected: _countries,
+              onChanged: (country, selected) => setState(() {
+                selected ? _countries.add(country) : _countries.remove(country);
+              }),
+            ),
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: _saving ? null : () => Navigator.pop(context),
-          child: Text(context.localized.cancel),
-        ),
+        TextButton(onPressed: _saving ? null : () => Navigator.pop(context), child: Text(context.localized.cancel)),
         FilledButton(
           onPressed: _saving ? null : _save,
           child: _saving
@@ -293,6 +297,43 @@ class _ProviderEditDialogState extends ConsumerState<_ProviderEditDialog> {
               : Text(context.localized.save),
         ),
       ],
+    );
+  }
+}
+
+/// The countries a TV provider brings the channels of. The ones in use show even when its site does not answer.
+class _TvCountries extends ConsumerWidget {
+  final String providerId;
+  final Set<String> selected;
+  final void Function(String country, bool selected) onChanged;
+  const _TvCountries({required this.providerId, required this.selected, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final offered = ref.watch(jellybotTvCountriesProvider(providerId));
+    final countries = {...selected, ...?offered.value}.toList()..sort();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Text(context.localized.jellybotLiveTvSourceCountries, style: Theme.of(context).textTheme.titleSmall),
+          if (offered.isLoading) const LinearProgressIndicator(),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final country in countries)
+                FilterChip(
+                  label: Text(country),
+                  selected: selected.contains(country),
+                  onSelected: (value) => onChanged(country, value),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

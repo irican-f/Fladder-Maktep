@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/jellybot/live_tv_channels.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
 import 'package:fladder/models/media_playback_model.dart';
@@ -21,6 +22,9 @@ import 'package:fladder/models/playback/playback_queue_state.dart';
 import 'package:fladder/models/playback/tv_playback_model.dart';
 import 'package:fladder/models/settings/video_player_settings.dart';
 import 'package:fladder/models/syncplay/syncplay_models.dart';
+import 'package:fladder/providers/jellybot_live_tv_provider.dart';
+import 'package:fladder/providers/live_tv_native.dart';
+import 'package:fladder/providers/live_tv_opening_provider.dart';
 import 'package:fladder/providers/low_resource_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
@@ -29,6 +33,7 @@ import 'package:fladder/providers/syncplay/syncplay_provider.dart';
 import 'package:fladder/providers/track_preferences_provider.dart';
 import 'package:fladder/screens/shared/fladder_notification_overlay.dart';
 import 'package:fladder/src/video_player_helper.g.dart' show PlaybackChangeSource, SyncPlayCommandType;
+import 'package:fladder/util/fladder_config.dart';
 import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/wrappers/media_control_wrapper.dart';
 
@@ -87,6 +92,9 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
   /// Bumped by everything that pauses or stops the player so a running [_playUntilPlaying] loop gives up.
   int _playGeneration = 0;
+
+  bool _isRenewingLive = false;
+  Stopwatch? _sinceLiveRenewal;
 
   /// Bumped by each load, so that [_watchStart] gives up on the one before.
   int _loads = 0;
@@ -199,7 +207,11 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       // on forward progress while playing (a seek alone keeps it); an unrecoverable load failure (no
       // _errorPosition) waits for the next load.
       if (value.error && !playbackState.errorPlaying) {
-        _raiseError(playbackErrorReasonOf(value.errorMessage), position: value.position);
+        if (ref.read(playBackModel) case final LiveTvPlaybackModel live) {
+          unawaited(_onLiveError(live, playbackErrorReasonOf(value.errorMessage), value.position));
+        } else {
+          _raiseError(playbackErrorReasonOf(value.errorMessage), position: value.position);
+        }
       } else if (playbackState.errorPlaying && !value.error && _errorPosition != null) {
         final recovered = hasPlaybackRecovered(
           previousPosition: _positionSinceError,
@@ -592,6 +604,40 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     );
   }
 
+  /// A live link lasts about two hours: a dead one is asked again once before the error shows.
+  Future<void> _onLiveError(LiveTvPlaybackModel live, PlaybackErrorReason reason, Duration position) async {
+    if (_isRenewingLive) {
+      return;
+    }
+    final last = _sinceLiveRenewal;
+    if (ref.read(liveTvOpeningProvider) == null && (last == null || last.elapsed > FladderConfig.liveTvRenewalPause)) {
+      _sinceLiveRenewal = Stopwatch()..start();
+      _isRenewingLive = true;
+      mediaState.update((state) => state.copyWith(buffering: true));
+      try {
+        final opened = await ref.read(liveTvOpeningProvider.notifier).open(live.channel);
+        if (opened == LiveTvOpened.playing || opened == LiveTvOpened.superseded) {
+          return;
+        }
+      } finally {
+        _isRenewingLive = false;
+      }
+    }
+    if (!mounted || ref.read(playBackModel) != live) {
+      return;
+    }
+    if (state.isNativePlayerActive) {
+      // Android's own player screen, on TV, would hide the card.
+      await stopAndClosePlayer();
+      await state.closeNativePlayer();
+      if (ref.read(localizationContextProvider)?.localized.liveTvChannelUnavailable case final message?) {
+        FladderSnack.show(message);
+      }
+    } else {
+      _raiseError(reason, position: position);
+    }
+  }
+
   void _raiseLoadErrorAfterGrace(PlaybackErrorReason reason) {
     final positionAtError = _livePosition;
     _loadErrorTimer?.cancel();
@@ -735,7 +781,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     ref.read(playBackModel.notifier).update((state) => identical(state, current) ? reconciled : state);
   }
 
-  /// Play a Live TV channel stream
+  /// Plays the link in [channel]. `LiveTvOpening` asks for it first: open channels there.
   Future<bool> playLiveTvChannel(LiveTvChannelDto channel) async {
     if (channel.streamUrl == null || channel.streamUrl!.isEmpty) {
       return false;
@@ -744,7 +790,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     // Create a minimal ItemBaseModel for the Live TV channel
     final item = ItemBaseModel(
       id: channel.id ?? 'live-tv-${DateTime.now().millisecondsSinceEpoch}',
-      name: channel.name ?? 'Live TV',
+      name: liveTvDisplayName(channel.name),
       overview: const OverviewModel(),
       parentId: null,
       playlistId: null,
@@ -763,24 +809,16 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       media: Media(url: channel.streamUrl!),
     );
 
-    return loadPlaybackItem(model, Duration.zero);
-  }
-
-  /// Refresh the current live stream (reload the same URL to reconnect to live)
-  Future<void> refreshLiveStream() async {
-    final currentModel = ref.read(playBackModel);
-    if (currentModel is LiveTvPlaybackModel) {
-      final channel = currentModel.channel;
-      if (channel.streamUrl != null) {
-        await state.stop();
-        await state.loadVideo(currentModel, Duration.zero, true);
-      }
+    if (state.isNativePlayerActive) {
+      await state.updateTVGuide(liveTvNativeList(ref.read(liveTvListedProvider())));
     }
+    return loadPlaybackItem(model, Duration.zero);
   }
 
   /// Used by SyncPlay when the group ends, stops or removes us, so no dead player screen is left behind.
   Future<void> stopAndClosePlayer({bool closeRoute = true}) async {
     _playGeneration++;
+    ref.read(liveTvOpeningProvider.notifier).cancel();
     ref.read(isVideoPlayerRouteOpenProvider.notifier).state = false;
     _bufferingDebouncer?.reset();
     // stop() reads the model synchronously before its first await; its delayed report must not block us.

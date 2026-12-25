@@ -10,7 +10,6 @@ import 'package:fladder/models/items/media_segments_model.dart';
 import 'package:fladder/models/items/media_streams_model.dart';
 import 'package:fladder/models/items/trick_play_model.dart';
 import 'package:fladder/models/playback/playback_model.dart';
-import 'package:fladder/providers/video_player_provider.dart';
 import 'package:fladder/util/bitrate_helper.dart';
 import 'package:fladder/wrappers/media_control_wrapper.dart';
 
@@ -69,10 +68,9 @@ class LiveTvPlaybackModel extends PlaybackModel {
     return null;
   }
 
-  /// Live streams don't report playback stop to server
+  /// Nothing to tell the server. This comes a second after the stop: another channel may play by then.
   @override
   Future<PlaybackModel?> playbackStopped(Duration position, Duration? totalDuration, Ref ref) async {
-    ref.read(playBackModel.notifier).update((state) => null);
     return null;
   }
 

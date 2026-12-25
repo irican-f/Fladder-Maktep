@@ -19,6 +19,7 @@ import 'package:fladder/models/items/season_model.dart';
 import 'package:fladder/models/items/series_model.dart';
 import 'package:fladder/models/items/trick_play_model.dart';
 import 'package:fladder/models/playback/direct_playback_model.dart';
+import 'package:fladder/models/playback/live_tv_playback_model.dart';
 import 'package:fladder/models/playback/offline_playback_model.dart';
 import 'package:fladder/models/playback/playback_options_dialogue.dart';
 import 'package:fladder/models/playback/playback_queue_source.dart';
@@ -34,6 +35,7 @@ import 'package:fladder/profiles/default_profile.dart';
 import 'package:fladder/providers/anime_markers_provider.dart';
 import 'package:fladder/providers/api_provider.dart';
 import 'package:fladder/providers/connectivity_provider.dart';
+import 'package:fladder/providers/live_tv_opening_provider.dart';
 import 'package:fladder/providers/service_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
@@ -289,6 +291,9 @@ class PlaybackModelHelper {
     final currentModel = ref.read(playBackModel);
     if (currentModel == null) {
       return false;
+    }
+    if (currentModel is LiveTvPlaybackModel) {
+      return await ref.read(liveTvOpeningProvider.notifier).open(currentModel.channel) == LiveTvOpened.playing;
     }
     final position = ref.read(mediaPlaybackProvider).lastPosition;
     final newModel = await createPlaybackModel(

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nl.jknaapen.fladder.composables.overlays.isLiveHls
 import nl.jknaapen.fladder.objects.PlayerSettingsObject
 import nl.jknaapen.fladder.objects.VideoPlayerObject
 import nl.jknaapen.fladder.utility.clearAudioTrack
@@ -91,7 +92,7 @@ class VideoPlayerImplementation(
                 val isHls = url.contains("streamMode=hls", ignoreCase = true) || url.endsWith(
                     ".m3u8",
                     ignoreCase = true
-                )
+                ) || isLiveHls(url)
                 val subTitles = playbackData.value?.subtitleTracks ?: listOf()
                 val mediaItemBuilder = MediaItem.Builder()
                     .setUri(url)

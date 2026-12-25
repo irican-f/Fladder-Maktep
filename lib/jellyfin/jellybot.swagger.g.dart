@@ -471,9 +471,22 @@ Map<String, dynamic> _$TriggerJobRequestToJson(TriggerJobRequest instance) => <S
 LiveTvChannelDto _$LiveTvChannelDtoFromJson(Map<String, dynamic> json) => LiveTvChannelDto(
   id: json['id'] as String?,
   name: json['name'] as String?,
+  originalName: json['originalName'] as String?,
   iconUrl: json['iconUrl'] as String?,
+  originalIconUrl: json['originalIconUrl'] as String?,
   category: liveTvChannelCategoryNullableFromJson(json['category']),
+  originalCategory: liveTvChannelCategoryNullableFromJson(json['originalCategory']),
+  region: json['region'] as String?,
+  language: json['language'] as String?,
+  customName: json['customName'] as String?,
+  customCategory: json['customCategory'],
+  customIconUrl: json['customIconUrl'] as String?,
+  isEnabled: json['isEnabled'] as bool?,
   streamUrl: json['streamUrl'] as String?,
+  expiresAt: json['expiresAt'] == null ? null : DateTime.parse(json['expiresAt'] as String),
+  streams:
+      (json['streams'] as List<dynamic>?)?.map((e) => LiveTvStreamDto.fromJson(e as Map<String, dynamic>)).toList() ??
+      [],
   createdAt: json['createdAt'] == null ? null : DateTime.parse(json['createdAt'] as String),
   updatedAt: json['updatedAt'] == null ? null : DateTime.parse(json['updatedAt'] as String),
 );
@@ -481,11 +494,38 @@ LiveTvChannelDto _$LiveTvChannelDtoFromJson(Map<String, dynamic> json) => LiveTv
 Map<String, dynamic> _$LiveTvChannelDtoToJson(LiveTvChannelDto instance) => <String, dynamic>{
   'id': ?instance.id,
   'name': ?instance.name,
+  'originalName': ?instance.originalName,
   'iconUrl': ?instance.iconUrl,
+  'originalIconUrl': ?instance.originalIconUrl,
   'category': ?liveTvChannelCategoryNullableToJson(instance.category),
+  'originalCategory': ?liveTvChannelCategoryNullableToJson(instance.originalCategory),
+  'region': ?instance.region,
+  'language': ?instance.language,
+  'customName': ?instance.customName,
+  'customCategory': ?instance.customCategory,
+  'customIconUrl': ?instance.customIconUrl,
+  'isEnabled': ?instance.isEnabled,
   'streamUrl': ?instance.streamUrl,
+  'expiresAt': ?instance.expiresAt?.toIso8601String(),
+  'streams': ?instance.streams?.map((e) => e.toJson()).toList(),
   'createdAt': ?instance.createdAt?.toIso8601String(),
   'updatedAt': ?instance.updatedAt?.toIso8601String(),
+};
+
+LiveTvStreamDto _$LiveTvStreamDtoFromJson(Map<String, dynamic> json) => LiveTvStreamDto(
+  source: json['source'] as String?,
+  url: json['url'] as String?,
+  expiresAt: json['expiresAt'] == null ? null : DateTime.parse(json['expiresAt'] as String),
+  isRefreshable: json['isRefreshable'] as bool?,
+  isExpired: json['isExpired'] as bool?,
+);
+
+Map<String, dynamic> _$LiveTvStreamDtoToJson(LiveTvStreamDto instance) => <String, dynamic>{
+  'source': ?instance.source,
+  'url': ?instance.url,
+  'expiresAt': ?instance.expiresAt?.toIso8601String(),
+  'isRefreshable': ?instance.isRefreshable,
+  'isExpired': ?instance.isExpired,
 };
 
 DebridLinkResult _$DebridLinkResultFromJson(Map<String, dynamic> json) => DebridLinkResult(
@@ -553,6 +593,7 @@ IProvider _$IProviderFromJson(Map<String, dynamic> json) => IProvider(
   crawlLinksRef:
       (json['crawlLinksRef'] as List<dynamic>?)?.map((e) => ICrawlLink.fromJson(e as Map<String, dynamic>)).toList() ??
       [],
+  tvCountries: (json['tvCountries'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
 );
 
 Map<String, dynamic> _$IProviderToJson(IProvider instance) => <String, dynamic>{
@@ -566,6 +607,7 @@ Map<String, dynamic> _$IProviderToJson(IProvider instance) => <String, dynamic>{
   'allowed': ?instance.allowed,
   'offers': ?instance.offers,
   'crawlLinksRef': ?instance.crawlLinksRef?.map((e) => e.toJson()).toList(),
+  'tvCountries': ?instance.tvCountries,
 };
 
 ICrawlLink _$ICrawlLinkFromJson(Map<String, dynamic> json) => ICrawlLink(
@@ -753,6 +795,7 @@ UpdateProviderRequest _$UpdateProviderRequestFromJson(Map<String, dynamic> json)
   searchEnabled: json['searchEnabled'] as bool?,
   isManuallyDisabled: json['isManuallyDisabled'] as bool?,
   allowed: json['allowed'],
+  tvCountries: (json['tvCountries'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
 );
 
 Map<String, dynamic> _$UpdateProviderRequestToJson(UpdateProviderRequest instance) => <String, dynamic>{
@@ -762,6 +805,7 @@ Map<String, dynamic> _$UpdateProviderRequestToJson(UpdateProviderRequest instanc
   'searchEnabled': ?instance.searchEnabled,
   'isManuallyDisabled': ?instance.isManuallyDisabled,
   'allowed': ?instance.allowed,
+  'tvCountries': ?instance.tvCountries,
 };
 
 ISearchFilter _$ISearchFilterFromJson(Map<String, dynamic> json) => ISearchFilter(

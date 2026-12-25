@@ -1,3 +1,4 @@
+import 'package:http/http.dart' as http;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
@@ -26,6 +27,25 @@ Future<List<IProvider>> jellybotAllProviders(Ref ref) async {
   }
   return response.body!;
 }
+
+/// Whether JellyBot keeps one TV source of its own. A newer one has it on its providers, and no such address: it
+/// answers 404 or its web page.
+@riverpod
+Future<bool> jellybotHasLiveTvSource(Ref ref) async {
+  try {
+    return (await ref.watch(jellybotApiProvider).apiSettingsLiveTvSourceGet()).statusCode != 404;
+  } on http.ClientException {
+    // No answer: the page says so.
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// The countries a TV provider has channels for.
+@riverpod
+Future<List<String>> jellybotTvCountries(Ref ref, String providerId) async =>
+    (await ref.watch(jellybotApiProvider).apiLiveTvAdminProvidersIdCountriesGet(id: providerId)).body ?? const [];
 
 @riverpod
 Future<LiveTvSourceResult> jellybotLiveTvSource(Ref ref) async {

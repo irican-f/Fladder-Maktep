@@ -98,6 +98,133 @@ final class JellybotAllProvidersProvider
 String _$jellybotAllProvidersHash() =>
     r'59adabaeefc97c929049ed9192aed2c2715afc63';
 
+/// Whether JellyBot keeps one TV source of its own. A newer one has it on its providers, and no such address: it
+/// answers 404 or its web page.
+
+@ProviderFor(jellybotHasLiveTvSource)
+final jellybotHasLiveTvSourceProvider = JellybotHasLiveTvSourceProvider._();
+
+/// Whether JellyBot keeps one TV source of its own. A newer one has it on its providers, and no such address: it
+/// answers 404 or its web page.
+
+final class JellybotHasLiveTvSourceProvider
+    extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
+    with $FutureModifier<bool>, $FutureProvider<bool> {
+  /// Whether JellyBot keeps one TV source of its own. A newer one has it on its providers, and no such address: it
+  /// answers 404 or its web page.
+  JellybotHasLiveTvSourceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'jellybotHasLiveTvSourceProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$jellybotHasLiveTvSourceHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<bool> create(Ref ref) {
+    return jellybotHasLiveTvSource(ref);
+  }
+}
+
+String _$jellybotHasLiveTvSourceHash() =>
+    r'838037d21016b8080a0fe3e542b891743f3de88a';
+
+/// The countries a TV provider has channels for.
+
+@ProviderFor(jellybotTvCountries)
+final jellybotTvCountriesProvider = JellybotTvCountriesFamily._();
+
+/// The countries a TV provider has channels for.
+
+final class JellybotTvCountriesProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<String>>,
+          List<String>,
+          FutureOr<List<String>>
+        >
+    with $FutureModifier<List<String>>, $FutureProvider<List<String>> {
+  /// The countries a TV provider has channels for.
+  JellybotTvCountriesProvider._({
+    required JellybotTvCountriesFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'jellybotTvCountriesProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$jellybotTvCountriesHash();
+
+  @override
+  String toString() {
+    return r'jellybotTvCountriesProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<String>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<String>> create(Ref ref) {
+    final argument = this.argument as String;
+    return jellybotTvCountries(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is JellybotTvCountriesProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$jellybotTvCountriesHash() =>
+    r'bc8f098ae3d00a597ca050f218dab7885afa0c96';
+
+/// The countries a TV provider has channels for.
+
+final class JellybotTvCountriesFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<String>>, String> {
+  JellybotTvCountriesFamily._()
+    : super(
+        retry: null,
+        name: r'jellybotTvCountriesProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// The countries a TV provider has channels for.
+
+  JellybotTvCountriesProvider call(String providerId) =>
+      JellybotTvCountriesProvider._(argument: providerId, from: this);
+
+  @override
+  String toString() => r'jellybotTvCountriesProvider';
+}
+
 @ProviderFor(jellybotLiveTvSource)
 final jellybotLiveTvSourceProvider = JellybotLiveTvSourceProvider._();
 

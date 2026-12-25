@@ -731,20 +731,89 @@ passing the addToken from that response.''',
   });
 
   ///Gets the list of Live TV channels.
-  Future<chopper.Response<List<LiveTvChannelDto>>> apiLiveTvChannelsGet() {
+  ///@param includeRefreshable Also channels that only play through the stream endpoint, their token having expired.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response<List<LiveTvChannelDto>>> apiLiveTvChannelsGet({
+    bool? includeRefreshable,
+    String? xJellyfinToken,
+  }) {
     generatedMapping.putIfAbsent(LiveTvChannelDto, () => LiveTvChannelDto.fromJsonFactory);
 
-    return _apiLiveTvChannelsGet();
+    return _apiLiveTvChannelsGet(includeRefreshable: includeRefreshable, xJellyfinToken: xJellyfinToken?.toString());
   }
 
   ///Gets the list of Live TV channels.
+  ///@param includeRefreshable Also channels that only play through the stream endpoint, their token having expired.
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
   @GET(path: '/api/live-tv/channels')
   Future<chopper.Response<List<LiveTvChannelDto>>> _apiLiveTvChannelsGet({
+    @Query('includeRefreshable') bool? includeRefreshable,
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
       summary: 'Gets the list of Live TV channels.',
       operationId: 'LiveTv_GetLiveTvChannels',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["LiveTv"],
+      deprecated: false,
+    ),
+  });
+
+  ///Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).
+  ///@param id
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  Future<chopper.Response<LiveTvStreamDto>> apiLiveTvChannelsIdStreamGet({
+    required String? id,
+    String? xJellyfinToken,
+  }) {
+    generatedMapping.putIfAbsent(LiveTvStreamDto, () => LiveTvStreamDto.fromJsonFactory);
+
+    return _apiLiveTvChannelsIdStreamGet(id: id, xJellyfinToken: xJellyfinToken?.toString());
+  }
+
+  ///Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).
+  ///@param id
+  ///@param X-Jellyfin-Token The caller's Jellyfin access token.
+  @GET(path: '/api/live-tv/channels/{id}/stream')
+  Future<chopper.Response<LiveTvStreamDto>> _apiLiveTvChannelsIdStreamGet({
+    @Path('id') required String? id,
+    @Header('X-Jellyfin-Token') String? xJellyfinToken,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary:
+          'Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).',
+      operationId: 'LiveTv_GetLiveTvChannelStream',
+      consumes: [],
+      produces: [],
+      security: [],
+      tags: ["LiveTv"],
+      deprecated: false,
+    ),
+  });
+
+  ///Gets the countries a Live TV provider lists.
+  ///@param id
+  ///@param baseUrl
+  Future<chopper.Response<List<String>>> apiLiveTvAdminProvidersIdCountriesGet({required String? id, String? baseUrl}) {
+    return _apiLiveTvAdminProvidersIdCountriesGet(id: id, baseUrl: baseUrl);
+  }
+
+  ///Gets the countries a Live TV provider lists.
+  ///@param id
+  ///@param baseUrl
+  @GET(path: '/api/live-tv/admin/providers/{id}/countries')
+  Future<chopper.Response<List<String>>> _apiLiveTvAdminProvidersIdCountriesGet({
+    @Path('id') required String? id,
+    @Query('baseUrl') String? baseUrl,
+    @chopper.Tag()
+    SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
+      description: '',
+      summary: 'Gets the countries a Live TV provider lists.',
+      operationId: 'LiveTv_GetLiveTvProviderCountries',
       consumes: [],
       produces: [],
       security: [],
@@ -3915,9 +3984,20 @@ class LiveTvChannelDto {
   const LiveTvChannelDto({
     this.id,
     this.name,
+    this.originalName,
     this.iconUrl,
+    this.originalIconUrl,
     this.category,
+    this.originalCategory,
+    this.region,
+    this.language,
+    this.customName,
+    this.customCategory,
+    this.customIconUrl,
+    this.isEnabled,
     this.streamUrl,
+    this.expiresAt,
+    this.streams,
     this.createdAt,
     this.updatedAt,
   });
@@ -3931,8 +4011,12 @@ class LiveTvChannelDto {
   final String? id;
   @JsonKey(name: 'name', includeIfNull: false)
   final String? name;
+  @JsonKey(name: 'originalName', includeIfNull: false)
+  final String? originalName;
   @JsonKey(name: 'iconUrl', includeIfNull: false)
   final String? iconUrl;
+  @JsonKey(name: 'originalIconUrl', includeIfNull: false)
+  final String? originalIconUrl;
   @JsonKey(
     name: 'category',
     includeIfNull: false,
@@ -3940,8 +4024,31 @@ class LiveTvChannelDto {
     fromJson: liveTvChannelCategoryNullableFromJson,
   )
   final enums.LiveTvChannelCategory? category;
+  @JsonKey(
+    name: 'originalCategory',
+    includeIfNull: false,
+    toJson: liveTvChannelCategoryNullableToJson,
+    fromJson: liveTvChannelCategoryNullableFromJson,
+  )
+  final enums.LiveTvChannelCategory? originalCategory;
+  @JsonKey(name: 'region', includeIfNull: false)
+  final String? region;
+  @JsonKey(name: 'language', includeIfNull: false)
+  final String? language;
+  @JsonKey(name: 'customName', includeIfNull: false)
+  final String? customName;
+  @JsonKey(name: 'customCategory', includeIfNull: false)
+  final dynamic customCategory;
+  @JsonKey(name: 'customIconUrl', includeIfNull: false)
+  final String? customIconUrl;
+  @JsonKey(name: 'isEnabled', includeIfNull: false)
+  final bool? isEnabled;
   @JsonKey(name: 'streamUrl', includeIfNull: false)
   final String? streamUrl;
+  @JsonKey(name: 'expiresAt', includeIfNull: false)
+  final DateTime? expiresAt;
+  @JsonKey(name: 'streams', includeIfNull: false, defaultValue: <LiveTvStreamDto>[])
+  final List<LiveTvStreamDto>? streams;
   @JsonKey(name: 'createdAt', includeIfNull: false)
   final DateTime? createdAt;
   @JsonKey(name: 'updatedAt', includeIfNull: false)
@@ -3954,10 +4061,29 @@ class LiveTvChannelDto {
         (other is LiveTvChannelDto &&
             (identical(other.id, id) || const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.name, name) || const DeepCollectionEquality().equals(other.name, name)) &&
+            (identical(other.originalName, originalName) ||
+                const DeepCollectionEquality().equals(other.originalName, originalName)) &&
             (identical(other.iconUrl, iconUrl) || const DeepCollectionEquality().equals(other.iconUrl, iconUrl)) &&
+            (identical(other.originalIconUrl, originalIconUrl) ||
+                const DeepCollectionEquality().equals(other.originalIconUrl, originalIconUrl)) &&
             (identical(other.category, category) || const DeepCollectionEquality().equals(other.category, category)) &&
+            (identical(other.originalCategory, originalCategory) ||
+                const DeepCollectionEquality().equals(other.originalCategory, originalCategory)) &&
+            (identical(other.region, region) || const DeepCollectionEquality().equals(other.region, region)) &&
+            (identical(other.language, language) || const DeepCollectionEquality().equals(other.language, language)) &&
+            (identical(other.customName, customName) ||
+                const DeepCollectionEquality().equals(other.customName, customName)) &&
+            (identical(other.customCategory, customCategory) ||
+                const DeepCollectionEquality().equals(other.customCategory, customCategory)) &&
+            (identical(other.customIconUrl, customIconUrl) ||
+                const DeepCollectionEquality().equals(other.customIconUrl, customIconUrl)) &&
+            (identical(other.isEnabled, isEnabled) ||
+                const DeepCollectionEquality().equals(other.isEnabled, isEnabled)) &&
             (identical(other.streamUrl, streamUrl) ||
                 const DeepCollectionEquality().equals(other.streamUrl, streamUrl)) &&
+            (identical(other.expiresAt, expiresAt) ||
+                const DeepCollectionEquality().equals(other.expiresAt, expiresAt)) &&
+            (identical(other.streams, streams) || const DeepCollectionEquality().equals(other.streams, streams)) &&
             (identical(other.createdAt, createdAt) ||
                 const DeepCollectionEquality().equals(other.createdAt, createdAt)) &&
             (identical(other.updatedAt, updatedAt) ||
@@ -3971,9 +4097,20 @@ class LiveTvChannelDto {
   int get hashCode =>
       const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(name) ^
+      const DeepCollectionEquality().hash(originalName) ^
       const DeepCollectionEquality().hash(iconUrl) ^
+      const DeepCollectionEquality().hash(originalIconUrl) ^
       const DeepCollectionEquality().hash(category) ^
+      const DeepCollectionEquality().hash(originalCategory) ^
+      const DeepCollectionEquality().hash(region) ^
+      const DeepCollectionEquality().hash(language) ^
+      const DeepCollectionEquality().hash(customName) ^
+      const DeepCollectionEquality().hash(customCategory) ^
+      const DeepCollectionEquality().hash(customIconUrl) ^
+      const DeepCollectionEquality().hash(isEnabled) ^
       const DeepCollectionEquality().hash(streamUrl) ^
+      const DeepCollectionEquality().hash(expiresAt) ^
+      const DeepCollectionEquality().hash(streams) ^
       const DeepCollectionEquality().hash(createdAt) ^
       const DeepCollectionEquality().hash(updatedAt) ^
       runtimeType.hashCode;
@@ -3983,18 +4120,40 @@ extension $LiveTvChannelDtoExtension on LiveTvChannelDto {
   LiveTvChannelDto copyWith({
     String? id,
     String? name,
+    String? originalName,
     String? iconUrl,
+    String? originalIconUrl,
     enums.LiveTvChannelCategory? category,
+    enums.LiveTvChannelCategory? originalCategory,
+    String? region,
+    String? language,
+    String? customName,
+    dynamic customCategory,
+    String? customIconUrl,
+    bool? isEnabled,
     String? streamUrl,
+    DateTime? expiresAt,
+    List<LiveTvStreamDto>? streams,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
     return LiveTvChannelDto(
       id: id ?? this.id,
       name: name ?? this.name,
+      originalName: originalName ?? this.originalName,
       iconUrl: iconUrl ?? this.iconUrl,
+      originalIconUrl: originalIconUrl ?? this.originalIconUrl,
       category: category ?? this.category,
+      originalCategory: originalCategory ?? this.originalCategory,
+      region: region ?? this.region,
+      language: language ?? this.language,
+      customName: customName ?? this.customName,
+      customCategory: customCategory ?? this.customCategory,
+      customIconUrl: customIconUrl ?? this.customIconUrl,
+      isEnabled: isEnabled ?? this.isEnabled,
       streamUrl: streamUrl ?? this.streamUrl,
+      expiresAt: expiresAt ?? this.expiresAt,
+      streams: streams ?? this.streams,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -4003,20 +4162,118 @@ extension $LiveTvChannelDtoExtension on LiveTvChannelDto {
   LiveTvChannelDto copyWithWrapped({
     Wrapped<String?>? id,
     Wrapped<String?>? name,
+    Wrapped<String?>? originalName,
     Wrapped<String?>? iconUrl,
+    Wrapped<String?>? originalIconUrl,
     Wrapped<enums.LiveTvChannelCategory?>? category,
+    Wrapped<enums.LiveTvChannelCategory?>? originalCategory,
+    Wrapped<String?>? region,
+    Wrapped<String?>? language,
+    Wrapped<String?>? customName,
+    Wrapped<dynamic>? customCategory,
+    Wrapped<String?>? customIconUrl,
+    Wrapped<bool?>? isEnabled,
     Wrapped<String?>? streamUrl,
+    Wrapped<DateTime?>? expiresAt,
+    Wrapped<List<LiveTvStreamDto>?>? streams,
     Wrapped<DateTime?>? createdAt,
     Wrapped<DateTime?>? updatedAt,
   }) {
     return LiveTvChannelDto(
       id: (id != null ? id.value : this.id),
       name: (name != null ? name.value : this.name),
+      originalName: (originalName != null ? originalName.value : this.originalName),
       iconUrl: (iconUrl != null ? iconUrl.value : this.iconUrl),
+      originalIconUrl: (originalIconUrl != null ? originalIconUrl.value : this.originalIconUrl),
       category: (category != null ? category.value : this.category),
+      originalCategory: (originalCategory != null ? originalCategory.value : this.originalCategory),
+      region: (region != null ? region.value : this.region),
+      language: (language != null ? language.value : this.language),
+      customName: (customName != null ? customName.value : this.customName),
+      customCategory: (customCategory != null ? customCategory.value : this.customCategory),
+      customIconUrl: (customIconUrl != null ? customIconUrl.value : this.customIconUrl),
+      isEnabled: (isEnabled != null ? isEnabled.value : this.isEnabled),
       streamUrl: (streamUrl != null ? streamUrl.value : this.streamUrl),
+      expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
+      streams: (streams != null ? streams.value : this.streams),
       createdAt: (createdAt != null ? createdAt.value : this.createdAt),
       updatedAt: (updatedAt != null ? updatedAt.value : this.updatedAt),
+    );
+  }
+}
+
+@JsonSerializable(explicitToJson: true)
+class LiveTvStreamDto {
+  const LiveTvStreamDto({this.source, this.url, this.expiresAt, this.isRefreshable, this.isExpired});
+
+  factory LiveTvStreamDto.fromJson(Map<String, dynamic> json) => _$LiveTvStreamDtoFromJson(json);
+
+  static const toJsonFactory = _$LiveTvStreamDtoToJson;
+  Map<String, dynamic> toJson() => _$LiveTvStreamDtoToJson(this);
+
+  @JsonKey(name: 'source', includeIfNull: false)
+  final String? source;
+  @JsonKey(name: 'url', includeIfNull: false)
+  final String? url;
+  @JsonKey(name: 'expiresAt', includeIfNull: false)
+  final DateTime? expiresAt;
+  @JsonKey(name: 'isRefreshable', includeIfNull: false)
+  final bool? isRefreshable;
+  @JsonKey(name: 'isExpired', includeIfNull: false)
+  final bool? isExpired;
+  static const fromJsonFactory = _$LiveTvStreamDtoFromJson;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is LiveTvStreamDto &&
+            (identical(other.source, source) || const DeepCollectionEquality().equals(other.source, source)) &&
+            (identical(other.url, url) || const DeepCollectionEquality().equals(other.url, url)) &&
+            (identical(other.expiresAt, expiresAt) ||
+                const DeepCollectionEquality().equals(other.expiresAt, expiresAt)) &&
+            (identical(other.isRefreshable, isRefreshable) ||
+                const DeepCollectionEquality().equals(other.isRefreshable, isRefreshable)) &&
+            (identical(other.isExpired, isExpired) ||
+                const DeepCollectionEquality().equals(other.isExpired, isExpired)));
+  }
+
+  @override
+  String toString() => jsonEncode(this);
+
+  @override
+  int get hashCode =>
+      const DeepCollectionEquality().hash(source) ^
+      const DeepCollectionEquality().hash(url) ^
+      const DeepCollectionEquality().hash(expiresAt) ^
+      const DeepCollectionEquality().hash(isRefreshable) ^
+      const DeepCollectionEquality().hash(isExpired) ^
+      runtimeType.hashCode;
+}
+
+extension $LiveTvStreamDtoExtension on LiveTvStreamDto {
+  LiveTvStreamDto copyWith({String? source, String? url, DateTime? expiresAt, bool? isRefreshable, bool? isExpired}) {
+    return LiveTvStreamDto(
+      source: source ?? this.source,
+      url: url ?? this.url,
+      expiresAt: expiresAt ?? this.expiresAt,
+      isRefreshable: isRefreshable ?? this.isRefreshable,
+      isExpired: isExpired ?? this.isExpired,
+    );
+  }
+
+  LiveTvStreamDto copyWithWrapped({
+    Wrapped<String?>? source,
+    Wrapped<String?>? url,
+    Wrapped<DateTime?>? expiresAt,
+    Wrapped<bool?>? isRefreshable,
+    Wrapped<bool?>? isExpired,
+  }) {
+    return LiveTvStreamDto(
+      source: (source != null ? source.value : this.source),
+      url: (url != null ? url.value : this.url),
+      expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
+      isRefreshable: (isRefreshable != null ? isRefreshable.value : this.isRefreshable),
+      isExpired: (isExpired != null ? isExpired.value : this.isExpired),
     );
   }
 }
@@ -4305,6 +4562,7 @@ class IProvider {
     this.allowed,
     this.offers,
     this.crawlLinksRef,
+    this.tvCountries,
   });
 
   factory IProvider.fromJson(Map<String, dynamic> json) => _$IProviderFromJson(json);
@@ -4332,6 +4590,8 @@ class IProvider {
   final dynamic offers;
   @JsonKey(name: 'crawlLinksRef', includeIfNull: false, defaultValue: <ICrawlLink>[])
   final List<ICrawlLink>? crawlLinksRef;
+  @JsonKey(name: 'tvCountries', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? tvCountries;
   static const fromJsonFactory = _$IProviderFromJson;
 
   @override
@@ -4351,7 +4611,9 @@ class IProvider {
             (identical(other.allowed, allowed) || const DeepCollectionEquality().equals(other.allowed, allowed)) &&
             (identical(other.offers, offers) || const DeepCollectionEquality().equals(other.offers, offers)) &&
             (identical(other.crawlLinksRef, crawlLinksRef) ||
-                const DeepCollectionEquality().equals(other.crawlLinksRef, crawlLinksRef)));
+                const DeepCollectionEquality().equals(other.crawlLinksRef, crawlLinksRef)) &&
+            (identical(other.tvCountries, tvCountries) ||
+                const DeepCollectionEquality().equals(other.tvCountries, tvCountries)));
   }
 
   @override
@@ -4369,6 +4631,7 @@ class IProvider {
       const DeepCollectionEquality().hash(allowed) ^
       const DeepCollectionEquality().hash(offers) ^
       const DeepCollectionEquality().hash(crawlLinksRef) ^
+      const DeepCollectionEquality().hash(tvCountries) ^
       runtimeType.hashCode;
 }
 
@@ -4384,6 +4647,7 @@ extension $IProviderExtension on IProvider {
     dynamic allowed,
     dynamic offers,
     List<ICrawlLink>? crawlLinksRef,
+    List<String>? tvCountries,
   }) {
     return IProvider(
       id: id ?? this.id,
@@ -4396,6 +4660,7 @@ extension $IProviderExtension on IProvider {
       allowed: allowed ?? this.allowed,
       offers: offers ?? this.offers,
       crawlLinksRef: crawlLinksRef ?? this.crawlLinksRef,
+      tvCountries: tvCountries ?? this.tvCountries,
     );
   }
 
@@ -4410,6 +4675,7 @@ extension $IProviderExtension on IProvider {
     Wrapped<dynamic>? allowed,
     Wrapped<dynamic>? offers,
     Wrapped<List<ICrawlLink>?>? crawlLinksRef,
+    Wrapped<List<String>?>? tvCountries,
   }) {
     return IProvider(
       id: (id != null ? id.value : this.id),
@@ -4422,6 +4688,7 @@ extension $IProviderExtension on IProvider {
       allowed: (allowed != null ? allowed.value : this.allowed),
       offers: (offers != null ? offers.value : this.offers),
       crawlLinksRef: (crawlLinksRef != null ? crawlLinksRef.value : this.crawlLinksRef),
+      tvCountries: (tvCountries != null ? tvCountries.value : this.tvCountries),
     );
   }
 }
@@ -5305,6 +5572,7 @@ class UpdateProviderRequest {
     this.searchEnabled,
     this.isManuallyDisabled,
     this.allowed,
+    this.tvCountries,
   });
 
   factory UpdateProviderRequest.fromJson(Map<String, dynamic> json) => _$UpdateProviderRequestFromJson(json);
@@ -5324,6 +5592,8 @@ class UpdateProviderRequest {
   final bool? isManuallyDisabled;
   @JsonKey(name: 'allowed', includeIfNull: false)
   final dynamic allowed;
+  @JsonKey(name: 'tvCountries', includeIfNull: false, defaultValue: <String>[])
+  final List<String>? tvCountries;
   static const fromJsonFactory = _$UpdateProviderRequestFromJson;
 
   @override
@@ -5338,7 +5608,9 @@ class UpdateProviderRequest {
                 const DeepCollectionEquality().equals(other.searchEnabled, searchEnabled)) &&
             (identical(other.isManuallyDisabled, isManuallyDisabled) ||
                 const DeepCollectionEquality().equals(other.isManuallyDisabled, isManuallyDisabled)) &&
-            (identical(other.allowed, allowed) || const DeepCollectionEquality().equals(other.allowed, allowed)));
+            (identical(other.allowed, allowed) || const DeepCollectionEquality().equals(other.allowed, allowed)) &&
+            (identical(other.tvCountries, tvCountries) ||
+                const DeepCollectionEquality().equals(other.tvCountries, tvCountries)));
   }
 
   @override
@@ -5352,6 +5624,7 @@ class UpdateProviderRequest {
       const DeepCollectionEquality().hash(searchEnabled) ^
       const DeepCollectionEquality().hash(isManuallyDisabled) ^
       const DeepCollectionEquality().hash(allowed) ^
+      const DeepCollectionEquality().hash(tvCountries) ^
       runtimeType.hashCode;
 }
 
@@ -5363,6 +5636,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
     bool? searchEnabled,
     bool? isManuallyDisabled,
     dynamic allowed,
+    List<String>? tvCountries,
   }) {
     return UpdateProviderRequest(
       displayName: displayName ?? this.displayName,
@@ -5371,6 +5645,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
       searchEnabled: searchEnabled ?? this.searchEnabled,
       isManuallyDisabled: isManuallyDisabled ?? this.isManuallyDisabled,
       allowed: allowed ?? this.allowed,
+      tvCountries: tvCountries ?? this.tvCountries,
     );
   }
 
@@ -5381,6 +5656,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
     Wrapped<bool?>? searchEnabled,
     Wrapped<bool?>? isManuallyDisabled,
     Wrapped<dynamic>? allowed,
+    Wrapped<List<String>?>? tvCountries,
   }) {
     return UpdateProviderRequest(
       displayName: (displayName != null ? displayName.value : this.displayName),
@@ -5389,6 +5665,7 @@ extension $UpdateProviderRequestExtension on UpdateProviderRequest {
       searchEnabled: (searchEnabled != null ? searchEnabled.value : this.searchEnabled),
       isManuallyDisabled: (isManuallyDisabled != null ? isManuallyDisabled.value : this.isManuallyDisabled),
       allowed: (allowed != null ? allowed.value : this.allowed),
+      tvCountries: (tvCountries != null ? tvCountries.value : this.tvCountries),
     );
   }
 }
