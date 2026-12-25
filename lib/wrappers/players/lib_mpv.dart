@@ -152,6 +152,7 @@ class LibMPV extends BasePlayer {
 
   @override
   Future<void> dispose() async {
+    _endMoveWatch();
     unawaited(_audioSession?.setActive(false));
     _fadeTimer?.cancel();
     _fadeTimer = null;
@@ -463,6 +464,28 @@ class LibMPV extends BasePlayer {
     _retryTimer = null;
   }
 
+  /// Maktep: a browser pauses a video that moves in the page, and the player's screen takes it while it plays: played
+  /// again, once. [pause] and [stop] call it off.
+  void _playThroughMove() {
+    final player = _player;
+    if (player == null || !player.state.playing) return;
+    _endMoveWatch();
+    _moveWatch = player.stream.playing.where((isPlaying) => !isPlaying).listen((_) {
+      _endMoveWatch();
+      player.play();
+    });
+    _moveWatchEnd = Timer(const Duration(seconds: 3), _endMoveWatch);
+  }
+
+  void _endMoveWatch() {
+    _moveWatchEnd?.cancel();
+    unawaited(_moveWatch?.cancel());
+    _moveWatch = null;
+  }
+
+  StreamSubscription<bool>? _moveWatch;
+  Timer? _moveWatchEnd;
+
   @override
   Future<void> open(BuildContext context) async {
     final route = MaterialPageRoute<void>(
@@ -470,6 +493,7 @@ class LibMPV extends BasePlayer {
       builder: (context) => const video_screen.VideoPlayer(),
     );
     playerRoute = route;
+    if (kIsWeb) _playThroughMove();
     await Navigator.of(context, rootNavigator: true).push(route);
     if (identical(playerRoute, route)) {
       playerRoute = null;
@@ -526,6 +550,7 @@ class LibMPV extends BasePlayer {
 
   @override
   Future<void> pause() async {
+    _endMoveWatch();
     pauseCount++;
     _musicPaused = true;
     setState(lastState.update(playing: false));
@@ -733,6 +758,7 @@ class LibMPV extends BasePlayer {
 
   @override
   Future<void> stop() async {
+    _endMoveWatch();
     _errorCheckTimer?.cancel();
     lastState.update(error: false);
     unawaited(_audioSession?.setActive(false));
