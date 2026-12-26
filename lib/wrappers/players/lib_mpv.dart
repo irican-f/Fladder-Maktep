@@ -214,6 +214,8 @@ class LibMPV extends BasePlayer {
     ]);
   }
 
+  bool _failedWhilePlaying = false;
+
   /// media-kit forwards every mpv/browser error, many of them recoverable (a bad frame, an interrupted
   /// `play()`). Only one that leaves playback stuck - meant to play, yet no progress shortly after - is fatal.
   /// A buffering player gets longer (a transcode can take seconds to start), but a dead stream also just
@@ -222,6 +224,11 @@ class LibMPV extends BasePlayer {
     log('Player error: $message');
     final positionAtError = player.state.position;
     final grace = player.state.buffering ? playbackErrorBufferingGrace : playbackErrorGrace;
+    // Maktep: a browser also pauses the video it gives up on. Only a pause asked here means that nothing is wrong.
+    // Trying to play it again gives a second error, of a video that is paused by then.
+    final isSecond = _errorCheckTimer?.isActive ?? false;
+    _failedWhilePlaying = kIsWeb && (player.state.playing || isSecond && _failedWhilePlaying);
+    final pauses = pauseCount;
     _errorCheckTimer?.cancel();
     _errorCheckTimer = Timer(grace, () {
       final stuck = isPlaybackStuck(
@@ -230,7 +237,7 @@ class LibMPV extends BasePlayer {
         elapsed: grace,
         grace: grace,
       );
-      if (_player == player && player.state.playing && stuck) {
+      if (_player == player && (player.state.playing || _failedWhilePlaying && pauseCount == pauses) && stuck) {
         _positionAtError = positionAtError;
         _positionSinceError = null;
         setState(lastState.update(error: true, errorMessage: message));
@@ -348,6 +355,8 @@ class LibMPV extends BasePlayer {
     await setStartPosition(startPosition);
 
     await _player?.open(mpv.Media(url, httpHeaders: headers), play: play);
+    // Another channel, or another stream of it, while the screen is open: its video is put in the page again.
+    if (kIsWeb && isLiveStream && play) _playThroughMove();
 
     _retryTimer?.cancel();
     _retryTimer = null;
@@ -474,26 +483,34 @@ class LibMPV extends BasePlayer {
   }
 
   /// Maktep: a browser pauses a video that moves in the page, and the player's screen takes it while it plays: played
-  /// again, once. [pause] and [stop] call it off.
+  /// again, once. Watched until shortly after the picture is there. [pause] and [stop] call it off.
   void _playThroughMove() {
     final player = _player;
-    // A live channel opens before the browser has said that it plays: what was asked counts too.
-    if (player == null || !(player.state.playing || lastState.playing)) return;
+    if (player == null) return;
     _endMoveWatch();
     _moveWatch = player.stream.playing.where((isPlaying) => !isPlaying).listen((_) {
       _endMoveWatch();
       player.play();
     });
-    _moveWatchEnd = Timer(const Duration(seconds: 3), _endMoveWatch);
+    void endSoon() => _moveWatchEnd ??= Timer(const Duration(seconds: 3), _endMoveWatch);
+    if (player.state.width != null) {
+      endSoon();
+    } else {
+      _moveWatchPicture = player.stream.width.where((width) => width != null).listen((_) => endSoon());
+    }
   }
 
   void _endMoveWatch() {
     _moveWatchEnd?.cancel();
+    _moveWatchEnd = null;
+    unawaited(_moveWatchPicture?.cancel());
+    _moveWatchPicture = null;
     unawaited(_moveWatch?.cancel());
     _moveWatch = null;
   }
 
   StreamSubscription<bool>? _moveWatch;
+  StreamSubscription<int?>? _moveWatchPicture;
   Timer? _moveWatchEnd;
 
   @override
@@ -503,7 +520,8 @@ class LibMPV extends BasePlayer {
       builder: (context) => const video_screen.VideoPlayer(),
     );
     playerRoute = route;
-    if (kIsWeb) _playThroughMove();
+    // A live channel opens before the browser has said that it plays: what was asked counts too.
+    if (kIsWeb && (isPlaying || lastState.playing)) _playThroughMove();
     await Navigator.of(context, rootNavigator: true).push(route);
     if (identical(playerRoute, route)) {
       playerRoute = null;
