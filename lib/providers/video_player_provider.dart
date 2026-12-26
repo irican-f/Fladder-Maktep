@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import 'package:fladder/jellyfin/jellybot.swagger.dart';
 import 'package:fladder/models/item_base_model.dart';
+import 'package:fladder/models/items/images_models.dart';
 import 'package:fladder/models/jellybot/live_tv_channels.dart';
 import 'package:fladder/models/items/item_shared_models.dart';
 import 'package:fladder/models/items/overview_model.dart';
@@ -732,6 +733,11 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
 
   Future<void> openPlayer(BuildContext context) async {
     if (ref.read(lowResourceModeProvider)) PaintingBinding.instance.imageCache.clear();
+    // The native activity has no Flutter route, so its route-open flag is maintained here.
+    if (state.isNativePlayerActive) {
+      ref.read(isVideoPlayerRouteOpenProvider.notifier).state = true;
+      refreshNativeOverlay();
+    }
     return state.openPlayer(context);
   }
 
@@ -787,6 +793,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       return false;
     }
 
+    final logo = channel.iconUrl ?? '';
     // Create a minimal ItemBaseModel for the Live TV channel
     final item = ItemBaseModel(
       id: channel.id ?? 'live-tv-${DateTime.now().millisecondsSinceEpoch}',
@@ -794,7 +801,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       overview: const OverviewModel(),
       parentId: null,
       playlistId: null,
-      images: null,
+      images: logo.isEmpty ? null : ImagesData(logo: ImageData(path: logo, key: logo)),
       childCount: null,
       primaryRatio: null,
       userData: const UserData(),

@@ -14,6 +14,7 @@ import 'package:fladder/models/playback/playback_model.dart';
 import 'package:fladder/models/playback/tv_playback_model.dart';
 import 'package:fladder/providers/settings/video_player_settings_provider.dart';
 import 'package:fladder/providers/video_player_provider.dart';
+import 'package:fladder/screens/shared/media/components/item_logo.dart';
 import 'package:fladder/screens/video_player/components/video_player_guide_wrapper.dart';
 import 'package:fladder/screens/video_player/components/video_player_next_wrapper.dart';
 import 'package:fladder/screens/video_player/video_player_controls.dart';
@@ -203,6 +204,7 @@ class _VideoLoadingWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final item = ref.watch(mediaPlaybackProvider.select((value) => value.preparingItem));
     final textTheme = Theme.of(context).textTheme;
+    final titleStyle = textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600);
     final image =
         item?.getPosters?.backDrop?.firstOrNull ??
         item?.images?.backDrop?.firstOrNull ??
@@ -259,7 +261,10 @@ class _VideoLoadingWidget extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    Text(title, style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600), maxLines: 2),
+                    if (item?.getPosters?.logo != null)
+                      ItemLogo(item: item!, textStyle: titleStyle)
+                    else
+                      Text(title, style: titleStyle, maxLines: 2),
                     if (subtitle != null) Text(subtitle, style: textTheme.titleMedium, maxLines: 2),
                     Semantics(
                       liveRegion: true,

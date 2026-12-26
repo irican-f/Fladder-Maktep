@@ -193,6 +193,16 @@ void main() {
     expect(player.played, ['http://jellybot/relay/a']);
   });
 
+  test('the player gets the logo of the channel, as it does for a film', () async {
+    answers
+      ..['a'] = _link('http://site/a')
+      ..['b'] = _link('http://site/b');
+    await opening().open(const LiveTvChannelDto(id: 'a', name: 'a', iconUrl: 'http://logo/a.png'));
+    expect(container.read(playBackModel)?.item.getPosters?.logo?.path, 'http://logo/a.png');
+    await opening().open(_channel('b'));
+    expect(container.read(playBackModel)?.item.getPosters?.logo, isNull);
+  });
+
   test('a late answer is ignored once another channel is chosen', () async {
     final late = Completer<_Answer>();
     answers

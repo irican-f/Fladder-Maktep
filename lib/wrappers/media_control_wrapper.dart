@@ -258,14 +258,7 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
     }
   }
 
-  /// The native activity has no Flutter route, so its route-open flag is maintained here.
-  Future<void> openPlayer(BuildContext context) async {
-    if (_player is NativePlayer) {
-      ref.read(isVideoPlayerRouteOpenProvider.notifier).state = true;
-      ref.read(videoPlayerProvider.notifier).refreshNativeOverlay();
-    }
-    return _player?.open(context);
-  }
+  Future<void> openPlayer(BuildContext context) async => _player?.open(context);
 
   /// Closes Android's own player screen, on TV: [stop] ends the video, and leaves the screen black.
   Future<void> closeNativePlayer() async {

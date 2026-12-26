@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import kotlinx.coroutines.launch
 import nl.jknaapen.fladder.composables.controls.CustomVideoControls
 import nl.jknaapen.fladder.composables.overlays.screensavers.ScreenSaver
@@ -24,6 +27,7 @@ import nl.jknaapen.fladder.utility.applyRefreshRate
 import nl.jknaapen.fladder.utility.leanBackEnabled
 import nl.jknaapen.fladder.utility.resetRefreshRate
 import nl.jknaapen.fladder.utility.resetRefreshRateAndWait
+import okhttp3.OkHttpClient
 
 class VideoPlayerActivity : ComponentActivity() {
     // Display mode active before refresh rate matching switched it; restored on exit.
@@ -35,6 +39,18 @@ class VideoPlayerActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         VideoPlayerObject.currentActivity = this
+
+        // Wikimedia, which has the logo of many channels, refuses the default name of OkHttp.
+        SingletonImageLoader.setSafe { context ->
+            val client = OkHttpClient.Builder()
+                .addInterceptor { chain ->
+                    chain.proceed(chain.request().newBuilder().header("User-Agent", "CineMaktep").build())
+                }
+                .build()
+            ImageLoader.Builder(context)
+                .components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }
+                .build()
+        }
 
         window.setFlags(
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
