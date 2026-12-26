@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:auto_route/auto_route.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax_plus/iconsax_plus.dart';
 
@@ -264,11 +265,22 @@ class _RailTraversalPolicy extends ReadingOrderTraversalPolicy {
 
       final candidates = scope.traversalDescendants
           .where((n) => n.canRequestFocus && FocusTraversalGroup.maybeOfNode(n) == this && _isLaidOut(n))
+          // The libraries without room are laid out far to the left: "Other" lists them.
+          .where((n) => n.rect.right > 0)
           .toList();
 
       if (candidates.isEmpty) return false;
 
-      final sorted = sortDescendants(candidates, currentNode).toList();
+      // The pages scroll: one out of sight has the same place on screen as the buttons above or below them.
+      final all = candidates.sorted((a, b) => a.rect.top.compareTo(b.rect.top));
+      final pages = all.where((n) => Scrollable.maybeOf(n.context!) != null).toList();
+      final fixed = all.where((n) => !pages.contains(n));
+      final middle = scope.rect.center.dy;
+      final sorted = [
+        ...fixed.where((n) => n.rect.center.dy < middle),
+        ...pages,
+        ...fixed.where((n) => n.rect.center.dy >= middle),
+      ];
 
       var index = sorted.indexOf(currentNode);
       if (index == -1) {

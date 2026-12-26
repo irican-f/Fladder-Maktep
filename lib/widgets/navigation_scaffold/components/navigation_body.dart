@@ -8,6 +8,7 @@ import 'package:fladder/providers/settings/client_settings_provider.dart';
 import 'package:fladder/providers/views_provider.dart';
 import 'package:fladder/routes/auto_router.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
+import 'package:fladder/util/focus_helper.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/destination_model.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/side_navigation_bar.dart';
 import 'package:fladder/widgets/navigation_scaffold/components/top_navigation_bar.dart';
@@ -136,11 +137,19 @@ class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
     final isRtl = Directionality.of(currentNode.context!) == TextDirection.rtl;
     final towardsSidebar = isRtl ? TraversalDirection.right : TraversalDirection.left;
     lastMainFocus = null;
+    // A page that had nothing to focus yet leaves the focus on what wraps it all: no direction leads inside from there.
+    if (currentNode.skipTraversal && direction != towardsSidebar) {
+      final first = firstOnScreen(currentNode, Offset.zero & MediaQuery.sizeOf(currentNode.context!));
+      if (first != null) {
+        requestFocusCallback(first);
+        return true;
+      }
+    }
     final scope = currentNode.nearestScope;
     if (scope != null) invalidateScopeData(scope);
     final handled = super.inDirection(currentNode, direction);
     if (!handled && direction == towardsSidebar) {
-      lastMainFocus = currentNode;
+      if (!currentNode.skipTraversal) lastMainFocus = currentNode;
 
       if (fallbackNode.canRequestFocus && fallbackNode.context?.mounted == true) {
         final cb = FocusTraversalPolicy.defaultTraversalRequestFocusCallback;

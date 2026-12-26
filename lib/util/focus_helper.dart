@@ -20,14 +20,19 @@ List<FocusNode> sortedByRect(Iterable<FocusNode> nodes, int Function(Rect a, Rec
 /// one on screen. Does nothing while something visible has the focus.
 void focusSomethingVisible(BuildContext context) {
   final screen = Offset.zero & MediaQuery.sizeOf(context);
-  bool isOnScreen(FocusNode node) => node.context != null && screen.overlaps(node.rect);
   final focused = FocusManager.instance.primaryFocus;
-  if (focused != null && focused is! FocusScopeNode && isOnScreen(focused)) {
+  if (focused != null && focused is! FocusScopeNode && focused.context != null && screen.overlaps(focused.rect)) {
     return;
   }
+  firstOnScreen(FocusScope.of(context), screen)?.requestFocus();
+}
+
+/// The first of what a remote can reach in [parent], from the top.
+FocusNode? firstOnScreen(FocusNode parent, Rect screen) {
   FocusNode? first;
-  for (final node in FocusScope.of(context).traversalDescendants) {
-    if (isOnScreen(node) &&
+  for (final node in parent.traversalDescendants) {
+    if (node.context != null &&
+        screen.overlaps(node.rect) &&
         screen.contains(node.rect.topLeft) &&
         (first == null ||
             node.rect.top < first.rect.top ||
@@ -35,5 +40,5 @@ void focusSomethingVisible(BuildContext context) {
       first = node;
     }
   }
-  first?.requestFocus();
+  return first;
 }
