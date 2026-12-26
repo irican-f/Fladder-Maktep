@@ -334,7 +334,9 @@ class LibMPV extends BasePlayer {
     Duration startPosition = Duration.zero,
     bool isLiveStream = false,
   }) async {
-    final headers = takeHeaders();
+    final taken = takeHeaders();
+    // The web player of media_kit takes another way as soon as there is a map, even an empty one.
+    final headers = taken.isEmpty ? null : taken;
     _loadCompleter = Completer<void>();
     _firstLoadAttempt = DateTime.now();
     if (kIsWeb) {
@@ -475,7 +477,8 @@ class LibMPV extends BasePlayer {
   /// again, once. [pause] and [stop] call it off.
   void _playThroughMove() {
     final player = _player;
-    if (player == null || !player.state.playing) return;
+    // A live channel opens before the browser has said that it plays: what was asked counts too.
+    if (player == null || !(player.state.playing || lastState.playing)) return;
     _endMoveWatch();
     _moveWatch = player.stream.playing.where((isPlaying) => !isPlaying).listen((_) {
       _endMoveWatch();
