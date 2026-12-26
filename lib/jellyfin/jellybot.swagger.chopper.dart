@@ -731,6 +731,9 @@ passing the addToken from that response.''',
   @override
   Future<Response<LiveTvStreamDto>> _apiLiveTvChannelsIdStreamGet({
     required String? id,
+    bool? canSendReferer,
+    bool? relay,
+    String? died,
     String? xJellyfinToken,
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
       description: '',
@@ -745,6 +748,11 @@ passing the addToken from that response.''',
     ),
   }) {
     final Uri $url = Uri.parse('/api/live-tv/channels/${id}/stream');
+    final Map<String, dynamic> $params = <String, dynamic>{
+      'canSendReferer': canSendReferer,
+      'relay': relay,
+      'died': died,
+    };
     final Map<String, String> $headers = {
       if (xJellyfinToken != null) 'X-Jellyfin-Token': xJellyfinToken,
     };
@@ -752,6 +760,7 @@ passing the addToken from that response.''',
       'GET',
       $url,
       client.baseUrl,
+      parameters: $params,
       headers: $headers,
       tag: swaggerMetaData,
     );

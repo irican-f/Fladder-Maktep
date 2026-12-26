@@ -66,6 +66,9 @@ class PlayableData {
   final int? videoHeight;
   final double? videoFrameRate;
 
+  /// Sent with every request for [url].
+  final Map<String, String>? headers;
+
   PlayableData({
     required this.currentItem,
     required this.description,
@@ -84,6 +87,7 @@ class PlayableData {
     this.videoWidth,
     this.videoHeight,
     this.videoFrameRate,
+    this.headers,
   });
 }
 

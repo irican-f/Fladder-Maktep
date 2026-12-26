@@ -43,7 +43,7 @@ final class LiveTvOpeningProvider extends $NotifierProvider<LiveTvOpening, Strin
   }
 }
 
-String _$liveTvOpeningHash() => r'6b153b7c1499fd68dc021f9e2359ebe2a9678100';
+String _$liveTvOpeningHash() => r'f8f698e02776b22687a90b6ecca0e9f9367c0e58';
 
 /// Opens channels: asks JellyBot for the link, then plays it. The state is the id of the channel being opened. Only the
 /// last one chosen plays, however late the answers come.

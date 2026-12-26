@@ -71,13 +71,17 @@ class LibMDK extends BasePlayer {
   }
 
   @override
+  bool get canSendHeaders => true;
+
+  @override
   Future<void> loadVideo(String url, bool play,
       {Duration startPosition = Duration.zero, bool isLiveStream = false}) async {
     _controller?.dispose();
+    final headers = takeHeaders();
 
     final validUrl = isValidUrl(url);
     if (validUrl != null) {
-      _controller = VideoPlayerController.networkUrl(validUrl);
+      _controller = VideoPlayerController.networkUrl(validUrl, httpHeaders: headers);
     } else {
       _controller = VideoPlayerController.file(File(url));
     }

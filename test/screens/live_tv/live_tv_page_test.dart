@@ -41,7 +41,7 @@ class _Opening extends LiveTvOpening {
   Completer<LiveTvOpened>? answer;
 
   @override
-  Future<LiveTvOpened> open(LiveTvChannelDto channel, {bool Function()? stillWanted}) async {
+  Future<LiveTvOpened> open(LiveTvChannelDto channel, {bool Function()? stillWanted, bool died = false}) async {
     opened.add(channel.id);
     state = channel.id;
     final result = await (answer = Completer()).future;

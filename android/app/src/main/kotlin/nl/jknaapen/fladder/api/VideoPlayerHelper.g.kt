@@ -382,7 +382,9 @@ data class PlayableData (
   val url: String,
   val videoWidth: Long? = null,
   val videoHeight: Long? = null,
-  val videoFrameRate: Double? = null
+  val videoFrameRate: Double? = null,
+  /** Sent with every request for [url]. */
+  val headers: Map<String, String>? = null
 )
  {
   companion object {
@@ -404,7 +406,8 @@ data class PlayableData (
       val videoWidth = pigeonVar_list[14] as Long?
       val videoHeight = pigeonVar_list[15] as Long?
       val videoFrameRate = pigeonVar_list[16] as Double?
-      return PlayableData(currentItem, description, startPosition, defaultAudioTrack, audioTracks, defaultSubtrack, subtitleTracks, trickPlayModel, chapters, segments, previousVideo, nextVideo, mediaInfo, url, videoWidth, videoHeight, videoFrameRate)
+      val headers = pigeonVar_list[17] as Map<String, String>?
+      return PlayableData(currentItem, description, startPosition, defaultAudioTrack, audioTracks, defaultSubtrack, subtitleTracks, trickPlayModel, chapters, segments, previousVideo, nextVideo, mediaInfo, url, videoWidth, videoHeight, videoFrameRate, headers)
     }
   }
   fun toList(): List<Any?> {
@@ -426,6 +429,7 @@ data class PlayableData (
       videoWidth,
       videoHeight,
       videoFrameRate,
+      headers,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -436,7 +440,7 @@ data class PlayableData (
       return true
     }
     val other = other as PlayableData
-    return VideoPlayerHelperPigeonUtils.deepEquals(this.currentItem, other.currentItem) && VideoPlayerHelperPigeonUtils.deepEquals(this.description, other.description) && VideoPlayerHelperPigeonUtils.deepEquals(this.startPosition, other.startPosition) && VideoPlayerHelperPigeonUtils.deepEquals(this.defaultAudioTrack, other.defaultAudioTrack) && VideoPlayerHelperPigeonUtils.deepEquals(this.audioTracks, other.audioTracks) && VideoPlayerHelperPigeonUtils.deepEquals(this.defaultSubtrack, other.defaultSubtrack) && VideoPlayerHelperPigeonUtils.deepEquals(this.subtitleTracks, other.subtitleTracks) && VideoPlayerHelperPigeonUtils.deepEquals(this.trickPlayModel, other.trickPlayModel) && VideoPlayerHelperPigeonUtils.deepEquals(this.chapters, other.chapters) && VideoPlayerHelperPigeonUtils.deepEquals(this.segments, other.segments) && VideoPlayerHelperPigeonUtils.deepEquals(this.previousVideo, other.previousVideo) && VideoPlayerHelperPigeonUtils.deepEquals(this.nextVideo, other.nextVideo) && VideoPlayerHelperPigeonUtils.deepEquals(this.mediaInfo, other.mediaInfo) && VideoPlayerHelperPigeonUtils.deepEquals(this.url, other.url) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoWidth, other.videoWidth) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoHeight, other.videoHeight) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoFrameRate, other.videoFrameRate)
+    return VideoPlayerHelperPigeonUtils.deepEquals(this.currentItem, other.currentItem) && VideoPlayerHelperPigeonUtils.deepEquals(this.description, other.description) && VideoPlayerHelperPigeonUtils.deepEquals(this.startPosition, other.startPosition) && VideoPlayerHelperPigeonUtils.deepEquals(this.defaultAudioTrack, other.defaultAudioTrack) && VideoPlayerHelperPigeonUtils.deepEquals(this.audioTracks, other.audioTracks) && VideoPlayerHelperPigeonUtils.deepEquals(this.defaultSubtrack, other.defaultSubtrack) && VideoPlayerHelperPigeonUtils.deepEquals(this.subtitleTracks, other.subtitleTracks) && VideoPlayerHelperPigeonUtils.deepEquals(this.trickPlayModel, other.trickPlayModel) && VideoPlayerHelperPigeonUtils.deepEquals(this.chapters, other.chapters) && VideoPlayerHelperPigeonUtils.deepEquals(this.segments, other.segments) && VideoPlayerHelperPigeonUtils.deepEquals(this.previousVideo, other.previousVideo) && VideoPlayerHelperPigeonUtils.deepEquals(this.nextVideo, other.nextVideo) && VideoPlayerHelperPigeonUtils.deepEquals(this.mediaInfo, other.mediaInfo) && VideoPlayerHelperPigeonUtils.deepEquals(this.url, other.url) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoWidth, other.videoWidth) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoHeight, other.videoHeight) && VideoPlayerHelperPigeonUtils.deepEquals(this.videoFrameRate, other.videoFrameRate) && VideoPlayerHelperPigeonUtils.deepEquals(this.headers, other.headers)
   }
 
   override fun hashCode(): Int {
@@ -458,10 +462,11 @@ data class PlayableData (
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.videoWidth)
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.videoHeight)
     result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.videoFrameRate)
+    result = 31 * result + VideoPlayerHelperPigeonUtils.deepHash(this.headers)
     return result
   }
   override fun toString(): String {
-    return "PlayableData(currentItem=$currentItem, description=$description, startPosition=$startPosition, defaultAudioTrack=$defaultAudioTrack, audioTracks=$audioTracks, defaultSubtrack=$defaultSubtrack, subtitleTracks=$subtitleTracks, trickPlayModel=$trickPlayModel, chapters=$chapters, segments=$segments, previousVideo=$previousVideo, nextVideo=$nextVideo, mediaInfo=$mediaInfo, url=$url, videoWidth=$videoWidth, videoHeight=$videoHeight, videoFrameRate=$videoFrameRate)"
+    return "PlayableData(currentItem=$currentItem, description=$description, startPosition=$startPosition, defaultAudioTrack=$defaultAudioTrack, audioTracks=$audioTracks, defaultSubtrack=$defaultSubtrack, subtitleTracks=$subtitleTracks, trickPlayModel=$trickPlayModel, chapters=$chapters, segments=$segments, previousVideo=$previousVideo, nextVideo=$nextVideo, mediaInfo=$mediaInfo, url=$url, videoWidth=$videoWidth, videoHeight=$videoHeight, videoFrameRate=$videoFrameRate, headers=$headers)"
   }
 }
 

@@ -1170,6 +1170,36 @@
             "x-position": 1
           },
           {
+            "name": "canSendReferer",
+            "in": "query",
+            "description": "The player sends the header of the field \"referer\": also gives the streams that need it.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 2
+          },
+          {
+            "name": "relay",
+            "in": "query",
+            "description": "The player is in a browser, which cannot send it: relays such a stream when no other plays.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "x-position": 3
+          },
+          {
+            "name": "died",
+            "in": "query",
+            "description": "The \"id\" of the stream that stopped while it played: another is preferred, now and for a while.",
+            "schema": {
+              "type": "string",
+              "nullable": true
+            },
+            "x-position": 4
+          },
+          {
             "name": "X-Jellyfin-Token",
             "in": "header",
             "required": true,
@@ -3565,6 +3595,11 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "id": {
+            "type": "string",
+            "description": "To give back as \"died\" when the stream stops while it plays.",
+            "nullable": true
+          },
           "source": {
             "type": "string"
           },
@@ -3581,6 +3616,11 @@
           },
           "isExpired": {
             "type": "boolean"
+          },
+          "referer": {
+            "type": "string",
+            "description": "To send as the Referer header with every request of this stream; null when none is needed.",
+            "nullable": true
           }
         }
       },

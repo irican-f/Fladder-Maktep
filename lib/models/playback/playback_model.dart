@@ -56,7 +56,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class Media {
   final String url;
 
-  const Media({required this.url});
+  /// Sent with every request for [url].
+  final Map<String, String> headers;
+
+  const Media({required this.url, this.headers = const {}});
 }
 
 extension PlaybackModelExtension on PlaybackModel? {

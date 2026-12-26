@@ -513,19 +513,23 @@ Map<String, dynamic> _$LiveTvChannelDtoToJson(LiveTvChannelDto instance) => <Str
 };
 
 LiveTvStreamDto _$LiveTvStreamDtoFromJson(Map<String, dynamic> json) => LiveTvStreamDto(
+  id: json['id'] as String?,
   source: json['source'] as String?,
   url: json['url'] as String?,
   expiresAt: json['expiresAt'] == null ? null : DateTime.parse(json['expiresAt'] as String),
   isRefreshable: json['isRefreshable'] as bool?,
   isExpired: json['isExpired'] as bool?,
+  referer: json['referer'] as String?,
 );
 
 Map<String, dynamic> _$LiveTvStreamDtoToJson(LiveTvStreamDto instance) => <String, dynamic>{
+  'id': ?instance.id,
   'source': ?instance.source,
   'url': ?instance.url,
   'expiresAt': ?instance.expiresAt?.toIso8601String(),
   'isRefreshable': ?instance.isRefreshable,
   'isExpired': ?instance.isExpired,
+  'referer': ?instance.referer,
 };
 
 DebridLinkResult _$DebridLinkResultFromJson(Map<String, dynamic> json) => DebridLinkResult(

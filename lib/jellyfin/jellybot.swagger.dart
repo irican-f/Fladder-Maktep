@@ -764,22 +764,40 @@ passing the addToken from that response.''',
 
   ///Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).
   ///@param id
+  ///@param canSendReferer The player sends the header of the field "referer": also gives the streams that need it.
+  ///@param relay The player is in a browser, which cannot send it: relays such a stream when no other plays.
+  ///@param died The "id" of the stream that stopped while it played: another is preferred, now and for a while.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token.
   Future<chopper.Response<LiveTvStreamDto>> apiLiveTvChannelsIdStreamGet({
     required String? id,
+    bool? canSendReferer,
+    bool? relay,
+    String? died,
     String? xJellyfinToken,
   }) {
     generatedMapping.putIfAbsent(LiveTvStreamDto, () => LiveTvStreamDto.fromJsonFactory);
 
-    return _apiLiveTvChannelsIdStreamGet(id: id, xJellyfinToken: xJellyfinToken?.toString());
+    return _apiLiveTvChannelsIdStreamGet(
+      id: id,
+      canSendReferer: canSendReferer,
+      relay: relay,
+      died: died,
+      xJellyfinToken: xJellyfinToken?.toString(),
+    );
   }
 
   ///Resolves the first playable stream for a channel (refreshing tokens and falling back to backup sources).
   ///@param id
+  ///@param canSendReferer The player sends the header of the field "referer": also gives the streams that need it.
+  ///@param relay The player is in a browser, which cannot send it: relays such a stream when no other plays.
+  ///@param died The "id" of the stream that stopped while it played: another is preferred, now and for a while.
   ///@param X-Jellyfin-Token The caller's Jellyfin access token.
   @GET(path: '/api/live-tv/channels/{id}/stream')
   Future<chopper.Response<LiveTvStreamDto>> _apiLiveTvChannelsIdStreamGet({
     @Path('id') required String? id,
+    @Query('canSendReferer') bool? canSendReferer,
+    @Query('relay') bool? relay,
+    @Query('died') String? died,
     @Header('X-Jellyfin-Token') String? xJellyfinToken,
     @chopper.Tag()
     SwaggerMetaData swaggerMetaData = const SwaggerMetaData(
@@ -4204,13 +4222,23 @@ extension $LiveTvChannelDtoExtension on LiveTvChannelDto {
 
 @JsonSerializable(explicitToJson: true)
 class LiveTvStreamDto {
-  const LiveTvStreamDto({this.source, this.url, this.expiresAt, this.isRefreshable, this.isExpired});
+  const LiveTvStreamDto({
+    this.id,
+    this.source,
+    this.url,
+    this.expiresAt,
+    this.isRefreshable,
+    this.isExpired,
+    this.referer,
+  });
 
   factory LiveTvStreamDto.fromJson(Map<String, dynamic> json) => _$LiveTvStreamDtoFromJson(json);
 
   static const toJsonFactory = _$LiveTvStreamDtoToJson;
   Map<String, dynamic> toJson() => _$LiveTvStreamDtoToJson(this);
 
+  @JsonKey(name: 'id', includeIfNull: false)
+  final String? id;
   @JsonKey(name: 'source', includeIfNull: false)
   final String? source;
   @JsonKey(name: 'url', includeIfNull: false)
@@ -4221,12 +4249,15 @@ class LiveTvStreamDto {
   final bool? isRefreshable;
   @JsonKey(name: 'isExpired', includeIfNull: false)
   final bool? isExpired;
+  @JsonKey(name: 'referer', includeIfNull: false)
+  final String? referer;
   static const fromJsonFactory = _$LiveTvStreamDtoFromJson;
 
   @override
   bool operator ==(Object other) {
     return identical(this, other) ||
         (other is LiveTvStreamDto &&
+            (identical(other.id, id) || const DeepCollectionEquality().equals(other.id, id)) &&
             (identical(other.source, source) || const DeepCollectionEquality().equals(other.source, source)) &&
             (identical(other.url, url) || const DeepCollectionEquality().equals(other.url, url)) &&
             (identical(other.expiresAt, expiresAt) ||
@@ -4234,7 +4265,8 @@ class LiveTvStreamDto {
             (identical(other.isRefreshable, isRefreshable) ||
                 const DeepCollectionEquality().equals(other.isRefreshable, isRefreshable)) &&
             (identical(other.isExpired, isExpired) ||
-                const DeepCollectionEquality().equals(other.isExpired, isExpired)));
+                const DeepCollectionEquality().equals(other.isExpired, isExpired)) &&
+            (identical(other.referer, referer) || const DeepCollectionEquality().equals(other.referer, referer)));
   }
 
   @override
@@ -4242,38 +4274,54 @@ class LiveTvStreamDto {
 
   @override
   int get hashCode =>
+      const DeepCollectionEquality().hash(id) ^
       const DeepCollectionEquality().hash(source) ^
       const DeepCollectionEquality().hash(url) ^
       const DeepCollectionEquality().hash(expiresAt) ^
       const DeepCollectionEquality().hash(isRefreshable) ^
       const DeepCollectionEquality().hash(isExpired) ^
+      const DeepCollectionEquality().hash(referer) ^
       runtimeType.hashCode;
 }
 
 extension $LiveTvStreamDtoExtension on LiveTvStreamDto {
-  LiveTvStreamDto copyWith({String? source, String? url, DateTime? expiresAt, bool? isRefreshable, bool? isExpired}) {
+  LiveTvStreamDto copyWith({
+    String? id,
+    String? source,
+    String? url,
+    DateTime? expiresAt,
+    bool? isRefreshable,
+    bool? isExpired,
+    String? referer,
+  }) {
     return LiveTvStreamDto(
+      id: id ?? this.id,
       source: source ?? this.source,
       url: url ?? this.url,
       expiresAt: expiresAt ?? this.expiresAt,
       isRefreshable: isRefreshable ?? this.isRefreshable,
       isExpired: isExpired ?? this.isExpired,
+      referer: referer ?? this.referer,
     );
   }
 
   LiveTvStreamDto copyWithWrapped({
+    Wrapped<String?>? id,
     Wrapped<String?>? source,
     Wrapped<String?>? url,
     Wrapped<DateTime?>? expiresAt,
     Wrapped<bool?>? isRefreshable,
     Wrapped<bool?>? isExpired,
+    Wrapped<String?>? referer,
   }) {
     return LiveTvStreamDto(
+      id: (id != null ? id.value : this.id),
       source: (source != null ? source.value : this.source),
       url: (url != null ? url.value : this.url),
       expiresAt: (expiresAt != null ? expiresAt.value : this.expiresAt),
       isRefreshable: (isRefreshable != null ? isRefreshable.value : this.isRefreshable),
       isExpired: (isExpired != null ? isExpired.value : this.isExpired),
+      referer: (referer != null ? referer.value : this.referer),
     );
   }
 }

@@ -83,6 +83,12 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
   /// See [BasePlayer.supportsFractionalSpeed].
   bool get supportsFractionalSpeed => _player?.supportsFractionalSpeed ?? true;
 
+  /// See [BasePlayer.canSendHeaders].
+  bool get canSendHeaders => _player?.canSendHeaders ?? false;
+
+  /// See [BasePlayer.wantsRelay].
+  bool get wantsRelay => _player?.wantsRelay ?? false;
+
   final Ref ref;
 
   List<StreamSubscription> subscriptions = [];
@@ -214,6 +220,7 @@ class MediaControlsWrapper extends BaseAudioHandler implements VideoPlayerContro
         await (_player as NativePlayer).sendPlaybackDataToNative(context, model, startPosition);
       }
       _isNewPlayback = play;
+      _player?.nextHeaders = model.media?.headers ?? const {};
       await _player?.loadVideo(
         model.media?.url ?? "",
         play,

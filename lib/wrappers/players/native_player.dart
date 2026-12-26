@@ -37,6 +37,9 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
   }
 
   @override
+  bool get canSendHeaders => true;
+
+  @override
   Future<void> loadVideo(String url, bool play,
           {Duration startPosition = Duration.zero, bool isLiveStream = false}) async {
     _isLive = isLiveStream;
@@ -174,6 +177,7 @@ class NativePlayer extends BasePlayer implements VideoPlayerListenerCallback {
     final playableData = PlayableData(
       currentItem: nativeCurrentItem,
       startPosition: startPosition.inMilliseconds,
+      headers: model.media?.headers,
       description: model.item.overview.summary,
       defaultAudioTrack: model.mediaStreams?.defaultAudioStreamIndex ?? 1,
       nextVideo: model.nextVideo?.toSimpleItem(context),

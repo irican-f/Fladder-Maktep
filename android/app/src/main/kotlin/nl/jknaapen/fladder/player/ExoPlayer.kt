@@ -34,7 +34,6 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -89,7 +88,7 @@ internal fun ExoPlayer(
     }
 
     val dataSourceFactory = remember {
-        DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory())
+        DefaultDataSource.Factory(context, videoHost.implementation.httpDataSourceFactory)
     }
 
     val audioAttributes = AudioAttributes.Builder()

@@ -32,6 +32,23 @@ abstract class BasePlayer {
   Future<void> dispose();
   Future<void> open(BuildContext context);
   Future<void> loadVideo(String url, bool play, {Duration startPosition = Duration.zero, bool isLiveStream = false});
+
+  /// Whether [nextHeaders] reach the server: a browser never lets a page choose its Referer.
+  bool get canSendHeaders => false;
+
+  /// In a browser: JellyBot relays the live streams that need a header.
+  bool get wantsRelay => false;
+
+  /// Sent with every request of the next [loadVideo], and only that one.
+  Map<String, String> nextHeaders = const {};
+
+  @protected
+  Map<String, String> takeHeaders() {
+    final headers = nextHeaders;
+    nextHeaders = const {};
+    return headers;
+  }
+
   Future<void> seek(Duration position);
   Future<void> play();
   Future<void> setVolume(double volume);

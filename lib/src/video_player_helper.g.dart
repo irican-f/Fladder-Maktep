@@ -284,6 +284,7 @@ class PlayableData {
     this.videoWidth,
     this.videoHeight,
     this.videoFrameRate,
+    this.headers,
   });
 
   SimpleItemModel currentItem;
@@ -320,6 +321,9 @@ class PlayableData {
 
   double? videoFrameRate;
 
+  /// Sent with every request for [url].
+  Map<String, String>? headers;
+
   List<Object?> _toList() {
     return <Object?>[
       currentItem,
@@ -339,6 +343,7 @@ class PlayableData {
       videoWidth,
       videoHeight,
       videoFrameRate,
+      headers,
     ];
   }
 
@@ -365,6 +370,7 @@ class PlayableData {
       videoWidth: result[14] as int?,
       videoHeight: result[15] as int?,
       videoFrameRate: result[16] as double?,
+      headers: (result[17] as Map<Object?, Object?>?)?.cast<String, String>(),
     );
   }
 
@@ -377,7 +383,7 @@ class PlayableData {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(currentItem, other.currentItem) && _deepEquals(description, other.description) && _deepEquals(startPosition, other.startPosition) && _deepEquals(defaultAudioTrack, other.defaultAudioTrack) && _deepEquals(audioTracks, other.audioTracks) && _deepEquals(defaultSubtrack, other.defaultSubtrack) && _deepEquals(subtitleTracks, other.subtitleTracks) && _deepEquals(trickPlayModel, other.trickPlayModel) && _deepEquals(chapters, other.chapters) && _deepEquals(segments, other.segments) && _deepEquals(previousVideo, other.previousVideo) && _deepEquals(nextVideo, other.nextVideo) && _deepEquals(mediaInfo, other.mediaInfo) && _deepEquals(url, other.url) && _deepEquals(videoWidth, other.videoWidth) && _deepEquals(videoHeight, other.videoHeight) && _deepEquals(videoFrameRate, other.videoFrameRate);
+    return _deepEquals(currentItem, other.currentItem) && _deepEquals(description, other.description) && _deepEquals(startPosition, other.startPosition) && _deepEquals(defaultAudioTrack, other.defaultAudioTrack) && _deepEquals(audioTracks, other.audioTracks) && _deepEquals(defaultSubtrack, other.defaultSubtrack) && _deepEquals(subtitleTracks, other.subtitleTracks) && _deepEquals(trickPlayModel, other.trickPlayModel) && _deepEquals(chapters, other.chapters) && _deepEquals(segments, other.segments) && _deepEquals(previousVideo, other.previousVideo) && _deepEquals(nextVideo, other.nextVideo) && _deepEquals(mediaInfo, other.mediaInfo) && _deepEquals(url, other.url) && _deepEquals(videoWidth, other.videoWidth) && _deepEquals(videoHeight, other.videoHeight) && _deepEquals(videoFrameRate, other.videoFrameRate) && _deepEquals(headers, other.headers);
   }
 
   @override
@@ -386,7 +392,7 @@ class PlayableData {
 
   @override
   String toString() {
-    return 'PlayableData(currentItem: $currentItem, description: $description, startPosition: $startPosition, defaultAudioTrack: $defaultAudioTrack, audioTracks: $audioTracks, defaultSubtrack: $defaultSubtrack, subtitleTracks: $subtitleTracks, trickPlayModel: $trickPlayModel, chapters: $chapters, segments: $segments, previousVideo: $previousVideo, nextVideo: $nextVideo, mediaInfo: $mediaInfo, url: $url, videoWidth: $videoWidth, videoHeight: $videoHeight, videoFrameRate: $videoFrameRate)';
+    return 'PlayableData(currentItem: $currentItem, description: $description, startPosition: $startPosition, defaultAudioTrack: $defaultAudioTrack, audioTracks: $audioTracks, defaultSubtrack: $defaultSubtrack, subtitleTracks: $subtitleTracks, trickPlayModel: $trickPlayModel, chapters: $chapters, segments: $segments, previousVideo: $previousVideo, nextVideo: $nextVideo, mediaInfo: $mediaInfo, url: $url, videoWidth: $videoWidth, videoHeight: $videoHeight, videoFrameRate: $videoFrameRate, headers: $headers)';
   }
 }
 

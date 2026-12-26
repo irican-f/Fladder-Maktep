@@ -322,12 +322,19 @@ class LibMPV extends BasePlayer {
   }
 
   @override
+  bool get canSendHeaders => !kIsWeb;
+
+  @override
+  bool get wantsRelay => kIsWeb;
+
+  @override
   Future<void> loadVideo(
     String url,
     bool play, {
     Duration startPosition = Duration.zero,
     bool isLiveStream = false,
   }) async {
+    final headers = takeHeaders();
     _loadCompleter = Completer<void>();
     _firstLoadAttempt = DateTime.now();
     if (kIsWeb) {
@@ -338,7 +345,7 @@ class LibMPV extends BasePlayer {
 
     await setStartPosition(startPosition);
 
-    await _player?.open(mpv.Media(url), play: play);
+    await _player?.open(mpv.Media(url, httpHeaders: headers), play: play);
 
     _retryTimer?.cancel();
     _retryTimer = null;
@@ -359,7 +366,7 @@ class LibMPV extends BasePlayer {
         } else {
           log("Retrying to load video $url");
           await setStartPosition(startPosition);
-          await _player?.open(mpv.Media(url), play: play);
+          await _player?.open(mpv.Media(url, httpHeaders: headers), play: play);
           _retryTimer?.reset();
         }
       });

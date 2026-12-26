@@ -615,7 +615,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
       _isRenewingLive = true;
       mediaState.update((state) => state.copyWith(buffering: true));
       try {
-        final opened = await ref.read(liveTvOpeningProvider.notifier).open(live.channel);
+        final opened = await ref.read(liveTvOpeningProvider.notifier).open(live.channel, died: true);
         if (opened == LiveTvOpened.playing || opened == LiveTvOpened.superseded) {
           return;
         }
@@ -782,7 +782,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
   }
 
   /// Plays the link in [channel]. `LiveTvOpening` asks for it first: open channels there.
-  Future<bool> playLiveTvChannel(LiveTvChannelDto channel) async {
+  Future<bool> playLiveTvChannel(LiveTvChannelDto channel, {Map<String, String> headers = const {}}) async {
     if (channel.streamUrl == null || channel.streamUrl!.isEmpty) {
       return false;
     }
@@ -806,7 +806,7 @@ class VideoPlayerNotifier extends StateNotifier<MediaControlsWrapper> {
     final model = LiveTvPlaybackModel(
       channel: channel,
       item: item,
-      media: Media(url: channel.streamUrl!),
+      media: Media(url: channel.streamUrl!, headers: headers),
     );
 
     if (state.isNativePlayerActive) {

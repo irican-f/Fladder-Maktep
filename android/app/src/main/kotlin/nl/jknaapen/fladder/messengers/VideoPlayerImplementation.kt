@@ -10,11 +10,14 @@ import VideoPlayerApi
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.core.os.postDelayed
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,9 +39,13 @@ import nl.jknaapen.fladder.utility.setInternalAudioTrack
 import nl.jknaapen.fladder.utility.setInternalSubtitleTrack
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(UnstableApi::class)
 class VideoPlayerImplementation(
 ) : VideoPlayerApi {
     var player: ExoPlayer? = null
+
+    /// Of every player: `open` gives it the headers of what it plays.
+    val httpDataSourceFactory = DefaultHttpDataSource.Factory()
     val playbackData: MutableStateFlow<PlayableData?> = MutableStateFlow(null)
 
     var subsInitialized = false
@@ -125,6 +132,9 @@ class VideoPlayerImplementation(
                 // including a disabled audio renderer — carried over.
                 subsInitialized = false
 
+                httpDataSourceFactory.setDefaultRequestProperties(
+                    playbackData.value?.takeIf { it.url == url }?.headers.orEmpty()
+                )
                 player?.setMediaItem(mediaItem)
                 player?.prepare()
 

@@ -33,6 +33,13 @@ import '../../regressions/support/harness.dart';
 class _Player extends BasePlayer {
   final _states = StreamController<PlayerState>.broadcast();
   final played = <String>[];
+  final headers = <Map<String, String>>[];
+
+  @override
+  bool canSendHeaders = false;
+
+  @override
+  bool wantsRelay = false;
 
   @override
   Stream<PlayerState> get stateStream => _states.stream;
@@ -50,6 +57,7 @@ class _Player extends BasePlayer {
     bool isLiveStream = false,
   }) async {
     played.add(url);
+    headers.add(takeHeaders());
     lastState = lastState.update(playing: true, buffering: false, error: false);
     _states.add(lastState);
   }
@@ -160,6 +168,31 @@ void main() {
     expect(container.read(liveTvMemoriesProvider).recent, ['a']);
   });
 
+  test('a player that can send headers says so, and sends the Referer of that link only', () async {
+    player.canSendHeaders = true;
+    answers
+      ..['a'] = (
+        status: 200,
+        body: jsonEncode({'url': 'http://site/a', 'referer': 'http://player/'}),
+        type: 'application/json',
+      )
+      ..['b'] = _link('http://site/b');
+    await opening().open(_channel('a'));
+    await opening().open(_channel('b'));
+    expect(asked.first, '/api/live-tv/channels/a/stream?canSendReferer=true');
+    expect(player.headers.first['Referer'], 'http://player/');
+    expect(player.headers.first['User-Agent'], startsWith('Mozilla/5.0'));
+    expect(player.headers.last, isEmpty);
+  });
+
+  test('a browser asks JellyBot to relay what it cannot open', () async {
+    player.wantsRelay = true;
+    answers['a'] = _link('http://jellybot/relay/a');
+    await opening().open(_channel('a'));
+    expect(asked, ['/api/live-tv/channels/a/stream?relay=true']);
+    expect(player.played, ['http://jellybot/relay/a']);
+  });
+
   test('a late answer is ignored once another channel is chosen', () async {
     final late = Completer<_Answer>();
     answers
@@ -257,12 +290,13 @@ void main() {
   });
 
   test('a dead link is asked again once; dead again at once, the error shows', () async {
-    answers['a'] = _link('http://site/1');
+    answers['a'] = (status: 200, body: jsonEncode({'id': 'abc', 'url': 'http://site/1'}), type: 'application/json');
     await opening().open(_channel('a'));
     answers['a'] = _link('http://site/2');
     player.die();
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     expect(player.played, ['http://site/1', 'http://site/2']);
+    expect(asked, ['/api/live-tv/channels/a/stream', '/api/live-tv/channels/a/stream?died=abc']);
     expect(container.read(mediaPlaybackProvider).errorPlaying, isFalse);
     player.die();
     await Future<void>.delayed(const Duration(milliseconds: 300));
