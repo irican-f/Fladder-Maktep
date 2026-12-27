@@ -105,9 +105,9 @@ class LibMPV extends BasePlayer {
       await nativePlayer.observeProperty('sid', (String _) async {
         final String codec = await nativePlayer.getProperty('current-tracks/sub/codec');
         _internalSubtitleRenderer.value = _needsInternalRenderer(codec);
-        if (settings.useLibass) {
-          await nativePlayer.setProperty('sub-visibility', _internalSubtitleRenderer.value ? 'yes' : 'no');
-        }
+        // Maktep: a picture has no text that the app could draw, so mpv shows it whatever the setting is.
+        final shownByMpv = settings.useLibass ? _internalSubtitleRenderer.value : isImageSubtitleCodec(codec);
+        await nativePlayer.setProperty('sub-visibility', shownByMpv ? 'yes' : 'no');
       });
 
       setupAudioSession();

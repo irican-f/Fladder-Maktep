@@ -53,3 +53,9 @@ int? mapMpvSubIdToStreamIndex(String? sid, List<SubStreamModel> subStreams) {
   final embedded = subStreams.where((sub) => !sub.isExternal).toList();
   return embedded.elementAtOrNull(id - 1)?.index;
 }
+
+/// Whether the subtitles of this mpv codec are pictures (Blu-ray, DVD, television) and not text.
+bool isImageSubtitleCodec(String codec) {
+  final value = codec.toLowerCase();
+  return const ['pgs', 'dvd', 'vobsub', 'dvb', 'xsub'].any(value.contains);
+}
