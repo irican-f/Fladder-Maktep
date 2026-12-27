@@ -77,6 +77,7 @@ _VideoPlayerSettingsModel _$VideoPlayerSettingsModelFromJson(
   ambientBlur: json['ambientBlur'] as bool? ?? false,
   enableSyncPlayCorrection: json['enableSyncPlayCorrection'] as bool? ?? true,
   showTechnicalInfo: json['showTechnicalInfo'] as bool? ?? false,
+  rtxSuperResolution: json['rtxSuperResolution'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$VideoPlayerSettingsModelToJson(
@@ -122,6 +123,7 @@ Map<String, dynamic> _$VideoPlayerSettingsModelToJson(
   'ambientBlur': instance.ambientBlur,
   'enableSyncPlayCorrection': instance.enableSyncPlayCorrection,
   'showTechnicalInfo': instance.showTechnicalInfo,
+  'rtxSuperResolution': instance.rtxSuperResolution,
 };
 
 const _$BoxFitEnumMap = {

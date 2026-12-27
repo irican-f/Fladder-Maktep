@@ -1028,6 +1028,8 @@
   "@settingsPlayerPlayPauseFadeDesc": {},
   "settingsPlayerBufferSizeDesc": "Configure the buffer size for video playback, determining how much data is loaded into the cache.",
   "@settingsPlayerBufferSizeDesc": {},
+  "settingsPlayerRtxSuperResolutionDesc": "Sharpen videos smaller than the screen. Needs an NVIDIA RTX card, with Super Resolution turned on in the NVIDIA app.",
+  "settingsPlayerRtxSuperResolutionTitle": "RTX Super Resolution",
   "settingsPlayerTitle": "Player",
   "@settingsPlayerTitle": {},
   "settingsPlayerVideoHWAccelDesc": "Use the GPU to render video (recommended)",

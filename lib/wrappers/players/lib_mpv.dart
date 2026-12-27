@@ -26,6 +26,7 @@ import 'package:fladder/util/mpv_track_mapping.dart';
 import 'package:fladder/util/subtitle_position_calculator.dart';
 import 'package:fladder/wrappers/players/base_player.dart';
 import 'package:fladder/wrappers/players/player_states.dart';
+import 'package:fladder/wrappers/players/rtx_super_resolution.dart';
 import 'package:fladder/wrappers/players/vtt_subtitles.dart';
 
 class LibMPV extends BasePlayer {
@@ -211,6 +212,8 @@ class LibMPV extends BasePlayer {
       player.stream.completed.listen((value) => setState(lastState.update(completed: value))),
       player.stream.playlist.listen((value) => _playlistIndexController.add(value.index)),
       player.stream.error.listen((message) => _onPlayerError(player, message)),
+      if (_settings.rtxSuperResolution && rtxSuperResolutionSupported)
+        player.stream.videoParams.listen((params) => applyRtxSuperResolution(player, _controller, params)),
     ]);
   }
 

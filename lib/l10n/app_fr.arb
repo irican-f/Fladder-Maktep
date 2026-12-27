@@ -528,6 +528,8 @@
     "settingsPlayerMobileWarning": "Activer l'accélération matérielle et les sous-titres libass natifs sur Android peut entraîner un rendu incorrect de certains sous-titres.",
     "settingsPlayerNativeLibassAccelDesc": "Utiliser le moteur de sous-titres libass du lecteur vidéo",
     "settingsPlayerNativeLibassAccelTitle": "Sous-titres libass natifs",
+    "settingsPlayerRtxSuperResolutionDesc": "Améliorer les vidéos plus petites que l'écran. Il faut une carte NVIDIA RTX et activer la super résolution dans l'app NVIDIA.",
+    "settingsPlayerRtxSuperResolutionTitle": "Super résolution RTX",
     "settingsPlayerTitle": "Lecteur",
     "settingsPlayerVideoHWAccelDesc": "Utiliser le GPU pour afficher la vidéo (recommandé)",
     "settingsPlayerVideoHWAccelTitle": "Accélération matérielle",

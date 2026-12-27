@@ -34,6 +34,7 @@ import 'package:fladder/util/localization_helper.dart';
 import 'package:fladder/widgets/shared/fladder_slider.dart';
 import 'package:fladder/widgets/shared/item_actions.dart';
 import 'package:fladder/wrappers/pip_manager.dart';
+import 'package:fladder/wrappers/players/rtx_super_resolution.dart';
 
 /// Jellyfin subtitle modes offered in Langues, in the order users read them.
 const _subtitleModes = [
@@ -531,6 +532,16 @@ class _PlayerSettingsPageState extends ConsumerState<PlayerSettingsPage> {
                   onChanged: (value) => provider.setHardwareAccel(value),
                 ),
               ),
+              if (rtxSuperResolutionSupported && videoSettings.hardwareAccel)
+                SettingsListTile(
+                  label: Text(context.localized.settingsPlayerRtxSuperResolutionTitle),
+                  subLabel: Text(context.localized.settingsPlayerRtxSuperResolutionDesc),
+                  onTap: () => provider.setRtxSuperResolution(!videoSettings.rtxSuperResolution),
+                  trailing: Switch(
+                    value: videoSettings.rtxSuperResolution,
+                    onChanged: (value) => provider.setRtxSuperResolution(value),
+                  ),
+                ),
               if (!kIsWeb)
                 SettingsListTile(
                   label: Text(context.localized.settingsPlayerNativeLibassAccelTitle),

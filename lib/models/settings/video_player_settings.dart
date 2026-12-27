@@ -126,6 +126,9 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
 
     /// Show technical chips (codec, resolution, bitrate) in the player. Off by default.
     @Default(false) bool showTechnicalInfo,
+
+    /// Windows, libmpv: upscale small videos with RTX Super Resolution, see `rtx_super_resolution.dart`.
+    @Default(false) bool rtxSuperResolution,
   }) = _VideoPlayerSettingsModel;
 
   double get volume {
@@ -161,6 +164,7 @@ abstract class VideoPlayerSettingsModel with _$VideoPlayerSettingsModel {
         other.enableTunneling == enableTunneling &&
         other.useLibass == useLibass &&
         other.bufferSize == bufferSize &&
+        other.rtxSuperResolution == rtxSuperResolution &&
         other.wantedPlayer == wantedPlayer;
   }
 
