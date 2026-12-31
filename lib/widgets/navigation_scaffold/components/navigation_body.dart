@@ -138,7 +138,8 @@ class GlobalFallbackTraversalPolicy extends ReadingOrderTraversalPolicy {
     final towardsSidebar = isRtl ? TraversalDirection.right : TraversalDirection.left;
     lastMainFocus = null;
     // A page that had nothing to focus yet leaves the focus on what wraps it all: no direction leads inside from there.
-    if (currentNode.skipTraversal && direction != towardsSidebar) {
+    // Only when it holds the focus itself: a row of buttons also searches from what wraps it, to leave the row.
+    if (currentNode.hasPrimaryFocus && currentNode.skipTraversal && direction != towardsSidebar) {
       final first = firstOnScreen(currentNode, Offset.zero & MediaQuery.sizeOf(currentNode.context!));
       if (first != null) {
         requestFocusCallback(first);
