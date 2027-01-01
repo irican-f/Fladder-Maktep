@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
+import 'package:fladder/screens/book_viewer/book_page_gesture.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 
@@ -57,28 +58,58 @@ class BookViewerReader extends ConsumerWidget {
     }
 
     final page = pages[index - 1];
-    return GestureDetector(
+    final gestureKey = GlobalObjectKey<ExtendedImageGestureState>(page);
+    void turn(int side) =>
+        (side > 0) == (bookViewSettings.readDirection == ReadDirection.leftToRight) ? nextPage() : previousPage();
+
+    bool isZoomed() => (gestureKey.currentState?.gestureDetails?.totalScale ?? 1) > 1.01;
+
+    /// A page narrower than the screen is always centred.
+    int sideAt(Offset position) {
+      final view = MediaQuery.sizeOf(context);
+      final fitted = applyBoxFit(BoxFit.contain, Size(page.width, page.height), view).destination.width;
+      final black = (view.width - fitted * (gestureKey.currentState?.gestureDetails?.totalScale ?? 1)) / 2;
+      return position.dx < black
+          ? -1
+          : position.dx > view.width - black
+          ? 1
+          : 0;
+    }
+
+    /// Over a page as wide as the screen too, at its edges.
+    int turnAt(Offset position) {
+      final share = position.dx / MediaQuery.sizeOf(context).width;
+      return switch (bookViewSettings.tapSides ? sideAt(position) : 0) {
+        0 when share < 0.22 => -1,
+        0 when share >= 0.88 => 1,
+        final side => side,
+      };
+    }
+
+    void onTap(Offset position) {
+      final side = turnAt(position);
+      side != 0 ? turn(side) : viewController.toggleControls();
+    }
+
+    final reader = GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onTapUp: (tapDetails) {
-        double screenWidth = MediaQuery.of(context).size.width;
-        double tapPosition = tapDetails.globalPosition.dx;
-        double tapPercentage = tapPosition / screenWidth;
-        if (tapPercentage < 0.22) {
-          bookViewSettings.readDirection == ReadDirection.leftToRight ? previousPage() : nextPage();
-        } else if (tapPercentage < 0.88) {
-          viewController.toggleControls();
-        } else {
-          bookViewSettings.readDirection == ReadDirection.leftToRight ? nextPage() : previousPage();
-        }
-      },
+      onTapUp: (details) => onTap(details.globalPosition),
       child: _PageState(
         page: page,
         number: index,
         builder: () => ExtendedImage(
-          extendedImageGestureKey: GlobalObjectKey<ExtendedImageGestureState>(page),
           fit: BoxFit.contain,
-          loadStateChanged: (state) =>
-              state.extendedImageLoadState == LoadState.failed ? BookPageError(page: index) : null,
+          loadStateChanged: (state) => switch (state.extendedImageLoadState) {
+            LoadState.loading => null,
+            LoadState.completed => BookPageGesture(
+              state,
+              key: gestureKey,
+              turnsWhenZoomed: !bookViewSettings.disableScrollOnZoom,
+              mouseOnly: !bookViewSettings.doubleTapZoom,
+            ),
+            LoadState.failed => BookPageError(page: index),
+          },
+          onDoubleTap: bookViewSettings.doubleTapZoom ? (state) => (state as BookPageGestureState).toggleZoom() : null,
           mode: ExtendedImageMode.gesture,
           initGestureConfigHandler: (state) {
             double? initialScale = !bookViewSettings.keepPageZoom
@@ -86,15 +117,20 @@ class BookViewerReader extends ConsumerWidget {
                     InitZoomState.contained => 1.0,
                     InitZoomState.covered => 1.75,
                   }
-                : lastScale;
+                // The zoom this page opened with: another one, at a rebuild, would send it back to its corner.
+                : (bookViewSettings.doubleTapZoom ? gestureKey.currentState?.imageGestureConfig?.initialScale : null) ??
+                      lastScale;
 
-          if (state.extendedImageInfo != null) {
-            initialScale = initScale(
+            if (state.extendedImageInfo != null) {
+              initialScale = initScale(
                 size: MediaQuery.sizeOf(context),
                 initialScale: initialScale,
                 imageSize: Size(
-                    state.extendedImageInfo!.image.width.toDouble(), state.extendedImageInfo!.image.height.toDouble()));
-          }
+                  state.extendedImageInfo!.image.width.toDouble(),
+                  state.extendedImageInfo!.image.height.toDouble(),
+                ),
+              );
+            }
 
             return GestureConfig(
               inertialSpeed: 300,
@@ -112,7 +148,7 @@ class BookViewerReader extends ConsumerWidget {
               animationMaxScale: math.max(initialScale, 5.0),
               gestureDetailsIsChanged: (details) {
                 if (bookViewSettings.keepPageZoom) {
-                  if (lastScale != (details?.totalScale ?? initialScale)) {
+                  if (bookViewSettings.doubleTapZoom || lastScale != (details?.totalScale ?? initialScale)) {
                     newScale(details?.totalScale ?? 1.0);
                   }
                 }
@@ -124,6 +160,13 @@ class BookViewerReader extends ConsumerWidget {
           image: page.image(MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context)),
         ),
       ),
+    );
+    return BookQuickTaps(
+      isQuick: (position) =>
+          // Anywhere on a zoomed page, a double tap zooms out.
+          bookViewSettings.tapSides && (isZoomed() ? sideAt(position) : turnAt(position)) != 0,
+      onTap: onTap,
+      child: reader,
     );
   }
 }

@@ -268,6 +268,8 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       initialPage: bookViewerDetails.currentPage,
                       initialFraction: notifier.fractionAt(bookViewerDetails.currentPage),
                       initialZoom: stripZoom,
+                      doubleTapZoom: bookViewSettings.doubleTapZoom,
+                      tapSides: bookViewSettings.tapSides,
                       viewController: viewController,
                       onPageChanged: (page) => notifier.updatePlayback(page, scrolling: true),
                       onScrolled: notifier.scrolledTo,

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
+import 'package:fladder/screens/book_viewer/book_page_gesture.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_reader.dart';
 
@@ -136,7 +137,7 @@ void main() {
 
   testWidgets('two fingers still zoom, and one then moves the image, not the page', (tester) async {
     await open(tester, ReadDirection.leftToRight);
-    ExtendedImageGestureState image() => tester.state(find.byType(ExtendedImageGesture).first);
+    ExtendedImageGestureState image() => tester.state(find.byType(BookPageGesture).first);
     final center = size.center(Offset.zero);
     final first = await tester.startGesture(center - const Offset(30, 0));
     final second = await tester.startGesture(center + const Offset(30, 0), pointer: 7);

@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:iconsax_plus/iconsax_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:fladder/l10n/generated/app_localizations.dart';
@@ -13,6 +15,7 @@ import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/book_reading_mode_provider.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
+import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/providers/shared_provider.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/util/adaptive_layout/adaptive_layout.dart';
@@ -67,13 +70,15 @@ void main() {
     bool open = true,
     bool isLoaded = false,
     BookReadingMode mode = BookReadingMode.vertical,
+    Widget behind = const SizedBox.expand(),
+    bool tapSides = false,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final preferences = await SharedPreferences.getInstance();
     controller = BookViewController();
     await tester.pumpWidget(
       ProviderScope(
-        key: ValueKey(download),
+        key: ValueKey((download, tapSides)),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(preferences),
           bookViewerProvider.overrideWith((ref) => _Viewer(ref, download, isLoaded: isLoaded)),
@@ -102,8 +107,9 @@ void main() {
               ? Stack(
                   children: [
                     // The page behind, still drawn: dark icons, for a light theme.
-                    AnnotatedRegion(value: barStyle(Brightness.dark), child: const SizedBox.expand()),
+                    AnnotatedRegion(value: barStyle(Brightness.dark), child: behind),
                     Material(
+                      type: MaterialType.transparency,
                       child: BookViewerControls(
                         provider: bookDetailsProvider('S'),
                         viewController: controller,
@@ -117,6 +123,12 @@ void main() {
       ),
     );
     await tester.pump();
+    if (open && tapSides) {
+      final container = ProviderScope.containerOf(tester.element(find.byType(BookViewerControls)));
+      container.read(bookViewerSettingsProvider.notifier).update((state) => state.copyWith(tapSides: true));
+      // Saved a moment later.
+      await tester.pump(const Duration(seconds: 2));
+    }
   }
 
   testWidgets('light status bar icons on the black reader, the icons of the app once it closes', (tester) async {
@@ -180,5 +192,70 @@ void main() {
       expect(pages, isNotEmpty);
       await pump(tester, open: false);
     }
+  });
+
+  testWidgets('phone, option on: the bars leave the strip its taps, and the button of the next chapter they cover', (
+    tester,
+  ) async {
+    for (final (mode, on) in [
+      (BookReadingMode.vertical, true),
+      (BookReadingMode.vertical, false),
+      (BookReadingMode.leftToRight, true),
+    ]) {
+      final taps = <Offset>[];
+      var opened = 0;
+      await pump(
+        tester,
+        isLoaded: true,
+        mode: mode,
+        tapSides: on,
+        behind: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapUp: (details) => taps.add(details.globalPosition),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 130),
+              child: FilledButton(onPressed: () => opened++, child: const Text('Chapitre 2')),
+            ),
+          ),
+        ),
+      );
+      final goesThrough = on && mode == BookReadingMode.vertical;
+      final row = tester.getRect(find.byType(FladderSlider));
+      final button = tester.getRect(find.text('Chapitre 2'));
+      expect(button.bottom, lessThan(row.top));
+      final title = tester.getCenter(find.text('S · Tome 1'));
+      final below = Offset(row.center.dx, tester.getRect(find.byIcon(Icons.first_page_rounded)).bottom + 18);
+      await tester.tapAt(title);
+      await tester.tapAt(below);
+      await tester.tapAt(button.center);
+      await tester.pumpAndSettle();
+      expect(taps, goesThrough ? [title, below] : isEmpty);
+      expect(opened, goesThrough ? 1 : 0);
+      taps.clear();
+      // No chapter before nor after: both are greyed.
+      await tester.tap(find.byIcon(IconsaxPlusLinear.forward));
+      await tester.tap(find.byIcon(IconsaxPlusLinear.backward));
+      await tester.tap(find.byIcon(Icons.first_page_rounded));
+      await tester.tapAt(Offset(4, row.center.dy));
+      await tester.pumpAndSettle();
+      expect(taps, isEmpty);
+      await pump(tester, open: false);
+    }
+  });
+
+  testWidgets('computer: a click on the bars does nothing to the strip', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    var taps = 0;
+    await pump(
+      tester,
+      isLoaded: true,
+      tapSides: true,
+      behind: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => taps++),
+    );
+    await tester.tapAt(tester.getCenter(find.text('S · Tome 1')));
+    debugDefaultTargetPlatformOverride = null;
+    expect(taps, 0);
   });
 }
