@@ -145,6 +145,7 @@ void main() {
     late ExtendedPageController pages;
     late StateSetter rebuild;
     late double lastScale;
+    late bool hasZoomed;
 
     /// As the reader's: quick turns add up.
     int? target;
@@ -163,17 +164,22 @@ void main() {
       ReadDirection direction = ReadDirection.leftToRight,
       bool doubleTapZoom = true,
       bool tapSides = true,
+      bool keepPageZoom = true,
+      InitZoomState initZoom = InitZoomState.contained,
     }) async {
       show(tester, size);
       target = null;
       pages = ExtendedPageController(initialPage: 5);
       addTearDown(pages.dispose);
-      lastScale = 1;
+      lastScale = initZoom == InitZoomState.covered ? 1.75 : 1;
+      hasZoomed = false;
       final settings = BookViewerSettingsModel(
         disableScrollOnZoom: disableScrollOnZoom,
         readDirection: direction,
         doubleTapZoom: doubleTapZoom,
         tapSides: tapSides,
+        keepPageZoom: keepPageZoom,
+        initZoomState: initZoom,
       );
       await tester.pumpWidget(
         ProviderScope(
@@ -193,7 +199,11 @@ void main() {
                     nextPage: () => turn(1),
                     viewController: controls,
                     lastScale: lastScale,
-                    newScale: (scale) => lastScale = scale,
+                    hasZoomed: hasZoomed,
+                    newScale: (scale) {
+                      hasZoomed = true;
+                      lastScale = scale;
+                    },
                   ),
                 );
               },
@@ -216,6 +226,95 @@ void main() {
         await tester.pumpAndSettle();
       }
     }
+
+    for (final option in [false, true]) {
+      testWidgets('computer, double tap ${option ? 'on' : 'off'}: the next pages keep the zoom, or the whole page', (
+        tester,
+      ) async {
+        await open(tester, _computer, doubleTapZoom: option, tapSides: option);
+        Future<double> next(int direction) async {
+          turn(direction);
+          await tester.pumpAndSettle();
+          return image(tester).totalScale!;
+        }
+
+        expect(await next(1), 1);
+        await wheelTo(tester, 1.5);
+        final zoomed = image(tester).totalScale!;
+        expect(await next(1), zoomed);
+        expect(await next(1), zoomed);
+        expect(await next(-1), zoomed);
+
+        // Redrawn, it stays where it was moved.
+        await dragInSteps(tester, _computer.center(Offset.zero), const Offset(0, -60));
+        final moved = rect(tester);
+        rebuild(() {});
+        await tester.pumpAndSettle();
+        expect(rect(tester), moved);
+
+        // Zoomed out past the whole page, which comes back to it: so do the next ones.
+        final mouse = TestPointer(9, PointerDeviceKind.mouse)..hover(_computer.center(Offset.zero));
+        for (var i = 0; i < 20; i++) {
+          await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+        turn(1);
+        await tester.pumpAndSettle();
+        expect(image(tester).totalScale, 1);
+        expect(await next(1), 1);
+      });
+    }
+
+    testWidgets('computer: the zoom is not kept when the setting says no', (tester) async {
+      await open(tester, _computer, keepPageZoom: false);
+      await wheelTo(tester, 1.5);
+      turn(1);
+      await tester.pumpAndSettle();
+      expect(image(tester).totalScale, 1);
+    });
+
+    testWidgets('computer: until something is zoomed, a book still opens with whole pages', (tester) async {
+      await open(tester, _computer, initZoom: InitZoomState.covered);
+      for (var i = 0; i < 3; i++) {
+        expect(image(tester).totalScale, 1);
+        turn(1);
+        await tester.pumpAndSettle();
+      }
+      await wheelTo(tester, 1.5);
+      final zoomed = image(tester).totalScale;
+      turn(1);
+      await tester.pumpAndSettle();
+      expect(image(tester).totalScale, zoomed);
+    });
+
+    testWidgets('phone: the zoom is kept, and the whole page once zoomed out', (tester) async {
+      await open(tester, _phone, doubleTapZoom: false, tapSides: false);
+      Future<void> pinch(double by) async {
+        final a = await tester.startGesture(const Offset(150, 450)),
+            b = await tester.startGesture(const Offset(260, 450));
+        for (var i = 0; i < 20; i++) {
+          await a.moveBy(Offset(-by, 0));
+          await b.moveBy(Offset(by, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await a.up();
+        await b.up();
+        await tester.pumpAndSettle();
+      }
+
+      await pinch(4);
+      final zoomed = image(tester).totalScale!;
+      expect(zoomed, greaterThan(1.3));
+      turn(1);
+      await tester.pumpAndSettle();
+      expect(image(tester).totalScale, closeTo(zoomed, 0.001));
+      await pinch(-2.5);
+      await pinch(-2.5);
+      expect(image(tester).totalScale, 1);
+      turn(1);
+      await tester.pumpAndSettle();
+      expect(image(tester).totalScale, 1);
+    });
 
     testWidgets('mouse: a zoomed page follows it in both directions at once', (tester) async {
       await open(tester, _computer);

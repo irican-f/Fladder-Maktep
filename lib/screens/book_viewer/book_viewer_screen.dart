@@ -164,6 +164,7 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
   /// Kept from one book to the next.
   late double stripZoom = ref.read(bookViewerSettingsProvider).stripWidth;
 
+  bool hasZoomed = false;
   late double lastScale = switch (ref.read(bookViewerSettingsProvider).initZoomState) {
     InitZoomState.contained => 1.0,
     InitZoomState.covered => 1.75,
@@ -304,7 +305,11 @@ class _BookViewerScreenState extends ConsumerState<BookViewerScreen> {
                       nextFocus: nextFocus,
                       previousFocus: previousFocus,
                       lastScale: () => lastScale,
-                      newScale: (value) => lastScale = value,
+                      hasZoomed: () => hasZoomed,
+                      newScale: (value) {
+                        hasZoomed = true;
+                        lastScale = value;
+                      },
                       onPageChanged: (page) {
                         onEdge(page == 0 || page > pages.length, atEnd: page > pages.length);
                         notifier.updatePlayback(page);
@@ -444,6 +449,7 @@ class _PagedReader extends StatefulWidget {
     required this.nextFocus,
     required this.previousFocus,
     required this.lastScale,
+    required this.hasZoomed,
     required this.newScale,
     required this.onPageChanged,
     required this.onOpen,
@@ -460,6 +466,7 @@ class _PagedReader extends StatefulWidget {
   final FocusNode nextFocus;
   final FocusNode previousFocus;
   final double Function() lastScale;
+  final bool Function() hasZoomed;
   final void Function(double value) newScale;
   final void Function(int page) onPageChanged;
   final void Function(BookModel book) onOpen;
@@ -536,6 +543,7 @@ class _PagedReaderState extends State<_PagedReader> {
             nextPage: () => turn(1),
             viewController: widget.viewController,
             lastScale: widget.lastScale(),
+            hasZoomed: widget.hasZoomed(),
             newScale: widget.newScale,
           );
         }

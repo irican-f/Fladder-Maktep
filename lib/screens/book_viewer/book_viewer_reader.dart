@@ -20,6 +20,9 @@ class BookViewerReader extends ConsumerWidget {
   final Function() nextPage;
   final BookViewController viewController;
   final double lastScale;
+
+  /// Whether [lastScale] is what the reader left, and not the zoom books open with.
+  final bool hasZoomed;
   final Function(double value) newScale;
   const BookViewerReader({
     required this.index,
@@ -29,6 +32,7 @@ class BookViewerReader extends ConsumerWidget {
     required this.nextPage,
     required this.viewController,
     required this.lastScale,
+    this.hasZoomed = false,
     required this.newScale,
     super.key,
   });
@@ -118,10 +122,10 @@ class BookViewerReader extends ConsumerWidget {
                     InitZoomState.covered => 1.75,
                   }
                 // The zoom this page opened with: another one, at a rebuild, would send it back to its corner.
-                : (bookViewSettings.doubleTapZoom ? gestureKey.currentState?.imageGestureConfig?.initialScale : null) ??
-                      lastScale;
+                : gestureKey.currentState?.imageGestureConfig?.initialScale ?? lastScale;
 
-            if (state.extendedImageInfo != null) {
+            // Books open with the whole page when it is taller than the screen; a zoom that is kept goes before that.
+            if (state.extendedImageInfo != null && !(bookViewSettings.keepPageZoom && hasZoomed)) {
               initialScale = initScale(
                 size: MediaQuery.sizeOf(context),
                 initialScale: initialScale,
@@ -148,9 +152,8 @@ class BookViewerReader extends ConsumerWidget {
               animationMaxScale: math.max(initialScale, 5.0),
               gestureDetailsIsChanged: (details) {
                 if (bookViewSettings.keepPageZoom) {
-                  if (bookViewSettings.doubleTapZoom || lastScale != (details?.totalScale ?? initialScale)) {
-                    newScale(details?.totalScale ?? 1.0);
-                  }
+                  // Zooming goes a little past both ends, then comes back.
+                  newScale((details?.totalScale ?? 1.0).clamp(1.0, 5.0));
                 }
               },
               cacheGesture: bookViewSettings.cachePageZoom,
