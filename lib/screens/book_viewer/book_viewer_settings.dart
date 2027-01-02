@@ -60,6 +60,16 @@ class BookViewerSettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           _SwitchRow(
+            label: l10n.bookReaderDoubleTapZoom,
+            value: settings.doubleTapZoom,
+            onChanged: (value) => notifier.update((state) => state.copyWith(doubleTapZoom: value)),
+          ),
+          _SwitchRow(
+            label: l10n.bookReaderTapSides,
+            value: settings.tapSides,
+            onChanged: (value) => notifier.update((state) => state.copyWith(tapSides: value)),
+          ),
+          _SwitchRow(
             label: l10n.bookReaderLockWhenZoomed,
             value: settings.disableScrollOnZoom,
             onChanged: (value) => notifier.update((state) => state.copyWith(disableScrollOnZoom: value)),

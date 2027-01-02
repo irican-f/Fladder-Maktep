@@ -15,6 +15,7 @@ import 'package:fladder/providers/book_viewer_provider.dart';
 import 'package:fladder/providers/items/book_details_provider.dart';
 import 'package:fladder/providers/settings/book_viewer_settings_provider.dart';
 import 'package:fladder/providers/settings/client_settings_provider.dart';
+import 'package:fladder/screens/book_viewer/book_vertical_reader.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_chapters.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_settings.dart';
@@ -173,6 +174,8 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
     final details = ref.watch(widget.provider);
     final mode = ref.watch(currentBookReadingModeProvider);
     final bookViewerSettings = ref.watch(bookViewerSettingsProvider).copyWith(readDirection: mode.direction);
+    final letsThrough =
+        bookViewerSettings.tapSides && mode == BookReadingMode.vertical && BookVerticalReader.isTouchScreen;
     final chapters = details.chapters;
     final bookViewerDetails = ref.watch(bookViewerProvider);
     final currentPage = bookViewerDetails.currentPage;
@@ -210,19 +213,18 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                       : null,
                   child: Stack(
                     children: [
-                      Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            // The page must not show through the title.
-                            stops: const [0, 0.75, 1],
-                            colors: [
-                              overlayColor.withValues(alpha: 0.95),
-                              overlayColor.withValues(alpha: 0.85),
-                              overlayColor.withValues(alpha: 0),
-                            ],
-                          ),
+                      _Bar(
+                        letsThrough: letsThrough,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          // The page must not show through the title.
+                          stops: const [0, 0.75, 1],
+                          colors: [
+                            overlayColor.withValues(alpha: 0.95),
+                            overlayColor.withValues(alpha: 0.85),
+                            overlayColor.withValues(alpha: 0),
+                          ],
                         ),
                         child: Padding(
                           padding: EdgeInsets.only(
@@ -241,11 +243,14 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                                   const BackButton(),
                                   const SizedBox(width: 16),
                                   Expanded(
-                                    child: Text(
-                                      bookViewerDetails.book?.seriesUnitTitle(l10n) ?? "",
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context).textTheme.titleLarge,
+                                    child: IgnorePointer(
+                                      ignoring: letsThrough,
+                                      child: Text(
+                                        bookViewerDetails.book?.seriesUnitTitle(l10n) ?? "",
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context).textTheme.titleLarge,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 16),
@@ -260,17 +265,16 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                         if (bookViewerDetails.book != null && bookViewerDetails.pages.isNotEmpty) ...{
                           Align(
                             alignment: Alignment.bottomCenter,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    overlayColor.withValues(alpha: 0),
-                                    overlayColor.withValues(alpha: 0.65),
-                                    overlayColor.withValues(alpha: 1),
-                                  ],
-                                ),
+                            child: _Bar(
+                              letsThrough: letsThrough,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  overlayColor.withValues(alpha: 0),
+                                  overlayColor.withValues(alpha: 0.65),
+                                  overlayColor.withValues(alpha: 1),
+                                ],
                               ),
                               child: Padding(
                                 padding: EdgeInsets.only(
@@ -282,74 +286,80 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     const SizedBox(height: 30),
-                                    Row(
-                                      children: [
-                                        const SizedBox(width: 8),
-                                        Tooltip(
-                                          message: bookViewerSettings.readDirection == ReadDirection.leftToRight
-                                              ? previousChapter != null
-                                                    ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
-                                                    : ""
-                                              : nextChapter != null
-                                              ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
-                                              : "",
-                                          child: IconButton.filled(
-                                            onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                    // Missing the slider or a greyed button must not move the book.
+                                    GestureDetector(
+                                      excludeFromSemantics: true,
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () {},
+                                      child: Row(
+                                        children: [
+                                          const SizedBox(width: 8),
+                                          Tooltip(
+                                            message: bookViewerSettings.readDirection == ReadDirection.leftToRight
                                                 ? previousChapter != null
-                                                      ? () => widget.onOpenBook(previousChapter)
-                                                      : null
+                                                      ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
+                                                      : ""
                                                 : nextChapter != null
-                                                ? () => widget.onOpenBook(nextChapter)
-                                                : null,
-                                            icon: const Icon(IconsaxPlusLinear.backward),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Container(
-                                            decoration: BoxDecoration(
-                                              color: Colors.black.withValues(alpha: 0.7),
-                                              borderRadius: BorderRadius.circular(60),
+                                                ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
+                                                : "",
+                                            child: IconButton.filled(
+                                              onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                                  ? previousChapter != null
+                                                        ? () => widget.onOpenBook(previousChapter)
+                                                        : null
+                                                  : nextChapter != null
+                                                  ? () => widget.onOpenBook(nextChapter)
+                                                  : null,
+                                              icon: const Icon(IconsaxPlusLinear.backward),
                                             ),
-                                            child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 24),
-                                              child: Row(
-                                                children: [
-                                                  if (bookViewerSettings.readDirection == ReadDirection.leftToRight)
-                                                    ...controls(currentPage, bookViewerSettings, bookViewerDetails)
-                                                  else
-                                                    ...controls(
-                                                      currentPage,
-                                                      bookViewerSettings,
-                                                      bookViewerDetails,
-                                                    ).reversed,
-                                                ],
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Container(
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withValues(alpha: 0.7),
+                                                borderRadius: BorderRadius.circular(60),
+                                              ),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                                child: Row(
+                                                  children: [
+                                                    if (bookViewerSettings.readDirection == ReadDirection.leftToRight)
+                                                      ...controls(currentPage, bookViewerSettings, bookViewerDetails)
+                                                    else
+                                                      ...controls(
+                                                        currentPage,
+                                                        bookViewerSettings,
+                                                        bookViewerDetails,
+                                                      ).reversed,
+                                                  ],
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Tooltip(
-                                          message: bookViewerSettings.readDirection == ReadDirection.leftToRight
-                                              ? nextChapter != null
-                                                    ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
-                                                    : ""
-                                              : previousChapter != null
-                                              ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
-                                              : "",
-                                          child: IconButton.filled(
-                                            onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                          const SizedBox(width: 8),
+                                          Tooltip(
+                                            message: bookViewerSettings.readDirection == ReadDirection.leftToRight
                                                 ? nextChapter != null
-                                                      ? () => widget.onOpenBook(nextChapter)
-                                                      : null
+                                                      ? l10n.bookReaderOpenBook(nextChapter.unitTitle(l10n))
+                                                      : ""
                                                 : previousChapter != null
-                                                ? () => widget.onOpenBook(previousChapter)
-                                                : null,
-                                            icon: const Icon(IconsaxPlusLinear.forward),
+                                                ? l10n.bookReaderOpenBook(previousChapter.unitTitle(l10n))
+                                                : "",
+                                            child: IconButton.filled(
+                                              onPressed: bookViewerSettings.readDirection == ReadDirection.leftToRight
+                                                  ? nextChapter != null
+                                                        ? () => widget.onOpenBook(nextChapter)
+                                                        : null
+                                                  : previousChapter != null
+                                                  ? () => widget.onOpenBook(previousChapter)
+                                                  : null,
+                                              icon: const Icon(IconsaxPlusLinear.forward),
+                                            ),
                                           ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                      ],
+                                          const SizedBox(width: 8),
+                                        ],
+                                      ),
                                     ),
                                     const SizedBox(height: 16),
                                     Row(
@@ -456,6 +466,31 @@ class _BookViewerControlsState extends ConsumerState<BookViewerControls> {
         style: Theme.of(context).textTheme.titleMedium,
       ),
     ];
+  }
+}
+
+/// The background of a bar. When it [letsThrough] the fingers, only its buttons stop them: the strip moves on a tap
+/// there, and the button of its end page can be under it.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.letsThrough, required this.gradient, required this.child});
+
+  final bool letsThrough;
+  final Gradient gradient;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: letsThrough,
+            child: DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
+          ),
+        ),
+        child,
+      ],
+    );
   }
 }
 

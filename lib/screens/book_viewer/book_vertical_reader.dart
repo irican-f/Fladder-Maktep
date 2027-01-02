@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:fladder/models/books/book_page.dart';
 import 'package:fladder/providers/book_viewer_provider.dart';
+import 'package:fladder/screens/book_viewer/book_page_gesture.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_controls.dart';
 import 'package:fladder/screens/book_viewer/book_viewer_edge_page.dart';
 
@@ -24,6 +27,8 @@ class BookVerticalReader extends StatefulWidget {
     required this.endPage,
     this.initialFraction = 0,
     this.initialZoom = 1,
+    this.doubleTapZoom = false,
+    this.tapSides = false,
     this.onScrolled,
     this.onShown,
     super.key,
@@ -39,6 +44,11 @@ class BookVerticalReader extends StatefulWidget {
 
   /// Strip width against [comfortableWidth]. A strip wider than the screen moves sideways.
   final double initialZoom;
+  final bool doubleTapZoom;
+
+  /// Whether a tap beside the strip goes on or back by a screen. On a phone or a tablet, one near the bottom or the top of
+  /// the screen does too.
+  final bool tapSides;
   final BookViewController viewController;
 
   /// Called with the page at the top of the screen, or `pages.length + 1` once the last one was seen to its end.
@@ -55,6 +65,10 @@ class BookVerticalReader extends StatefulWidget {
   final ValueChanged<bool> onEndVisible;
   final Widget endPage;
 
+  /// Where the bottom and the top of the strip turn it.
+  static bool get isTouchScreen =>
+      defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+
   static const minZoom = 0.3;
 
   /// Against the screen width.
@@ -67,7 +81,10 @@ class BookVerticalReader extends StatefulWidget {
   State<BookVerticalReader> createState() => _BookVerticalReaderState();
 }
 
-class _BookVerticalReaderState extends State<BookVerticalReader> {
+/// Where a strip is drawn.
+typedef _Placing = ({double zoom, double left, double offset});
+
+class _BookVerticalReaderState extends State<BookVerticalReader> with SingleTickerProviderStateMixin {
   late StripLayout _layout = StripLayout(widget.pages);
 
   /// The place asked for, until the user moves: a page whose size was only a guess is still opened there.
@@ -87,6 +104,22 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   late double _sharpZoom = _zoom;
   double _gestureZoom = 1;
 
+  /// The first of two taps, until it is known to be alone. Not a double tap recognizer: it would make the buttons on the
+  /// strip wait too.
+  Offset? _firstTap;
+  Timer? _tapAlone;
+
+  late final AnimationController _tapZoom;
+  _Placing _tapZoomFrom = (zoom: 1, left: 0, offset: 0);
+  double _tapZoomTo = 1;
+  Offset _tapZoomFocus = Offset.zero;
+
+  /// Zoom before a double tap, that the next one goes back to.
+  double? _zoomBefore;
+
+  /// Another width was kept for the next books since then.
+  bool _keptCloser = false;
+
   /// Left edge of a strip wider than the screen.
   double _left = 0;
 
@@ -103,6 +136,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   @override
   void initState() {
     super.initState();
+    _tapZoom = AnimationController(vsync: this, duration: doubleTapZoomDuration)..addListener(_onTapZoom);
     _place = (page: widget.initialPage, fraction: widget.initialFraction);
     _arrivals.addListener(_onArrival);
     widget.viewController.attach(
@@ -111,6 +145,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       turn: (direction) => _scrollBy(direction * _view.height * 0.9),
       scroll: (direction) => _scrollBy(direction * _view.height * 0.3),
       zoom: (factor) {
+        _stopTapZoom();
         _setZoom(_zoom * factor, _view.center(Offset.zero));
         _settleZoom();
       },
@@ -148,6 +183,8 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   void dispose() {
     _arrivals.removeListener(_onArrival);
     widget.viewController.detach(this);
+    _tapAlone?.cancel();
+    _tapZoom.dispose();
     _scroll?.dispose();
     super.dispose();
   }
@@ -171,6 +208,9 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     };
     _layout = next;
     if (wanted != offset) {
+      // The zoom goes on from where it began, which moved too.
+      final (:zoom, :left, offset: began) = _tapZoomFrom;
+      _tapZoomFrom = (zoom: zoom, left: left, offset: began + (wanted - offset) * zoom / _zoom);
       // A fling goes on from there at the same speed.
       scroll.position.correctBy(wanted.clamp(0.0, _maxOffset).toDouble() - offset);
     }
@@ -194,6 +234,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   }
 
   void _jumpToPage(int page) {
+    _stopTapZoom();
     _target = null;
     _place = (page: math.max(1, page), fraction: 0);
     _hasMoved = true;
@@ -227,6 +268,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   void _jumpTo(double offset) => _scroll?.jumpTo(offset.clamp(0, _maxOffset).toDouble());
 
   void _scrollBy(double distance) {
+    _stopTapZoom();
     final scroll = _scroll;
     if (scroll == null || !scroll.hasClients) {
       return;
@@ -245,7 +287,15 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     });
   }
 
-  void _setZoom(double value, Offset focus) {
+  /// A strip narrower than the screen is centred.
+  _Placing get _placing => (
+    zoom: _zoom,
+    left: widget.doubleTapZoom && _width < _view.width ? (_view.width - _width) / 2 : _left,
+    offset: _scroll?.offset ?? 0,
+  );
+
+  /// [from] is where the zooming began: step by step, each stop at an edge would add up.
+  void _setZoom(double value, Offset focus, {_Placing? from}) {
     final scroll = _scroll;
     if (_view.isEmpty) {
       return;
@@ -255,13 +305,14 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
     if (zoom == _zoom || scroll == null || !scroll.hasClients) {
       return;
     }
-    final ratio = zoom / _zoom;
+    final (zoom: fromZoom, :left, :offset) = from ?? _placing;
+    final ratio = zoom / fromZoom;
     _leavePlace();
     setState(() {
       _zoom = zoom;
       // The point under the fingers stays there. The offset changes together with the heights, in the same layout.
-      _left = _clampLeft(focus.dx - (focus.dx - _left) * ratio);
-      scroll.position.correctPixels(((scroll.offset + focus.dy) * ratio - focus.dy).clamp(0, _maxOffset).toDouble());
+      _left = _clampLeft(focus.dx - (focus.dx - left) * ratio);
+      scroll.position.correctPixels(((offset + focus.dy) * ratio - focus.dy).clamp(0, _maxOffset).toDouble());
     });
     _track();
   }
@@ -271,10 +322,141 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
   void _settleZoom() {
     if (_sharpZoom != _zoom) {
       setState(() => _sharpZoom = _zoom);
-      // Kept for the next books, but never wider than the screen.
-      widget.onZoomChanged(math.min(_zoom, _view.width / _baseWidth));
+      _keptCloser = _zoomBefore != null;
+      _keep(_zoom);
     }
   }
+
+  /// For the next books, but never wider than the screen.
+  void _keep(double zoom) => widget.onZoomChanged(math.min(zoom, _view.width / _baseWidth));
+
+  /// 1 to go on, -1 to go back: beside the strip, or at the bottom and top of a touch screen. The end page has neither.
+  int _sideAt(Offset position) {
+    final black = (_view.width - _width) / 2;
+    if ((_scroll?.offset ?? 0) + position.dy >= _layout.height * _width) {
+      return 0;
+    }
+    return position.dx < black
+        ? -1
+        : position.dx > _view.width - black
+        ? 1
+        : !BookVerticalReader.isTouchScreen
+        ? 0
+        : position.dy < _view.height * _tapZone
+        ? -1
+        : position.dy >= _view.height * (1 - _tapZone)
+        ? 1
+        : 0;
+  }
+
+  /// Share of the screen, at its top and at its bottom.
+  static const _tapZone = 0.25;
+
+  /// The finger on the screen stopped a fling: its tap does nothing more.
+  bool _hasStopped = false;
+
+  void _onPointerDown(PointerDownEvent event) {
+    final scroll = _scroll;
+    _hasStopped =
+        widget.tapSides &&
+        _target == null &&
+        scroll != null &&
+        scroll.hasClients &&
+        scroll.position.isScrollingNotifier.value;
+    if (_hasStopped) {
+      _jumpTo(scroll!.offset);
+    }
+    if (_isSecondTap(event.localPosition)) {
+      _tapAlone?.cancel();
+    }
+  }
+
+  /// Once the gestures have decided: if it was not a second tap, the first one was alone after all.
+  void _onPointerGone(PointerEvent event) {
+    if (_firstTap != null && !(_tapAlone?.isActive ?? false)) {
+      _tapAlone = Timer(Duration.zero, _endFirstTap);
+    }
+  }
+
+  void _onTapUp(TapUpDetails details) {
+    if (_hasStopped) {
+      return;
+    }
+    final isSecond = _isSecondTap(details.localPosition);
+    _tapAlone?.cancel();
+    if (isSecond) {
+      _firstTap = null;
+      _toggleZoom(details.localPosition);
+      return;
+    }
+    if (_firstTap != null) {
+      _endFirstTap();
+    }
+    final side = widget.tapSides ? _sideAt(details.localPosition) : 0;
+    if (side != 0) {
+      widget.viewController.turn?.call(side);
+      return;
+    }
+    if (!widget.doubleTapZoom) {
+      widget.viewController.toggleControls();
+      return;
+    }
+    _firstTap = details.localPosition;
+    _tapAlone = Timer(kDoubleTapTimeout, _endFirstTap);
+  }
+
+  bool _isSecondTap(Offset position) => switch (_firstTap) {
+    final first? => (position - first).distance <= kDoubleTapSlop,
+    null => false,
+  };
+
+  void _endFirstTap() {
+    _firstTap = null;
+    widget.viewController.toggleControls();
+  }
+
+  void _toggleZoom(Offset focus) {
+    _stopTapZoom();
+    _target = null;
+    // Stops a fling.
+    _jumpTo(_scroll?.offset ?? 0);
+    final before = _zoomBefore;
+    _zoomBefore = null;
+    _tapZoomFrom = _placing;
+    if (before != null && _zoom > before * 1.01) {
+      _tapZoomTo = before;
+      if (_keptCloser) {
+        _keep(before);
+      }
+    } else if (_width > _view.width * 1.01) {
+      _tapZoomTo = _view.width / _baseWidth;
+    } else {
+      _zoomBefore = _zoom;
+      _tapZoomTo = _zoom * doubleTapZoom;
+    }
+    _keptCloser = false;
+    _tapZoomFocus = focus;
+    _tapZoom.forward(from: 0);
+  }
+
+  void _onTapZoom() {
+    final share = doubleTapZoomCurve.transform(_tapZoom.value);
+    final from = _tapZoomFrom;
+    _setZoom(from.zoom + (_tapZoomTo - from.zoom) * share, _tapZoomFocus, from: from);
+    if (_tapZoom.isCompleted) {
+      _sharpen();
+    }
+  }
+
+  void _stopTapZoom() {
+    if (_tapZoom.isAnimating) {
+      _tapZoom.stop();
+      _sharpen();
+    }
+  }
+
+  /// Only to look closer: not kept for the next books, unlike [_settleZoom].
+  void _sharpen() => setState(() => _sharpZoom = _zoom);
 
   void _track() {
     final scroll = _scroll;
@@ -357,6 +539,7 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
       return;
     }
     GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      _stopTapZoom();
       if (HardwareKeyboard.instance.isControlPressed) {
         _setZoom(_zoom * (event.scrollDelta.dy > 0 ? 1 / 1.1 : 1.1), event.localPosition);
         _settleZoom();
@@ -406,12 +589,16 @@ class _BookVerticalReaderState extends State<BookVerticalReader> {
           onScrollUp: () => widget.viewController.turn?.call(1),
           onScrollDown: () => widget.viewController.turn?.call(-1),
           child: Listener(
+            onPointerDown: _onPointerDown,
+            onPointerUp: _onPointerGone,
+            onPointerCancel: _onPointerGone,
             onPointerSignal: _onPointerSignal,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: widget.viewController.toggleControls,
+              onTapUp: _onTapUp,
               // One recognizer for scrolling, moving sideways and pinching: a list's own drag would fight the pinch.
               onScaleStart: (_) {
+                _stopTapZoom();
                 _target = null;
                 _gestureZoom = _zoom;
                 // Stops a fling.

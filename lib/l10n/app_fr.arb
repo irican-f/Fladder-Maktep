@@ -3058,6 +3058,8 @@
   "bookReaderLockWhenZoomed": "Ne pas changer de page pendant un zoom",
   "bookReaderRememberZoom": "Retenir le zoom de chaque page",
   "bookReaderKeepZoom": "Garder le zoom à la page suivante",
+  "bookReaderDoubleTapZoom": "Zoomer d'un double appui",
+  "bookReaderTapSides": "Zones plus larges pour changer de page",
   "bookReaderPageError": "Page {page} illisible",
   "bookReaderDownloadFailed": "Le fichier {format} n'a pas pu être téléchargé. Vérifiez votre connexion et réessayez.",
   "bookReaderUnreadable": "Ce fichier {format} est abîmé ou protégé et ne peut pas être ouvert",

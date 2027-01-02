@@ -162,11 +162,13 @@ void main() {
       'Revenir au réglage des mangas',
       'Page entière',
       "Remplir l'écran",
+      "Zoomer d'un double appui",
+      'Zones plus larges pour changer de page',
       'Ne pas changer de page pendant un zoom',
       'Retenir le zoom de chaque page',
       'Garder le zoom à la page suivante',
     ];
-    for (var i = 0; i < 8; i++) {
+    for (var i = 0; i < 10; i++) {
       await press(tester, LogicalKeyboardKey.arrowDown);
       reached.addAll(labels.where(focusIsOn));
       if (labels.skip(2).take(2).any(focusIsOn)) {
@@ -175,12 +177,18 @@ void main() {
         await press(tester, LogicalKeyboardKey.arrowRight);
         reached.addAll(labels.where(focusIsOn));
       }
-      if (focusIsOn(labels[4])) {
+      if (labels.skip(4).take(3).any(focusIsOn)) {
         await press(tester, LogicalKeyboardKey.enter);
       }
     }
     expect(reached, labels.toSet());
-    expect(container.read(bookViewerSettingsProvider).disableScrollOnZoom, isTrue);
+    final settings = container.read(bookViewerSettingsProvider);
+    expect((settings.doubleTapZoom, settings.tapSides, settings.disableScrollOnZoom), (true, true, true));
+    final saved = BookViewerSettingsModel.fromJson(settings.toJson());
+    expect((saved.doubleTapZoom, saved.tapSides), (true, true));
+    // Those saved before the choice existed.
+    final older = BookViewerSettingsModel.fromMap({});
+    expect((older.doubleTapZoom, older.tapSides), (false, false));
     await press(tester, LogicalKeyboardKey.escape);
     expect(focusIsOn('button'), isTrue);
     await tester.pump(const Duration(seconds: 2));

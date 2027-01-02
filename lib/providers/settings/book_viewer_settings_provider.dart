@@ -52,6 +52,11 @@ class BookViewerSettingsModel {
   final bool cachePageZoom;
   final bool keepPageZoom;
   final bool disableScrollOnZoom;
+  final bool doubleTapZoom;
+
+  /// The black beside a page, and the top and bottom of a strip, turn it too. Off: only the edges of the screen do, in
+  /// page mode.
+  final bool tapSides;
 
   /// Width of the vertical strip against the comfortable one for the screen (see BookVerticalReader).
   final double stripWidth;
@@ -70,6 +75,8 @@ class BookViewerSettingsModel {
     this.cachePageZoom = false,
     this.keepPageZoom = true,
     this.disableScrollOnZoom = false,
+    this.doubleTapZoom = false,
+    this.tapSides = false,
     this.stripWidth = 1,
     this.downloadNext = 3,
     this.downloadAskAbove = 500,
@@ -83,6 +90,8 @@ class BookViewerSettingsModel {
     bool? cachePageZoom,
     bool? keepPageZoom,
     bool? disableScrollOnZoom,
+    bool? doubleTapZoom,
+    bool? tapSides,
     double? stripWidth,
     int? downloadNext,
     int? downloadAskAbove,
@@ -95,6 +104,8 @@ class BookViewerSettingsModel {
       cachePageZoom: cachePageZoom ?? this.cachePageZoom,
       keepPageZoom: keepPageZoom ?? this.keepPageZoom,
       disableScrollOnZoom: disableScrollOnZoom ?? this.disableScrollOnZoom,
+      doubleTapZoom: doubleTapZoom ?? this.doubleTapZoom,
+      tapSides: tapSides ?? this.tapSides,
       stripWidth: stripWidth ?? this.stripWidth,
       downloadNext: downloadNext ?? this.downloadNext,
       downloadAskAbove: downloadAskAbove ?? this.downloadAskAbove,
@@ -110,6 +121,8 @@ class BookViewerSettingsModel {
       'cachePageZoom': cachePageZoom,
       'keepPageZoom': keepPageZoom,
       'disableScrollOnZoom': disableScrollOnZoom,
+      'doubleTapZoom': doubleTapZoom,
+      'tapSides': tapSides,
       'stripWidth': stripWidth,
       'downloadNext': downloadNext,
       'downloadAskAbove': downloadAskAbove,
@@ -125,6 +138,8 @@ class BookViewerSettingsModel {
       cachePageZoom: map['cachePageZoom'] ?? false,
       keepPageZoom: map['keepPageZoom'] ?? true,
       disableScrollOnZoom: map['disableScrollOnZoom'] ?? false,
+      doubleTapZoom: map['doubleTapZoom'] ?? false,
+      tapSides: map['tapSides'] ?? false,
       stripWidth: map['stripWidth']?.toDouble() ?? 1,
       downloadNext: map['downloadNext'] ?? 3,
       downloadAskAbove: map['downloadAskAbove'] ?? 500,

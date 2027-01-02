@@ -4210,6 +4210,8 @@
   "bookReaderLockWhenZoomed": "Don't turn pages while zoomed",
   "bookReaderRememberZoom": "Remember the zoom of each page",
   "bookReaderKeepZoom": "Keep the zoom on the next page",
+  "bookReaderDoubleTapZoom": "Double tap to zoom",
+  "bookReaderTapSides": "Larger areas to turn the page",
   "bookReaderPageError": "Page {page} can't be read",
   "@bookReaderPageError": {
     "placeholders": {
