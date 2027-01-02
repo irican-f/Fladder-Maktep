@@ -115,74 +115,7 @@ class FladderSliderState extends State<FladderSlider> with SingleTickerProviderS
           final divisionSize = 5.0 * 0.95;
           final stepSize = constraints.maxWidth / (widget.divisions ?? 1);
 
-          final track = Container(
-            color: Colors.transparent,
-            child: AnimatedBuilder(
-              animation: _animation,
-              builder: (context, child) {
-                final relativeValue = normalize(widget.min, widget.max, _animation.value);
-                return Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    SizedBox(
-                      height: height,
-                      width: constraints.maxWidth,
-                      child: GappedContainerShape(
-                        activeColor: widget.activeTrackColor,
-                        inActiveColor: widget.inactiveTrackColor,
-                        thumbPosition: relativeValue,
-                      ),
-                    ),
-                    if (widget.divisions != null && stepSize > divisionSize * 3)
-                      ...List.generate(widget.divisions! + 1, (index) {
-                        final offset = (stepSize * index).clamp(
-                          divisionSize / 1.2,
-                          constraints.maxWidth - divisionSize / 1.2,
-                        );
-                        final active = (1.0 / widget.divisions!) * index > relativeValue;
-                        return Positioned(
-                          left: offset - divisionSize / 2,
-                          child: Container(
-                            width: divisionSize,
-                            height: divisionSize,
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).colorScheme.onPrimary,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        );
-                      }),
-                    // Thumb
-                    if (widget.showThumb)
-                      Positioned(
-                        left: () {
-                          final minClamp = thumbWidth / 2;
-                          final maxClamp = (width - thumbWidth / 2).clamp(minClamp, double.infinity);
-                          return (width * relativeValue).clamp(minClamp, maxClamp) - thumbWidth / 2;
-                        }(),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 125),
-                          height: (hovering || dragging) ? height * 3 : height,
-                          width: thumbWidth,
-                          decoration: BoxDecoration(
-                            color: (hovering || dragging)
-                                ? Theme.of(context).colorScheme.onSurface
-                                : Theme.of(context).colorScheme.primary,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          );
-
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          Widget sliderGesture = GestureDetector(
             onTapUp: (details) => widget.onChangeEnd?.call(calculateChange(details.localPosition.dx, width)),
             onTapDown: (details) => widget.onChanged?.call(calculateChange(details.localPosition.dx, width)),
             onHorizontalDragStart: (details) {
@@ -199,25 +132,91 @@ class FladderSliderState extends State<FladderSlider> with SingleTickerProviderS
             },
             onHorizontalDragUpdate: (details) =>
                 widget.onChanged?.call(calculateChange(details.localPosition.dx, width)),
-            // The button is there for the focus and the keys: over the track, it took every click.
-            child: isDpad
-                ? IgnorePointer(
-                    child: FocusButton(
-                      autoFocus: false,
-                      visualizeFocus: true,
-                      onKeyEvent: _handleDpadKey,
-                      onFocusChanged: (focused) {
-                        if (!focused && _dpadKeyActive) {
-                          widget.onChangeEnd?.call(_currentValue);
-                          _dpadKeyActive = false;
-                        }
-                      },
-                      onTap: () {},
-                      child: track,
-                    ),
-                  )
-                : track,
+            child: Container(
+              color: Colors.transparent,
+              child: AnimatedBuilder(
+                animation: _animation,
+                builder: (context, child) {
+                  final relativeValue = normalize(widget.min, widget.max, _animation.value);
+                  return Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      SizedBox(
+                        height: height,
+                        width: constraints.maxWidth,
+                        child: GappedContainerShape(
+                          activeColor: widget.activeTrackColor,
+                          inActiveColor: widget.inactiveTrackColor,
+                          thumbPosition: relativeValue,
+                        ),
+                      ),
+                      if (widget.divisions != null && stepSize > divisionSize * 3)
+                        ...List.generate(
+                          widget.divisions! + 1,
+                          (index) {
+                            final offset =
+                                (stepSize * index).clamp(divisionSize / 1.2, constraints.maxWidth - divisionSize / 1.2);
+                            final active = (1.0 / widget.divisions!) * index > relativeValue;
+                            return Positioned(
+                              left: offset - divisionSize / 2,
+                              child: Container(
+                                width: divisionSize,
+                                height: divisionSize,
+                                decoration: BoxDecoration(
+                                  color: active
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context).colorScheme.onPrimary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      // Thumb
+                      if (widget.showThumb)
+                        Positioned(
+                          left: () {
+                            final minClamp = thumbWidth / 2;
+                            final maxClamp = (width - thumbWidth / 2).clamp(minClamp, double.infinity);
+                            return (width * relativeValue).clamp(minClamp, maxClamp) - thumbWidth / 2;
+                          }(),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 125),
+                            height: (hovering || dragging) ? height * 3 : height,
+                            width: thumbWidth,
+                            decoration: BoxDecoration(
+                              color: (hovering || dragging)
+                                  ? Theme.of(context).colorScheme.onSurface
+                                  : Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
           );
+
+          if (isDpad) {
+            return FocusButton(
+              autoFocus: false,
+              visualizeFocus: true,
+              onKeyEvent: _handleDpadKey,
+              onFocusChanged: (focused) {
+                if (!focused && _dpadKeyActive) {
+                  widget.onChangeEnd?.call(_currentValue);
+                  _dpadKeyActive = false;
+                }
+              },
+              onTap: () {},
+              child: sliderGesture,
+            );
+          }
+
+          return sliderGesture;
         },
       ),
     );

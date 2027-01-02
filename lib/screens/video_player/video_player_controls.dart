@@ -150,10 +150,6 @@ class _DesktopControlsState extends ConsumerState<DesktopControls> {
       data: _stableMediaQuery(context),
       child: Listener(
         onPointerSignal: setVolume,
-        // With the arrows in use, the [MouseRegion] below hears nothing: a click on the hidden bar paused the video.
-        onPointerHover: AdaptiveLayout.of(context).isDesktop || kIsWeb
-            ? (event) => event.kind == PointerDeviceKind.mouse ? toggleOverlay(value: true) : null
-            : null,
         child: InputHandler(
           autoFocus: true,
           keyMap: ref.watch(videoPlayerSettingsProvider.select((value) => value.currentShortcuts)),
