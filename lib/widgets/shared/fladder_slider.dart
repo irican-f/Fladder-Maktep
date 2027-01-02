@@ -115,7 +115,30 @@ class FladderSliderState extends State<FladderSlider> with SingleTickerProviderS
           final divisionSize = 5.0 * 0.95;
           final stepSize = constraints.maxWidth / (widget.divisions ?? 1);
 
+          // The button is there for the focus and the keys: over the track, it took every click.
+          Widget focusable(Widget track) {
+            if (!isDpad) {
+              return track;
+            }
+            return IgnorePointer(
+              child: FocusButton(
+                autoFocus: false,
+                visualizeFocus: true,
+                onKeyEvent: _handleDpadKey,
+                onFocusChanged: (focused) {
+                  if (!focused && _dpadKeyActive) {
+                    widget.onChangeEnd?.call(_currentValue);
+                    _dpadKeyActive = false;
+                  }
+                },
+                onTap: () {},
+                child: track,
+              ),
+            );
+          }
+
           Widget sliderGesture = GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTapUp: (details) => widget.onChangeEnd?.call(calculateChange(details.localPosition.dx, width)),
             onTapDown: (details) => widget.onChanged?.call(calculateChange(details.localPosition.dx, width)),
             onHorizontalDragStart: (details) {
@@ -132,7 +155,7 @@ class FladderSliderState extends State<FladderSlider> with SingleTickerProviderS
             },
             onHorizontalDragUpdate: (details) =>
                 widget.onChanged?.call(calculateChange(details.localPosition.dx, width)),
-            child: Container(
+            child: focusable(Container(
               color: Colors.transparent,
               child: AnimatedBuilder(
                 animation: _animation,
@@ -197,24 +220,8 @@ class FladderSliderState extends State<FladderSlider> with SingleTickerProviderS
                   );
                 },
               ),
-            ),
+            )),
           );
-
-          if (isDpad) {
-            return FocusButton(
-              autoFocus: false,
-              visualizeFocus: true,
-              onKeyEvent: _handleDpadKey,
-              onFocusChanged: (focused) {
-                if (!focused && _dpadKeyActive) {
-                  widget.onChangeEnd?.call(_currentValue);
-                  _dpadKeyActive = false;
-                }
-              },
-              onTap: () {},
-              child: sliderGesture,
-            );
-          }
 
           return sliderGesture;
         },
